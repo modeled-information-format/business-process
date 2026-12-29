@@ -242,6 +242,32 @@ class PlantedErrors(unittest.TestCase):
                      "role-fm.md: has a relationship without a type and a target"):
             self.expect(text)
 
+    def test_kinds_of_names_and_keys_that_are_no_text(self):
+        self.edit("role-ac", lambda d: d["entity"].update(entity_type=["role"]))
+        self.edit("pay-a1", lambda d: d["entity"].update({5: "x", "zz": "y"}))
+        self.expect(r'entity type \["role"\] is not defined')
+        self.expect("attribute 5 is not defined for process-activity")
+
+    def test_link_to_a_record_that_is_not_there(self):
+        self.edit("pay-a1", lambda d: d["relationships"].append({"type": "followed-by", "target": "urn:mif:ghost"}))
+        self.expect("pay-a1.md: followed-by: target urn:mif:ghost is not in the set")
+
+    def test_empty_flow_style_means_ordered(self):
+        self.edit("pay", lambda d: d["entity"].update(flow_style=None))
+        self.edit("pay-e1", lambda d: d["entity"].update(event_position="intermediate"))
+        self.expect("has no start event")
+
+    def test_folder_that_cannot_be_listed_stops_the_check(self):
+        hidden = self.docs / "hidden"
+        hidden.mkdir()
+        hidden.chmod(0)
+        self.addCleanup(hidden.chmod, 0o700)
+        with self.assertRaisesRegex(check.Unreadable, "hidden"):
+            check.run(ROOT / ".mif" / "ontologies", [self.docs])
+
+    def test_folder_given_twice_is_read_once(self):
+        self.assertEqual(check.run(ROOT / ".mif" / "ontologies", [self.docs, self.docs]), ([], 24))
+
     def test_yes_and_no_are_text(self):
         text = (self.docs / "pay-d1.md").read_text()
         label = check.read(self.docs / "pay-d1.md")["entity"]["outcomes"][0]["label"]
@@ -312,15 +338,35 @@ class PlantedErrors(unittest.TestCase):
         for folders in (["no-such-folder"], ["docs", "no-such-folder"]):
             status, _, err = command(*(str(self.tmp / folder) for folder in folders))
             self.assertEqual(status, 2)
-            self.assertIn("no MIF documents in", err)
+            self.assertRegex(err, "No such file or directory: .*no-such-folder")
+        (self.tmp / "empty").mkdir()
+        self.assertIn("no MIF documents in", command(str(self.docs), str(self.tmp / "empty"))[2])
         for content, message in ((b"---\nid: \xe9\n---\n", "can't decode"), (b"---\nid: [\n---\n", "while parsing"),
-                                 (b"---\nid: a\n", "has no closing ---"), (b"---\nid: 5\n---\n", "id is not text")):
+                                 (b"---\nid: a\n", "must start on the first line"),
+                                 (b"\n---\nid: a\n---\n", "must start on the first line"),
+                                 (b"--- \nid: a\n---\n", "must start on the first line"),
+                                 (b"---\nid: a\nid: b\n---\n", "id is stated twice"),
+                                 (b"---\nid:\n---\n", "id is not text"), (b"---\nid: 5\n---\n", "id is not text")):
             (self.docs / "note.md").write_bytes(content)
             status, _, err = command(str(self.docs))
             self.assertEqual(status, 2)
             self.assertIn("note.md: ", err)
             self.assertIn(message, err)
 
+
+
+class PlainValues(unittest.TestCase):
+    def test_values_are_read_as_the_mif_tools_read_them(self):
+        """The expected values come from mif-frontmatter 0.20.0."""
+        text = ("yes", "off", "010", "00", "1_000", "12:30", "2026-02-30", "=", "1e", "0x", "-x")
+        values = {**{word: word for word in text}, "0x1F": 31, "0o17": 15, "0b11": 3, "1e3": 1000.0, "1.": 1.0,
+                  "+5": 5, "-5": -5, ".5": 0.5, "~": None, "Null": None, "True": True, "FALSE": False, "1.0": 1.0}
+        for word, value in values.items():
+            with self.subTest(word):
+                found = check.load("a", f"v: {word}")["v"]
+                self.assertEqual((type(found), found), (type(value), value))
+        self.assertEqual(check.load("a", "v: -.inf")["v"], float("-inf"))
+        self.assertEqual(check.load("a", "{1: a, true: b}"), {"1": "a", "true": "b"})
 
 
 class HarborRecords(unittest.TestCase):
@@ -347,6 +393,22 @@ class HarborRecords(unittest.TestCase):
 
     def problems(self):
         return [p.removeprefix(f"{self.records}/") for p in check.run(self.tmp / "ontologies", [self.records])[0]]
+
+    def test_files_of_the_wrong_shape_stop_the_check(self):
+        self.record("quay", "berth")
+        for text, message in (("", "needs an id and a version"), ("ontology: {id: harbor}", "needs an id and a version"),
+                              ("ontology: {id: harbor, version: 1.0.0}\nrelationships: [a]", "relationships is not a set"),
+                              ("ontology: {id: harbor, version: 1.0.0}\nentity_types: {a: b}", "entity_types is not a list")):
+            (self.tmp / "ontologies" / "harbor.ontology.yaml").write_text(text)
+            with self.subTest(text), self.assertRaisesRegex(check.Unreadable, message):
+                self.problems()
+        self.ontology("harbor", ["coast"], relationships={"moors-at": None})
+        self.assertEqual(self.problems(), [])
+        (self.records / ".mif").mkdir()
+        for text in ("[a]", "relationship_types: moors-at", "relationship_types: [{namespace: tide}]"):
+            (self.records / ".mif" / "config.yaml").write_text(text)
+            with self.subTest(text), self.assertRaisesRegex(check.Unreadable, "relationship_types must be a list"):
+                self.problems()
 
     def test_core_links_need_no_declaration(self):
         self.ontology("harbor", ["coast"])

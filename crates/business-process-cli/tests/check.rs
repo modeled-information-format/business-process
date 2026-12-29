@@ -121,6 +121,8 @@ mod check {
         stops(&folder, "the front matter of");
         std::fs::write(folder.join("bad.md"), "---\nid: 5\n---\n").unwrap();
         stops(&folder, "is not text");
+        std::fs::write(folder.join("bad.md"), "---\nid:\n---\n").unwrap();
+        stops(&folder, "is not text");
         std::fs::write(folder.join("bad.md"), [b'-', 0xff]).unwrap();
         stops(&folder, "Fix: save the file as UTF-8");
     }

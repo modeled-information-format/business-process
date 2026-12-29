@@ -174,10 +174,10 @@ fn read_record(file: &Path) -> Result<Option<Record>, CheckError> {
         path: path.clone(),
         source,
     })?;
-    let urn = match &data["id"] {
-        Value::Null => return Ok(None),
-        Value::String(id) => format!("urn:mif:{id}"),
-        _ => return Err(CheckError::Id { path }),
+    let urn = match data.get("id") {
+        None => return Ok(None),
+        Some(Value::String(id)) => format!("urn:mif:{id}"),
+        Some(_) => return Err(CheckError::Id { path }),
     };
     Ok(Some(Record { path, urn, data }))
 }
