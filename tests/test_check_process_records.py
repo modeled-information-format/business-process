@@ -251,5 +251,114 @@ class PlantedErrors(unittest.TestCase):
         self.assertIn("no MIF documents in", err)
 
 
+
+class HarborRecords(unittest.TestCase):
+    """Small invented ontologies, for rules that the example does not reach."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.records = self.tmp / "records"
+        self.records.mkdir()
+        (self.tmp / "ontologies").mkdir()
+        types = [{"name": n, "base": "semantic", "schema": {"required": ["name"]}} for n in ("ferry", "berth", "light")]
+        self.ontology("coast", namespaces={"semantic": {"children": {"harbors": {}}}}, entity_types=types)
+
+    def ontology(self, oid, extends=(), **parts):
+        data = {"ontology": {"id": oid, "version": "1.0.0", "extends": list(extends)}, **parts}
+        (self.tmp / "ontologies" / f"{oid}.ontology.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
+
+    def record(self, name, kind, *links, version="1.0.0", oid="harbor", namespace="_semantic/harbors", **more):
+        front = {"id": name, "type": "semantic", "namespace": namespace, "ontology": {"id": oid, "version": version},
+                 "entity": {"name": name, "entity_type": kind, "entity_id": name},
+                 "relationships": [{"type": t, "target": f"urn:mif:{to}"} for t, to in links], **more}
+        (self.records / f"{name}.md").write_text(f"---\n{yaml.safe_dump(front, sort_keys=False)}\n---\n\n{name}\n")
+
+    def problems(self):
+        return [p.removeprefix(f"{self.records}/") for p in check.run(self.tmp / "ontologies", [self.records])[0]]
+
+    def test_core_links_need_no_declaration(self):
+        self.ontology("harbor", ["coast"])
+        self.record("quay", "berth")
+        self.record("heron", "ferry", *((link, "quay") for link in sorted(check.CORE_LINKS)))
+        self.assertEqual(self.problems(), [])
+        self.record("heron", "ferry", ("belongs-to", "quay"))
+        self.assertEqual(self.problems(), ["heron.md: relationship belongs-to is not declared"])
+
+    def test_links_that_the_bundle_declares_need_no_declaration_in_the_ontology(self):
+        self.ontology("harbor", ["coast"])
+        self.record("quay", "berth", ("tide:passed-by", "heron"))
+        self.record("heron", "ferry", ("tide:sails-past", "quay"))
+        self.assertEqual(len(self.problems()), 2)
+        (self.records / ".mif").mkdir()
+        (self.records / ".mif" / "config.yaml").write_text(
+            "relationship_types:\n- {name: SailsPast, namespace: tide, inverse: PassedBy}\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_version_latest_is_always_right(self):
+        self.ontology("harbor", ["coast"])
+        self.record("quay", "berth", version="latest")
+        self.assertEqual(self.problems(), [])
+        self.record("quay", "berth", version="0.9.0")
+        self.assertEqual(self.problems(), ["quay.md: names ontology version 0.9.0, but 1.0.0 is loaded"])
+
+    def test_only_a_base_type_root_may_lose_its_underscore(self):
+        self.ontology("harbor", ["coast"], namespaces={"_episodic": {"children": {"tides": {}}}})
+        for namespace, count in (("_semantic/harbors", 0), ("semantic/harbors", 0), ("episodic/tides", 0),
+                                 ("semantic/_harbors", 1), ("semantic/harbors/north", 1)):
+            with self.subTest(namespace):
+                self.record("quay", "berth", namespace=namespace)
+                self.assertEqual(len(self.problems()), count)
+
+    def moors(self, **fields):
+        return {"relationships": {"moors-at": fields}}
+
+    def test_relationship_combines_field_by_field(self):
+        self.ontology("bay", ["coast"], **self.moors(**{"from": ["ferry"], "to": ["berth"]}))
+        self.ontology("harbor", ["bay"], **self.moors(to=["light"]))
+        self.record("quay", "berth")
+        self.record("lamp", "light", ("moors-at", "lamp"))
+        self.record("heron", "ferry", ("moors-at", "lamp"), ("moors-at", "quay"))
+        self.assertEqual(self.problems(), ["heron.md: moors-at: to may not be berth; allowed: light",
+                                           "lamp.md: moors-at: from may not be light; allowed: ferry"])
+
+    def test_unrelated_parents_that_differ_are_a_conflict(self):
+        self.ontology("east", ["coast"], **self.moors(to=["berth", "light"]))
+        self.ontology("west", ["coast"], **self.moors(to=["light", "berth"]))
+        self.ontology("harbor", ["east", "west"])
+        self.record("quay", "berth")
+        self.assertEqual(self.problems(), [])
+        self.ontology("west", ["coast"], **self.moors(to=["light"]))
+        self.assertEqual(self.problems(), [
+            "ontology harbor: relationship moors-at: to differs between east and west; state it here"])
+        self.ontology("harbor", ["east", "west"], **self.moors(to=["berth"]))
+        self.assertEqual(self.problems(), [])
+
+    def test_nearer_parent_wins_where_one_extends_the_other(self):
+        self.ontology("east", ["coast"], **self.moors(to=["berth"]))
+        self.ontology("west", ["east"], **self.moors(to=["light"]))
+        self.ontology("harbor", ["east", "west"])
+        self.record("quay", "berth")
+        self.record("heron", "ferry", ("moors-at", "quay"))
+        self.assertEqual(self.problems(), ["heron.md: moors-at: to may not be berth; allowed: light"])
+
+    def test_symmetric_link_may_run_either_way(self):
+        ends = {"from": ["ferry"], "to": ["berth"]}
+        self.ontology("harbor", ["coast"], **self.moors(**ends, symmetric=True))
+        self.record("heron", "ferry")
+        self.record("quay", "berth", ("moors-at", "heron"))
+        self.assertEqual(self.problems(), [])
+        self.ontology("harbor", ["coast"], **self.moors(**ends))
+        self.assertEqual(len(self.problems()), 2)
+
+    def test_field_that_a_trait_requires(self):
+        kind = {"name": "buoy", "base": "semantic", "traits": ["described"], "schema": {"required": ["name"]}}
+        self.ontology("harbor", ["coast"], traits={"described": {"requires": ["summary"]}}, entity_types=[kind])
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), ["bell.md: trait described needs summary"])
+        self.record("bell", "buoy", summary="An invented buoy")
+        self.assertEqual(self.problems(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
