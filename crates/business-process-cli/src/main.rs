@@ -20,7 +20,8 @@ enum Command {
     /// Checks the records of a folder as a process: owners, evidence, order, and splits that
     /// close. It reads only. It does not check a record against its ontology.
     ///
-    /// Exit status: 0 no problems, 1 problems, 2 wrong use, 4 the check could not run.
+    /// Exit status: 0 no problems, 1 problems, 2 wrong use, 4 the check could not run,
+    /// 5 the result could not be written.
     Check {
         /// The folder with the records. Its subfolders are read too
         folder: PathBuf,
@@ -51,9 +52,14 @@ fn check(folder: &Path) -> Result<(String, u8), CheckError> {
     Ok((lines.join("\n"), u8::from(!problems.is_empty())))
 }
 
-const fn fix(error: &CheckError) -> &'static str {
+fn is_not_text(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::InvalidData
+}
+
+fn fix(error: &CheckError) -> &'static str {
     match error {
         CheckError::NoRecords { .. } => "name a folder that holds MIF documents",
+        CheckError::Read { source, .. } if is_not_text(source) => "save the file as UTF-8",
         CheckError::Read { .. } => "check that the folder is there and that you may read it",
         _ => "correct the front matter; `mif-cli validate <file>` says more",
     }

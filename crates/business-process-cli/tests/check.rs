@@ -66,6 +66,6 @@ mod check {
         std::fs::write(folder.join("bad.md"), "---\nid: [\n---\n").unwrap();
         stops(&folder, "the front matter of");
         std::fs::write(folder.join("bad.md"), [b'-', 0xff]).unwrap();
-        stops(&folder, "cannot read");
+        stops(&folder, "Fix: save the file as UTF-8");
     }
 }

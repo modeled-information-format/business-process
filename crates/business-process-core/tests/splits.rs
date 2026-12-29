@@ -142,6 +142,15 @@ mod splits {
     }
 
     #[test]
+    fn a_start_with_two_steps_after_it_starts_both() {
+        fails(
+            "s>a s>b a>c b>c c>e",
+            "",
+            &["branches of s meet at c without a join"],
+        );
+    }
+
+    #[test]
     fn a_loop_with_no_way_out_is_reported() {
         fails("s>a a>b b>a", "", &["no way leads to an end from a, b, s"]);
     }
@@ -163,6 +172,7 @@ mod splits {
         let kinds: Vec<String> = (0..18).map(|i| format!("x{i}=x")).collect();
         let kinds = format!("d=+ {} j=+)", kinds.join(" "));
         fails(&format!("s>d {} j>e", many.join(" ")), &kinds, &expected);
+        let expected = ["d has more than 12 branches, too many to check"];
         let wide: Vec<String> = (0..13).map(|i| format!("d>a{i} a{i}>j")).collect();
         fails(
             &format!("s>d {} j>e", wide.join(" ")),

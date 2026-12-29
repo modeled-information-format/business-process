@@ -1,6 +1,6 @@
 //! The rules that need the whole set of records.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
@@ -84,9 +84,25 @@ fn definition(records: &Records, record: &Record) -> Vec<String> {
     if ends.is_empty() {
         found.push("has no end event".to_owned());
     }
-    let reached = reachable(records, &starts);
+    let followed = reachable(&starts, |here| records.targets(here, "followed-by"));
+    let handlers = handlers(records);
+    let reached = reachable(&starts, |here| {
+        let away = handlers
+            .get(here.urn.as_str())
+            .into_iter()
+            .flatten()
+            .copied();
+        records
+            .targets(here, "followed-by")
+            .into_iter()
+            .chain(away)
+            .collect()
+    });
     let seen: BTreeSet<&str> = reached.iter().map(|p| p.urn.as_str()).collect();
     for part in &flow {
+        if ends.contains(part.urn.as_str()) && has(records, part, "followed-by") {
+            found.push(format!("{} is an end event but leads on", part.id()));
+        }
         if !starts.is_empty() && !seen.contains(part.urn.as_str()) {
             found.push(format!(
                 "{} cannot be reached from a start event",
@@ -102,18 +118,37 @@ fn definition(records: &Records, record: &Record) -> Vec<String> {
     }
     let outside = reached.iter().filter(|p| !members.contains(p.urn.as_str()));
     found.extend(outside.map(|p| format!("{} is in the flow but is not an element", p.id())));
-    found.extend(check_splits(&flow_of(records, &reached)));
+    // Whether work goes on beside an exception is not recorded, so only the normal flow is played.
+    found.extend(check_splits(&flow_of(records, &followed)));
     found
 }
 
-fn reachable<'a>(records: &'a Records, starts: &[&'a Record]) -> Vec<&'a Record> {
+/// The activities that handle the exceptions of each step.
+fn handlers(records: &Records) -> BTreeMap<&str, Vec<&Record>> {
+    let mut found: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
+    for exception in records.iter().filter(|r| r.kind() == "process-exception") {
+        for step in records.targets(exception, "exception-of") {
+            let activities = records.targets(exception, "handled-by-activity");
+            found
+                .entry(step.urn.as_str())
+                .or_default()
+                .extend(activities);
+        }
+    }
+    found
+}
+
+fn reachable<'a>(
+    starts: &[&'a Record],
+    after: impl Fn(&'a Record) -> Vec<&'a Record>,
+) -> Vec<&'a Record> {
     let mut seen = BTreeSet::new();
     let mut found = Vec::new();
     let mut todo = starts.to_vec();
     while let Some(here) = todo.pop() {
         if seen.insert(here.urn.as_str()) {
             found.push(here);
-            todo.extend(records.targets(here, "followed-by"));
+            todo.extend(after(here));
         }
     }
     found.sort_by_key(|r| r.path.as_str());

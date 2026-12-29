@@ -288,6 +288,10 @@ def check_processes(docs, ids):
 
     by_id = {(d.get("entity") or {}).get("entity_id"): d for d in docs.values()}
     known = set(by_id)
+    handlers = defaultdict(list)  # the activities that handle the exceptions of each step
+    for urn in [u for u in ids if kind(u) == "process-exception"]:
+        for step in links[(urn, "exception-of")]:
+            handlers[step] += links[(urn, "handled-by-activity")]
     for path, doc in docs.items():
         urn, entity = doc["_urn"], doc.get("entity") or {}
         k = entity.get("entity_type")
@@ -313,10 +317,12 @@ def check_processes(docs, ids):
                     if here in seen:
                         continue
                     seen.add(here)
-                    todo += links[(here, "followed-by")]
+                    todo += links[(here, "followed-by")] + handlers[here]
                 for p in flow:
                     if starts and p not in seen:
                         bad(f"{eid(p)} cannot be reached from a start event")
+                    if p in ends and links[(p, "followed-by")]:
+                        bad(f"{eid(p)} is an end event but leads on")
                     if p not in ends and not links[(p, "followed-by")]:
                         bad(f"{eid(p)} leads nowhere and is not an end event")
                 for p in seen - set(parts):

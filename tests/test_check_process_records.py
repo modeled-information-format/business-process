@@ -15,7 +15,7 @@ from unittest import mock
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import check_process_records as check
 import rust
 
@@ -207,6 +207,22 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay", lambda d: d.update(
             relationships=[r for r in d["relationships"] if r["target"] != f"urn:mif:{target}"]))
         self.expect("PAY-A3 is in the flow but is not an element")
+
+    def test_activity_that_only_handles_an_exception(self):
+        self.edit("pay-a3", lambda d: (d.update(id="aaaaaaaa-0000-4000-8000-000000000001"),
+                                       d["entity"].update(entity_id="PAY-A9")))
+        shutil.move(self.docs / "pay-a3.md", self.docs / "pay-a9.md")
+        shutil.copy(EXAMPLE / "pay-a3.md", self.docs)
+        handler = "urn:mif:aaaaaaaa-0000-4000-8000-000000000001"
+        self.edit("pay", lambda d: d["relationships"].append({"type": "has-element", "target": handler}))
+        self.expect("PAY-A9 cannot be reached")
+        self.edit("pay-x1", lambda d: d["relationships"].append({"type": "handled-by-activity", "target": handler}))
+        self.assertEqual(self.problems(), [])
+
+    def test_end_event_that_leads_on(self):
+        target = check.read(self.docs / "pay-a3.md")["id"]
+        self.edit("pay-e2", lambda d: d["relationships"].append({"type": "followed-by", "target": f"urn:mif:{target}"}))
+        self.expect("PAY-E2 is an end event but leads on")
 
     def test_split_with_one_outcome(self):
         self.edit("pay-d1", lambda d: d["entity"]["outcomes"].pop())

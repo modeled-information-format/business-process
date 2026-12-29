@@ -44,4 +44,4 @@ uv run python scripts/check_process_records.py examples/supplier-invoice
 
 A Markdown file without front matter or without an `id` is not a record and is not counted, so compare the count in the last line with the number of records you expect.
 
-The first command ends with status 0 for no problems, 1 for problems, 2 for wrong use, and 4 if the check could not run.
+The first command ends with status 0 for no problems, 1 for problems, 2 for wrong use, 4 if the check could not run, and 5 if the result could not be written.

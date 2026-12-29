@@ -47,12 +47,7 @@ struct Move<'a> {
 pub fn check_splits(flow: &Flow) -> Vec<String> {
     let net = Net::new(flow);
     let mut found = net.without_an_end();
-    match net.play() {
-        Some(faults) => found.extend(faults),
-        None => found.push(format!(
-            "has more than {MOST_STATES} states of parallel work, too many to check"
-        )),
-    }
+    found.extend(net.play());
     found
 }
 
@@ -132,24 +127,40 @@ impl<'a> Net<'a> {
         self
     }
 
-    /// Follows every state. `None` if there are too many.
-    fn play(self) -> Option<BTreeSet<String>> {
+    /// Follows every state. If there are too many, the last line says so.
+    fn play(self) -> Vec<String> {
         let net = self.shorten();
         let mut twice: BTreeSet<(&str, String)> = BTreeSet::new();
-        let mut faults = BTreeSet::new();
+        let mut faults: BTreeSet<String> = BTreeSet::new();
         let mut seen: HashSet<State> = HashSet::new();
         let starts = net.steps.iter().filter(|(_, s)| **s == Step::Start);
         let mut todo: VecDeque<(State, Vec<&str>)> = starts
-            .map(|(start, _)| (net.out_of(start).into_iter().collect(), Vec::new()))
+            .map(|(start, _)| {
+                let first = net.out_of(start);
+                let split = (first.len() > 1).then_some(*start);
+                (first.into_iter().collect(), split.into_iter().collect())
+            })
             .collect();
+        let mut too_large = None;
         while let Some((state, splits)) = todo.pop_front() {
             if !seen.insert(state.clone()) {
                 continue;
             }
             if seen.len() > MOST_STATES {
-                return None;
+                too_large = Some(format!(
+                    "has more than {MOST_STATES} states of parallel work, too many to check"
+                ));
+                break;
             }
-            let moves = net.moves(&state)?;
+            let moves = match net.moves(&state) {
+                Ok(moves) => moves,
+                Err(split) => {
+                    too_large = Some(format!(
+                        "{split} has more than {MOST_INCLUSIVE_BRANCHES} branches, too many to check"
+                    ));
+                    break;
+                },
+            };
             if moves.is_empty() {
                 faults.extend(net.waiting(&state));
             }
@@ -162,7 +173,7 @@ impl<'a> Net<'a> {
             }
         }
         faults.extend(net.meeting_places(twice));
-        Some(faults)
+        faults.into_iter().chain(too_large).collect()
     }
 
     /// The step that runs twice when `link` gets a second token, and what is said about it.
@@ -181,15 +192,15 @@ impl<'a> Net<'a> {
         twice.into_iter().map(|(_, text)| text).collect()
     }
 
-    /// Everything that can happen in `state`. `None` if a split has too many branches.
-    fn moves(&self, state: &State) -> Option<Vec<Move<'a>>> {
+    /// Everything that can happen in `state`. The error is a split with too many branches.
+    fn moves(&self, state: &State) -> Result<Vec<Move<'a>>, &'a str> {
         let mut moves = Vec::new();
         for &token in state {
             let name = self.links[token].to;
             let Some(taken) = self.taken(name, token, state) else {
                 continue;
             };
-            for given in self.given(name)? {
+            for given in self.given(name).ok_or(name)? {
                 moves.push(Move {
                     taken: taken.clone(),
                     split: (given.len() > 1).then_some(name),
@@ -197,7 +208,7 @@ impl<'a> Net<'a> {
                 });
             }
         }
-        Some(moves)
+        Ok(moves)
     }
 
     /// The choices of links that `step` can start. `None` if there are too many.
