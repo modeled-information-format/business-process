@@ -24,7 +24,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 
 ## Check everything
 
-You need [just](https://just.systems), [uv](https://docs.astral.sh/uv/), Rust 1.95 and a current Rust with `cargo-llvm-cov` and `cargo-deny`, `mif-cli`, `actionlint` and ShellCheck.
+You need [just](https://just.systems), [uv](https://docs.astral.sh/uv/), Rust 1.95 and a current Rust from [rustup](https://rustup.rs) with `cargo-llvm-cov` and `cargo-deny`, `mif-cli` 0.21.0 from the [releases of `mif-rs`](https://github.com/modeled-information-format/mif-rs/releases), `actionlint` and ShellCheck. To check one folder, uv and Rust are enough.
 
 ```bash
 just check
@@ -40,9 +40,9 @@ uv run python scripts/check_process_records.py examples/supplier-invoice
 ```
 
 - **The Rust command** checks the folder as a process. Only this one finds splits that do not close.
-- **The Python checker** checks each record against its ontology, and applies the other process rules as well. It takes the ontologies from `.mif/ontologies`. Name another folder with `--ontologies`.
+- **The Python checker** checks each record against its ontology, and applies the other process rules as well. It takes the ontologies from `.mif/ontologies` in this repository, not from the folder that you check. Name another folder with `--ontologies`.
 
-A Markdown file without front matter or without an `id` is not a record, and linked folders are not opened. Neither is counted, so compare the count in the last line with the number of records you expect.
+A Markdown file without front matter or without an `id` is not a record, and linked folders are not opened. Neither is counted, so compare the count in the last line with the number of records you expect. A link whose name ends in `.md` has to lead to a file, or the check stops.
 
 Both commands end with one of these statuses:
 

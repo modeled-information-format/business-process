@@ -42,6 +42,12 @@ pub enum CheckError {
         /// The file.
         path: String,
     },
+    /// The front matter of a record merges one part into another, which no MIF tool does.
+    #[error("the front matter of '{path}' holds a merge with <<, which MIF tools do not read")]
+    Merge {
+        /// The file.
+        path: String,
+    },
     /// The folder holds no record.
     #[error("no MIF documents in '{folder}'")]
     NoRecords {

@@ -5,8 +5,10 @@
 import contextlib
 import io
 import json
+import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -359,7 +361,7 @@ class PlantedErrors(unittest.TestCase):
         read = ("---\r\r\nid: a\r\n---\r\n", "---\nid: a\nx: !foo y\n---\n", "---\nid: a\nx:\tb\tc\n---\n")
         no_record = ("----------\nNote: a rule.\n", "---\n\n---\n", "---\nx: a\n---\n", "Text\n---\n")
         refused = ("---\n---\n", "--- # c\nid: a\n---\n", "---\nA note.\n---\n", "---\n[]\n---\n", "---\n0\n---\n",
-                   "---\rid: a\r---\r", "---\nid: a\nid: b\n---\n", "---\nid: a\n1: a\n'1': b\n---\n", "---\nid: !foo a\n---\n")
+                   "---\rid: a\r---\r", "---\nid: a\nid: b\n---\n", "---\nid: a\n1: a\n'1': b\n---\n", "---\nid: !foo a\n---\n", "---\nid: a\nextensions: &x {b: c}\nd: [{<<: *x}]\n---\n")
         for texts, count in ((read, 25), (no_record, 24), (refused, None)):
             for text in texts:
                 with self.subTest(text):
@@ -485,6 +487,14 @@ class PlantedErrors(unittest.TestCase):
             self.assertIn("note.md", err)
             self.assertIn(message, err)
 
+    def test_output_that_is_closed_or_not_in_utf_8(self):
+        arguments = [sys.executable, str(ROOT / "scripts" / "check_process_records.py"), str(self.docs)]
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="Pr\u00fcfung"))
+        done = subprocess.run(arguments, cwd=ROOT, capture_output=True, env={**os.environ, "PYTHONIOENCODING": "ascii"}, check=False)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("outcome target Pr\u00fcfung has", done.stdout.decode("utf-8"))
+        self.assertTrue(check.say("not wanted", None))
+
     def test_command_that_cannot_be_built(self):
         check.command.cache_clear()
         self.addCleanup(check.command.cache_clear)
@@ -510,7 +520,7 @@ class PlainValues(unittest.TestCase):
             front.write_text("---\nid: a\nv:\n" + "".join(f"- {word}\n" for word in values) + "---\n")
             read = check.read_records(front.parent)[0]["data"]["v"]
             self.assertEqual([(type(v), v) for v in read], [(type(v), v) for v in values.values()])
-            for text in ("a: 1\na: 2", "a: &x {b: c}\nd: {<<: *x}", "a: " + "[" * 2000 + "]" * 2000, "[a]: b", "a: !foo x", "a: !!bool maybe", "a: !!int ''"):
+            for text in ("a: 1\na: 2", "a: &x {b: c}\nd: {<<: *x}", "a: " + "[" * 2000 + "]" * 2000, "[a]: b", "a: !!timestamp x", "a: &x !!pairs [b: *x]", "a: !foo x", "a: !!bool maybe", "a: !!int ''"):
                 with self.subTest(text), self.assertRaisesRegex(check.Unreadable, "values.yaml"):
                     path.write_text(text)
                     check.load(path)
@@ -581,6 +591,12 @@ class HarborRecords(unittest.TestCase):
         self.ontology("harbor", ["coast"], entity_types=[kind])
         self.record("bell", "buoy")
         self.assertEqual(self.problems(), ["bell.md: the schema of buoy is not valid, so its values are not checked"])
+
+    def test_schema_that_refers_to_itself(self):
+        kind = {"name": "buoy", "base": "semantic", "schema": {"allOf": [{"$ref": "#"}]}}
+        self.ontology("harbor", ["coast"], entity_types=[kind])
+        self.record("bell", "buoy")
+        self.assertIn("bell.md: the schema of buoy is not valid, so its values are not checked", self.problems())
 
     def test_core_links_need_no_declaration(self):
         self.ontology("harbor", ["coast"])

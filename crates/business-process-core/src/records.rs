@@ -255,6 +255,9 @@ fn read_record(file: &Path, place: PathBuf, folder: &Path) -> Result<Option<Reco
     if kept != written {
         return Err(CheckError::Repeated { path });
     }
+    if merges(&data) {
+        return Err(CheckError::Merge { path });
+    }
     let urn = match data.get("id") {
         None => return Ok(None),
         Some(Value::String(id)) => format!("urn:mif:{id}"),
@@ -272,6 +275,15 @@ fn read_record(file: &Path, place: PathBuf, folder: &Path) -> Result<Option<Reco
         place,
         root,
     }))
+}
+
+/// Whether a part has the name `<<`. It is kept as a name, so what it stands for would go unchecked.
+fn merges(data: &Value) -> bool {
+    match data {
+        Value::Object(parts) => parts.contains_key("<<") || parts.values().any(merges),
+        Value::Array(parts) => parts.iter().any(merges),
+        _ => false,
+    }
 }
 
 /// A path without `.` and `..`, read as in a link: nothing on the disk is looked up.

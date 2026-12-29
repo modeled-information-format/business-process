@@ -26,6 +26,7 @@ The Rust command `business-process read` reads the records, so this needs cargo,
 """
 import argparse
 import functools
+import io
 import json
 import os
 import re
@@ -92,7 +93,11 @@ class Loader(yaml.SafeLoader):
         return {key.value: self.construct_object(value, deep=deep) for key, value in node.value}
 
 
+# A tag such as !!timestamp or !!pairs has no meaning here, and is refused.
+Loader.yaml_constructors = {tag: Loader.yaml_constructors[tag] for tag in (
+    None, *(f"tag:yaml.org,2002:{kind}" for kind in ("null", "bool", "int", "float", "str", "seq", "map")))}
 # The same words as in a record that `business-process read` reads. There too, no number and infinity give null.
+# The two differ only in numbers that are too large for 64 bits.
 Loader.yaml_implicit_resolvers = {}
 for tag, pattern, start in (("null", r"~|null|Null|NULL||[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)", ["~", "n", "N", "", *"-+."]),
                             ("bool", "true|True|TRUE|false|False|FALSE", list("tTfF")),
@@ -407,7 +412,7 @@ def check_document(doc, onts, docs, declared=frozenset()):
         try:
             Draft202012Validator.check_schema(schema)
             errors = list(Draft202012Validator(schema, format_checker=FORMATS).iter_errors(entity))
-        except (SchemaError, Unresolvable):
+        except (SchemaError, Unresolvable, RecursionError):  # the last for a schema that refers to itself
             out.append(f"the schema of {kind} is not valid, so its values are not checked")
             continue
         for error in errors:
@@ -580,6 +585,8 @@ def run(ontology_dir, folder):
 
 def say(text, stream):
     """Whether the text could be written. If not, the stream is closed off, or Python fails again as it ends."""
+    if stream is None:  # closed by the caller, who wants no output. The Rust command goes on too.
+        return True
     try:
         print(text, file=stream, flush=True)
     except OSError:
@@ -593,6 +600,9 @@ def main():
     parser.add_argument("--ontologies", default=".mif/ontologies")
     parser.add_argument("folder", metavar="FOLDER")
     args = parser.parse_args()
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")  # as the Rust command writes, whatever the computer is set to
     try:
         problems, count = run(args.ontologies, args.folder)
     except Unreadable as error:
