@@ -49,6 +49,6 @@ jobs:
 
       - run: just check
 
-  # The shared check reads more spellings of `uses` than the local one in `just check`.
+  # Every action must be pinned to a full commit SHA. The organization's shared check tests it.
   pins:
     uses: modeled-information-format/.github/.github/workflows/pin-check.yml@9011068f67e68245e402fbe75464bd3251512d76

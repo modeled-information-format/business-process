@@ -36,8 +36,7 @@ format:
         test "$found" -gt 0; echo "$folder: $found records are valid MIF"; \
     done
 
-# Workflows, action pins and shell scripts
+# Workflows. actionlint reads their scripts with shellcheck, but says nothing when it is missing
 workflows:
+    shellcheck --version >/dev/null
     actionlint
-    scripts/check-pins.sh
-    shellcheck scripts/*.sh
