@@ -216,7 +216,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 ## Where one track waits for the other
 
 - **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`. The process rules in Rust need no other stack. The check of each record against its ontology in Rust needs the `mif-rs` check, and that check needs the `MIF` rules.
-- **Phase 1, first of all:** the shared cases in `MIF`, because the other repositories are tested against them.
+- **Phase 1:** the shared cases in `MIF` come before `mif-rs` 325, which is tested against them.
 - **Phase 3:** the process graph needs the `MIF` and `mif-rs` work.
 - **Phase 5:** automation needs the structured conditions from Phase 1 and the index age from Phase 3.
 
