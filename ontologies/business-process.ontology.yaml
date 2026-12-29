@@ -1,0 +1,945 @@
+---
+# Business process domain ontology (DRAFT for review, not published).
+#
+# It adds the inside of a business process to enterprise-architecture, which
+# holds `business-process` as a name, a trigger, and a result mapped to the
+# capabilities it exercises. This ontology does not redefine that type or any
+# relationship it uses. An ontology that extends another replaces a type or
+# relationship it declares under the same name, so every new name here is
+# distinct.
+#
+# Four choices shape it:
+# - A definition of work, planned work, and an observed run are three records.
+#   A definition says how work is done; a commitment says that it is due; a run
+#   says what happened.
+# - A decision point is a record with an `outcomes` list. MIF keeps facts about a
+#   link in `metadata`, which retrieval tools do not return, so a condition that a
+#   person or an agent must act on is never kept only on a `followed-by` link.
+# - Evidence, and disagreement between sources, are records. Approval by an
+#   expert does not show that a process is complete, so each element says what
+#   supports it, not only who approved it.
+# - Records name roles, not people. The process-owned-by link is the one place
+#   that says who is accountable; the new types do not take the `owned` trait,
+#   except process-rule, which follows its parent.
+#
+# Order is held by `followed-by`. `display_order` is for reading only.
+# Mappings to outside vocabularies are in business-process.mappings.ttl, because
+# the ontology schema has no field for them.
+ontology:
+  id: business-process
+  version: "0.1.0"
+  description: "Business process domain ontology: versioned process definitions with their activities, decision points, events, rules, and exceptions; planned and observed work; the evidence behind each element and the disagreements between sources; and the assessment and control of automation"
+  schema_url: >-
+    https://mif-spec.dev/schema/ontology/ontology.schema.json
+  extends:
+    - enterprise-architecture  # business-process, role, organization-unit, component, constraint, goal; brings in the bases
+
+namespaces:
+  _procedural:
+    type_hint: procedural
+    children:
+      processes:
+        description: "Process definitions and their activities, decision points, events, and exceptions"
+        type_hint: procedural
+      automations:
+        description: "Automation specifications: the approved control sheet for each automated element"
+        type_hint: procedural
+  _semantic:
+    type_hint: semantic
+    children:
+      process-rules:
+        description: "Rules that govern work, in EARS form"
+        type_hint: semantic
+      process-measures:
+        description: "Measures of processes and activities, with their baselines"
+        type_hint: semantic
+  _episodic:
+    type_hint: episodic
+    children:
+      evidence:
+        description: "Interviews, workshops, documents, log extracts, and observations that support a process record"
+        type_hint: episodic
+      disagreements:
+        description: "Conflicts between sources, and how each was settled"
+        type_hint: episodic
+      runs:
+        description: "Planned work and observed runs"
+        type_hint: episodic
+      assessments:
+        description: "Dated judgments on whether an element should be automated"
+        type_hint: episodic
+
+entity_types:
+  - name: process-definition
+    description: "One versioned account of how repeatable work is done, from its trigger to its outcomes. The described, documented, observed, prescribed, and future accounts of the same process are separate records that share a process_key"
+    base: procedural
+    subtype_of:
+      - business-process
+    traits:
+      - lifecycle
+      - reviewed
+    exemplars:
+      - "Pay a supplier invoice, as prescribed, version 3"
+    negative_examples:
+      - "Invoice 4711 was paid on 3 March"
+    schema:
+      required:
+        - name
+        - process_key
+        - model_state
+        - status
+      properties:
+        name:
+          type: string
+          description: "Verb and object, such as Pay a supplier invoice"
+        process_key:
+          type: string
+          description: "Identifier shared by every definition of the same process"
+        model_state:
+          type: string
+          enum: [as-described, as-documented, as-observed, as-prescribed, to-be]
+          description: "As described: what people say. As documented: what a document says, whether or not anyone approved it. As observed: what logs or observation show. As prescribed: the approved way. To be: a proposed future way"
+        definition_version:
+          type: string
+          description: "Version of this definition"
+        status:
+          type: string
+          enum: [draft, confirmed, disputed, retired]
+          description: "State of the record"
+        purpose:
+          type: string
+          description: "Why the process exists"
+        outcomes:
+          type: array
+          items:
+            type: string
+          description: "Observable results that show the purpose was met"
+        trigger:
+          type: string
+        result:
+          type: string
+        preconditions:
+          type: array
+          items:
+            type: string
+        end_states:
+          type: array
+          items:
+            type: object
+            required: [label, success]
+            properties:
+              label:
+                type: string
+              success:
+                type: boolean
+          description: "Every way the process can end, including failure"
+        flow_style:
+          type: string
+          enum: [ordered, constrained, mixed]
+          description: "Ordered: followed-by links give the flow. Constrained: rules limit the order and people choose within them"
+        process_level:
+          type: integer
+          minimum: 1
+          description: "Level in the organization's process hierarchy, 1 for the broadest"
+        classification_refs:
+          type: array
+          items:
+            type: object
+            required: [scheme, element_id]
+            properties:
+              scheme:
+                type: string
+              scheme_version:
+                type: string
+              element_id:
+                type: string
+          description: "References into an outside classification. Store the identifier only, never licensed text"
+        last_confirmed:
+          type: string
+          format: date
+        confirmed_by_role:
+          type: string
+        next_review:
+          type: string
+          format: date
+        review_triggers:
+          type: array
+          items:
+            type: string
+          description: "Events that call for a review, such as a system change or a new rule"
+
+  - name: process-activity
+    description: "One unit of work inside a process, small enough to have one performer and a testable result"
+    base: procedural
+    traits:
+      - lifecycle
+    aliases:
+      - task
+      - process step
+    exemplars:
+      - "Match the invoice to the purchase order"
+    schema:
+      required:
+        - name
+        - activity_type
+        - status
+      properties:
+        name:
+          type: string
+          description: "Verb and object"
+        activity_type:
+          type: string
+          enum: [manual, user, service, rule, model-call, agent, subprocess]
+          description: "How the work is done in this definition. Manual: by a person without a system. User: by a person in a system. Service: by code. Rule: by a decision table. Model call: one bounded request to a model. Agent: a model that chooses its own steps. Subprocess: described by another definition"
+        status:
+          type: string
+          enum: [draft, confirmed, disputed, retired]
+        display_order:
+          type: integer
+          minimum: 1
+          description: "Position for reading only; followed-by links hold the order"
+        instructions:
+          type: array
+          items:
+            type: string
+          description: "How the work is done, one instruction for each item"
+        work_inputs:
+          type: array
+          items:
+            type: object
+            required: [label]
+            properties:
+              label:
+                type: string
+              source_system:
+                type: string
+              allowed_values:
+                type: array
+                items:
+                  type: string
+        work_outputs:
+          type: array
+          items:
+            type: object
+            required: [label]
+            properties:
+              label:
+                type: string
+              done_when:
+                type: string
+                description: "Test that a reviewer can mark met or not met"
+              allowed_values:
+                type: array
+                items:
+                  type: string
+        tool_bindings:
+          type: array
+          items:
+            type: object
+            required: [tool]
+            properties:
+              tool:
+                type: string
+              operation:
+                type: string
+              parameters:
+                type: array
+                items:
+                  type: string
+          description: "The exact tool, operation, and parameters the activity uses"
+        side_effect:
+          type: string
+          enum: [none, read, draft, commit]
+          description: "Commit: the activity changes a record or acts on the outside world"
+        reversible:
+          type: boolean
+        undo_method:
+          type: string
+          description: "How a completed activity is undone or compensated"
+        known_ambiguities:
+          type: array
+          items:
+            type: string
+          description: "Terms or steps whose meaning is not settled"
+
+  - name: decision-point
+    description: "A place in a process where the flow splits or joins. A split states the question and every outcome"
+    base: procedural
+    traits:
+      - lifecycle
+    aliases:
+      - gateway
+    exemplars:
+      - "Do the invoice and the purchase order agree?"
+    negative_examples:
+      - "We chose the finance system after comparing three products"
+    schema:
+      required:
+        - name
+        - gateway_kind
+        - direction
+        - status
+      properties:
+        name:
+          type: string
+        gateway_kind:
+          type: string
+          enum: [exclusive, parallel, inclusive, event-based]
+          description: "Exclusive: one outcome. Parallel: all. Inclusive: one or more. Event based: the first event to happen decides"
+        direction:
+          type: string
+          enum: [split, join]
+        status:
+          type: string
+          enum: [draft, confirmed, disputed, retired]
+        question:
+          type: string
+        outcomes:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [label, target_id]
+            properties:
+              label:
+                type: string
+              condition:
+                type: string
+                description: "When this outcome applies, with its threshold"
+              target_id:
+                type: string
+                description: "entity_id of the element that follows; a followed-by link must point to the same element"
+              is_default:
+                type: boolean
+          description: "The outcomes of a split. How often each one happens is an observation, so it belongs in outcome_shares on a process run"
+        judgment_needed:
+          type: boolean
+          description: "True where the outcome cannot be reduced to stated conditions"
+        decision_model_ref:
+          type: string
+          description: "Address of a decision table or DMN file"
+
+  - name: process-event
+    description: "Something that happens and starts, interrupts, resumes, or ends a process, without being work. An error is an event when it is the thing that happens; the path taken because of it is a process-exception"
+    base: procedural
+    traits:
+      - lifecycle
+    exemplars:
+      - "Invoice received"
+    schema:
+      required:
+        - name
+        - event_position
+        - status
+      properties:
+        name:
+          type: string
+        event_position:
+          type: string
+          enum: [start, intermediate, end]
+        event_kind:
+          type: string
+          enum: [none, message, timer, condition, signal, error]
+        status:
+          type: string
+          enum: [draft, confirmed, disputed, retired]
+        timing:
+          type: string
+          description: "For a timer: the schedule or delay"
+
+  - name: process-rule
+    description: "A constraint on how work is done, as opposed to how a design is made. It keeps the EARS statements, hardness, and authority of a constraint, and adds how conformance is checked"
+    base: semantic
+    subtype_of:
+      - constraint
+    traits:
+      - lifecycle
+      - owned
+      - reviewed
+    exemplars:
+      - "When an invoice exceeds 10,000, the process shall require a second approval"
+    schema:
+      required:
+        - name
+        - statements
+        - constraint_type
+        - hardness
+        - status
+      properties:
+        name:
+          type: string
+        statements:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: "The rule as EARS sentences using shall"
+        constraint_type:
+          type: string
+          enum: [regulatory, contractual, financial, temporal, organizational, technical-platform, architectural, data, security, accessibility, interoperability]
+        hardness:
+          type: string
+          enum: [hard, firm, soft]
+          description: "Hard: no exception. Firm: departure only through an approved exception. Soft: a preference"
+        modalities:
+          type: array
+          items:
+            type: string
+            enum: [obligation, prohibition, permission]
+        status:
+          type: string
+          enum: [proposed, active, superseded, retired]
+        authority:
+          type: string
+          description: "The law, contract, policy, or decision the rule rests on"
+        exception_path:
+          type: string
+        order_template:
+          type: string
+          enum: [none, precedence, response, succession, not-coexistence, separation-of-duties]
+          description: "Precedence: B only after A. Response: after A, B must follow. Succession: both. Not coexistence: never both in one run. Separation of duties: not by the same person"
+        applies_to_ids:
+          type: array
+          items:
+            type: string
+          description: "entity_ids the order template uses, in order: A, then B"
+        check_method:
+          type: string
+          enum: [automatic, sampled, manual, not-checked]
+        check_reference:
+          type: string
+          description: "The function, query, or review that performs the check"
+
+  - name: process-exception
+    description: "A path away from the normal flow: an error case, a workaround people use, or work done again"
+    base: procedural
+    traits:
+      - lifecycle
+    exemplars:
+      - "The purchase order number is missing"
+    schema:
+      required:
+        - name
+        - exception_kind
+        - status
+      properties:
+        name:
+          type: string
+        exception_kind:
+          type: string
+          enum: [exception, workaround, rework]
+        status:
+          type: string
+          enum: [draft, confirmed, disputed, retired]
+        detected_when:
+          type: string
+        handling:
+          type: string
+        reason:
+          type: string
+          description: "Why it happens. For a workaround, the need the prescribed process does not meet"
+        sanctioned:
+          type: string
+          enum: ["yes", "no", unknown]
+          description: "Whether the process owner accepts this path"
+        frequency_estimate:
+          type: string
+
+  - name: work-commitment
+    description: "Work that is planned or scheduled under a definition and has not yet been observed to happen"
+    base: episodic
+    schema:
+      required:
+        - name
+        - commitment_state
+      properties:
+        name:
+          type: string
+        commitment_state:
+          type: string
+          enum: [planned, accepted, fulfilled, cancelled]
+        due:
+          type: string
+          format: date-time
+        case_ref:
+          type: string
+          description: "Identifier of the case in its source system. It may identify a person, so use it only where needed"
+
+  - name: process-run
+    description: "What was observed to happen: one case, or a summary of many over a period. The event log stays outside MIF and is referred to by address and digest"
+    base: episodic
+    exemplars:
+      - "Supplier invoices paid in the first quarter: 1,204 cases"
+    schema:
+      required:
+        - name
+        - run_scope
+      properties:
+        name:
+          type: string
+        run_scope:
+          type: string
+          enum: [case, summary]
+        case_ref:
+          type: string
+          description: "Identifier of the case. It may identify a person, so use it only where needed"
+        case_count:
+          type: integer
+          minimum: 1
+        started:
+          type: string
+          format: date-time
+        ended:
+          type: string
+          format: date-time
+        run_outcome:
+          type: string
+        log_format:
+          type: string
+          enum: [ocel-2.0, xes, csv, none]
+        log_ref:
+          type: string
+        log_digest:
+          type: string
+        discovery_settings:
+          type: string
+          description: "Tool, version, algorithm, filter, and settings used to derive the summary"
+        conformance:
+          type: object
+          properties:
+            method:
+              type: string
+            fitness:
+              type: number
+              minimum: 0
+              maximum: 1
+            precision:
+              type: number
+              minimum: 0
+              maximum: 1
+        outcome_shares:
+          type: array
+          items:
+            type: object
+            required: [decision_id, outcome_label, share]
+            properties:
+              decision_id:
+                type: string
+                description: "entity_id of the decision point"
+              outcome_label:
+                type: string
+              share:
+                type: number
+                minimum: 0
+                maximum: 1
+          description: "How often each outcome was taken in this run or summary"
+        unmatched_activities:
+          type: array
+          items:
+            type: string
+          description: "Observed activity names that match no recorded activity"
+
+  - name: evidence-item
+    description: "One piece of support for a process record: the exact words, document passage, log extract, or observation, with how and under what terms it was captured"
+    base: episodic
+    exemplars:
+      - "The clerk said: I phone the buyer when the number is missing"
+    schema:
+      required:
+        - name
+        - source_kind
+        - source_ref
+        - locator
+      properties:
+        name:
+          type: string
+        source_kind:
+          type: string
+          enum: [interview, workshop, in-person-observation, document, event-log, desktop-observation]
+        locator:
+          type: string
+          description: "Where in the source it is: time code, page, section, query, or event range"
+        source_ref:
+          type: string
+          description: "Address or identifier of the source. Items that share it are one source, however many quotes they hold"
+        source_version:
+          type: string
+        source_digest:
+          type: string
+          description: "Digest of the source file, so that a later change shows"
+        exact_quote:
+          type: string
+          description: "The source's own words, never a paraphrase"
+        informant_role:
+          type: string
+          description: "Role of the person who gave it, never a name"
+        captured_on:
+          type: string
+          format: date
+        extraction_method:
+          type: string
+          enum: [person, model, tool]
+          description: "What turned the source into this item"
+        extractor_version:
+          type: string
+        checked_by_role:
+          type: string
+          description: "Role that compared the item with its source"
+        legal_basis:
+          type: string
+          description: "Legal basis for handling personal data, where one is needed; not the same as agreement to take part"
+        participation_agreed:
+          type: string
+          enum: ["yes", "no", not-applicable]
+        sensitivity:
+          type: string
+          description: "Classification under the organization's scheme"
+        delete_after:
+          type: string
+          format: date
+
+  - name: source-disagreement
+    description: "Two or more sources that do not agree about a process, kept until a role settles it and afterwards as the record of why"
+    base: episodic
+    exemplars:
+      - "The procedure requires a second approval; the log shows none in 38 percent of cases"
+    schema:
+      required:
+        - name
+        - claims
+        - resolution_state
+      properties:
+        name:
+          type: string
+        claims:
+          type: array
+          minItems: 2
+          items:
+            type: object
+            required: [claim, evidence_id]
+            properties:
+              claim:
+                type: string
+              evidence_id:
+                type: string
+                description: "entity_id of the evidence item or run"
+        disagreement_kind:
+          type: string
+          enum: [missing-element, extra-element, order, condition, performer, terms, timing]
+        suspected_cause:
+          type: string
+          enum: [variant, workaround, outdated-document, capture-error, data-quality, non-compliance, unknown]
+        resolution_state:
+          type: string
+          enum: [open, resolved, accepted-as-variant]
+        resolution:
+          type: string
+        resolved_by_role:
+          type: string
+        resolved_on:
+          type: string
+          format: date
+
+  - name: process-measure
+    description: "A defined measure of a process, activity, or decision, with a baseline taken before any change"
+    base: semantic
+    exemplars:
+      - "Median time from invoice received to payment: 9 days"
+    schema:
+      required:
+        - name
+        - measure_definition
+        - unit
+      properties:
+        name:
+          type: string
+        measure_definition:
+          type: string
+        unit:
+          type: string
+        baseline_value:
+          type: number
+        baseline_period:
+          type: string
+        sample_size:
+          type: integer
+          minimum: 1
+        measurement_method:
+          type: string
+          description: "Measured from a log, timed, or estimated by people"
+        target_value:
+          type: number
+
+  - name: automation-assessment
+    description: "A dated judgment on whether one activity or decision should be automated. It goes out of date as models, systems, and rules change"
+    base: episodic
+    schema:
+      required:
+        - name
+        - assessed_on
+        - recommendation
+      properties:
+        name:
+          type: string
+        assessed_on:
+          type: string
+          format: date
+        recommendation:
+          type: string
+          enum: [keep-with-person, simplify-first, assist, automate]
+        recommended_execution:
+          type: string
+          enum: [person, code, decision-table, model-call, agent]
+        factors:
+          type: array
+          items:
+            type: object
+            required: [factor, rating]
+            properties:
+              factor:
+                type: string
+              rating:
+                type: string
+              basis:
+                type: string
+          description: "What was weighed, such as volume, exception rate, stability of rules, harm if wrong, and workers' preference"
+        assessor_kind:
+          type: string
+          enum: [person, model, both]
+        system_assessed:
+          type: string
+          description: "Model or tool version the judgment is about"
+        reassess_by:
+          type: string
+          format: date
+
+  - name: automation-specification
+    description: "The approved control sheet for an automated element: what runs it, what it may do, who approves and stops it, what happens when it fails, and how it is tested"
+    base: procedural
+    traits:
+      - lifecycle
+      - reviewed
+    schema:
+      required:
+        - name
+        - execution_type
+        - status
+        - source_definition_id
+        - source_definition_version
+        - permitted_actions
+        - stop_method
+        - fallback
+      properties:
+        name:
+          type: string
+        execution_type:
+          type: string
+          enum: [code, decision-table, model-call, agent]
+        status:
+          type: string
+          enum: [draft, approved, running, suspended, retired]
+        source_definition_id:
+          type: string
+          description: "entity_id of the process definition the specification was made from"
+        source_definition_version:
+          type: string
+          description: "definition_version it was made from. A newer definition makes the specification out of date"
+        intended_purpose:
+          type: string
+        permitted_actions:
+          type: array
+          items:
+            type: string
+        forbidden_actions:
+          type: array
+          items:
+            type: string
+        limits:
+          type: array
+          items:
+            type: string
+          description: "Limits on money, volume, time, or cost"
+        approval:
+          type: object
+          properties:
+            needed:
+              type: string
+              enum: [none, before-each-commit, above-threshold, sampled-after]
+            approver_role:
+              type: string
+            threshold:
+              type: string
+            approver_sees:
+              type: array
+              items:
+                type: string
+        stop_method:
+          type: string
+        fallback:
+          type: string
+          description: "How people do the work when the automation is stopped"
+        retry_rule:
+          type: string
+        duplicate_protection:
+          type: string
+          description: "How a repeated request is kept from acting twice"
+        test_cases:
+          type: array
+          items:
+            type: object
+            required: [case, expected_result]
+            properties:
+              case:
+                type: string
+              expected_result:
+                type: string
+              expected_path:
+                type: array
+                items:
+                  type: string
+                description: "entity_ids the run must pass through, in order"
+        pass_threshold:
+          type: string
+        implementation_ref:
+          type: string
+          description: "Address of the workflow, prompt, or agent files, with their version"
+        run_log_ref:
+          type: string
+        drift_signals:
+          type: array
+          items:
+            type: string
+        risk_class:
+          type: string
+          description: "Risk class under the law or framework that applies, with the reason"
+        affected_people:
+          type: array
+          items:
+            type: string
+
+relationships:
+  has-element:
+    description: "A process definition contains an activity, decision point, event, or exception"
+    from: [process-definition]
+    to: [process-activity, decision-point, process-event, process-exception]
+    symmetric: false
+  followed-by:
+    description: "Control flow: the target may start once the source is complete. Conditions are in the outcomes of a decision point"
+    from: [process-activity, decision-point, process-event]
+    to: [process-activity, decision-point, process-event]
+    symmetric: false
+  decomposed-as:
+    description: "A subprocess activity is described by another process definition"
+    from: [process-activity]
+    to: [process-definition]
+    symmetric: false
+  variant-of:
+    description: "A definition is an accepted variant of another, for example for one region or product. Named apart from supersedes, which means replacement"
+    from: [process-definition]
+    to: [process-definition]
+    symmetric: false
+  process-owned-by:
+    description: "A role is accountable for the process or for an automation of it"
+    from: [business-process, automation-specification]
+    to: [role]
+    symmetric: false
+  activity-performed-by:
+    description: "An activity is performed by a role, an organization unit, or a component. Named apart from performed-by, which links a capability or process to an organization unit"
+    from: [process-activity]
+    to: [role, organization-unit, component]
+    symmetric: false
+  decided-by:
+    description: "A role makes the decision, settles the disagreement, or accepts the assessment"
+    from: [decision-point, source-disagreement, automation-assessment]
+    to: [role]
+    symmetric: false
+  consumes-information:
+    description: "An activity or decision needs the information"
+    from: [process-activity, decision-point]
+    to: [information-concept, data-object]
+    symmetric: false
+  produces-information:
+    description: "An activity creates or changes the information"
+    from: [process-activity]
+    to: [information-concept, data-object]
+    symmetric: false
+  supported-by-system:
+    description: "An activity uses an application or other component"
+    from: [process-activity, decision-point]
+    to: [component]
+    symmetric: false
+  governs-work:
+    description: "A rule applies to a process or to one of its elements"
+    from: [process-rule]
+    to: [business-process, process-activity, decision-point, process-event]
+    symmetric: false
+  controlled-by:
+    description: "A control or policy limits a process, an element of it, or its automation"
+    from: [business-process, process-activity, decision-point, automation-specification]
+    to: [control, policy]
+    symmetric: false
+  exception-of:
+    description: "An exception departs from the normal flow at this element"
+    from: [process-exception]
+    to: [process-activity, decision-point, process-event]
+    symmetric: false
+  handled-by-activity:
+    description: "An exception is handled by this activity"
+    from: [process-exception]
+    to: [process-activity]
+    symmetric: false
+  serves-goal:
+    description: "A process serves a goal"
+    from: [business-process]
+    to: [goal]
+    symmetric: false
+  commitment-under:
+    description: "Planned work follows this definition"
+    from: [work-commitment]
+    to: [process-definition]
+    symmetric: false
+  commitment-assigned-to:
+    description: "A role or organization unit is to do the planned work"
+    from: [work-commitment]
+    to: [role, organization-unit]
+    symmetric: false
+  run-of:
+    description: "An observed run is compared with this definition, or with one activity of it"
+    from: [process-run]
+    to: [process-definition, process-activity]
+    symmetric: false
+  fulfils-commitment:
+    description: "An observed run completes planned work"
+    from: [process-run]
+    to: [work-commitment]
+    symmetric: false
+  evidenced-by:
+    description: "The record rests on an evidence item or an observed run"
+    from: [process-definition, process-activity, decision-point, process-event, process-rule, process-exception, process-run, source-disagreement, process-measure, automation-assessment]
+    to: [evidence-item, process-run]
+    symmetric: false
+  disputes:
+    description: "A disagreement is about this record"
+    from: [source-disagreement]
+    to: [process-definition, process-activity, decision-point, process-event, process-rule, process-exception]
+    symmetric: false
+  measured-by:
+    description: "A process, activity, decision, or automation is measured by this measure"
+    from: [business-process, process-activity, decision-point, automation-specification]
+    to: [process-measure]
+    symmetric: false
+  assesses:
+    description: "An assessment is about this activity or decision"
+    from: [automation-assessment]
+    to: [process-activity, decision-point]
+    symmetric: false
+  automates:
+    description: "A specification automates this activity or decision"
+    from: [automation-specification]
+    to: [process-activity, decision-point]
+    symmetric: false
+  based-on-assessment:
+    description: "A specification rests on this assessment"
+    from: [automation-specification]
+    to: [automation-assessment]
+    symmetric: false

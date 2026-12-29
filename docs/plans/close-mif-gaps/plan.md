@@ -1,0 +1,236 @@
+# Capture business processes in MIF, and close the tool gaps that stand in the way
+
+**Status:** Phase 1 started on 2026-12-29, except `mif-rs`, which waits for its v0.21.0 release. Last changed 2026-12-29.
+
+How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
+
+## What this plan is for
+
+**Your intent:** systems that capture and document a business process, using MIF tools for the records, so that the records drive AI automation and a knowledge graph.
+
+**Two tracks of equal weight:**
+- **MIF tools:** close the gaps, each in the tool's own repository.
+- **Process system:** build the capture, records, exchange and automation in the private `business-process` repository.
+
+**Each phase ends with something you can do with a process.** It holds the work of both tracks for that result, with one stack for each repository, lowest part first.
+
+Gaps that a process system does not need are in [a separate plan](../other-mif-gaps/plan.md). The designs are proposals for you to change.
+
+## What governs development
+
+Nothing counts as built until its tests, evaluations and validations pass. They are written first, and code decides the result every time. No model and no person's impression decides whether code passes. People still decide whether a process record is true, and that is recorded as evidence, not as a test result.
+
+1. **Cases come first.** Each stack's lowest part adds its cases: an input and the exact expected result. Cases with no code behind them yet are on a pending list. A listed case that starts to pass fails the run until it is taken off the list. The list must be empty when the phase ends.
+2. **Tests** give the same answer every time: invented data, fixed clock and seeds, sorted output, and no network. Whole files are compared byte for byte with a committed expected file. Coverage is at least 90%.
+3. **Validations** check real artifacts: every record, ontology, release and exported file, against its schema and its rules.
+4. **Evaluations** cover what a test cannot, such as search quality and model output. Code scores them against fixed answers. Targets are set before the first scored run, one set of cases is used for tuning, and another gives the reported result.
+5. **Model output varies, so it is held in two ways.** Recorded outputs are scored in every run, so the result never changes. A separate command runs the live model a fixed number of times, scores each run with the same code, and reports the worst run as well as the average.
+6. **The checks are checked.** Each one is given a planted fault and must report it. An empty input or a missing tool fails.
+7. **One command** in each repository runs all of this except the live model runs.
+
+**One shared set of cases for ontology checks.** Record, ontology and expected problems, kept in `MIF` beside its present `test/extends` cases. `mif-rs`, `okf_validate.py` and the Python checker must all give the expected result for the rules they check. The Obsidian plugin follows with obsidian-plugin 40, in the other plan.
+
+## Phase 1: Record a process and trust the record
+
+**You can then:** write a process as MIF records, and know that a wrong value, unknown type or forbidden link will be caught. Today every general validator passes all three.
+
+**MIF tools**
+- **`MIF`**
+  1. **Inheritance rules** the specification leaves open, which a checker must follow. A trait defined again in a chain replaces the earlier one. A relationship combines field by field, from the nearest ontology that states each field. Where two unrelated parents state it differently, that is a conflict, and the checker reports it. An overridden trait field wins over the same field inherited unchanged. Namespaces are inherited.
+  2. **`okf_validate.py`** checks a bundle against its ontologies when they are given. Today it passes the same faulty records as the other validators.
+- **`ontologies`**
+  1. **`technology`:** four links name this type in ontologies whose chain does not define it. `mif-generic` does, so `engineering-base` extends `mif-generic`. The type also suits purchased applications, which `component` fits badly.
+  2. **Generated files:** all 30 JSON-LD files are made again with the current generator, in a part of their own. A test then notices an outdated file, and CI also checks the index.
+  3. **`mif-docs` traits:** it uses `documented` and `versioned` but does not extend `shared-traits`, which defines them. Without this, the new checker would report every document type that uses them.
+- **`mif-rs`**
+  1. **Model:** load traits and namespaces, and combine relationships by the rules above.
+  2. **Document check:** type, values, trait fields, base type, namespace and ontology version. An undefined attribute is a warning, or an error in strict mode.
+  3. **Link check** over a set of documents: undeclared links, forbidden ends and missing targets. A subtype is allowed wherever its parent is.
+  4. **Command:** `mif-cli ontology check <path>... --ontologies-dir <dir>`.
+  5. **Same check** in the `mif-mcp` validation tools, and as an option of `ingest`.
+
+**Process system**
+1. **Base:** the research, draft ontology, 39 records and Python checker.
+2. **Ontology 0.2.0:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside each outcome's text condition.
+3. **Process rules in Rust:** every element is reachable, every outcome has its link, and every activity has a performer and evidence.
+4. **Closed splits:** every branch reaches a join or an end. Nothing checks this today.
+
+**Tests**
+- One case or more for each inheritance rule above, each defect in the research's test table, and each problem code. Each has a matching case that must pass.
+- The Rust checks and the Python checker agree on every shared case and on all 24 existing Python tests. Any difference is listed with its reason.
+- Order does not matter: shuffled files and links give the same output.
+
+**Validations**
+- All 39 records and every published ontology are checked. Any problem that is not on a reviewed list fails.
+- An unclosed branch, an unreachable step and a misspelled type each fail.
+
+**Evaluation:** none needed, because every result is exact.
+
+**Phase result:** all eight defects in the research's test table are reported, and an unclosed branch fails.
+
+## Phase 2: Capture a real process
+
+**You can then:** turn interviews, documents, logs and desktop samples into records that show their evidence and where the sources disagree.
+
+**The real process is how MIF work gets released,** from an idea to a published release in this organization. The organization's owner owns it. It starts here and stays through every later phase. Its documents and GitHub records already exist.
+
+**Its limits:** it is software work, so it says less about ordinary office processes. The research advises asking at least two people in each role, and here one person may hold most of them.
+
+**MIF tools**
+- **`mif-docs-plugin`**
+  1. **Business process skill:** a readable process document or SOP. The suite has playbooks and runbooks for incidents, but nothing for this.
+- **`obsidian-plugin`**
+  1. **Process diagram:** drawn from the records' links, so that people can confirm a drawing as well as sentences.
+
+**Process system**
+1. **Evidence extractor** for interviews and documents. Each draft element has an exact quote and its place. Repeat runs are compared, and a report shows what no source covers.
+2. **Log import** from OCEL 2.0 and XES to run summaries, with counts and shares calculated by code. The log stays outside MIF.
+3. **Desktop samples:** import short recordings whose start and end the worker marks.
+4. **Comparison:** differences between what people say, documents state and logs show become `source-disagreement` records.
+5. **Read-back:** short plain sentences for the people who do the work to correct.
+
+**Tests**
+- Quotes: each one must be found character for character at the place the record gives. One changed character fails.
+- Logs: small invented OCEL 2.0 and XES files with counts and shares worked out by hand. Broken files, missing times and events without objects have cases too.
+- Comparison: planted conflicts, variants and workarounds give exactly the expected disagreement records.
+- Read-back: compared byte for byte with the expected text.
+- Diagram: its text form is compared with an expected file. It holds every element and link of the records, and nothing else.
+
+**Evaluations**
+- **Extraction:** invented process texts with the correct elements marked. Code scores the share found and the share correct.
+- **Drift:** each text also has a version with a step moved, removed or replaced. Code checks whether the change was kept. The target is every change kept.
+- **Document skill:** cases in the `evals.json` form that `mif-docs-plugin` already uses, limited to its `deterministic_checks`.
+
+**Validations**
+- Every extracted record passes the Phase 1 checks, starts as a draft, and has evidence.
+
+**Phase result:** the people who do the work confirm the record, or its open disagreements are visible. Texts with a step changed on purpose keep the change.
+
+## Phase 3: Ask questions of the process graph
+
+**You can then:** ask what happens next and under which condition, what a change affects, and which evidence supports a step.
+
+**MIF tools**
+- **`MIF`**
+  1. **Mappings:** an optional field in an ontology for matches to outside vocabularies.
+  2. **Dropped keys:** `yaml2jsonld.py` carries the new field, and names any other key it would lose.
+  3. **Attributes in RDF:** a context generated from each ontology. Today attributes outside the MIF context are left out, so a graph loses process data.
+  4. **An address for each ontology's links in RDF.** Two ontologies that use one link name share an address today, so a graph mixes them up.
+  5. **Declared link metadata:** an ontology can say which metadata a link takes, such as a condition, and of what type.
+  6. **Confidence for each statement.** It covers a whole record today, so one record cannot hold a certain and an uncertain statement.
+- **`mif-rs`**
+  1. **Link metadata** in answers. The index stores it, but answers give only strength. The ontology check reports metadata that the ontology does not declare.
+  2. **Unknown types and links** are named when indexing.
+  3. **Impact follows links.** It found nothing for a real `precedes` link.
+  4. **Index age** in every answer (issue 50), because automation must not rely on an old process without knowing it.
+
+**Process system**
+1. **Ready-made queries:** paths with conditions, nested subprocesses, and steps by other participants.
+2. **Process graph** in RDF, built from checked records through their JSON-LD, with mappings moved into the new field.
+
+**Tests**
+- Each answer that gains link metadata, structural impact or index age has an expected answer on a small fixed set of records.
+- An index made old on purpose reports its age, using the fixed clock.
+- RDF: every attribute and mapping of the example is present, and none is lost on the way from record to graph.
+- Links: two ontologies with one link name keep separate addresses. A misspelled metadata key is reported.
+- Confidence: a record with a certain and an uncertain statement keeps both values as far as the graph.
+- Building the graph twice gives identical bytes.
+
+**Evaluations**
+- **Search:** process questions with known answers, run through the existing `mif-retrieval eval`, with its gates and baseline. A result below the gate fails.
+- **Path questions:** the exact elements, order and conditions. Nested subprocesses and other participants' steps have their own cases.
+- **Scale:** several thousand records generated from a fixed seed. Answers must be exact. Time and memory are measured separately, because they vary by machine.
+
+**Validations**
+- The count of records and links is the same in the source, index and graph.
+
+**Phase result:** your own questions about the real process get the right answer with its evidence. Search is also measured with several thousand generated records, which has not been done.
+
+## Phase 4: Exchange the process with other tools
+
+**You can then:** open the process in a BPMN tool, give its decisions to a DMN tool, and bring in diagrams you already have.
+
+**MIF tools:** the research found no BPMN, DMN or OCEL support in any of them. I propose that it lives in the process system, because it depends on the process ontology.
+
+**Process system**
+1. **Process model** in memory, shared by every format.
+2. **BPMN 2.0.2 export** with layout.
+3. **BPMN import** as draft records, because a diagram does not prove what people do.
+4. **DMN 1.6 export:** a decision table from each decision's structured conditions.
+5. **Loss report:** names everything a format could not carry.
+
+**Not known:** the licences of the BPMN, DMN and OCEL schemas.
+**Tests**
+- Each element and condition the process ontology can hold has an export case with an expected file.
+- Round trip: records to BPMN and back give the same records, apart from exactly the losses listed.
+- DMN: every row of a decision table is run against inputs at, just below and just above its limits, and gives the outcome the record states.
+- Import: broken files, unknown elements and unsupported gateways give the expected problem, never a silent gap.
+
+**Validations**
+- Every exported file passes the official schema, and every imported record passes the Phase 1 checks.
+- One independent BPMN tool opens the file through a script, so that this can be repeated. The tool is not chosen yet.
+
+**Evaluation:** none needed, because every result is exact.
+
+**Phase result:** files pass the official schemas, and the real process returns from BPMN with every loss named.
+
+## Phase 5: Automate from the records
+
+**You can then:** automate a chosen activity from its approved record, control what it may do, and see when practice moves away from the process.
+
+**MIF tools:** none.
+
+**Process system**
+1. **Assessment:** automate, assist, simplify first, or leave with a person.
+2. **Generators:** agent instructions, workflow and tests from approved records, stamped with the source version. Code controls the order, and a model does only bounded language work.
+3. **Controls:** the permissions, approvals and stop rules in the automation record are checked in code before each action.
+4. **Run records** compared with the approved process. Each difference becomes a disagreement for a person to settle.
+
+**Tests**
+- Generating twice from one record gives identical bytes. A changed record marks its automation as out of date.
+- Each permission, approval and stop rule has a case that is allowed and one that is refused.
+- Order is held by code: a step out of order is refused, whatever the model says.
+- Failures: a tool that times out, a refused approval and a half-finished run each end in the stated safe result.
+
+**Evaluations**
+- **Agent runs** on simulated tools, never real systems. Code compares the final state, tools used, order and outcome with the expected ones.
+- **Unusual cases:** exceptions, missing data, and text that tries to give the agent instructions.
+- An action outside its permissions must never succeed, in any run.
+
+**Validations**
+- Every automation record names its source version, assessment, owner and tests, or it cannot be approved.
+- Every difference between a run and the approved process has a disagreement record.
+
+**Phase result:** one activity of the real process runs from its record. An action outside its permissions is refused, and a changed process marks its automation as out of date.
+
+## Where one track waits for the other
+
+- **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`. The process rules need the `mif-rs` check, and that check needs the `MIF` rules.
+- **Phase 1, first of all:** the shared cases in `MIF`, because the other repositories are tested against them.
+- **Phase 3:** the process graph needs the `MIF` and `mif-rs` work.
+- **Phase 5:** automation needs the structured conditions from Phase 1 and the index age from Phase 3.
+
+## Settled with you (2026-12-29)
+
+- **Undefined attributes:** a warning, and an error in strict mode. Process records always use strict mode.
+- **Undeclared namespaces:** the same, a warning, and an error in strict mode.
+- **A trait defined again:** it replaces the inherited one completely. 14 of the 30 published ontologies lose inherited trait fields by this, and you chose it knowing that.
+- **Two unrelated parents that differ on a relationship:** a conflict, which the checker reports.
+- **Obsidian plugin:** follows the shared cases with its epic in the other plan, not in Phase 1.
+- **`technology`:** taken from `mif-generic`, which `engineering-base` extends, and used for purchased applications too. This replaces the choice to define it in `engineering-base`, which rested on a wrong finding.
+- **Generated files in `ontologies`:** all 30 are made again, in a separate part, with the current generator. It changes their RDF form, so the next `ontologies` release waits for the `MIF` release that explains the change.
+- **Outdated files in `ontologies`:** CI runs the index check, and a test compares each JSON-LD file with its ontology.
+- **Core links:** the nine core links of MIF, and links declared in a bundle's `.mif/config.yaml`, need no declaration in an ontology. The Python checker changes to match.
+- **A link whose target is missing:** always a warning, as the specification says. The process checker still demands every target.
+- **An ontology that cannot be found,** named by a record or extended by another: an error.
+- **`semantic/...` and `_semantic/...`** are the same namespace, as are the other two roots with and without the underscore.
+- **Another ontology version than the one loaded:** an error. `latest` always passes.
+- **Mappings:** a field in the MIF format.
+- **Real process:** how MIF work gets released.
+- **Process diagram:** in Phase 2.
+- **`mif-release`:** experimental, so it is out of both plans, and nothing depends on it.
+
+## Still open
+
+- **What carries out an automated workflow** in Phase 5: which program starts each step, waits for approvals and records what happened. Settled with you before Phase 5 begins.
+- **Target scores** for extraction, search and agent runs. They are settled with you before the first scored run of each. One published test of GPT-4o found 0.77 of the true elements, and 0.68 of what it extracted was correct. That is a comparison, not a target. Quotes, kept changes and refused actions already have a target of every case.

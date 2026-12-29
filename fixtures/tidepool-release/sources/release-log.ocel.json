@@ -1,0 +1,1332 @@
+{
+ "objectTypes": [
+  {
+   "name": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "type": "string"
+    }
+   ]
+  }
+ ],
+ "eventTypes": [
+  {
+   "name": "Choose the version",
+   "attributes": []
+  },
+  {
+   "name": "Run the release check",
+   "attributes": [
+    {
+     "name": "result",
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "Correct the fault",
+   "attributes": []
+  },
+  {
+   "name": "Approve or refuse the release",
+   "attributes": [
+    {
+     "name": "decision",
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "Push the tag",
+   "attributes": []
+  },
+  {
+   "name": "Publish the package",
+   "attributes": []
+  },
+  {
+   "name": "Build and sign the downloads",
+   "attributes": []
+  },
+  {
+   "name": "Restart the publish job",
+   "attributes": []
+  },
+  {
+   "name": "Verify the signatures",
+   "attributes": [
+    {
+     "name": "result",
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "Announce the version",
+   "attributes": []
+  },
+  {
+   "name": "Withdraw the release",
+   "attributes": []
+  }
+ ],
+ "objects": [
+  {
+   "id": "release-v1.0.0",
+   "type": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "time": "1970-01-01T00:00:00Z",
+     "value": "v1.0.0"
+    }
+   ],
+   "relationships": []
+  },
+  {
+   "id": "release-v1.1.0",
+   "type": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "time": "1970-01-01T00:00:00Z",
+     "value": "v1.1.0"
+    }
+   ],
+   "relationships": []
+  },
+  {
+   "id": "release-v1.1.1",
+   "type": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "time": "1970-01-01T00:00:00Z",
+     "value": "v1.1.1"
+    }
+   ],
+   "relationships": []
+  },
+  {
+   "id": "release-v1.2.0",
+   "type": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "time": "1970-01-01T00:00:00Z",
+     "value": "v1.2.0"
+    }
+   ],
+   "relationships": []
+  },
+  {
+   "id": "release-v1.2.1",
+   "type": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "time": "1970-01-01T00:00:00Z",
+     "value": "v1.2.1"
+    }
+   ],
+   "relationships": []
+  },
+  {
+   "id": "release-v1.3.0",
+   "type": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "time": "1970-01-01T00:00:00Z",
+     "value": "v1.3.0"
+    }
+   ],
+   "relationships": []
+  },
+  {
+   "id": "release-v1.4.0",
+   "type": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "time": "1970-01-01T00:00:00Z",
+     "value": "v1.4.0"
+    }
+   ],
+   "relationships": []
+  },
+  {
+   "id": "release-v1.4.1",
+   "type": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "time": "1970-01-01T00:00:00Z",
+     "value": "v1.4.1"
+    }
+   ],
+   "relationships": []
+  },
+  {
+   "id": "release-v1.5.0",
+   "type": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "time": "1970-01-01T00:00:00Z",
+     "value": "v1.5.0"
+    }
+   ],
+   "relationships": []
+  },
+  {
+   "id": "release-v2.0.0",
+   "type": "release",
+   "attributes": [
+    {
+     "name": "version",
+     "time": "1970-01-01T00:00:00Z",
+     "value": "v2.0.0"
+    }
+   ],
+   "relationships": []
+  }
+ ],
+ "events": [
+  {
+   "id": "e001",
+   "type": "Choose the version",
+   "time": "2026-03-02T09:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e002",
+   "type": "Run the release check",
+   "time": "2026-03-02T10:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e003",
+   "type": "Approve or refuse the release",
+   "time": "2026-03-02T10:30:00Z",
+   "attributes": [
+    {
+     "name": "decision",
+     "value": "approved"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e004",
+   "type": "Push the tag",
+   "time": "2026-03-02T11:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e005",
+   "type": "Publish the package",
+   "time": "2026-03-02T11:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e006",
+   "type": "Build and sign the downloads",
+   "time": "2026-03-02T12:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e007",
+   "type": "Verify the signatures",
+   "time": "2026-03-02T12:30:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e008",
+   "type": "Announce the version",
+   "time": "2026-03-02T13:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e009",
+   "type": "Choose the version",
+   "time": "2026-03-30T09:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e010",
+   "type": "Run the release check",
+   "time": "2026-03-30T10:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e011",
+   "type": "Approve or refuse the release",
+   "time": "2026-03-30T10:30:00Z",
+   "attributes": [
+    {
+     "name": "decision",
+     "value": "approved"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e012",
+   "type": "Push the tag",
+   "time": "2026-03-30T11:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e013",
+   "type": "Publish the package",
+   "time": "2026-03-30T11:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e014",
+   "type": "Restart the publish job",
+   "time": "2026-03-30T12:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e015",
+   "type": "Build and sign the downloads",
+   "time": "2026-03-30T12:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e016",
+   "type": "Verify the signatures",
+   "time": "2026-03-30T13:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e017",
+   "type": "Announce the version",
+   "time": "2026-03-30T13:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e018",
+   "type": "Choose the version",
+   "time": "2026-04-27T09:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e019",
+   "type": "Run the release check",
+   "time": "2026-04-27T10:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "fail"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e020",
+   "type": "Correct the fault",
+   "time": "2026-04-27T10:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e021",
+   "type": "Run the release check",
+   "time": "2026-04-27T11:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e022",
+   "type": "Approve or refuse the release",
+   "time": "2026-04-27T11:30:00Z",
+   "attributes": [
+    {
+     "name": "decision",
+     "value": "approved"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e023",
+   "type": "Push the tag",
+   "time": "2026-04-27T12:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e024",
+   "type": "Build and sign the downloads",
+   "time": "2026-04-27T12:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e025",
+   "type": "Publish the package",
+   "time": "2026-04-27T13:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e026",
+   "type": "Verify the signatures",
+   "time": "2026-04-27T13:30:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e027",
+   "type": "Announce the version",
+   "time": "2026-04-27T14:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.1.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e028",
+   "type": "Choose the version",
+   "time": "2026-05-25T09:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e029",
+   "type": "Run the release check",
+   "time": "2026-05-25T10:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e030",
+   "type": "Push the tag",
+   "time": "2026-05-25T10:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e031",
+   "type": "Publish the package",
+   "time": "2026-05-25T11:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e032",
+   "type": "Build and sign the downloads",
+   "time": "2026-05-25T11:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e033",
+   "type": "Verify the signatures",
+   "time": "2026-05-25T12:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e034",
+   "type": "Announce the version",
+   "time": "2026-05-25T12:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e035",
+   "type": "Choose the version",
+   "time": "2026-06-22T09:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e036",
+   "type": "Run the release check",
+   "time": "2026-06-22T10:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e037",
+   "type": "Approve or refuse the release",
+   "time": "2026-06-22T10:30:00Z",
+   "attributes": [
+    {
+     "name": "decision",
+     "value": "approved"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e038",
+   "type": "Push the tag",
+   "time": "2026-06-22T11:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e039",
+   "type": "Publish the package",
+   "time": "2026-06-22T11:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e040",
+   "type": "Build and sign the downloads",
+   "time": "2026-06-22T12:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e041",
+   "type": "Announce the version",
+   "time": "2026-06-22T12:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.2.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e042",
+   "type": "Choose the version",
+   "time": "2026-07-20T09:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e043",
+   "type": "Run the release check",
+   "time": "2026-07-20T10:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "fail"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e044",
+   "type": "Correct the fault",
+   "time": "2026-07-20T10:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e045",
+   "type": "Run the release check",
+   "time": "2026-07-20T11:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e046",
+   "type": "Approve or refuse the release",
+   "time": "2026-07-20T11:30:00Z",
+   "attributes": [
+    {
+     "name": "decision",
+     "value": "approved"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e047",
+   "type": "Push the tag",
+   "time": "2026-07-20T12:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e048",
+   "type": "Publish the package",
+   "time": "2026-07-20T12:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e049",
+   "type": "Restart the publish job",
+   "time": "2026-07-20T13:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e050",
+   "type": "Build and sign the downloads",
+   "time": "2026-07-20T13:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e051",
+   "type": "Verify the signatures",
+   "time": "2026-07-20T14:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e052",
+   "type": "Announce the version",
+   "time": "2026-07-20T14:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.3.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e053",
+   "type": "Choose the version",
+   "time": "2026-08-17T09:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.4.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e054",
+   "type": "Run the release check",
+   "time": "2026-08-17T10:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.4.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e055",
+   "type": "Approve or refuse the release",
+   "time": "2026-08-17T10:30:00Z",
+   "attributes": [
+    {
+     "name": "decision",
+     "value": "refused"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.4.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e056",
+   "type": "Choose the version",
+   "time": "2026-09-14T09:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.4.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e057",
+   "type": "Run the release check",
+   "time": "2026-09-14T10:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.4.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e058",
+   "type": "Push the tag",
+   "time": "2026-09-14T10:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.4.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e059",
+   "type": "Build and sign the downloads",
+   "time": "2026-09-14T11:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.4.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e060",
+   "type": "Publish the package",
+   "time": "2026-09-14T11:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.4.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e061",
+   "type": "Verify the signatures",
+   "time": "2026-09-14T12:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.4.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e062",
+   "type": "Announce the version",
+   "time": "2026-09-14T12:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.4.1",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e063",
+   "type": "Choose the version",
+   "time": "2026-10-12T09:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e064",
+   "type": "Run the release check",
+   "time": "2026-10-12T10:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "fail"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e065",
+   "type": "Correct the fault",
+   "time": "2026-10-12T10:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e066",
+   "type": "Run the release check",
+   "time": "2026-10-12T11:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "fail"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e067",
+   "type": "Correct the fault",
+   "time": "2026-10-12T11:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e068",
+   "type": "Run the release check",
+   "time": "2026-10-12T12:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e069",
+   "type": "Approve or refuse the release",
+   "time": "2026-10-12T12:30:00Z",
+   "attributes": [
+    {
+     "name": "decision",
+     "value": "approved"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e070",
+   "type": "Push the tag",
+   "time": "2026-10-12T13:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e071",
+   "type": "Publish the package",
+   "time": "2026-10-12T13:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e072",
+   "type": "Build and sign the downloads",
+   "time": "2026-10-12T14:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e073",
+   "type": "Verify the signatures",
+   "time": "2026-10-12T14:30:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e074",
+   "type": "Announce the version",
+   "time": "2026-10-12T15:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v1.5.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e075",
+   "type": "Choose the version",
+   "time": "2026-11-09T09:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v2.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e076",
+   "type": "Run the release check",
+   "time": "2026-11-09T10:00:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "pass"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v2.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e077",
+   "type": "Approve or refuse the release",
+   "time": "2026-11-09T10:30:00Z",
+   "attributes": [
+    {
+     "name": "decision",
+     "value": "approved"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v2.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e078",
+   "type": "Push the tag",
+   "time": "2026-11-09T11:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v2.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e079",
+   "type": "Publish the package",
+   "time": "2026-11-09T11:30:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v2.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e080",
+   "type": "Build and sign the downloads",
+   "time": "2026-11-09T12:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v2.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e081",
+   "type": "Verify the signatures",
+   "time": "2026-11-09T12:30:00Z",
+   "attributes": [
+    {
+     "name": "result",
+     "value": "fail"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "release-v2.0.0",
+     "qualifier": "release"
+    }
+   ]
+  },
+  {
+   "id": "e082",
+   "type": "Withdraw the release",
+   "time": "2026-11-09T13:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "release-v2.0.0",
+     "qualifier": "release"
+    }
+   ]
+  }
+ ]
+}

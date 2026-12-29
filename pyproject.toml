@@ -1,0 +1,23 @@
+[project]
+name = "business-process"
+version = "0.1.0"
+description = "Capture business processes as MIF records, and check them"
+requires-python = ">=3.12"
+dependencies = ["pyyaml>=6", "jsonschema>=4.23"]
+
+[dependency-groups]
+dev = ["coverage>=7", "ruff>=0.6"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 120
+
+[tool.coverage.run]
+branch = true
+source = ["scripts"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true

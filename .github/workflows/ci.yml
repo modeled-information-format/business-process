@@ -1,0 +1,50 @@
+name: CI
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: just check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ACTIONLINT_VERSION: v1.7.12
+      MIF_CLI_VERSION: 0.20.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: just,uv
+
+      - name: Install actionlint
+        run: |
+          go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install mif-cli, after verifying its attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="mif-cli-${MIF_CLI_VERSION}-linux-amd64"
+          gh release download "v${MIF_CLI_VERSION}" --repo modeled-information-format/mif-rs \
+            --pattern "$asset" --dir "$RUNNER_TEMP"
+          gh attestation verify "$RUNNER_TEMP/$asset" --repo modeled-information-format/mif-rs
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 "$RUNNER_TEMP/$asset" "$HOME/.local/bin/mif-cli"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - run: just check

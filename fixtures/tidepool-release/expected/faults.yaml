@@ -1,0 +1,50 @@
+# Each fault is planted in one record at a time. `expect` is part of the problem that must be reported.
+# A fault marked `pending` is not reported by the tools of today. When one starts to be
+# reported, the test fails until the mark is removed.
+- fault: A wrong attribute value
+  record: rel-a2
+  set: {activity_type: automated}
+  expect: "is not one of"
+- fault: An entity type that no ontology defines
+  record: rel-a2
+  set: {entity_type: process-step}
+  expect: "entity type process-step is not defined"
+- fault: A misspelled attribute
+  record: rel-a5
+  set: {reversable: false}
+  expect: "attribute reversable is not defined"
+- fault: A link to a type that is not allowed
+  record: rel-a4
+  add_link: {type: activity-performed-by, to: rule-1}
+  expect: "to may not be process-rule"
+- fault: A link that no ontology declares
+  record: rel-a1
+  add_link: {type: precedes-step, to: rel-a2}
+  expect: "relationship precedes-step is not declared"
+- fault: An activity with no performer
+  record: rel-a8
+  drop_links: activity-performed-by
+  expect: "has no activity-performed-by link"
+- fault: An activity that leads nowhere
+  record: rel-a9
+  drop_links: followed-by
+  expect: "REL-A9 leads nowhere"
+- fault: An outcome with no link
+  record: rel-d5
+  drop_links: followed-by
+  expect: "outcome target REL-A10 has no followed-by link"
+- fault: An automation made from an older version
+  record: rel
+  set: {definition_version: '2'}
+  expect: "was made from REL version 1"
+- fault: A parallel branch that goes around its join
+  record: rel-a7
+  drop_links: followed-by
+  add_link: {type: followed-by, to: rel-a8}
+  expect: "REL-D3"
+  pending: Nothing checks that every split closes
+- fault: A misspelled condition on a link
+  record: rel-a1
+  add_link: {type: followed-by, to: rel-a2, metadata: {conditon: always}}
+  expect: "conditon"
+  pending: An ontology cannot declare the metadata of a link

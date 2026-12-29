@@ -1,0 +1,2 @@
+# Marks this folder as the root of a MIF bundle. It links to no other bundle.
+linked_bundles: []
