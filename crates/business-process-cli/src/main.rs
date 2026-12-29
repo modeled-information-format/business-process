@@ -17,8 +17,8 @@ struct Arguments {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Checks the records of a folder as a process: owners, evidence, order, and splits that
-    /// close. It reads only. It does not check a record against its ontology.
+    /// Checks the records of a folder as a process: owners, evidence, order, tests of
+    /// outcomes, and splits that close. It reads only. It does not check a record against its ontology.
     ///
     /// Exit status: 0 no problems, 1 problems, 2 wrong use, 4 the check could not run,
     /// 5 writing the result failed, for example to a closed pipe.

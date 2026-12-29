@@ -220,6 +220,9 @@ mod check {
             "{input: Amount, operator: between, value: [2, 2.5]}",
             "{input: Amount, operator: between, value: ['2026-01-01', 5]}",
             "{operator: equal, value: 5}",
+            "{input: Result, operator: equal}",
+            "{input: Result, operator: equal, value: {a: 1}}",
+            "{input: Amount, operator: between, value: [9007199254740993, 9007199254740992]}",
             "nonsense",
         ] {
             assert_eq!(problems(fine), Vec::<String>::new(), "{fine}");
@@ -231,7 +234,11 @@ mod check {
             ),
             (
                 "{input: Result, operator: one-of, value: [good, 5]}",
-                "for 5, which Result cannot be",
+                "for 5, but the allowed values of Result are texts",
+            ),
+            (
+                "{input: Result, operator: equal, value: better}",
+                "for better, which Result cannot be",
             ),
             (
                 "{input: Amount, operator: between, value: [3, 2.5]}",

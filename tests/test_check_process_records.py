@@ -171,6 +171,18 @@ class PlantedErrors(unittest.TestCase):
             self.edit("pay-d1", lambda d, change=change: change(d["entity"]["outcomes"][0]["test"]))
             self.expect("outcomes.0.test: ")
 
+    def test_one_mistake_in_a_test_is_reported_once(self):
+        for part in ("operator", "value"):
+            with self.subTest(part):
+                self.plan_test("equal", "agrees", kind="allowed")
+                self.edit("pay-d1", lambda d, part=part: d["entity"]["outcomes"][0]["test"].pop(part))
+                self.assertEqual([p.split(": ", 1)[1] for p in self.problems()],
+                                 [f"outcomes.0.test: '{part}' is a required property"])
+
+    def test_large_numbers_are_compared_as_the_command_compares_them(self):
+        self.plan_test("between", [9007199254740993, 9007199254740992])
+        self.assertEqual(self.problems(), [])
+
     def test_input_is_a_work_output_of_the_process(self):
         self.plan_test("greater", 10000, name="Invoice amount")
         self.expect("pay-d1.md: outcome Agree tests Invoice amount, which is no work output of the process")
@@ -183,10 +195,10 @@ class PlantedErrors(unittest.TestCase):
         self.expect("outcome Agree tests Match result, which is no work output of the process")
 
     def test_value_is_one_that_the_work_output_can_have(self):
-        for operator, value in (("equal", "agree"), ("not-equal", 5), ("less", 5), ("one-of", ["agrees", "agree"])):
+        for operator, value in (("equal", "agree"), ("not-equal", 5), ("equal", True), ("one-of", ["agrees", "agree"])):
             with self.subTest(operator):
                 self.plan_test(operator, value, kind="allowed")
-                self.expect("outcome Agree tests for (agree|5), which Match result cannot be")
+                self.expect("outcome Agree tests for (agree, which Match result cannot be|(5|true), but the allowed values of Match result are texts)")
         self.plan_test("one-of", ["agrees", "differs"], kind="allowed")
         self.assertEqual(self.problems(), [])
 

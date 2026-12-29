@@ -6,8 +6,10 @@ use crate::Records;
 use crate::records::Record;
 use crate::rules::shown;
 
-/// What is wrong with the tests of a split. The ontology says which values an operator takes, so a
-/// test of the wrong shape is passed over here.
+/// What is wrong with the tests of a split.
+///
+/// The ontology says which shape a test has and which values an operator takes, so an input or a
+/// value of the wrong shape is passed over here.
 pub(crate) fn wrong_tests(records: &Records, split: &Record) -> Vec<String> {
     let outputs = work_outputs(records, split);
     let outcomes = split.list("outcomes").iter();
@@ -52,9 +54,16 @@ fn wrong_test(test: &Value, outputs: &[&Value]) -> Vec<String> {
         .map(|o| o["allowed_values"].as_array())
         .collect();
     if let Some(allowed) = allowed.filter(|a| !a.is_empty()) {
-        let can_be = |v: &Value| v.is_string() && allowed.iter().any(|a| a.contains(v));
-        let wrong = values.iter().filter(|v| !can_be(v));
-        found.extend(wrong.map(|v| format!("tests for {}, which {input} cannot be", shown(v))));
+        for one in values {
+            let value = shown(one);
+            if one.is_number() || one.is_boolean() {
+                found.push(format!(
+                    "tests for {value}, but the allowed values of {input} are texts"
+                ));
+            } else if one.is_string() && !allowed.iter().any(|a| a.contains(one)) {
+                found.push(format!("tests for {value}, which {input} cannot be"));
+            }
+        }
     }
     if let ("between", [low, high]) = (test["operator"].as_str().unwrap_or_default(), values)
         && is_above(low, high)

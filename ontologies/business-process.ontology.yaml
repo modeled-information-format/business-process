@@ -342,11 +342,11 @@ entity_types:
                   value:
                     description: "A number, a text, a date such as '2026-12-29', or true or false. Between takes a list of two, the lower first. One of takes a list whose values are all of one kind. If the work output has allowed_values, use only those"
                 allOf:
-                  - if: {properties: {operator: {enum: [equal, not-equal]}}}
+                  - if: {required: [operator], properties: {operator: {enum: [equal, not-equal]}}}
                     then: {properties: {value: {type: [number, string, boolean], minLength: 1}}}
-                  - if: {properties: {operator: {enum: [less, greater]}}}
+                  - if: {required: [operator], properties: {operator: {enum: [less, greater]}}}
                     then: {properties: {value: {anyOf: [{type: number}, {type: string, format: date}]}}}
-                  - if: {properties: {operator: {const: between}}}
+                  - if: {required: [operator], properties: {operator: {const: between}}}
                     then:
                       properties:
                         value:
@@ -354,7 +354,7 @@ entity_types:
                           minItems: 2
                           maxItems: 2
                           anyOf: [{items: {type: number}}, {items: {type: string, format: date}}]
-                  - if: {properties: {operator: {const: one-of}}}
+                  - if: {required: [operator], properties: {operator: {const: one-of}}}
                     then:
                       properties:
                         value:

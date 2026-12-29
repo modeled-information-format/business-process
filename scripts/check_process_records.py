@@ -443,7 +443,7 @@ def wrong_tests(entity, outputs):
     for outcome in rows(entity, "outcomes"):
         test, label = outcome.get("test"), shown(outcome.get("label"))
         if not isinstance(test, dict) or not text_of(test, "input"):
-            continue  # the schema check reports a test of the wrong shape
+            continue  # the schema check reports it, and below a value of the wrong shape
         name, value = test["input"], test.get("value")
         found = [o for o in outputs if o.get("label") == name]
         if not found:
@@ -451,12 +451,18 @@ def wrong_tests(entity, outputs):
         allowed = [o.get("allowed_values") for o in found]
         if found and all(isinstance(values, list) for values in allowed):
             for one in value if isinstance(value, list) else [value]:
-                if not isinstance(one, str) or not any(one in values for values in allowed):
+                if isinstance(one, (int, float)):
+                    out.append(f"outcome {label} tests for {shown(one)}, but the allowed values of {name} are texts")
+                elif isinstance(one, str) and not any(one in values for values in allowed):
                     out.append(f"outcome {label} tests for {shown(one)}, which {name} cannot be")
         if test.get("operator") == "between" and isinstance(value, list) and len(value) == 2:
             low, high = value
             numbers = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)
-            if (numbers or all(isinstance(v, str) for v in value)) and low > high:
+            if numbers:  # as the Rust command compares them
+                low_first = float(low) <= float(high)
+            else:
+                low_first = not all(isinstance(v, str) for v in value) or low <= high
+            if not low_first:
                 out.append(f"outcome {label} tests between {shown(low)} and {shown(high)}, which holds nothing")
     return out
 
