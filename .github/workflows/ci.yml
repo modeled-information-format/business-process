@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 20
     env:
       ACTIONLINT_VERSION: v1.7.12
-      MIF_CLI_VERSION: 0.20.0
+      MIF_CLI_VERSION: 0.21.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
