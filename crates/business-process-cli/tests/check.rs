@@ -162,8 +162,8 @@ mod check {
                 &[],
             );
         }
-        write("r1", "entity_type: process-run, log_ref: log.json", &[]);
-        write("r2", "entity_type: process-run", &[]);
+        write("r1", "entity_type: process-run, log_ref: ' log.json'", &[]);
+        write("r2", "entity_type: process-run, log_ref: ' '", &[]);
         write(
             "c",
             &format!("{activity}, evidence_level: \"a\\tb\\nc\""),

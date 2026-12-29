@@ -539,7 +539,7 @@ def check_processes(docs):
         if level == "observed-in-practice" and not any(e.get("entity_type") == "process-run" or e.get("source_kind") in OBSERVED
                                                        for e in behind):
             bad("is observed-in-practice but links to no run, log or observation")
-        if level == "quote-verified" and not any(text_of(e, "exact_quote").strip(" \t\r\n") for e in behind):
+        if level == "quote-verified" and not any(text_of(e, "exact_quote").strip() for e in behind):
             bad("is quote-verified but links to no evidence with an exact_quote")
         if k == "source-disagreement":
             for ref in [shown(claim.get("evidence_id")) for claim in rows(entity, "claims")]:

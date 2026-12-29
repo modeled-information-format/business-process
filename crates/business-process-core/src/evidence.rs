@@ -52,6 +52,7 @@ fn sources(records: &Records, record: &Record) -> usize {
             "process-run" => item.text("log_ref"),
             _ => return None,
         };
+        let named = without_blanks(named);
         let unnamed = named.is_empty();
         Some(if unnamed {
             item.address()
@@ -93,8 +94,13 @@ pub(crate) fn evidence(records: &Records, record: &Record) -> Vec<String> {
 }
 
 fn has_quote(evidence: &Record) -> bool {
-    let quote = evidence.text("exact_quote");
-    !quote.trim_matches([' ', '\t', '\r', '\n']).is_empty()
+    !without_blanks(evidence.text("exact_quote")).is_empty()
+}
+
+/// The text without blank characters around it: the ones that Python's `strip` takes off, so that
+/// both checkers see the same.
+fn without_blanks(text: &str) -> &str {
+    text.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }
 
 /// Whether the evidence shows what happened, and not what someone said or wrote.

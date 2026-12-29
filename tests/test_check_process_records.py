@@ -126,7 +126,7 @@ class PlantedErrors(unittest.TestCase):
         self.expect("pay-d1.md: is quote-verified but links to no evidence with an exact_quote")
 
     def test_quote_of_nothing_but_spaces_is_no_quote(self):
-        self.edit("ev-01", lambda d: d["entity"].update(exact_quote=" \n "))
+        self.edit("ev-01", lambda d: d["entity"].update(exact_quote=" \n\u00a0\u001c"))
         self.expect("pay-e1.md: is quote-verified but links to no evidence with an exact_quote")
 
     def test_evidence_without_a_type_still_holds_its_quote(self):
