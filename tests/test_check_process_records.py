@@ -362,7 +362,7 @@ class PlantedErrors(unittest.TestCase):
 
 class PlainValues(unittest.TestCase):
     def test_values_are_read_as_the_mif_tools_read_them(self):
-        """The expected values come from mif-frontmatter 0.20.0."""
+        """The expected values come from mif-frontmatter 0.21.0."""
         text = ("yes", "off", "010", "00", "1_000", "12:30", "2026-02-30", "=", "1e", "0x", "-x", "-.nan", "1e400")
         values = {**{word: word for word in text}, "0x1F": 31, "0o17": 15, "0b11": 3, "1e3": 1000.0, "1.": 1.0,
                   "+5": 5, "-5": -5, ".5": 0.5, "~": None, ".nan": None, "-.inf": None, "01.5": 1.5, "012e3": 12000.0, "0.": 0.0,
