@@ -140,11 +140,11 @@ class PlantedErrors(unittest.TestCase):
                 self.edit("pay-d1", lambda d, level=level: d["entity"].update(evidence_level=level))
                 self.assertEqual(self.problems(), [])
 
-    def plan_test(self, operator, value, name="Match result", kind=None):
-        """Gives the first outcome of the decision this test. `kind` frees the work output of its allowed values."""
+    def plan_test(self, operator, value, name="Match result", keep_allowed=False):
+        """Gives the first outcome of the decision this test. Any value is allowed, unless `keep_allowed`."""
         self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(
             test={"input": name, "operator": operator, "value": value}))
-        if kind != "allowed":
+        if not keep_allowed:
             self.edit("pay-a1", lambda d: d["entity"]["work_outputs"][0].pop("allowed_values", None))
 
     def test_every_comparison_with_every_kind_of_value(self):
@@ -152,10 +152,10 @@ class PlantedErrors(unittest.TestCase):
                 "less": [3, -2.5, "2026-12-29"], "greater": [10000, "2026-12-29"],
                 "between": [[0, 2], [2, 2], [-1.5, 3], ["2026-01-01", "2026-12-31"]],
                 "one-of": [[1], [1, 2.5], ["a", "b"], ["2026-01-01", "2026-12-31"], [True, False]]}
-        wrong = {"equal": [None, [1], {"a": 1}, ""], "not-equal": [[1]],
+        wrong = {"equal": [None, [1], {"a": 1}, "", "2026-13-45"], "not-equal": [[1]],
                  "less": ["text", True, [1], "2026-13-45"], "greater": ["text", False, [1]],
                  "between": [5, [1], [1, 2, 3], ["a", "b"], [1, "2026-01-01"], [True, False]],
-                 "one-of": [1, [], [1, 1], [1, "a"], [[1]], [True, 1]],
+                 "one-of": [1, [], [1, 1], [1, "a"], [[1]], [True, 1], ["2026-13-45"]],
                  "at-least": [3]}
         for cases, clean in ((fine, True), (wrong, False)):
             for operator, value in [(o, v) for o, values in cases.items() for v in values]:
@@ -174,7 +174,7 @@ class PlantedErrors(unittest.TestCase):
     def test_one_mistake_in_a_test_is_reported_once(self):
         for part in ("operator", "value"):
             with self.subTest(part):
-                self.plan_test("equal", "agrees", kind="allowed")
+                self.plan_test("equal", "agrees", keep_allowed=True)
                 self.edit("pay-d1", lambda d, part=part: d["entity"]["outcomes"][0]["test"].pop(part))
                 self.assertEqual([p.split(": ", 1)[1] for p in self.problems()],
                                  [f"outcomes.0.test: '{part}' is a required property"])
@@ -185,22 +185,59 @@ class PlantedErrors(unittest.TestCase):
 
     def test_input_is_a_work_output_of_the_process(self):
         self.plan_test("greater", 10000, name="Invoice amount")
-        self.expect("pay-d1.md: outcome Agree tests Invoice amount, which is no work output of the process")
+        self.expect("pay-d1.md: outcome Agree tests Invoice amount, which no earlier step of the process gives")
         self.edit("pay-a1", lambda d: d["entity"]["work_outputs"].append({"label": "Invoice amount"}))
         self.assertEqual(self.problems(), [])
 
     def test_work_output_of_another_process_is_no_input(self):
         self.edit("pay", lambda d: d.update(relationships=[
             r for r in d["relationships"] if r["target"] != f"urn:mif:{rust.front(self.docs / 'pay-a1.md')['id']}"]))
-        self.expect("outcome Agree tests Match result, which is no work output of the process")
+        self.expect("outcome Agree tests Match result, which no earlier step of the process gives")
 
     def test_value_is_one_that_the_work_output_can_have(self):
         for operator, value in (("equal", "agree"), ("not-equal", 5), ("equal", True), ("one-of", ["agrees", "agree"])):
             with self.subTest(operator):
-                self.plan_test(operator, value, kind="allowed")
+                self.plan_test(operator, value, keep_allowed=True)
                 self.expect("outcome Agree tests for (agree, which Match result cannot be|(5|true), but the allowed values of Match result are texts)")
-        self.plan_test("one-of", ["agrees", "differs"], kind="allowed")
+        self.plan_test("one-of", ["agrees", "differs"], keep_allowed=True)
         self.assertEqual(self.problems(), [])
+
+    def test_limit_need_not_be_an_allowed_value(self):
+        self.edit("pay-a1", lambda d: d["entity"]["work_outputs"].append(
+            {"label": "Due", "allowed_values": ["2026-01-01", "2026-06-01"]}))
+        for operator, value in (("less", "2026-03-01"), ("between", ["2026-01-02", "2026-12-31"])):
+            with self.subTest(operator):
+                self.plan_test(operator, value, name="Due", keep_allowed=True)
+                self.assertEqual(self.problems(), [])
+        self.plan_test("less", 5, name="Due", keep_allowed=True)
+        self.expect("tests for 5, but the allowed values of Due are texts")
+
+    def test_two_outcomes_with_the_same_test(self):
+        self.plan_test("equal", "differs", keep_allowed=True)
+        self.expect("pay-d1.md: outcomes Agree and Differ have the same test")
+        self.edit("pay-d1", lambda d: d["entity"].update(gateway_kind="inclusive"))
+        self.assertFalse([p for p in self.problems() if "same test" in p])
+
+    def test_work_output_that_comes_too_late(self):
+        self.edit("pay-a2", lambda d: d["entity"].update(work_outputs=[{"label": "Later"}]))
+        self.plan_test("equal", "yes", name="Later")
+        self.expect("outcome Agree tests Later, which no earlier step of the process gives")
+        self.edit("pay", lambda d: d["entity"].update(flow_style="constrained"))
+        self.assertEqual(self.problems(), [])
+
+    def test_work_output_that_comes_back_by_way_of_an_exception(self):
+        self.edit("pay-a3", lambda d: d["entity"].update(work_outputs=[{"label": "Payment state"}]))
+        self.plan_test("equal", "stopped", name="Payment state")
+        self.expect("tests Payment state, which no earlier step of the process gives")
+        payment = f"urn:mif:{rust.front(self.docs / 'pay-a3.md')['id']}"
+        self.edit("pay-x1", lambda d: next(r for r in d["relationships"] if r["type"] == "exception-of").update(target=payment))
+        self.assertEqual(self.problems(), [])
+
+    def test_work_output_with_a_name_that_another_has(self):
+        self.edit("pay-a3", lambda d: d["entity"].update(work_outputs=[{"label": "Match result"}]))
+        self.assertEqual(self.problems(), [])  # it comes after the decision
+        self.edit("pay", lambda d: d["entity"].update(flow_style="constrained"))
+        self.expect("outcome Agree tests Match result, which more than one work output is called")
 
     def test_range_that_holds_nothing(self):
         for low, high in ((3, 2), (0, -0.5), ("2026-12-31", "2026-01-01")):

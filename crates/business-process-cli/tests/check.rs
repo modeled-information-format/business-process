@@ -196,7 +196,7 @@ mod check {
         write(
             "a",
             &format!(
-                "entity: {{entity_type: process-activity, entity_id: A, work_outputs: [{result}, {{label: Amount}}]}}"
+                "entity: {{entity_type: process-activity, entity_id: A, work_outputs: [{result}, {{label: Amount}}, {{label: Twice}}, {{label: Twice}}]}}"
             ),
         );
         // Outside the process, so its work output does not count
@@ -219,6 +219,7 @@ mod check {
             "{input: Result, operator: one-of, value: [good, bad]}",
             "{input: Amount, operator: between, value: [2, 2.5]}",
             "{input: Amount, operator: between, value: ['2026-01-01', 5]}",
+            "{input: Result, operator: less, value: '2026-03-01'}",
             "{operator: equal, value: 5}",
             "{input: Result, operator: equal}",
             "{input: Result, operator: equal, value: {a: 1}}",
@@ -230,7 +231,11 @@ mod check {
         for (test, problem) in [
             (
                 "{input: Colour, operator: equal, value: red}",
-                "Colour, which is no work output of the process",
+                "Colour, which no step of the process gives",
+            ),
+            (
+                "{input: Twice, operator: equal, value: red}",
+                "Twice, which more than one work output is called",
             ),
             (
                 "{input: Result, operator: one-of, value: [good, 5]}",

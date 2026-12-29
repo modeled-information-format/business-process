@@ -132,9 +132,9 @@ fn definition(records: &Records, record: &Record) -> Vec<String> {
 }
 
 /// The activities that handle the exceptions of each step, by the file of the step.
-type Handlers<'a> = BTreeMap<&'a str, Vec<&'a Record>>;
+pub(crate) type Handlers<'a> = BTreeMap<&'a str, Vec<&'a Record>>;
 
-fn handlers(records: &Records) -> Handlers<'_> {
+pub(crate) fn handlers(records: &Records) -> Handlers<'_> {
     let mut found = Handlers::new();
     for exception in records.iter().filter(|r| r.kind() == "process-exception") {
         for step in records.targets(exception, "exception-of") {

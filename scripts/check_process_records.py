@@ -17,8 +17,8 @@ and checks:
   core types of MIF, and types declared in the bundle's .mif/config.yaml, need no
   declaration in the ontology.
 - process: start and end events, every element reachable, every outcome of a split
-  matched by a link, a test of an outcome that names a work output of the process and a
-  value it can have, one performer or more for each activity, an owner, evidence
+  matched by a link, a test of an outcome that names one work output of an
+  earlier step and a value it can have, no two outcomes with the same test where only one is taken, one performer or more for each activity, an owner, evidence
   and its level for each element past draft, a level that the evidence can bear, shares that name real outcomes, an automation made from
   the current version, and an assessment and owner behind each approved automation.
 
@@ -437,33 +437,61 @@ def check_document(doc, onts, docs, declared=frozenset()):
     return out
 
 
-def wrong_tests(entity, outputs):
-    """What is wrong with the tests of the outcomes. `outputs` has the work outputs of the process."""
-    out = []
-    for outcome in rows(entity, "outcomes"):
+def equal_tests(entity):
+    """Outcomes that a program cannot choose between, where only one may be taken."""
+    out, first = [], {}
+    for outcome in rows(entity, "outcomes") if entity.get("gateway_kind") == "exclusive" else []:
         test, label = outcome.get("test"), shown(outcome.get("label"))
-        if not isinstance(test, dict) or not text_of(test, "input"):
-            continue  # the schema check reports it, and below a value of the wrong shape
-        name, value = test["input"], test.get("value")
-        found = [o for o in outputs if o.get("label") == name]
-        if not found:
-            out.append(f"outcome {label} tests {name}, which is no work output of the process")
-        allowed = [o.get("allowed_values") for o in found]
-        if found and all(isinstance(values, list) for values in allowed):
-            for one in value if isinstance(value, list) else [value]:
-                if isinstance(one, (int, float)):
-                    out.append(f"outcome {label} tests for {shown(one)}, but the allowed values of {name} are texts")
-                elif isinstance(one, str) and not any(one in values for values in allowed):
-                    out.append(f"outcome {label} tests for {shown(one)}, which {name} cannot be")
-        if test.get("operator") == "between" and isinstance(value, list) and len(value) == 2:
-            low, high = value
-            numbers = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)
-            if numbers:  # as the Rust command compares them
-                low_first = float(low) <= float(high)
-            else:
-                low_first = not all(isinstance(v, str) for v in value) or low <= high
-            if not low_first:
-                out.append(f"outcome {label} tests between {shown(low)} and {shown(high)}, which holds nothing")
+        if isinstance(test, dict):
+            parts = tuple(as_json(test.get(part)) for part in ("input", "operator", "value"))
+            if parts in first:
+                out.append(f"outcomes {first[parts]} and {label} have the same test")
+            first.setdefault(parts, label)
+    return out
+
+
+def wrong_input(name, test, outputs, steps):
+    """What is wrong with the input of a test, and with its value. `outputs` are the ones that `steps` give."""
+    named = [o for o in outputs if o.get("label") == name]
+    if not named:
+        return [f"{name}, which no {steps} of the process gives"]
+    if len(named) > 1:
+        return [f"{name}, which more than one work output is called"]
+    allowed, value, out = named[0].get("allowed_values"), test.get("value"), []
+    if isinstance(allowed, list):
+        # The limit of a comparison only has to lie between the values, so it need not be one of them
+        is_limit = test.get("operator") in ("less", "greater", "between")
+        for one in value if isinstance(value, list) else [value]:
+            if isinstance(one, (int, float)):
+                out.append(f"for {shown(one)}, but the allowed values of {name} are texts")
+            elif isinstance(one, str) and not is_limit and one not in allowed:
+                out.append(f"for {shown(one)}, which {name} cannot be")
+    return out
+
+
+def empty_range(test):
+    value = test.get("value")
+    if test.get("operator") != "between" or not isinstance(value, list) or len(value) != 2:
+        return []
+    low, high = value
+    if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+        empty = float(low) > float(high)  # as the Rust command compares them
+    else:
+        empty = all(isinstance(v, str) for v in value) and low > high
+    return [f"between {shown(low)} and {shown(high)}, which holds nothing"] if empty else []
+
+
+def wrong_tests(entity, processes):
+    """What is wrong with the tests of a split. `processes` has, for each process that it is in, the work outputs
+    that it can test and which steps give them. The schema check reports a test or value of the wrong shape."""
+    out = equal_tests(entity)
+    for outcome in rows(entity, "outcomes"):
+        test = outcome.get("test")
+        name = text_of(test, "input") if isinstance(test, dict) else ""
+        if name:
+            wrong = [line for process in processes for line in wrong_input(name, test, *process)]
+            lines = [f"outcome {shown(outcome.get('label'))} tests {line}" for line in wrong + empty_range(test)]
+            out += [line for line in dict.fromkeys(lines) if line not in out]
     return out
 
 
@@ -496,16 +524,30 @@ def check_processes(docs):
                 first[name, key] = path
         if ref:
             by_id[ref] = doc
-    outputs = defaultdict(list)  # the work outputs of the process that each element is in
-    for path in [p for p in docs if kind(p) == "process-definition"]:
-        parts = set(links[(path, "has-element")])
-        made = [o for p in sorted(parts) if kind(p) == "process-activity" for o in rows(docs[p]["entity"], "work_outputs")]
-        for part in parts:
-            outputs[part] += made
     handlers = defaultdict(list)  # the activities that handle the exceptions of each step
     for path in [p for p in docs if kind(p) == "process-exception"]:
         for step in links[(path, "exception-of")]:
             handlers[step] += links[(path, "handled-by-activity")]
+    ways = defaultdict(list)  # the steps that lead to each step
+    for path in docs:
+        for step in links[(path, "followed-by")] + handlers[path]:
+            ways[step].append(path)
+
+    def inputs(split):
+        """The work outputs that a split can test, and which steps give them, for each process that it is in."""
+        before, todo, found = set(), list(ways[split]), []
+        while todo:
+            here = todo.pop()
+            if here not in before:
+                before.add(here)
+                todo += ways[here]
+        for path in [p for p in docs if kind(p) == "process-definition" and split in links[(p, "has-element")]]:
+            ordered = text_of(docs[path]["entity"], "flow_style") in ("", "ordered")
+            steps = [p for p in sorted(set(links[(path, "has-element")])) if kind(p) == "process-activity"]
+            outputs = [o for p in steps if p in before or not ordered for o in rows(docs[p]["entity"], "work_outputs")]
+            found.append((outputs, "earlier step" if ordered else "step"))
+        return found or [([], "step")]
+
     for path, doc in docs.items():
         entity = doc.get("entity") or {}
         k = text_of(entity, "entity_type")
@@ -561,7 +603,7 @@ def check_processes(docs):
                 bad(f"outcome target {outcomes[missing]} has no followed-by link")
             for extra in sorted(linked.keys() - outcomes.keys()):
                 bad(f"followed-by link to {linked[extra]} has no outcome")
-            for line in wrong_tests(entity, outputs[path]):
+            for line in wrong_tests(entity, inputs(path)):
                 bad(line)
         if k == "process-activity":
             if not links[(path, "activity-performed-by")]:

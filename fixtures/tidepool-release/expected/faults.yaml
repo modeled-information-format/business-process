@@ -44,7 +44,7 @@
 - fault: A work output renamed, so that a decision tests something that no step gives
   record: rel-a2
   set: {work_outputs: [{label: Check outcome}]}
-  expect: "outcome Pass tests Check result, which is no work output of the process"
+  expect: "outcome Pass tests Check result, which no earlier step of the process gives"
 - fault: A work output that can no longer have the value that a decision tests for
   record: rel-a8
   set: {work_outputs: [{label: Signature result, allowed_values: [pass, unclear]}]}

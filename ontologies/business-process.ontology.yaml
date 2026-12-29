@@ -334,16 +334,22 @@ entity_types:
                   input:
                     type: string
                     minLength: 1
-                    description: "Label of a work output of an activity in the same process"
+                    description: "Label of a work output of an earlier activity in the same process. No other work output there may have that label"
                   operator:
                     type: string
                     enum: [equal, not-equal, less, greater, between, one-of]
                     description: "Between includes both ends. Less, greater and between compare numbers or dates"
                   value:
-                    description: "A number, a text, a date such as '2026-12-29', or true or false. Between takes a list of two, the lower first. One of takes a list whose values are all of one kind. If the work output has allowed_values, use only those"
+                    description: "A number, a text, a date, or true or false. A text of the form 2026-12-29 is always a date. Between takes a list of two, the lower first. One of takes a list whose values are all of one kind. If the work output has allowed_values, equal, not-equal and one-of use only those"
                 allOf:
                   - if: {required: [operator], properties: {operator: {enum: [equal, not-equal]}}}
-                    then: {properties: {value: {type: [number, string, boolean], minLength: 1}}}
+                    then:
+                      properties:
+                        value:
+                          type: [number, string, boolean]
+                          minLength: 1
+                          if: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+                          then: {format: date}
                   - if: {required: [operator], properties: {operator: {enum: [less, greater]}}}
                     then: {properties: {value: {anyOf: [{type: number}, {type: string, format: date}]}}}
                   - if: {required: [operator], properties: {operator: {const: between}}}
@@ -362,6 +368,7 @@ entity_types:
                           minItems: 1
                           uniqueItems: true
                           anyOf: [{items: {type: number}}, {items: {type: string, minLength: 1}}, {items: {type: boolean}}]
+                          items: {if: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}, then: {format: date}}
               target_id:
                 type: string
                 description: "entity_id of the element that follows; a followed-by link must point to the same element"
