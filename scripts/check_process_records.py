@@ -26,6 +26,7 @@ Needs PyYAML and jsonschema. It reads only. Exit status: 0 no problems, 1 proble
 """
 import argparse
 import datetime
+import json
 import re
 import sys
 from collections import defaultdict
@@ -39,6 +40,7 @@ FLOW = {"process-activity", "decision-point", "process-event"}
 # The core relationship types of MIF (SPECIFICATION.md 8.2)
 CORE_LINKS = {"relates-to", "derived-from", "supersedes", "conflicts-with", "part-of", "implements", "uses", "created",
               "mentioned-in"}
+FORMATS = Draft202012Validator.FORMAT_CHECKER
 # These namespace roots mean the same with and without the underscore.
 ROOTS = {"_semantic", "_episodic", "_procedural"}
 
@@ -52,6 +54,47 @@ def as_json(value):
     if isinstance(value, (datetime.date, datetime.datetime)):
         return value.isoformat()
     return value
+
+
+class Unreadable(Exception):
+    """A folder, file or front matter that cannot be read. The check stops."""
+
+
+class Loader(yaml.SafeLoader):
+    """Reads yes, no, on and off as text, as YAML 1.2 and the MIF tools do."""
+
+
+Loader.yaml_implicit_resolvers = {
+    first: [(tag, pattern) for tag, pattern in rules if tag != "tag:yaml.org,2002:bool"]
+    for first, rules in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+Loader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile("^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
+
+
+def load(path, text=None):
+    """The YAML of a file, or of the part of it given as `text`."""
+    try:
+        return yaml.load(path.read_text(encoding="utf-8-sig") if text is None else text, Loader)
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+        raise Unreadable(f"{path}: {error}") from error
+
+
+def shown(value):
+    """A value as a person would write it."""
+    if value is None:
+        return "nothing"
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def rows(entity, name):
+    """The entries of a list attribute. The schema check reports an entry that has no fields."""
+    value = entity.get(name)
+    return [v if isinstance(v, dict) else {} for v in value] if isinstance(value, list) else []
+
+
+def text_of(fields, name):
+    value = fields.get(name)
+    return value if isinstance(value, str) else ""
 
 
 def space_key(path):
@@ -72,7 +115,7 @@ def config_links(folder):
     for place in (folder, *folder.parents):
         path = place / ".mif" / "config.yaml"
         if path.is_file():
-            declared = (yaml.safe_load(path.read_text()) or {}).get("relationship_types") or []
+            declared = (load(path) or {}).get("relationship_types") or []
             return {link_token(t[key], t.get("namespace")) for t in declared for key in ("name", "inverse") if t.get(key)}
     return set()
 
@@ -86,10 +129,10 @@ class Ontologies:
     def __init__(self, folder):
         self.files = {}
         for path in sorted(Path(folder).glob("*.ontology.yaml")):
-            data = yaml.safe_load(path.read_text())
+            data = load(path)
             self.files[data["ontology"]["id"]] = data
         if not self.files:
-            raise FileNotFoundError(f"no *.ontology.yaml in {folder}")
+            raise Unreadable(f"no *.ontology.yaml in {folder}")
         self.chains = {}
 
     def chain(self, oid):
@@ -207,10 +250,38 @@ def check_ontology(oid, data, chain):
 
 
 def read(path):
-    text = path.read_text()
+    """The front matter of a record, or None for a file that is no record."""
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as error:
+        raise Unreadable(f"{path}: {error}") from error
     if not text.startswith("---\n"):
         return None
-    return as_json(yaml.safe_load(text.split("\n---\n", 1)[0][4:]))
+    front = re.match(r"---\n(.*?\n)---[ \t]*(?:\n|\Z)", text, re.DOTALL)
+    if front is None:
+        raise Unreadable(f"{path}: the front matter has no closing ---")
+    doc = as_json(load(path, front[1]))
+    if not isinstance(doc, dict) or "id" not in doc:
+        return None
+    if not isinstance(doc["id"], str):
+        raise Unreadable(f"{path}: the id is not text")
+    return doc
+
+
+def tidy(doc):
+    """Takes out what has the wrong shape, so that the other checks can go on. Returns what it found."""
+    out = []
+    for name in ("entity", "ontology"):
+        if not isinstance(doc.get(name) or {}, dict):
+            out.append(f"{name} is not a set of fields")
+            doc[name] = {}
+    links = doc.get("relationships") or []
+    fine = [link for link in links if isinstance(link, dict) and text_of(link, "type") and text_of(link, "target")
+            ] if isinstance(links, list) else []
+    if fine != links:
+        out.append("has a relationship without a type and a target")
+    doc["relationships"] = fine
+    return out
 
 
 def wrong_ends(types, rel, ends):
@@ -225,10 +296,10 @@ def wrong_ends(types, rel, ends):
 def check_document(doc, onts, ids, declared=frozenset()):
     out = []
     ref, entity = doc.get("ontology") or {}, doc.get("entity") or {}
-    oid = ref.get("id")
+    oid = text_of(ref, "id")
     if oid not in onts.files:
-        return [f"ontology {oid} is not loaded"]
-    chain, kind = onts.chain(oid), entity.get("entity_type")
+        return [f"ontology {shown(ref.get('id'))} is not loaded"]
+    chain, kind = onts.chain(oid), text_of(entity, "entity_type")
     have = onts.files[oid]["ontology"]["version"]
     if str(ref.get("version")) not in (str(have), "latest"):
         out.append(f"names ontology version {ref.get('version')}, but {have} is loaded")
@@ -236,7 +307,7 @@ def check_document(doc, onts, ids, declared=frozenset()):
         out.append(f"namespace {doc.get('namespace')} is not declared")
     spec = chain["types"].get(kind)
     if spec is None:
-        return out + [f"entity type {kind} is not defined"]
+        return out + [f"entity type {shown(entity.get('entity_type'))} is not defined"]
     if doc.get("type") != spec["base"]:
         out.append(f"type is {doc.get('type')}, but {kind} is {spec['base']}")
     schemas = [{"type": "object", **(spec.get("schema") or {})}]
@@ -251,7 +322,12 @@ def check_document(doc, onts, ids, declared=frozenset()):
     for extra in sorted(set(entity) - fields):
         out.append(f"attribute {extra} is not defined for {kind}")
     for schema in schemas:
-        for error in Draft202012Validator(schema).iter_errors(entity):
+        try:
+            Draft202012Validator.check_schema(schema)
+        except SchemaError:
+            out.append(f"the schema of {kind} is not valid, so its values are not checked")
+            continue
+        for error in Draft202012Validator(schema, format_checker=FORMATS).iter_errors(entity):
             where = ".".join(str(p) for p in error.absolute_path) or "entity"
             out.append(f"{where}: {error.message}")
     for link in doc.get("relationships") or []:
@@ -275,25 +351,33 @@ def check_processes(docs, ids):
     out = []
     links = defaultdict(list)
     for doc in docs.values():
-        for link in doc.get("relationships") or []:
-            if link.get("target") in ids:
+        for link in doc["relationships"]:
+            if link["target"] in ids:
                 links[(doc["_urn"], link["type"])].append(link["target"])
 
     def kind(urn):
-        return (ids[urn].get("entity") or {}).get("entity_type")
+        return text_of(ids[urn].get("entity") or {}, "entity_type")
 
     def eid(urn):
-        return ids[urn]["entity"].get("entity_id")
+        return text_of(ids[urn].get("entity") or {}, "entity_id") or urn
 
-    by_id = {(d.get("entity") or {}).get("entity_id"): d for d in docs.values()}
-    known = set(by_id)
+    first, by_id = {}, {}
+    for path, doc in docs.items():
+        ref = text_of(doc.get("entity") or {}, "entity_id")
+        for name, value in (("id", doc["_urn"]), ("entity_id", ref)):
+            if not value:
+                out.append(f"{path}: has no entity_id")
+            elif (name, value) in first:
+                out.append(f"{path}: {name} {value.removeprefix('urn:mif:')} is also in {first[name, value]}")
+            first.setdefault((name, value), path)
+        by_id[ref] = doc
     handlers = defaultdict(list)  # the activities that handle the exceptions of each step
     for urn in [u for u in ids if kind(u) == "process-exception"]:
         for step in links[(urn, "exception-of")]:
             handlers[step] += links[(urn, "handled-by-activity")]
     for path, doc in docs.items():
         urn, entity = doc["_urn"], doc.get("entity") or {}
-        k = entity.get("entity_type")
+        k = text_of(entity, "entity_type")
 
         def bad(text, path=path):
             out.append(f"{path}: {text}")
@@ -331,13 +415,13 @@ def check_processes(docs, ids):
                 for p in sorted(seen - set(parts)):
                     bad(f"{eid(p)} is in the flow but is not an element")
         if k == "decision-point" and entity.get("direction") == "split":
-            outcomes = {o.get("target_id") for o in entity.get("outcomes") or []}
+            outcomes = {shown(o.get("target_id")) for o in rows(entity, "outcomes")}
             linked = {eid(t) for t in links[(urn, "followed-by")]}
-            if len(entity.get("outcomes") or []) < 2:
+            if len(rows(entity, "outcomes")) < 2:
                 bad("is a split with fewer than two outcomes")
-            for missing in sorted(outcomes - linked, key=str):
+            for missing in sorted(outcomes - linked):
                 bad(f"outcome target {missing} has no followed-by link")
-            for extra in sorted(linked - outcomes, key=str):
+            for extra in sorted(linked - outcomes):
                 bad(f"followed-by link to {extra} has no outcome")
         if k == "process-activity":
             if not links[(urn, "activity-performed-by")]:
@@ -348,25 +432,28 @@ def check_processes(docs, ids):
         if needs_evidence and entity.get("status") not in ("draft", "proposed") and not links[(urn, "evidenced-by")]:
             bad("is past draft but has no evidenced-by link")
         if k == "source-disagreement":
-            for claim in entity.get("claims") or []:
-                if claim.get("evidence_id") not in known:
-                    bad(f"claim names evidence {claim.get('evidence_id')}, which is not in the set")
+            for ref in [shown(claim.get("evidence_id")) for claim in rows(entity, "claims")]:
+                if ref not in by_id:
+                    bad(f"claim names evidence {ref}, which is not in the set")
             if entity.get("resolution_state") != "open" and not links[(urn, "decided-by")]:
                 bad("is settled but has no decided-by link")
         if k == "process-rule":
-            for ref in entity.get("applies_to_ids") or []:
-                if ref not in known:
+            named = entity.get("applies_to_ids")
+            for ref in [shown(ref) for ref in named] if isinstance(named, list) else []:
+                if ref not in by_id:
                     bad(f"applies to {ref}, which is not in the set")
         if k == "process-run":
-            for share in entity.get("outcome_shares") or []:
-                point = by_id.get(share.get("decision_id"), {}).get("entity") or {}
-                if share.get("outcome_label") not in {o.get("label") for o in point.get("outcomes") or []}:
-                    bad(f"share names {share.get('decision_id')} {share.get('outcome_label')}, which is no outcome")
+            for share in rows(entity, "outcome_shares"):
+                point = by_id.get(text_of(share, "decision_id"), {}).get("entity") or {}
+                if share.get("outcome_label") not in [o.get("label") for o in rows(point, "outcomes")]:
+                    bad(f"share names {shown(share.get('decision_id'))} {shown(share.get('outcome_label'))}, "
+                        "which is no outcome")
         if k == "automation-specification":
-            source = by_id.get(entity.get("source_definition_id"), {}).get("entity") or {}
-            made_from, now = entity.get("source_definition_version"), source.get("definition_version")
-            if now is None or str(made_from) != str(now):
-                bad(f"was made from {entity.get('source_definition_id')} version {made_from}; the set holds {now}")
+            source = text_of(entity, "source_definition_id")
+            made_from = shown(entity.get("source_definition_version"))
+            now = shown((by_id.get(source, {}).get("entity") or {}).get("definition_version"))
+            if now == "nothing" or made_from != now:
+                bad(f"was made from {source or 'nothing'} version {made_from}; the set holds {now}")
         if k == "automation-specification" and entity.get("status") in ("approved", "running"):
             for need in ("based-on-assessment", "process-owned-by", "automates"):
                 if not links[(urn, need)]:
@@ -379,30 +466,22 @@ def check_processes(docs, ids):
 def run(ontology_dir, folders):
     onts = Ontologies(ontology_dir)
     problems = []
-    docs, ids, entity_ids, declared = {}, {}, {}, set()
+    docs, ids, declared = {}, {}, {}
     for folder in folders:
-        declared |= config_links(folder)
-        paths = sorted(Path(folder).rglob("*.md"))
-        for path in paths:
+        count, links = len(docs), config_links(folder)
+        for path in sorted(Path(folder).rglob("*.md")):
             doc = read(path)
-            if doc is None or "id" not in doc:
+            if doc is None:
                 continue
+            problems += [f"{path}: {line}" for line in tidy(doc)]
             doc["_urn"] = f"urn:mif:{doc['id']}"
-            if doc["_urn"] in ids:
-                problems.append(f"{path}: id {doc['id']} is used twice")
-            docs[str(path)], ids[doc["_urn"]] = doc, doc
-            ref = (doc.get("entity") or {}).get("entity_id")
-            if ref is None:
-                problems.append(f"{path}: has no entity_id")
-            elif ref in entity_ids:
-                problems.append(f"{path}: entity_id {ref} is also in {entity_ids[ref]}")
-            entity_ids[ref] = path
-    if not docs:
-        raise FileNotFoundError(f"no MIF documents in {', '.join(map(str, folders))}")
-    for oid in sorted({(d.get("ontology") or {}).get("id") for d in docs.values()} & set(onts.files)):
+            docs[str(path)], ids[doc["_urn"]], declared[str(path)] = doc, doc, links
+        if len(docs) == count:
+            raise Unreadable(f"no MIF documents in {folder}")
+    for oid in sorted({text_of(d.get("ontology") or {}, "id") for d in docs.values()} & set(onts.files)):
         problems += check_ontology(oid, onts.files[oid], onts.chain(oid))
     for path, doc in docs.items():
-        problems += [f"{path}: {line}" for line in check_document(doc, onts, ids, declared)]
+        problems += [f"{path}: {line}" for line in check_document(doc, onts, ids, declared[path])]
     return problems + check_processes(docs, ids), len(docs)
 
 
@@ -413,7 +492,7 @@ def main():
     args = parser.parse_args()
     try:
         problems, count = run(args.ontologies, args.folders)
-    except (FileNotFoundError, yaml.YAMLError) as error:
+    except Unreadable as error:
         print(f"The check could not run: {error}", file=sys.stderr)
         return 2
     for line in problems:

@@ -60,6 +60,7 @@ fn fix(error: &CheckError) -> &'static str {
     match error {
         CheckError::NoRecords { .. } => "name a folder that holds MIF documents",
         CheckError::Read { source, .. } if is_not_text(source) => "save the file as UTF-8",
+        CheckError::Id { .. } => "write the id as text, in quotes if it is a number",
         CheckError::Read { .. } => "check that the folder is there and that you may read it",
         _ => "correct the front matter; `mif-cli validate <file>` says more",
     }

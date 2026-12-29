@@ -19,7 +19,7 @@ const NEEDS_EVIDENCE: [&str; 6] = [
 
 /// Every problem in the records as a process, each with the file it is in.
 pub fn check_processes(records: &Records) -> Vec<String> {
-    let mut found = Vec::new();
+    let mut found = identifiers(records);
     for record in records.iter() {
         let lines = match record.kind() {
             "process-definition" => definition(records, record),
@@ -34,6 +34,26 @@ pub fn check_processes(records: &Records) -> Vec<String> {
         let lines = lines.into_iter().chain(evidence(records, record));
         let lines = lines.chain(records.missing(record));
         found.extend(lines.map(|line| format!("{}: {line}", record.path)));
+    }
+    found
+}
+
+/// Identifiers that are missing or used twice.
+fn identifiers(records: &Records) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut first = BTreeMap::new();
+    for record in records.iter() {
+        let path = &record.path;
+        for (name, value) in [("id", record.urn.as_str()), ("entity_id", record.id())] {
+            if value.is_empty() {
+                found.push(format!("{path}: has no entity_id"));
+            } else if let Some(other) = first.get(&(name, value)) {
+                let value = value.trim_start_matches("urn:mif:");
+                found.push(format!("{path}: {name} {value} is also in {other}"));
+            } else {
+                first.insert((name, value), path);
+            }
+        }
     }
     found
 }
@@ -91,23 +111,23 @@ fn definition(records: &Records, record: &Record) -> Vec<String> {
     let seen: BTreeSet<&str> = reached.iter().map(|p| p.urn.as_str()).collect();
     for part in &flow {
         if ends.contains(part.urn.as_str()) && has(records, part, "followed-by") {
-            found.push(format!("{} is an end event but leads on", part.id()));
+            found.push(format!("{} is an end event but leads on", part.name()));
         }
         if !starts.is_empty() && !seen.contains(part.urn.as_str()) {
             found.push(format!(
                 "{} cannot be reached from a start event",
-                part.id()
+                part.name()
             ));
         }
         if !ends.contains(part.urn.as_str()) && !has(records, part, "followed-by") {
             found.push(format!(
                 "{} leads nowhere and is not an end event",
-                part.id()
+                part.name()
             ));
         }
     }
     let outside = reached.iter().filter(|p| !members.contains(p.urn.as_str()));
-    found.extend(outside.map(|p| format!("{} is in the flow but is not an element", p.id())));
+    found.extend(outside.map(|p| format!("{} is in the flow but is not an element", p.name())));
     found.extend(check_splits(&flow_of(records, &reached, &handlers)));
     found
 }
@@ -167,12 +187,12 @@ fn flow_of(records: &Records, parts: &[&Record], handlers: &Handlers<'_>) -> Flo
             ("decision-point", _, "join") => Step::Join(gateway),
             _ => Step::Work,
         };
-        flow.step(part.id(), step);
+        flow.step(records.label(part), step);
         for next in records.targets(part, "followed-by") {
-            flow.link(part.id(), next.id());
+            flow.link(records.label(part), records.label(next));
         }
         for handler in handlers.get(part.urn.as_str()).into_iter().flatten() {
-            flow.depart(part.id(), handler.id());
+            flow.depart(records.label(part), records.label(handler));
         }
     }
     flow
@@ -189,7 +209,7 @@ fn split(records: &Records, record: &Record) -> Vec<String> {
     }
     let named: BTreeSet<String> = outcomes.iter().map(|o| shown(&o["target_id"])).collect();
     let linked: BTreeSet<String> = (records.targets(record, "followed-by").iter())
-        .map(|t| t.id().to_owned())
+        .map(|t| t.name().to_owned())
         .collect();
     let missing = named.difference(&linked);
     found.extend(missing.map(|m| format!("outcome target {m} has no followed-by link")));
@@ -255,7 +275,8 @@ fn run(records: &Records, record: &Record) -> Vec<String> {
 
 fn automation(records: &Records, record: &Record) -> Vec<String> {
     let mut found = Vec::new();
-    let source = record.text("source_definition_id");
+    let source = Some(record.text("source_definition_id")).filter(|s| !s.is_empty());
+    let source = source.unwrap_or("nothing");
     let made_from = shown(&record.entity()["source_definition_version"]);
     let now = records
         .by_id(source)

@@ -30,6 +30,12 @@ pub enum CheckError {
         /// The cause.
         source: serde_json::Error,
     },
+    /// The `id` of a record is not text.
+    #[error("the id of '{path}' is not text")]
+    Id {
+        /// The file.
+        path: String,
+    },
     /// The folder holds no record.
     #[error("no MIF documents in '{folder}'")]
     NoRecords {

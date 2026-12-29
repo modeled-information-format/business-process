@@ -38,6 +38,15 @@ impl Record {
     pub(crate) fn id(&self) -> &str {
         self.text("entity_id")
     }
+
+    /// The `entity_id`, or the address of a record without one.
+    pub(crate) fn name(&self) -> &str {
+        if self.id().is_empty() {
+            &self.urn
+        } else {
+            self.id()
+        }
+    }
 }
 
 /// The records of a folder and its subfolders, in the order of their paths.
@@ -111,6 +120,12 @@ impl Records {
         targets.collect()
     }
 
+    /// A name that no other record has: the `entity_id`, or the address where it is repeated.
+    pub(crate) fn label<'a>(&self, record: &'a Record) -> &'a str {
+        let same = self.by_id(record.id()).is_some_and(|r| r.urn == record.urn);
+        if same { record.name() } else { &record.urn }
+    }
+
     /// The records that `from` links to by `link`. [`Records::missing`] names the others.
     pub(crate) fn targets(&self, from: &Record, link: &str) -> Vec<&Record> {
         let links = from.data["relationships"].as_array();
@@ -147,7 +162,7 @@ fn read_record(file: &Path) -> Result<Option<Record>, CheckError> {
         path: path.clone(),
         source,
     })?;
-    if text.lines().next() != Some("---") {
+    if !mif_frontmatter::opens_with_frontmatter(text.as_bytes()) {
         return Ok(None);
     }
     let (front, _) =
@@ -159,6 +174,10 @@ fn read_record(file: &Path) -> Result<Option<Record>, CheckError> {
         path: path.clone(),
         source,
     })?;
-    let urn = data["id"].as_str().map(|id| format!("urn:mif:{id}"));
-    Ok(urn.map(|urn| Record { path, urn, data }))
+    let urn = match &data["id"] {
+        Value::Null => return Ok(None),
+        Value::String(id) => format!("urn:mif:{id}"),
+        _ => return Err(CheckError::Id { path }),
+    };
+    Ok(Some(Record { path, urn, data }))
 }
