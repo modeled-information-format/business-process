@@ -125,6 +125,15 @@ class PlantedErrors(unittest.TestCase):
             self.edit(name, lambda d: d["entity"].update(exact_quote=""))
         self.expect("pay-d1.md: is quote-verified but links to no evidence with an exact_quote")
 
+    def test_quote_of_nothing_but_spaces_is_no_quote(self):
+        self.edit("ev-01", lambda d: d["entity"].update(exact_quote=" \n "))
+        self.expect("pay-e1.md: is quote-verified but links to no evidence with an exact_quote")
+
+    def test_evidence_without_a_type_still_holds_its_quote(self):
+        self.edit("ev-01", lambda d: d["entity"].pop("entity_type"))
+        self.expect("entity type nothing is not defined")
+        self.assertFalse([p for p in self.problems() if "exact_quote" in p])
+
     def test_levels_that_the_links_cannot_show(self):
         for level in ("extracted", "confirmed-by-one-person", "confirmed-by-two-roles"):
             with self.subTest(level):

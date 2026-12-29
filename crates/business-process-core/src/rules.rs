@@ -9,6 +9,7 @@ use crate::records::Record;
 use crate::{Flow, Gateway, Records, Step, check_splits};
 
 const FLOW: [&str; 3] = ["process-activity", "decision-point", "process-event"];
+
 /// Every problem in the records as a process, each with the file it is in.
 pub fn check_processes(records: &Records) -> Vec<String> {
     let mut found = identifiers(records);

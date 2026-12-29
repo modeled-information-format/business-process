@@ -164,7 +164,13 @@ mod check {
         }
         write("r1", "entity_type: process-run, log_ref: log.json", &[]);
         write("r2", "entity_type: process-run", &[]);
-        let expected = "a\textracted\t2\nb\tnothing\t0\n";
+        write(
+            "c",
+            &format!("{activity}, evidence_level: \"a\\tb\\nc\""),
+            &[],
+        );
+        write("d", &format!("{activity}, evidence_level: ''"), &[]);
+        let expected = "a\textracted\t2\nb\tnothing\t0\nc\ta b c\t0\nd\tnothing\t0\n";
         assert_eq!(
             run_as("evidence", &folder),
             (Some(0), expected.to_owned(), String::new())

@@ -50,7 +50,7 @@ To see how strong the evidence of each element is:
 cargo run --quiet -- evidence examples/supplier-invoice
 ```
 
-Each line has the element, the level that its record states, and the number of separate sources behind it. The command counts the sources from the evidence links: several passages from one source count once. A level of `nothing` means that the record states none.
+Each line has the element, the level that its record states, and the number of separate sources behind it. The command counts the sources from the evidence links: several passages from one source count once. A level of `nothing` means that the record states none. The command ends with status 0, or as in the Rust column below if it cannot read the records or write the result.
 
 The two checks end with one of these statuses:
 

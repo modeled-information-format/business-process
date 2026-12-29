@@ -78,9 +78,25 @@ fn check(folder: &Path) -> Result<(String, u8), CheckError> {
 
 fn evidence(records: &Records) -> String {
     let lines = evidence_strength(records).into_iter();
-    let line =
-        |s: business_process_core::Strength| format!("{}\t{}\t{}\n", s.element, s.level, s.sources);
+    let line = |s: business_process_core::Strength| {
+        let level = if s.level.is_empty() {
+            "nothing"
+        } else {
+            &s.level
+        };
+        format!(
+            "{}\t{}\t{}\n",
+            one_field(&s.element),
+            one_field(level),
+            s.sources
+        )
+    };
     lines.map(line).collect()
+}
+
+/// The text without tabs and line ends, which would be read as the end of the field.
+fn one_field(text: &str) -> String {
+    text.replace(char::is_control, " ")
 }
 
 fn is_not_text(error: &std::io::Error) -> bool {

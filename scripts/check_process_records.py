@@ -535,11 +535,11 @@ def check_processes(docs):
         level = entity.get("evidence_level")
         if needs_evidence and entity.get("status") not in ("draft", "proposed") and level is None:
             bad("is past draft but has no evidence_level")
-        behind = [docs[p]["entity"] for p in links[(path, "evidenced-by")] if kind(p)]
-        if level == "observed-in-practice" and not any(e["entity_type"] == "process-run" or e.get("source_kind") in OBSERVED
+        behind = [docs[p].get("entity") or {} for p in links[(path, "evidenced-by")]]
+        if level == "observed-in-practice" and not any(e.get("entity_type") == "process-run" or e.get("source_kind") in OBSERVED
                                                        for e in behind):
             bad("is observed-in-practice but links to no run, log or observation")
-        if level == "quote-verified" and not any(text_of(e, "exact_quote") for e in behind):
+        if level == "quote-verified" and not any(text_of(e, "exact_quote").strip(" \t\r\n") for e in behind):
             bad("is quote-verified but links to no evidence with an exact_quote")
         if k == "source-disagreement":
             for ref in [shown(claim.get("evidence_id")) for claim in rows(entity, "claims")]:

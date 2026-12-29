@@ -80,7 +80,7 @@ pub(crate) fn evidence(records: &Records, record: &Record) -> Vec<String> {
         "observed-in-practice" if !behind.iter().any(|e| is_observation(e)) => {
             "links to no run, log or observation"
         },
-        "quote-verified" if behind.iter().all(|e| e.text("exact_quote").is_empty()) => {
+        "quote-verified" if !behind.iter().any(|e| has_quote(e)) => {
             "links to no evidence with an exact_quote"
         },
         _ => return found,
@@ -90,6 +90,11 @@ pub(crate) fn evidence(records: &Records, record: &Record) -> Vec<String> {
         record.text("evidence_level")
     ));
     found
+}
+
+fn has_quote(evidence: &Record) -> bool {
+    let quote = evidence.text("exact_quote");
+    !quote.trim_matches([' ', '\t', '\r', '\n']).is_empty()
 }
 
 /// Whether the evidence shows what happened, and not what someone said or wrote.
