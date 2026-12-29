@@ -111,9 +111,9 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "mif-frontmatter"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1dff99dfcb7ca8f99f22d1cb05d59f0033332b5b590c8f565360a6e1ff26d6fa"
+checksum = "3ce7f58f0a8ae4bf810c55bb40c7ede3157b231183ff7e737b3a7ecd3aeeb52d"
 dependencies = [
  "mif-problem",
  "serde",
@@ -124,9 +124,9 @@ dependencies = [
 
 [[package]]
 name = "mif-problem"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d0e463ba90a2ed80ca6a5efa53564026392ec83debedea67819fbfceeeb6f2f0"
+checksum = "765abf0ca7fa8c24b3b544e88967deb0c157e2f61d79fe2c15b536ef6f43df3c"
 dependencies = [
  "serde",
  "serde_json",
