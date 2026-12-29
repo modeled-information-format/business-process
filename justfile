@@ -1,5 +1,5 @@
 # `just check` runs every check. CI runs the same command.
-# It needs uv, mif-cli, actionlint and shellcheck. A missing tool fails.
+# It needs uv, Rust with cargo-llvm-cov and cargo-deny, mif-cli, actionlint and shellcheck. A missing tool fails.
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # The folders whose records must be right
@@ -10,7 +10,7 @@ default:
     @just --list
 
 # Every check
-check: lint test records format workflows
+check: lint test rust records format workflows
 
 # Python lint, and the lock file is up to date
 lint:
@@ -22,8 +22,18 @@ test:
     uv run --locked coverage run -m unittest discover tests
     uv run --locked coverage report
 
+# The Rust crates: format, lint, tests with 90% coverage, documentation, dependencies, oldest Rust version
+rust:
+    cargo fmt --all -- --check
+    cargo clippy --locked --workspace --all-targets -- -D warnings
+    cargo llvm-cov --locked --workspace --fail-under-lines 90
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
+    cargo deny --locked check
+    cargo +1.95 check --locked --workspace
+
 # Each set of records against its ontology, and as a process
 records:
+    for folder in {{records}}; do cargo run --quiet --locked -- check "$folder"; done
     for folder in {{records}}; do uv run --locked python scripts/check_process_records.py "$folder"; done
 
 # Each record against the MIF schema, level 3. A folder without records fails

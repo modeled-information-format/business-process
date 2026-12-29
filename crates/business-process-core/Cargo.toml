@@ -1,0 +1,19 @@
+[package]
+name = "business-process-core"
+description = "Checks a set of MIF process records as a process"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["mif", "business-process"]
+categories = ["development-tools"]
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mif-frontmatter.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

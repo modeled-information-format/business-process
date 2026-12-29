@@ -195,7 +195,7 @@ Three effects follow for the design. First, a misspelled type could vanish from 
 |---|---|---|
 | Ontology and mapping file | The thirteen types, links, a worked example and outside matches | Drafted, for your review |
 | Strict checker | Unknown types, link endpoints, subtypes, trait fields, and outcomes that match links | First version written and tested, `scripts/check_process_records.py` |
-| Flow checker | Every step is reachable, every path ends, every split closes, every process has an owner | In the same script, except that it does not check that every split closes |
+| Flow checker | Every step is reachable, every path ends, every split closes, every process has an owner | In the same script, except that it does not check that every split closes. The `business-process check` command does |
 | Evidence extractor | Staged extraction, exact-quote check, repeat runs, coverage report | New |
 | Log adapter | OCEL 2.0 in. Run summaries, measures and disagreements out, using ordinary code | A permissive library such as Rust4PM |
 | Process writing skill and read-back text | A readable document and a confirmation script | Existing `mif-docs` skills |

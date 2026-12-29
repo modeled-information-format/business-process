@@ -1,0 +1,39 @@
+//! Why a check could not run.
+
+use mif_frontmatter::FrontmatterError;
+
+/// Why the records could not be checked.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum CheckError {
+    /// A file or folder could not be read.
+    #[error("cannot read '{path}': {source}")]
+    Read {
+        /// The file or folder.
+        path: String,
+        /// The cause.
+        source: std::io::Error,
+    },
+    /// The front matter of a record is not valid.
+    #[error("the front matter of '{path}' is not valid: {source}")]
+    FrontMatter {
+        /// The file.
+        path: String,
+        /// The cause.
+        source: Box<FrontmatterError>,
+    },
+    /// The front matter of a record holds a value that JSON cannot hold.
+    #[error("the front matter of '{path}' cannot be read as data: {source}")]
+    Data {
+        /// The file.
+        path: String,
+        /// The cause.
+        source: serde_json::Error,
+    },
+    /// The folder holds no record.
+    #[error("no MIF documents in '{folder}'")]
+    NoRecords {
+        /// The folder.
+        folder: String,
+    },
+}

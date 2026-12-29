@@ -261,8 +261,7 @@ def check_document(doc, onts, ids, declared=frozenset()):
             out.append(f"relationship {name} is not declared")
             continue
         if target is None:
-            out.append(f"{name}: target {link.get('target')} is not in the set")
-            continue
+            continue  # check_processes names it
         ends = (kind, (target.get("entity") or {}).get("entity_type"))
         wrong = wrong_ends(chain["types"], rel or {}, ends)
         if wrong and rel.get("symmetric") and not wrong_ends(chain["types"], rel, ends[::-1]):
@@ -288,6 +287,10 @@ def check_processes(docs, ids):
 
     by_id = {(d.get("entity") or {}).get("entity_id"): d for d in docs.values()}
     known = set(by_id)
+    handlers = defaultdict(list)  # the activities that handle the exceptions of each step
+    for urn in [u for u in ids if kind(u) == "process-exception"]:
+        for step in links[(urn, "exception-of")]:
+            handlers[step] += links[(urn, "handled-by-activity")]
     for path, doc in docs.items():
         urn, entity = doc["_urn"], doc.get("entity") or {}
         k = entity.get("entity_type")
@@ -295,11 +298,15 @@ def check_processes(docs, ids):
         def bad(text, path=path):
             out.append(f"{path}: {text}")
 
+        for link in doc.get("relationships") or []:
+            if link.get("target") not in ids:
+                bad(f"{link.get('type')}: target {link.get('target')} is not in the set")
         if k == "process-definition":
             parts = [t for t in links[(urn, "has-element")]]
             flow = [p for p in parts if kind(p) in FLOW]
-            starts = [p for p in flow if ids[p]["entity"].get("event_position") == "start"]
-            ends = {p for p in flow if ids[p]["entity"].get("event_position") == "end"}
+            events = [p for p in flow if kind(p) == "process-event"]
+            starts = [p for p in events if ids[p]["entity"].get("event_position") == "start"]
+            ends = {p for p in events if ids[p]["entity"].get("event_position") == "end"}
             if not links[(urn, "process-owned-by")]:
                 bad("has no process-owned-by link")
             if entity.get("flow_style", "ordered") == "ordered" and parts:
@@ -313,13 +320,15 @@ def check_processes(docs, ids):
                     if here in seen:
                         continue
                     seen.add(here)
-                    todo += links[(here, "followed-by")]
+                    todo += links[(here, "followed-by")] + handlers[here]
                 for p in flow:
                     if starts and p not in seen:
                         bad(f"{eid(p)} cannot be reached from a start event")
+                    if p in ends and links[(p, "followed-by")]:
+                        bad(f"{eid(p)} is an end event but leads on")
                     if p not in ends and not links[(p, "followed-by")]:
                         bad(f"{eid(p)} leads nowhere and is not an end event")
-                for p in seen - set(parts):
+                for p in sorted(seen - set(parts)):
                     bad(f"{eid(p)} is in the flow but is not an element")
         if k == "decision-point" and entity.get("direction") == "split":
             outcomes = {o.get("target_id") for o in entity.get("outcomes") or []}

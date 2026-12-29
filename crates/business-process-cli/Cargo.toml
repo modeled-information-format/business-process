@@ -1,0 +1,22 @@
+[package]
+name = "business-process-cli"
+description = "The business-process command"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["mif", "business-process"]
+categories = ["development-tools"]
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "business-process"
+path = "src/main.rs"
+
+[dependencies]
+business-process-core.workspace = true
+clap.workspace = true

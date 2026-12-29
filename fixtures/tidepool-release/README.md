@@ -15,12 +15,12 @@ An invented release process to build and test against. Tidepool does not exist. 
 
 ## Run the tests
 
-From the root of the repository, with uv and `mif-cli`:
+From the root of the repository, with uv, Rust and `mif-cli`:
 
 ```bash
 uv run python -m unittest tests.test_tidepool_release
 ```
 
-Two planted faults are marked `pending` in `expected/faults.yaml`, because no tool reports them yet. When one does, the test fails until its mark is removed.
+One planted fault is marked `pending` in `expected/faults.yaml`, because no tool reports it yet. When one does, the test fails until its mark is removed.
 
 A quote's record holds the digest of its source. If you change a source, update the digests in the records that name it.
