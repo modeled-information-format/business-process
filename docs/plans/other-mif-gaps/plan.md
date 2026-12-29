@@ -11,7 +11,7 @@ title: "Close the other MIF gaps the research found"
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
-These gaps came out of the business process research, but a process system does not need them. The [main plan](../close-mif-gaps/plan.md) holds those it does need. Each fix is made in the tool's own repository. Each group is one stack, lowest part first. The groups do not depend on each other, except where stated.
+These gaps came out of the business process research, but a process system does not need them. The [main plan](../close-mif-gaps/plan.md) holds those it does need. Each fix is made in the tool's own repository. Each group is one stack, lowest part first. The groups do not depend on each other, except where stated. When they are done, before, between or after the phases of the main plan, is still open.
 
 The rules under "What governs development" in the main plan apply here too: cases first, exact expected results, and code that decides.
 

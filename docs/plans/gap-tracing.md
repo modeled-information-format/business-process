@@ -19,8 +19,8 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 | `okf_validate.py` accepts the same faulty records | [MIF 424](https://github.com/modeled-information-format/MIF/issues/424) |
 | Trait fields are not checked by any tool that was tested | [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325), [MIF 424](https://github.com/modeled-information-format/MIF/issues/424) |
 | The specification leaves inheritance cases open | [MIF 424](https://github.com/modeled-information-format/MIF/issues/424), [MIF 426](https://github.com/modeled-information-format/MIF/issues/426) |
-| Misspelled attributes pass | [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325) |
-| Links to a missing target, or a wrong ontology version, pass in some tools | [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325) |
+| Misspelled attributes pass | [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325), [MIF 424](https://github.com/modeled-information-format/MIF/issues/424) |
+| Links to a missing target, or a wrong ontology version, pass in some tools | [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325), [MIF 424](https://github.com/modeled-information-format/MIF/issues/424) |
 | Nothing checks the process as a whole: reachable steps, owners, closed splits | [business-process 7](https://github.com/modeled-information-format/business-process/issues/7) |
 | A record does not say how strong its evidence is | [business-process 7](https://github.com/modeled-information-format/business-process/issues/7) |
 | The Obsidian plugin does not check values | [obsidian-plugin 40](https://github.com/modeled-information-format/obsidian-plugin/issues/40) |

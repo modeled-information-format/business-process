@@ -42,7 +42,7 @@ Before any code in a stack, the fork reads its epic, the parent epic, the plan, 
 - what other repositories rely on, and what this work relies on
 - **every question, assumption and gap,** including any difference between the epic, the plan and the source
 
-The orchestrating session compares it with your intent and the plans. The work plan is written into the epic, in the same public or private terms as the epic itself. **Work starts only when nothing on the last list is open.**
+The orchestrating session compares it with your intent and the plans. The work plan is written into the epic, in the same public or private terms as the epic itself. **Work starts when no question that blocks it is open.** The other questions are collected, and work goes on.
 
 **Questions at any time:**
 - A fork first looks for the answer in the source. What cannot be found out is a question, never a guess or a default.
@@ -54,7 +54,7 @@ The orchestrating session compares it with your intent and the plans. The work p
 
 All work goes through the `stacked-prs` skill, in both plans: one stack for each repository in each phase, or several where a part has to wait for another repository. `business-process` 7 is such a case.
 
-- **The parts are those the plans list, lowest first.** The cases are the lowest part and the code builds on them, so even work with one item in the plan is a stack of at least two parts.
+- **The parts are those the epic lists, lowest first.** The merge order below says which of them wait for another repository. The cases are the lowest part and the code builds on them, so even work with one item in the plan is a stack of at least two parts.
 - **Each part passes the repository's full check by itself.** Cases still waiting for code are on the pending list, so the lowest part passes too.
 - **Review fixes go into the part that holds the cause,** not on top. This includes corrections to documents.
 - **The skill's own script** checks the stack before each risky step, and before and after a merge.
@@ -65,7 +65,7 @@ All work goes through the `stacked-prs` skill, in both plans: one stack for each
 
 A fork reports at these points:
 
-1. **When its study is done,** if a decision of yours blocks the work. Otherwise it goes on.
+1. **When its study is done,** with its work plan. It waits only if a decision of yours blocks the work. Otherwise it goes on.
 2. **When its pull requests can be opened,** with both reviews ended.
 3. **At once** when a check fails for a reason it cannot explain, a review does not end healthy, the plan does not fit the code, or an interface that another repository uses has to change.
 
@@ -117,7 +117,7 @@ Each stack goes through these in order, before its pull requests are opened:
 
 ## Epics
 
-Each phase has an epic in the private repository, with one sub-issue for each stack. Epics in the tool repositories are public, so they describe only the tool's gap. Pull requests name the epic they belong to.
+Each phase has an epic in the private repository, with one sub-issue for each repository. Epics in the tool repositories are public, so they describe only the tool's gap. Pull requests name the epic they belong to.
 
 - **[Phase 1: Record a process and trust the record](https://github.com/modeled-information-format/business-process/issues/1):** [business-process 7](https://github.com/modeled-information-format/business-process/issues/7), [MIF 424](https://github.com/modeled-information-format/MIF/issues/424), [ontologies 155](https://github.com/modeled-information-format/ontologies/issues/155), [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325)
 - **[Phase 2: Capture a real process](https://github.com/modeled-information-format/business-process/issues/2):** [business-process 8](https://github.com/modeled-information-format/business-process/issues/8), [mif-docs-plugin 321](https://github.com/modeled-information-format/mif-docs-plugin/issues/321), [obsidian-plugin 41](https://github.com/modeled-information-format/obsidian-plugin/issues/41)
@@ -142,6 +142,6 @@ The orchestrating session compares the list and the project with the plans at th
 
 ## What it costs
 
-- The main plan has 12 stacks: four in Phase 1, three in Phase 2, three in Phase 3, one in Phase 4 and one in Phase 5. The other plan has five groups of work, one for each repository.
-- Each of these 17 gets both reviews. The limits are six code passes for each slice and three documentation rounds. A review ends sooner when a pass finds nothing important.
-- With two approvals for each stack, you are asked at least 34 times in all, apart from questions.
+- The main plan has at least 14 stacks: six in Phase 1, three in Phase 2, three in Phase 3, one in Phase 4 and one in Phase 5. Phase 1 has six because `business-process` 7 needs three: the first parts, ontology 0.2.0 and the record check. The other plan has five groups of work, one for each repository.
+- Each of these 19 gets both reviews. The limits are six code passes for each slice and three documentation rounds. A review ends sooner when a pass finds nothing important.
+- With two approvals for each stack, you are asked at least 38 times in all, apart from questions.

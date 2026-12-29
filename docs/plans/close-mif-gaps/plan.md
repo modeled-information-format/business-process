@@ -19,7 +19,7 @@ How the work is coordinated, reported and reviewed is in [How the plans are carr
 - **MIF tools:** close the gaps, each in the tool's own repository.
 - **Process system:** build the capture, records, exchange and automation in the private `business-process` repository.
 
-**Each phase ends with something you can do with a process.** It holds the work of both tracks for that result, with one stack for each repository, lowest part first.
+**Each phase ends with something you can do with a process.** It holds the work of both tracks for that result, with one stack for each repository, or several where a part has to wait for another repository.
 
 Gaps that a process system does not need are in [a separate plan](../other-mif-gaps/plan.md). The designs are proposals for you to change.
 
@@ -59,9 +59,10 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 
 **Process system**
 1. **Base:** the research, draft ontology, 39 records, the [Tidepool fixture](../../../fixtures/tidepool-release/README.md) with its planted faults, and Python checker.
-2. **Ontology 0.2.0:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside each outcome's text condition.
-3. **Process rules in Rust:** every element is reachable, every outcome has its link, and every activity has a performer and evidence.
-4. **Closed splits:** every branch reaches a join or an end. Nothing checks this today.
+2. **Process rules in Rust:** every element is reachable, every outcome has its link, and every activity has a performer and evidence.
+3. **Closed splits:** every branch reaches a join or an end. Nothing checks this today.
+4. **Ontology 0.2.0:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside each outcome's text condition. This waits for `ontologies` 155.
+5. **Record check in Rust:** each record is held to its ontology in strict mode by the Rust command too. This waits for `mif-rs` 325.
 
 **Tests**
 - One case or more for each inheritance rule above, each defect in the research's test table, and each problem code. Each has a matching case that must pass.
@@ -241,6 +242,9 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 
 ## Still open
 
+- **How the plans are carried out:** the parts of [that page](../execution.md) that are not marked as settled are a proposal. Phase 1 follows it.
+- **Where BPMN, DMN and OCEL support lives:** the process system is proposed in Phase 4.
+- **When the work of the [other plan](../other-mif-gaps/plan.md) is done,** before, between or after these phases.
 - **What carries out an automated workflow** in Phase 5: which program starts each step, waits for approvals and records what happened. Settled with you before Phase 5 begins.
 - **The licences** of the BPMN, DMN and OCEL schemas, and **the independent BPMN tool** that opens the exported files. Both are needed for Phase 4.
 - **Target scores** for extraction, search and agent runs. They are settled with you before the first scored run of each. One published test of GPT-4o found 0.77 of the true elements, and 0.68 of what it extracted was correct. That is a comparison, not a target. Quotes, kept changes and refused actions already have a target of every case.
