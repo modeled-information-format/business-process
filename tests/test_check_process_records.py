@@ -328,7 +328,7 @@ class PlantedErrors(unittest.TestCase):
                     if link["target"] == own[f"{name.replace('_', '-')}.md"]:
                         link["target"] = target
 
-        self.edit("pay", lambda d: write(d, pay_a1="/steps/pay-a1.md", pay_d1="./steps/../pay-d1.md"))
+        self.edit("pay", lambda d: write(d, pay_a1="//steps/pay-a1.md", pay_d1="./steps/../pay-d1.md"))
         self.edit("steps/pay-a1", lambda d: write(d, pay_d1="../pay-d1.md", ev_01=own["ev-01.md"].upper()))
         self.assertEqual(self.problems(), [])
         (self.docs / ".mif").mkdir()
@@ -379,8 +379,10 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-a1", lambda d: d["relationships"].append({"type": "uses", "target": "pay-d1.md"}))
         self.assertTrue((self.docs / "pay-a1.md").is_symlink())
         self.assertEqual(self.problems(), [])
-        self.edit("pay-a1", lambda d: d["relationships"].append({"type": "uses", "target": "PAY-D1.md"}))
-        self.expect("uses: target PAY-D1.md is not in the set")
+        (self.docs / "linked").symlink_to(self.docs)
+        for target in ("PAY-D1.md", "linked/pay-d1.md"):
+            self.edit("pay-a1", lambda d, target=target: d["relationships"].append({"type": "uses", "target": target}))
+            self.expect(f"uses: target {target} is not in the set")
 
     def test_step_that_is_named_by_its_address(self):
         """An id with capitals keeps them in every name."""
@@ -388,7 +390,7 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-a2", lambda d: (d.update(id="Step-X"), d["entity"].pop("entity_id")))
         for path in self.docs.glob("*.md"):
             path.write_text(path.read_text().replace(old, "urn:mif:Step-X"))
-        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="urn:mif:Step-X"))
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="urn:mif:step-x"))
         found = self.problems()
         self.assertFalse([p for p in found if "outcome" in p], found)
 
@@ -440,6 +442,9 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-e1", lambda d: d["entity"].pop("entity_id"))
         self.expect("copy.md: id .* is also in|pay-e2.md: id .* is also in .*copy.md")
         self.expect("pay-e1.md: has no entity_id")
+        for name in ("role-ac", "role-fm"):
+            self.edit(name, lambda d: d.update(id=""))
+        self.expect("role-fm.md: id  is also in .*role-ac.md")
 
     def test_command_says_what_it_found(self):
         def command(*folders):
@@ -458,6 +463,15 @@ class PlantedErrors(unittest.TestCase):
         status, _, err = command(str(self.tmp / "no-such-folder"))
         self.assertEqual(status, 2)
         self.assertRegex(err, "cannot read .*no-such-folder")
+        with contextlib.chdir(self.tmp):
+            shutil.copytree(self.docs, "-x")
+            self.assertEqual(command("--", "-x")[0], 1)
+        with open("/dev/null") as closed, mock.patch.object(check.os, "dup2") as reset:
+            with (mock.patch.object(sys, "argv", ["check", "--ontologies", str(ROOT / ".mif" / "ontologies"), str(self.docs)]),
+                  mock.patch("builtins.print", side_effect=BrokenPipeError),
+                  mock.patch.object(sys, "stdout", closed)):
+                self.assertEqual(check.main(), 5)
+            reset.assert_called_once()
         (self.tmp / "empty").mkdir()
         self.assertIn("no MIF documents in", command(str(self.tmp / "empty"))[2])
         for content, message in ((b"---\nid: \xe9\n---\n", "UTF-8"), (b"---\nid: [\n---\n", "while parsing"),
@@ -480,13 +494,15 @@ class PlainValues(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "values.yaml"
             words = ("yes", "off", "010", "12:30", "2026-02-30", "1_000")
-            values = {**{word: word for word in words}, "5": 5, "-5": -5, "0.5": 0.5, "~": None, "": None, "true": True}
+            values = {**{word: word for word in words}, "5": 5, "-5": -5, "0.5": 0.5, "~": None, "Null": None, "": None, "true": True, "False": False}
             for word, value in values.items():
                 with self.subTest(word):
                     path.write_text(f"v: {word}")
                     found = check.load(path)["v"]
                     self.assertEqual((type(found), found), (type(value), value))
-            for text in ("a: 1\na: 2", "[a]: b", "a: &x {}\nb: *x", "a: !foo x", "a: !!bool maybe", "a: !!int ''"):
+            path.write_text("5: &x {1: a}\nb: *x")
+            self.assertEqual(check.load(path), {"5": {"1": "a"}, "b": {"1": "a"}})
+            for text in ("a: 1\na: 2", "[a]: b", "a: !foo x", "a: !!bool maybe", "a: !!int ''"):
                 with self.subTest(text), self.assertRaisesRegex(check.Unreadable, "values.yaml"):
                     path.write_text(text)
                     check.load(path)
@@ -529,6 +545,8 @@ class HarborRecords(unittest.TestCase):
                               ("ontology: {id: harbor, version: 1.0.0, extends: coast}", "ontology.extends: 'coast' is not"),
                               (about + "relationships: [a]", "relationships: .* is not of type"),
                               (about + "relationships: {moors-at: {from: ferry}}", "relationships.moors-at.from: 'ferry'"),
+                              (about + "relationships: {moors-at: {symmetric: 'no'}}", "symmetric: 'no' is not"),
+                              (about + "namespaces: &x {a: {children: *x}}", "a part of it holds itself"),
                               (about + "entity_types: {a: b}", "entity_types: .* is not of type"),
                               (about + "entity_types: [{base: semantic}]", "entity_types.0: 'name' is a required"),
                               (about + "entity_types: [{name: a}]", "entity_types.0: 'base' is a required"),

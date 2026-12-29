@@ -52,6 +52,8 @@ Both commands end with one of these statuses:
 | 1 | Problems | Problems |
 | 2 | Wrong use | Wrong use, or the check could not run |
 | 4 | The check could not run | |
-| 5 | Writing the result failed, for example to a closed pipe | |
+| 5 | Writing the result failed, for example to a closed pipe | The same |
 
 The Python checker builds the Rust command and lets it read the records (`business-process read`), so both work with the same values.
+
+A link names its target by address (`urn:mif:` and the `id`) or by path. A path is compared as it is written: capitals count, and linked folders are not followed.

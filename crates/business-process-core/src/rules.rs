@@ -55,7 +55,7 @@ fn identifiers(records: &Records) -> Vec<String> {
         ] {
             if let Some(other) = first.get(&(name, key.clone())) {
                 found.push(format!("{path}: {name} {value} is also in {other}"));
-            } else if !value.is_empty() {
+            } else if name == "id" || !value.is_empty() {
                 first.insert((name, key), path);
             }
         }
@@ -205,6 +205,16 @@ fn flow_of(records: &Records, parts: &[&Record], handlers: &Handlers<'_>) -> Flo
     flow
 }
 
+/// The name of a step in the form in which two are compared: an address without capitals.
+fn comparable(name: &str) -> String {
+    let address = name.to_lowercase();
+    if address.starts_with("urn:mif:") {
+        address
+    } else {
+        name.to_owned()
+    }
+}
+
 fn split(records: &Records, record: &Record) -> Vec<String> {
     if record.text("direction") != "split" {
         return Vec::new();
@@ -214,17 +224,13 @@ fn split(records: &Records, record: &Record) -> Vec<String> {
     if outcomes.len() < 2 {
         found.push("is a split with fewer than two outcomes".to_owned());
     }
-    let named: BTreeSet<String> = outcomes.iter().map(|o| shown(&o["target_id"])).collect();
+    let target = |outcome: &Value| comparable(&shown(&outcome["target_id"]));
+    let named: BTreeSet<String> = outcomes.iter().map(target).collect();
     let linked: BTreeSet<String> = (records.targets(record, "followed-by").iter())
-        .map(|t| t.name().to_owned())
+        .map(|t| comparable(t.name()))
         .collect();
     if matches!(record.text("gateway_kind"), "parallel" | "inclusive") {
-        let leading = |n: &String| {
-            outcomes
-                .iter()
-                .filter(|o| shown(&o["target_id"]) == *n)
-                .count()
-        };
+        let leading = |n: &String| outcomes.iter().filter(|o| target(o) == *n).count();
         let repeated = named.iter().filter(|n| *n != "nothing" && leading(n) > 1);
         found.extend(repeated.map(|target| {
             format!("more than one outcome leads to {target}, so it can run more than once")

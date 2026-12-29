@@ -132,6 +132,7 @@ impl Records {
 
     /// The record that `target` names in a link of `from`: by address, or by a path from the
     /// root of the bundle or from the folder of `from` (section 5.3 of the MIF specification).
+    /// A path is compared as it is written: capitals count, and linked folders are not followed.
     fn follow(&self, from: &Record, target: &str) -> Option<&Record> {
         let address = target.to_lowercase();
         let from_root = target.strip_prefix('/');
@@ -139,7 +140,7 @@ impl Records {
             self.by_urn.get(&address)
         } else {
             let start = from_root.map_or_else(|| from.place.parent(), |_| Some(&from.root));
-            let place = start?.join(from_root.unwrap_or(target));
+            let place = start?.join(target.trim_start_matches('/'));
             self.by_place.get(&without_dots(&place))
         };
         index.and_then(|&i| self.all.get(i))

@@ -22,11 +22,12 @@ and checks:
   the current version, and an assessment and owner behind each approved automation.
 
 The Rust command `business-process read` reads the records, so this needs cargo, PyYAML and jsonschema. It changes no record. Exit status: 0 no problems, 1 problems,
-2 the check could not run.
+2 wrong use or the check could not run, 5 writing the result failed.
 """
 import argparse
 import functools
 import json
+import os
 import re
 import subprocess
 import sys
@@ -69,7 +70,7 @@ ONTOLOGY = {
         "ontology": {"type": "object", "required": ["id", "version"], "properties": {"id": TEXT, "extends": TEXTS}},
         "entity_types": rows_of(["name", "base"], name=TEXT, base=TEXT, traits=TEXTS, subtype_of=TEXTS,
                                 schema={**PART, "properties": {"required": TEXTS, "properties": PART}}),
-        "relationships": named(**{"from": TEXTS, "to": TEXTS}),
+        "relationships": named(**{"from": TEXTS, "to": TEXTS, "symmetric": {"type": ["boolean", "null"]}}),
         "traits": named(requires=TEXTS, fields=PART),
         "namespaces": {"$ref": "#/$defs/spaces"}}}
 CONFIG = {**PART, "properties": {"relationship_types": rows_of(["name"], name=TEXT, namespace=SOME_TEXT, inverse=SOME_TEXT)}}
@@ -79,23 +80,19 @@ class Unreadable(Exception):
 
 
 class Loader(yaml.SafeLoader):
-    """Reads an ontology: `yes`, `12:30` and dates are text, each name is stated once, and nothing is an alias."""
-
-    def compose_node(self, parent, index):
-        if self.check_event(yaml.AliasEvent):
-            raise ConstructorError(None, None, "an alias is not read here", self.peek_event().start_mark)
-        return super().compose_node(parent, index)
+    """Reads an ontology or a configuration: `yes`, `12:30` and dates are text, and each name is text, stated once."""
 
     def construct_mapping(self, node, deep=False):
         names = [key.value for key, _ in node.value]
         for key, _ in node.value:
             if not isinstance(key, yaml.ScalarNode) or names.count(key.value) > 1:
                 raise ConstructorError(None, None, f"{key.value} is no name, or is stated twice", key.start_mark)
-        return super().construct_mapping(node, deep=deep)
+        return {key.value: self.construct_object(value, deep=deep) for key, value in node.value}
 
 
 Loader.yaml_implicit_resolvers = {}
-for tag, pattern, start in (("null", "~|null|", ["~", "n", ""]), ("bool", "true|false", ["t", "f"]),
+for tag, pattern, start in (("null", "~|null|Null|NULL|", ["~", "n", "N", ""]),
+                            ("bool", "true|True|TRUE|false|False|FALSE", list("tTfF")),
                             ("int", "-?(?:0|[1-9][0-9]*)", "-0123456789"), ("float", r"-?[0-9]+\.[0-9]+", "-0123456789")):
     Loader.add_implicit_resolver(f"tag:yaml.org,2002:{tag}", re.compile(f"^(?:{pattern})$"), list(start))
 
@@ -103,14 +100,18 @@ for tag, pattern, start in (("null", "~|null|", ["~", "n", ""]), ("bool", "true|
 def load(path):
     try:
         return yaml.load(path.read_text(encoding="utf-8-sig"), Loader)
-    except (OSError, ValueError, LookupError, TypeError, RecursionError, yaml.YAMLError) as error:
+    except (OSError, ValueError, LookupError, TypeError, yaml.YAMLError) as error:
         raise Unreadable(f"{path}: {error}") from error
 
 
 def load_as(path, shape):
     """The YAML of a file that must have this shape."""
     data = load(path)
-    for error in Draft202012Validator(shape).iter_errors(data):
+    try:
+        error = next(Draft202012Validator(shape).iter_errors(data), None)
+    except RecursionError:
+        raise Unreadable(f"{path}: a part of it holds itself") from None
+    if error:
         where = ".".join(str(p) for p in error.absolute_path)
         raise Unreadable(f"{path}: {where + ': ' if where else ''}{error.message}")
     return data
@@ -130,7 +131,7 @@ def command():
 
 def read_records(folder):
     """The records of a folder as the Rust command reads them, so that there is one reader and not two."""
-    done = subprocess.run([command(), "read", str(folder)], capture_output=True, encoding="utf-8", check=False)
+    done = subprocess.run([command(), "read", "--", str(folder)], capture_output=True, encoding="utf-8", check=False)
     if done.returncode:
         raise Unreadable(done.stderr.strip())
     return json.loads(done.stdout)
@@ -163,6 +164,11 @@ def rows(entity, name):
 def text_of(fields, name):
     value = fields.get(name)
     return value if isinstance(value, str) else ""
+
+
+def comparable(name):
+    """The name of a step in the form in which two are compared: an address without capitals."""
+    return name.lower() if name.lower().startswith("urn:mif:") else name
 
 
 def space_key(path):
@@ -428,7 +434,7 @@ def check_processes(docs):
         for name, value, key in (("id", doc["id"], doc["id"].lower()), ("entity_id", ref, ref)):
             if (name, key) in first:
                 out.append(f"{path}: {name} {value} is also in {first[name, key]}")
-            elif value:
+            elif value or name == "id":
                 first[name, key] = path
         if ref:
             by_id[ref] = doc
@@ -478,11 +484,11 @@ def check_processes(docs):
                 for p in sorted(seen - set(parts)):
                     bad(f"{eid(p)} is in the flow but is not an element")
         if k == "decision-point" and entity.get("direction") == "split":
-            outcomes = {shown(o.get("target_id")) for o in rows(entity, "outcomes")}
-            linked = {eid(t) for t in links[(path, "followed-by")]}
+            outcomes = {comparable(shown(o.get("target_id"))) for o in rows(entity, "outcomes")}
+            linked = {comparable(eid(t)) for t in links[(path, "followed-by")]}
             if len(rows(entity, "outcomes")) < 2:
                 bad("is a split with fewer than two outcomes")
-            named_twice = Counter(shown(o.get("target_id")) for o in rows(entity, "outcomes"))
+            named_twice = Counter(comparable(shown(o.get("target_id"))) for o in rows(entity, "outcomes"))
             for target in sorted(t for t in named_twice if named_twice[t] > 1 and t != "nothing"):
                 if entity.get("gateway_kind") in ("parallel", "inclusive"):
                     bad(f"more than one outcome leads to {target}, so it can run more than once")
@@ -561,9 +567,11 @@ def main():
     except Unreadable as error:
         print(f"The check could not run: {error}", file=sys.stderr)
         return 2
-    for line in problems:
-        print(line)
-    print(f"{count} documents checked, {len(problems)} problems")
+    try:
+        print(*problems, f"{count} documents checked, {len(problems)} problems", sep="\n", flush=True)
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # or Python fails again as it ends
+        return 5
     return 1 if problems else 0
 
 
