@@ -140,6 +140,69 @@ class PlantedErrors(unittest.TestCase):
                 self.edit("pay-d1", lambda d, level=level: d["entity"].update(evidence_level=level))
                 self.assertEqual(self.problems(), [])
 
+    def plan_test(self, operator, value, name="Match result", kind=None):
+        """Gives the first outcome of the decision this test. `kind` frees the work output of its allowed values."""
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(
+            test={"input": name, "operator": operator, "value": value}))
+        if kind != "allowed":
+            self.edit("pay-a1", lambda d: d["entity"]["work_outputs"][0].pop("allowed_values", None))
+
+    def test_every_comparison_with_every_kind_of_value(self):
+        fine = {"equal": [3, 2.5, "text", "2026-12-29", True], "not-equal": [3, "text", "2026-12-29", False],
+                "less": [3, -2.5, "2026-12-29"], "greater": [10000, "2026-12-29"],
+                "between": [[0, 2], [2, 2], [-1.5, 3], ["2026-01-01", "2026-12-31"]],
+                "one-of": [[1], [1, 2.5], ["a", "b"], ["2026-01-01", "2026-12-31"], [True, False]]}
+        wrong = {"equal": [None, [1], {"a": 1}, ""], "not-equal": [[1]],
+                 "less": ["text", True, [1], "2026-13-45"], "greater": ["text", False, [1]],
+                 "between": [5, [1], [1, 2, 3], ["a", "b"], [1, "2026-01-01"], [True, False]],
+                 "one-of": [1, [], [1, 1], [1, "a"], [[1]], [True, 1]],
+                 "at-least": [3]}
+        for cases, clean in ((fine, True), (wrong, False)):
+            for operator, value in [(o, v) for o, values in cases.items() for v in values]:
+                with self.subTest(operator, value=value):
+                    self.plan_test(operator, value)
+                    found = self.problems()
+                    self.assertEqual(found == [], clean, found)
+
+    def test_test_with_a_part_missing_or_misspelled(self):
+        for change in (lambda t: t.pop("input"), lambda t: t.pop("operator"), lambda t: t.pop("value"),
+                       lambda t: t.update(vaule=1)):
+            self.plan_test("greater", 10000)
+            self.edit("pay-d1", lambda d, change=change: change(d["entity"]["outcomes"][0]["test"]))
+            self.expect("outcomes.0.test: ")
+
+    def test_input_is_a_work_output_of_the_process(self):
+        self.plan_test("greater", 10000, name="Invoice amount")
+        self.expect("pay-d1.md: outcome Agree tests Invoice amount, which is no work output of the process")
+        self.edit("pay-a1", lambda d: d["entity"]["work_outputs"].append({"label": "Invoice amount"}))
+        self.assertEqual(self.problems(), [])
+
+    def test_work_output_of_another_process_is_no_input(self):
+        self.edit("pay", lambda d: d.update(relationships=[
+            r for r in d["relationships"] if r["target"] != f"urn:mif:{rust.front(self.docs / 'pay-a1.md')['id']}"]))
+        self.expect("outcome Agree tests Match result, which is no work output of the process")
+
+    def test_value_is_one_that_the_work_output_can_have(self):
+        for operator, value in (("equal", "agree"), ("not-equal", 5), ("less", 5), ("one-of", ["agrees", "agree"])):
+            with self.subTest(operator):
+                self.plan_test(operator, value, kind="allowed")
+                self.expect("outcome Agree tests for (agree|5), which Match result cannot be")
+        self.plan_test("one-of", ["agrees", "differs"], kind="allowed")
+        self.assertEqual(self.problems(), [])
+
+    def test_range_that_holds_nothing(self):
+        for low, high in ((3, 2), (0, -0.5), ("2026-12-31", "2026-01-01")):
+            with self.subTest(low):
+                self.plan_test("between", [low, high])
+                self.expect(f"outcome Agree tests between {low} and {high}, which holds nothing")
+
+    def test_test_of_the_wrong_shape_is_named_and_the_check_goes_on(self):
+        for test in ("greater than 5", {"input": ["Match result"], "operator": "equal", "value": "agrees"},
+                     {"input": "Match result", "operator": ["equal"], "value": "agrees"}):
+            with self.subTest(test):
+                self.edit("pay-d1", lambda d, test=test: d["entity"]["outcomes"][0].update(test=test))
+                self.expect("outcomes.0.test")
+
     def test_wrong_base_type(self):
         self.edit("pay-a1", lambda d: d.update(type="semantic"))
         self.expect("type is semantic, but process-activity is procedural")

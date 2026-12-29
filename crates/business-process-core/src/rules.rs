@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::evidence::evidence;
+use crate::outcomes::wrong_tests;
 use crate::records::Record;
 use crate::{Flow, Gateway, Records, Step, check_splits};
 
@@ -240,6 +241,7 @@ fn split(records: &Records, record: &Record) -> Vec<String> {
     found.extend(missing.map(|(_, m)| format!("outcome target {m} has no followed-by link")));
     let extra = linked.iter().filter(|(key, _)| !named.contains_key(*key));
     found.extend(extra.map(|(_, e)| format!("followed-by link to {e} has no outcome")));
+    found.extend(wrong_tests(records, record));
     found
 }
 

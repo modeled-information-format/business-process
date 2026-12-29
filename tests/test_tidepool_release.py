@@ -70,6 +70,8 @@ class Graph:
             return [i for i in self.of_type("process-event") if self.entity[i]["event_position"] == "end"]
         if ask == "condition":
             return [o["condition"] for o in self.entity[q["from"]]["outcomes"] if o["target_id"] == q["to"]]
+        if ask == "test":
+            return [o["test"] for o in self.entity[q["from"]]["outcomes"] if o["target_id"] == q["to"]]
         if ask == "next":
             return self.out(element, "followed-by")
         if ask == "linked-from":
@@ -137,6 +139,18 @@ class TidepoolRelease(unittest.TestCase):
                                            ("REL-D5", "Verify the signatures", {"Verified": "pass", "Not verified": "fail"})):
             for label, value in labels.items():
                 self.assertEqual(results[(activity, value)], want["outcome_shares"][decision][label][0])
+
+    def test_structured_tests_give_the_logged_shares(self):
+        """The value that each outcome tests for is in the log as often as the outcome was taken."""
+        want = expected("log-summary")
+        results = Counter((e["type"], a["value"]) for e in self.log["events"] for a in e["attributes"])
+        for decision, activity in (("REL-D1", "REL-A2"), ("REL-D5", "REL-A8")):
+            output = self.graph.entity[activity]["work_outputs"][0]["label"]
+            for outcome in self.graph.entity[decision]["outcomes"]:
+                with self.subTest(outcome["label"]):
+                    self.assertEqual((outcome["test"]["input"], outcome["test"]["operator"]), (output, "equal"))
+                    self.assertEqual(results[(self.graph.entity[activity]["name"], outcome["test"]["value"])],
+                                     want["outcome_shares"][decision][outcome["label"]][0])
 
     def test_logged_activities_are_recorded_or_listed_as_unmatched(self):
         names = {self.graph.entity[i]["name"] for i in self.graph.of_type("process-activity")}

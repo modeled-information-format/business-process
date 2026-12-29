@@ -3,6 +3,7 @@
 mod error;
 mod evidence;
 mod flow;
+mod outcomes;
 mod records;
 mod rules;
 mod splits;

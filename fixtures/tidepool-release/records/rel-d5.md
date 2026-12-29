@@ -19,9 +19,17 @@ entity:
   outcomes:
   - label: Verified
     condition: Every signature verifies
+    test:
+      input: Signature result
+      operator: equal
+      value: pass
     target_id: REL-A9
   - label: Not verified
     condition: A signature does not verify
+    test:
+      input: Signature result
+      operator: equal
+      value: fail
     target_id: REL-A10
   gateway_kind: exclusive
   direction: split

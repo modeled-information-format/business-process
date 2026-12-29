@@ -17,7 +17,8 @@ and checks:
   core types of MIF, and types declared in the bundle's .mif/config.yaml, need no
   declaration in the ontology.
 - process: start and end events, every element reachable, every outcome of a split
-  matched by a link, one performer or more for each activity, an owner, evidence
+  matched by a link, a test of an outcome that names a work output of the process and a
+  value it can have, one performer or more for each activity, an owner, evidence
   and its level for each element past draft, a level that the evidence can bear, shares that name real outcomes, an automation made from
   the current version, and an assessment and owner behind each approved automation.
 
@@ -436,6 +437,30 @@ def check_document(doc, onts, docs, declared=frozenset()):
     return out
 
 
+def wrong_tests(entity, outputs):
+    """What is wrong with the tests of the outcomes. `outputs` has the work outputs of the process."""
+    out = []
+    for outcome in rows(entity, "outcomes"):
+        test, label = outcome.get("test"), shown(outcome.get("label"))
+        if not isinstance(test, dict) or not text_of(test, "input"):
+            continue  # the schema check reports a test of the wrong shape
+        name, value = test["input"], test.get("value")
+        found = [o for o in outputs if o.get("label") == name]
+        if not found:
+            out.append(f"outcome {label} tests {name}, which is no work output of the process")
+        allowed = [o.get("allowed_values") for o in found]
+        if found and all(isinstance(values, list) for values in allowed):
+            for one in value if isinstance(value, list) else [value]:
+                if not isinstance(one, str) or not any(one in values for values in allowed):
+                    out.append(f"outcome {label} tests for {shown(one)}, which {name} cannot be")
+        if test.get("operator") == "between" and isinstance(value, list) and len(value) == 2:
+            low, high = value
+            numbers = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)
+            if (numbers or all(isinstance(v, str) for v in value)) and low > high:
+                out.append(f"outcome {label} tests between {shown(low)} and {shown(high)}, which holds nothing")
+    return out
+
+
 def check_processes(docs):
     """Rules that need the whole set of records, not one document."""
     out = []
@@ -465,6 +490,12 @@ def check_processes(docs):
                 first[name, key] = path
         if ref:
             by_id[ref] = doc
+    outputs = defaultdict(list)  # the work outputs of the process that each element is in
+    for path in [p for p in docs if kind(p) == "process-definition"]:
+        parts = set(links[(path, "has-element")])
+        made = [o for p in sorted(parts) if kind(p) == "process-activity" for o in rows(docs[p]["entity"], "work_outputs")]
+        for part in parts:
+            outputs[part] += made
     handlers = defaultdict(list)  # the activities that handle the exceptions of each step
     for path in [p for p in docs if kind(p) == "process-exception"]:
         for step in links[(path, "exception-of")]:
@@ -524,6 +555,8 @@ def check_processes(docs):
                 bad(f"outcome target {outcomes[missing]} has no followed-by link")
             for extra in sorted(linked.keys() - outcomes.keys()):
                 bad(f"followed-by link to {linked[extra]} has no outcome")
+            for line in wrong_tests(entity, outputs[path]):
+                bad(line)
         if k == "process-activity":
             if not links[(path, "activity-performed-by")]:
                 bad("has no activity-performed-by link")

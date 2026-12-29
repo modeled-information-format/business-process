@@ -41,6 +41,14 @@
   record: rel-d5
   drop_links: followed-by
   expect: "outcome target REL-A10 has no followed-by link"
+- fault: A work output renamed, so that a decision tests something that no step gives
+  record: rel-a2
+  set: {work_outputs: [{label: Check outcome}]}
+  expect: "outcome Pass tests Check result, which is no work output of the process"
+- fault: A work output that can no longer have the value that a decision tests for
+  record: rel-a8
+  set: {work_outputs: [{label: Signature result, allowed_values: [pass, unclear]}]}
+  expect: "outcome Not verified tests for fail, which Signature result cannot be"
 - fault: An automation made from an older version
   record: rel
   set: {definition_version: '2'}

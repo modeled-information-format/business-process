@@ -26,6 +26,11 @@
   from: REL-D5
   to: REL-A10
   answer: ["A signature does not verify"]
+- question: Which test decides that a release is withdrawn?
+  ask: test
+  from: REL-D5
+  to: REL-A10
+  answer: [{input: Signature result, operator: equal, value: fail}]
 - question: Which two steps run at the same time?
   ask: next
   element: REL-D3

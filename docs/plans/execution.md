@@ -91,7 +91,7 @@ The orchestrating session runs this. Each stack moves through these states, and 
 
 1. **`ontologies` 155.** Merged. The published copies change only with the next release.
 2. **`MIF` 424.** Merged. Each merge there makes `mif-spec.dev` build again, with all that is merged in `.github` and `doc-site`.
-3. **`business-process` 7, first parts,** with the process rules in Rust. Merged. Ontology 0.2.0 comes next, and waits for nothing.
+3. **`business-process` 7, first parts,** with the process rules in Rust. Merged. Ontology 0.2.0 is built in a stack of its own.
 4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from `main` of `MIF`. They include those of `MIF` 431, which came after 424.
 5. **`business-process` 7, the check of each record against its ontology in Rust,** after `mif-rs` 325 is merged.
 

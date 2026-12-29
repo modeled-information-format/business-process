@@ -18,6 +18,8 @@
 # - A decision point is a record with an `outcomes` list. MIF keeps facts about a
 #   link in `metadata`, which retrieval tools do not return, so a condition that a
 #   person or an agent must act on is never kept only on a `followed-by` link.
+#   An outcome states its condition in words, and as a `test` where one comparison
+#   can say it.
 # - Evidence, and disagreement between sources, are records. Approval by an
 #   expert does not show that a process is complete, so each element says what
 #   supports it, not only who approved it. An element past draft also states how
@@ -323,6 +325,43 @@ entity_types:
               condition:
                 type: string
                 description: "When this outcome applies, with its threshold. Leave it out only for the default outcome, in a parallel split, or where judgment_needed is true"
+              test:
+                type: object
+                description: "The condition in a form that a program can decide: the input, compared by the operator with the value. The condition says the same to people. Leave the test out where one comparison cannot say it. Each test converts directly to a cell of a DMN decision table; business-process.mappings.ttl says how"
+                required: [input, operator, value]
+                additionalProperties: false
+                properties:
+                  input:
+                    type: string
+                    minLength: 1
+                    description: "Label of a work output of an activity in the same process"
+                  operator:
+                    type: string
+                    enum: [equal, not-equal, less, greater, between, one-of]
+                    description: "Between includes both ends. Less, greater and between compare numbers or dates"
+                  value:
+                    description: "A number, a text, a date such as '2026-12-29', or true or false. Between takes a list of two, the lower first. One of takes a list whose values are all of one kind. If the work output has allowed_values, use only those"
+                allOf:
+                  - if: {properties: {operator: {enum: [equal, not-equal]}}}
+                    then: {properties: {value: {type: [number, string, boolean], minLength: 1}}}
+                  - if: {properties: {operator: {enum: [less, greater]}}}
+                    then: {properties: {value: {anyOf: [{type: number}, {type: string, format: date}]}}}
+                  - if: {properties: {operator: {const: between}}}
+                    then:
+                      properties:
+                        value:
+                          type: array
+                          minItems: 2
+                          maxItems: 2
+                          anyOf: [{items: {type: number}}, {items: {type: string, format: date}}]
+                  - if: {properties: {operator: {const: one-of}}}
+                    then:
+                      properties:
+                        value:
+                          type: array
+                          minItems: 1
+                          uniqueItems: true
+                          anyOf: [{items: {type: number}}, {items: {type: string, minLength: 1}}, {items: {type: boolean}}]
               target_id:
                 type: string
                 description: "entity_id of the element that follows; a followed-by link must point to the same element"

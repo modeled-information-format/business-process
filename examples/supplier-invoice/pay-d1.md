@@ -22,9 +22,17 @@ entity:
   outcomes:
   - label: Agree
     condition: The supplier and the items match, and the amounts differ by 2 percent or less
+    test:
+      input: Match result
+      operator: equal
+      value: agrees
     target_id: PAY-A2
   - label: Differ
     condition: The supplier or an item does not match, or the amounts differ by more than 2 percent
+    test:
+      input: Match result
+      operator: equal
+      value: differs
     target_id: PAY-E3
   judgment_needed: false
 relationships:
