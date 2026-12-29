@@ -46,6 +46,9 @@ fn identifiers(records: &Records) -> Vec<String> {
         let path = &record.path;
         let id = record.urn.strip_prefix("urn:mif:").unwrap_or_default();
         let entity = record.id();
+        if id.is_empty() {
+            found.push(format!("{path}: has no id"));
+        }
         if entity.is_empty() {
             found.push(format!("{path}: has no entity_id"));
         }
@@ -53,9 +56,12 @@ fn identifiers(records: &Records) -> Vec<String> {
             ("id", id, record.address()),
             ("entity_id", entity, entity.to_owned()),
         ] {
+            if value.is_empty() {
+                continue;
+            }
             if let Some(other) = first.get(&(name, key.clone())) {
                 found.push(format!("{path}: {name} {value} is also in {other}"));
-            } else if name == "id" || !value.is_empty() {
+            } else {
                 first.insert((name, key), path);
             }
         }
@@ -215,6 +221,15 @@ fn comparable(name: &str) -> String {
     }
 }
 
+/// The names by the form in which they are compared, each as it is first written.
+fn written(names: impl Iterator<Item = String>) -> BTreeMap<String, String> {
+    let mut found = BTreeMap::new();
+    for name in names {
+        found.entry(comparable(&name)).or_insert(name);
+    }
+    found
+}
+
 fn split(records: &Records, record: &Record) -> Vec<String> {
     if record.text("direction") != "split" {
         return Vec::new();
@@ -224,22 +239,22 @@ fn split(records: &Records, record: &Record) -> Vec<String> {
     if outcomes.len() < 2 {
         found.push("is a split with fewer than two outcomes".to_owned());
     }
-    let target = |outcome: &Value| comparable(&shown(&outcome["target_id"]));
-    let named: BTreeSet<String> = outcomes.iter().map(target).collect();
-    let linked: BTreeSet<String> = (records.targets(record, "followed-by").iter())
-        .map(|t| comparable(t.name()))
-        .collect();
+    let target = |outcome: &Value| shown(&outcome["target_id"]);
+    let named = written(outcomes.iter().map(target));
+    let linked =
+        written((records.targets(record, "followed-by").iter()).map(|t| t.name().to_owned()));
     if matches!(record.text("gateway_kind"), "parallel" | "inclusive") {
-        let leading = |n: &String| outcomes.iter().filter(|o| target(o) == *n).count();
-        let repeated = named.iter().filter(|n| *n != "nothing" && leading(n) > 1);
-        found.extend(repeated.map(|target| {
+        let leading =
+            |key: &str| (outcomes.iter().filter(|o| comparable(&target(o)) == key)).count();
+        let repeated = (named.iter()).filter(|(key, _)| *key != "nothing" && leading(key) > 1);
+        found.extend(repeated.map(|(_, target)| {
             format!("more than one outcome leads to {target}, so it can run more than once")
         }));
     }
-    let missing = named.difference(&linked);
-    found.extend(missing.map(|m| format!("outcome target {m} has no followed-by link")));
-    let extra = linked.difference(&named);
-    found.extend(extra.map(|e| format!("followed-by link to {e} has no outcome")));
+    let missing = named.iter().filter(|(key, _)| !linked.contains_key(*key));
+    found.extend(missing.map(|(_, m)| format!("outcome target {m} has no followed-by link")));
+    let extra = linked.iter().filter(|(key, _)| !named.contains_key(*key));
+    found.extend(extra.map(|(_, e)| format!("followed-by link to {e} has no outcome")));
     found
 }
 

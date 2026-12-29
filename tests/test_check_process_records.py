@@ -393,6 +393,10 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="urn:mif:step-x"))
         found = self.problems()
         self.assertFalse([p for p in found if "outcome" in p], found)
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"].pop(0))
+        self.expect("followed-by link to urn:mif:Step-X has no outcome")
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="URN:mif:Gone"))
+        self.expect("outcome target URN:mif:Gone has no followed-by link")
 
     def test_outcomes_without_a_target(self):
         self.edit("pay-d1", lambda d: d["entity"].update(gateway_kind="parallel", outcomes=[{"label": "a"}, {"label": "b"}]))
@@ -442,9 +446,8 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-e1", lambda d: d["entity"].pop("entity_id"))
         self.expect("copy.md: id .* is also in|pay-e2.md: id .* is also in .*copy.md")
         self.expect("pay-e1.md: has no entity_id")
-        for name in ("role-ac", "role-fm"):
-            self.edit(name, lambda d: d.update(id=""))
-        self.expect("role-fm.md: id  is also in .*role-ac.md")
+        self.edit("role-ac", lambda d: d.update(id=""))
+        self.expect("role-ac.md: has no id")
 
     def test_command_says_what_it_found(self):
         def command(*folders):
@@ -466,12 +469,12 @@ class PlantedErrors(unittest.TestCase):
         with contextlib.chdir(self.tmp):
             shutil.copytree(self.docs, "-x")
             self.assertEqual(command("--", "-x")[0], 1)
-        with open("/dev/null") as closed, mock.patch.object(check.os, "dup2") as reset:
-            with (mock.patch.object(sys, "argv", ["check", "--ontologies", str(ROOT / ".mif" / "ontologies"), str(self.docs)]),
-                  mock.patch("builtins.print", side_effect=BrokenPipeError),
-                  mock.patch.object(sys, "stdout", closed)):
+        for stream, folder in (("stdout", self.docs), ("stderr", self.tmp / "no-such-folder")):
+            with (self.subTest(stream), open("/dev/null") as unwritable, mock.patch.object(check.os, "dup2") as reset,
+                  mock.patch.object(sys, "argv", ["check", "--ontologies", str(ROOT / ".mif" / "ontologies"), str(folder)]),
+                  mock.patch.object(sys, stream, unwritable)):
                 self.assertEqual(check.main(), 5)
-            reset.assert_called_once()
+                reset.assert_called_once()
         (self.tmp / "empty").mkdir()
         self.assertIn("no MIF documents in", command(str(self.tmp / "empty"))[2])
         for content, message in ((b"---\nid: \xe9\n---\n", "UTF-8"), (b"---\nid: [\n---\n", "while parsing"),
@@ -494,7 +497,8 @@ class PlainValues(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "values.yaml"
             words = ("yes", "off", "010", "12:30", "2026-02-30", "1_000")
-            values = {**{word: word for word in words}, "5": 5, "-5": -5, "0.5": 0.5, "~": None, "Null": None, "": None, "true": True, "False": False}
+            values = {**{word: word for word in words}, "5": 5, "-5": -5, "0.5": 0.5, "+5": 5, "0x1F": 31, "-0o7": -7, "0b11": 3,
+                      ".5": 0.5, "5.": 5.0, "1e3": 1000.0, "+1.5E-1": 0.15, ".inf": None, "-.INF": None, ".NaN": None, "0X1": "0X1", "1e": "1e", "~": None, "Null": None, "": None, "true": True, "False": False}
             for word, value in values.items():
                 with self.subTest(word):
                     path.write_text(f"v: {word}")
@@ -502,7 +506,11 @@ class PlainValues(unittest.TestCase):
                     self.assertEqual((type(found), found), (type(value), value))
             path.write_text("5: &x {1: a}\nb: *x")
             self.assertEqual(check.load(path), {"5": {"1": "a"}, "b": {"1": "a"}})
-            for text in ("a: 1\na: 2", "[a]: b", "a: !foo x", "a: !!bool maybe", "a: !!int ''"):
+            front = Path(folder) / "record.md"
+            front.write_text("---\nid: a\nv:\n" + "".join(f"- {word}\n" for word in values) + "---\n")
+            read = check.read_records(front.parent)[0]["data"]["v"]
+            self.assertEqual([(type(v), v) for v in read], [(type(v), v) for v in values.values()])
+            for text in ("a: 1\na: 2", "a: &x {b: c}\nd: {<<: *x}", "a: " + "[" * 2000 + "]" * 2000, "[a]: b", "a: !foo x", "a: !!bool maybe", "a: !!int ''"):
                 with self.subTest(text), self.assertRaisesRegex(check.Unreadable, "values.yaml"):
                     path.write_text(text)
                     check.load(path)
@@ -547,6 +555,8 @@ class HarborRecords(unittest.TestCase):
                               (about + "relationships: {moors-at: {from: ferry}}", "relationships.moors-at.from: 'ferry'"),
                               (about + "relationships: {moors-at: {symmetric: 'no'}}", "symmetric: 'no' is not"),
                               (about + "namespaces: &x {a: {children: *x}}", "a part of it holds itself"),
+                              (about + "entity_types: [{name: a, base: b, schema: {properties: &x {a: {properties: *x}}}}]", "holds itself"),
+                              (about + "a0: &a0 [1]\n" + "".join(f"a{n}: &a{n} [*a{n - 1}, *a{n - 1}]\n" for n in range(1, 31)), "too large"),
                               (about + "entity_types: {a: b}", "entity_types: .* is not of type"),
                               (about + "entity_types: [{base: semantic}]", "entity_types.0: 'name' is a required"),
                               (about + "entity_types: [{name: a}]", "entity_types.0: 'base' is a required"),
@@ -589,6 +599,9 @@ class HarborRecords(unittest.TestCase):
         (self.records / ".mif" / "config.yaml").write_text(
             "relationship_types:\n- {name: SailsPast, namespace: tide, inverse: PassedBy}\n")
         self.assertEqual(self.problems(), [])
+        (self.records / "inner" / ".mif").mkdir(parents=True)  # a bundle of its own, which declares nothing
+        shutil.move(self.records / "heron.md", self.records / "inner" / "heron.md")
+        self.assertEqual(self.problems(), ["inner/heron.md: relationship tide:sails-past is not declared"])
 
     def test_links_that_one_bundle_declares_are_not_declared_in_another(self):
         self.ontology("harbor", ["coast"])

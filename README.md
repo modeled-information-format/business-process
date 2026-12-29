@@ -42,7 +42,7 @@ uv run python scripts/check_process_records.py examples/supplier-invoice
 - **The Rust command** checks the folder as a process. Only this one finds splits that do not close.
 - **The Python checker** checks each record against its ontology, and applies the other process rules as well. It takes the ontologies from `.mif/ontologies`. Name another folder with `--ontologies`.
 
-A Markdown file without front matter or without an `id` is not a record and is not counted, so compare the count in the last line with the number of records you expect.
+A Markdown file without front matter or without an `id` is not a record, and linked folders are not opened. Neither is counted, so compare the count in the last line with the number of records you expect.
 
 Both commands end with one of these statuses:
 

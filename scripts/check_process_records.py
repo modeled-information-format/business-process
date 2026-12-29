@@ -87,19 +87,38 @@ class Loader(yaml.SafeLoader):
         for key, _ in node.value:
             if not isinstance(key, yaml.ScalarNode) or names.count(key.value) > 1:
                 raise ConstructorError(None, None, f"{key.value} is no name, or is stated twice", key.start_mark)
+            if key.value == "<<":  # kept as a name, it would hide the rules that it stands for
+                raise ConstructorError(None, None, "a merge with << is not read here", key.start_mark)
         return {key.value: self.construct_object(value, deep=deep) for key, value in node.value}
 
 
+# The same words as in a record that `business-process read` reads. There too, no number and infinity give null.
 Loader.yaml_implicit_resolvers = {}
-for tag, pattern, start in (("null", "~|null|Null|NULL|", ["~", "n", "N", ""]),
+for tag, pattern, start in (("null", r"~|null|Null|NULL||[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)", ["~", "n", "N", "", *"-+."]),
                             ("bool", "true|True|TRUE|false|False|FALSE", list("tTfF")),
-                            ("int", "-?(?:0|[1-9][0-9]*)", "-0123456789"), ("float", r"-?[0-9]+\.[0-9]+", "-0123456789")):
+                            ("int", "[-+]?(?:0|[1-9][0-9]*|0x[0-9a-fA-F]+|0o[0-7]+|0b[01]+)", "-+0123456789"),
+                            ("float", r"[-+]?(?:(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+)", "-+.0123456789")):
     Loader.add_implicit_resolver(f"tag:yaml.org,2002:{tag}", re.compile(f"^(?:{pattern})$"), list(start))
+
+
+def bounded(data):
+    """The data, if it is of a size to check. An alias can make a part that holds itself, or a small file that grows."""
+    todo, count = [(data, 0)], 0
+    while todo:
+        part, depth = todo.pop()
+        count += 1
+        if depth > 50 or count > 100_000:  # the largest published ontology has a depth of 10 and 1,164 parts
+            raise ValueError("it is too large or nested too deeply, or a part of it holds itself")
+        inner = part.values() if isinstance(part, dict) else part if isinstance(part, list) else ()
+        todo += [(one, depth + 1) for one in inner]
+    return data
 
 
 def load(path):
     try:
-        return yaml.load(path.read_text(encoding="utf-8-sig"), Loader)
+        return bounded(yaml.load(path.read_text(encoding="utf-8-sig"), Loader))
+    except RecursionError:
+        raise Unreadable(f"{path}: it is nested too deeply") from None
     except (OSError, ValueError, LookupError, TypeError, yaml.YAMLError) as error:
         raise Unreadable(f"{path}: {error}") from error
 
@@ -107,10 +126,7 @@ def load(path):
 def load_as(path, shape):
     """The YAML of a file that must have this shape."""
     data = load(path)
-    try:
-        error = next(Draft202012Validator(shape).iter_errors(data), None)
-    except RecursionError:
-        raise Unreadable(f"{path}: a part of it holds itself") from None
+    error = next(Draft202012Validator(shape).iter_errors(data), None)
     if error:
         where = ".".join(str(p) for p in error.absolute_path)
         raise Unreadable(f"{path}: {where + ': ' if where else ''}{error.message}")
@@ -184,11 +200,13 @@ def link_token(name, prefix=None):
 
 
 def config_links(folder):
-    """The relationship types that the nearest .mif/config.yaml at or above `folder` declares, with their inverses."""
+    """The relationship types that the bundle of `folder` declares, with their inverses. Its root is the nearest folder with a .mif."""
     folder = Path(folder).resolve()
     for place in (folder, *folder.parents):
         path = place / ".mif" / "config.yaml"
-        if path.is_file():
+        if path.parent.is_dir():
+            if not path.is_file():
+                break
             declared = (load_as(path, CONFIG) or {}).get("relationship_types") or []
             return {link_token(t[key], t.get("namespace")) for t in declared for key in ("name", "inverse") if t.get(key)}
     return set()
@@ -431,10 +449,12 @@ def check_processes(docs):
         ref = text_of(doc.get("entity") or {}, "entity_id")
         if not ref:
             out.append(f"{path}: has no entity_id")
+        if not doc["id"]:
+            out.append(f"{path}: has no id")
         for name, value, key in (("id", doc["id"], doc["id"].lower()), ("entity_id", ref, ref)):
-            if (name, key) in first:
+            if value and (name, key) in first:
                 out.append(f"{path}: {name} {value} is also in {first[name, key]}")
-            elif value or name == "id":
+            elif value:
                 first[name, key] = path
         if ref:
             by_id[ref] = doc
@@ -484,18 +504,19 @@ def check_processes(docs):
                 for p in sorted(seen - set(parts)):
                     bad(f"{eid(p)} is in the flow but is not an element")
         if k == "decision-point" and entity.get("direction") == "split":
-            outcomes = {comparable(shown(o.get("target_id"))) for o in rows(entity, "outcomes")}
-            linked = {comparable(eid(t)) for t in links[(path, "followed-by")]}
+            targets = [shown(o.get("target_id")) for o in rows(entity, "outcomes")]
+            outcomes = {comparable(name): name for name in reversed(targets)}  # by the form to compare, as first written
+            linked = {comparable(name): name for name in map(eid, reversed(links[(path, "followed-by")]))}
             if len(rows(entity, "outcomes")) < 2:
                 bad("is a split with fewer than two outcomes")
-            named_twice = Counter(comparable(shown(o.get("target_id"))) for o in rows(entity, "outcomes"))
+            named_twice = Counter(map(comparable, targets))
             for target in sorted(t for t in named_twice if named_twice[t] > 1 and t != "nothing"):
                 if entity.get("gateway_kind") in ("parallel", "inclusive"):
-                    bad(f"more than one outcome leads to {target}, so it can run more than once")
-            for missing in sorted(outcomes - linked):
-                bad(f"outcome target {missing} has no followed-by link")
-            for extra in sorted(linked - outcomes):
-                bad(f"followed-by link to {extra} has no outcome")
+                    bad(f"more than one outcome leads to {outcomes[target]}, so it can run more than once")
+            for missing in sorted(outcomes.keys() - linked.keys()):
+                bad(f"outcome target {outcomes[missing]} has no followed-by link")
+            for extra in sorted(linked.keys() - outcomes.keys()):
+                bad(f"followed-by link to {linked[extra]} has no outcome")
         if k == "process-activity":
             if not links[(path, "activity-performed-by")]:
                 bad("has no activity-performed-by link")
@@ -557,6 +578,16 @@ def run(ontology_dir, folder):
     return problems + check_processes(docs), len(docs)
 
 
+def say(text, stream):
+    """Whether the text could be written. If not, the stream is closed off, or Python fails again as it ends."""
+    try:
+        print(text, file=stream, flush=True)
+    except OSError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+        return False
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description="Check MIF process records against their ontology.")
     parser.add_argument("--ontologies", default=".mif/ontologies")
@@ -565,12 +596,8 @@ def main():
     try:
         problems, count = run(args.ontologies, args.folder)
     except Unreadable as error:
-        print(f"The check could not run: {error}", file=sys.stderr)
-        return 2
-    try:
-        print(*problems, f"{count} documents checked, {len(problems)} problems", sep="\n", flush=True)
-    except BrokenPipeError:
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # or Python fails again as it ends
+        return 2 if say(f"The check could not run: {error}", sys.stderr) else 5
+    if not say("\n".join([*problems, f"{count} documents checked, {len(problems)} problems"]), sys.stdout):
         return 5
     return 1 if problems else 0
 
