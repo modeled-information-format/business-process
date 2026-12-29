@@ -26,6 +26,7 @@ entity:
   - Approve or send a payment
   limits:
   - Stop after 20 failed matches in one hour
+  - Hand every invoice without an order number to the clerk
   approval:
     needed: sampled-after
     approver_role: Accounts clerk
@@ -44,7 +45,7 @@ entity:
     - PAY-D1
     - PAY-A2
   - case: Order number missing
-    expected_result: sent to the clerk
+    expected_result: handed to the clerk, who does PAY-A1 by hand
 relationships:
 - type: automates
   target: urn:mif:6b69b176-60ad-543c-998d-959389751014

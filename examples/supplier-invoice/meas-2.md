@@ -16,6 +16,9 @@ entity:
   entity_id: MEAS-2
   measure_definition: Share of match results that a second person confirms
   unit: percent
+  baseline_value: 97
+  baseline_period: 1 to 15 December 2026, matched by the clerk
+  sample_size: 200
   measurement_method: Weekly sample checked by a person
 temporal:
   validFrom: '2026-12-29T09:00:00Z'

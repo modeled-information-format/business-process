@@ -15,7 +15,7 @@ entity:
   entity_type: process-rule
   entity_id: RULE-1
   statements:
-  - When an invoice exceeds 10,000 dollars, the payment process shall require approval by two managers.
+  - When an invoice exceeds 10,000 dollars, the payment process shall require two approvals.
   constraint_type: financial
   hardness: firm
   modalities:

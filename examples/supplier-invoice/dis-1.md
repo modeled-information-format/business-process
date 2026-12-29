@@ -15,7 +15,7 @@ entity:
   entity_type: source-disagreement
   entity_id: DIS-1
   claims:
-  - claim: Two managers approve every invoice above 10,000 dollars
+  - claim: Every invoice above 10,000 dollars has two approvals
     evidence_id: EV-02
   - claim: 38 percent of those invoices have one approval
     evidence_id: RUN-01

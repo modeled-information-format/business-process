@@ -16,6 +16,7 @@ entity:
   entity_id: GOAL-1
   kind: objective
   measure: Share of invoices paid by the due date
+  target_date: '2027-12-31'
 temporal:
   validFrom: '2026-12-29T09:00:00Z'
   recordedAt: '2026-12-29T09:00:00Z'

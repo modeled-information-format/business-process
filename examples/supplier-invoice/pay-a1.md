@@ -20,6 +20,7 @@ entity:
   instructions:
   - Open the invoice
   - Find the purchase order by its number
+  - If there is no number, phone the buyer and write the number on the invoice
   - Compare supplier, items, and amounts
   work_inputs:
   - label: Invoice
@@ -38,8 +39,9 @@ entity:
     parameters:
     - invoice number
     - purchase order number
-  side_effect: draft
+  side_effect: commit
   reversible: true
+  undo_method: Match the invoice again and correct the result
 relationships:
 - type: followed-by
   target: urn:mif:bd45a4e3-9155-57a5-b53a-72f624a51053

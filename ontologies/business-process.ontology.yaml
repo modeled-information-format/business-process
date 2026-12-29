@@ -4,9 +4,12 @@
 # It adds the inside of a business process to enterprise-architecture, which
 # holds `business-process` as a name, a trigger, and a result mapped to the
 # capabilities it exercises. This ontology does not redefine that type or any
-# relationship it uses. An ontology that extends another replaces a type or
-# relationship it declares under the same name, so every new name here is
-# distinct.
+# relationship it uses. An ontology that extends another replaces a type it
+# declares under the same name, and changes the fields it restates of a
+# relationship, so every new name here is distinct.
+#
+# A subtype here requires all that its parent requires, so each of its records is
+# also valid as its parent. It does not take over every optional attribute.
 #
 # Four choices shape it:
 # - A definition of work, planned work, and an observed run are three records.
@@ -20,7 +23,9 @@
 #   supports it, not only who approved it.
 # - Records name roles, not people. The process-owned-by link is the one place
 #   that says who is accountable; the new types do not take the `owned` trait,
-#   except process-rule, which follows its parent.
+#   except process-rule, which follows its parent. Some fields that come from a
+#   trait can hold a name, such as reviewer, changed_by and owner.name. Write a
+#   role there too.
 #
 # Order is held by `followed-by`. `display_order` is for reading only.
 # Mappings to outside vocabularies are in business-process.mappings.ttl, because
@@ -77,7 +82,6 @@ entity_types:
       - business-process
     traits:
       - lifecycle
-      - reviewed
     exemplars:
       - "Pay a supplier invoice, as prescribed, version 3"
     negative_examples:
@@ -250,7 +254,7 @@ entity_types:
         side_effect:
           type: string
           enum: [none, read, draft, commit]
-          description: "Commit: the activity changes a record or acts on the outside world"
+          description: "Draft: the activity prepares something that has no effect until a later activity commits it. Commit: the activity changes a record or acts on the outside world"
         reversible:
           type: boolean
         undo_method:
@@ -305,7 +309,7 @@ entity_types:
                 type: string
               condition:
                 type: string
-                description: "When this outcome applies, with its threshold"
+                description: "When this outcome applies, with its threshold. Leave it out only for the default outcome, in a parallel split, or where judgment_needed is true"
               target_id:
                 type: string
                 description: "entity_id of the element that follows; a followed-by link must point to the same element"
@@ -403,7 +407,7 @@ entity_types:
           type: array
           items:
             type: string
-          description: "entity_ids the order template uses, in order: A, then B"
+          description: "entity_ids the order template uses, in order: A, then B. Every template except none needs both"
         check_method:
           type: string
           enum: [automatic, sampled, manual, not-checked]
@@ -502,6 +506,7 @@ entity_types:
           type: string
         log_digest:
           type: string
+          description: "Digest of the log file, such as sha256: and the value. It shows whether the log has changed since"
         discovery_settings:
           type: string
           description: "Tool, version, algorithm, filter, and settings used to derive the summary"
@@ -642,7 +647,7 @@ entity_types:
           format: date
 
   - name: process-measure
-    description: "A defined measure of a process, activity, or decision, with a baseline taken before any change"
+    description: "A defined measure of a process, activity, or decision, with a baseline that is to be taken before any change"
     base: semantic
     exemplars:
       - "Median time from invoice received to payment: 9 days"
@@ -771,8 +776,10 @@ entity_types:
               enum: [none, before-each-commit, above-threshold, sampled-after]
             approver_role:
               type: string
+              description: "Who approves. State it unless needed is none"
             threshold:
               type: string
+              description: "The limit above which approval is needed. State it where needed is above-threshold"
             approver_sees:
               type: array
               items:
@@ -803,7 +810,7 @@ entity_types:
                 type: array
                 items:
                   type: string
-                description: "entity_ids the whole case must pass through, in order, whoever does the work"
+                description: "entity_ids the whole case must pass through, in order, whoever does the work. The check looks for each one in the set; it does not check the order"
         pass_threshold:
           type: string
         implementation_ref:
@@ -877,7 +884,7 @@ relationships:
   governs-work:
     description: "A rule applies to a process or to one of its elements"
     from: [process-rule]
-    to: [business-process, process-activity, decision-point, process-event]
+    to: [business-process, process-activity, decision-point, process-event, process-exception]
     symmetric: false
   controlled-by:
     description: "A control or policy limits a process, an element of it, or its automation"

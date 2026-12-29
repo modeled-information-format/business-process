@@ -17,13 +17,13 @@ entity:
   gateway_kind: exclusive
   direction: split
   status: confirmed
-  question: Do the amounts agree within the limit?
+  question: Do the supplier and the items match, and do the amounts agree within the limit?
   outcomes:
   - label: Agree
-    condition: The difference is 2 percent or less
+    condition: The supplier and the items match, and the amounts differ by 2 percent or less
     target_id: PAY-A2
   - label: Differ
-    condition: The difference is more than 2 percent
+    condition: The supplier or an item does not match, or the amounts differ by more than 2 percent
     target_id: PAY-E3
   judgment_needed: false
 relationships:
