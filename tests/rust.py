@@ -18,6 +18,11 @@ def command():
     return next(path for path in made if path)
 
 
+def refuses(folder):
+    """Whether the command stops because it cannot read a record."""
+    return subprocess.run([command(), "check", str(folder)], capture_output=True, check=False).returncode == 4
+
+
 def process_problems(folder):
     """What `business-process check` reports for a folder."""
     done = subprocess.run([command(), "check", str(folder)], capture_output=True, text=True, check=False)

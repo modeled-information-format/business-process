@@ -36,6 +36,12 @@ pub enum CheckError {
         /// The file.
         path: String,
     },
+    /// The front matter of a record gives one name twice.
+    #[error("the front matter of '{path}' states one name twice, such as 1 and '1'")]
+    Repeated {
+        /// The file.
+        path: String,
+    },
     /// The folder holds no record.
     #[error("no MIF documents in '{folder}'")]
     NoRecords {

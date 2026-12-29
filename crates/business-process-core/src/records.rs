@@ -13,6 +13,10 @@ pub struct Record {
     pub(crate) path: String,
     pub(crate) urn: String,
     data: Value,
+    /// The file without links in its path, by which a path in a link is compared.
+    file: PathBuf,
+    /// The root of the bundle that holds the file.
+    root: PathBuf,
 }
 
 impl Record {
@@ -55,6 +59,7 @@ pub struct Records {
     all: Vec<Record>,
     by_urn: BTreeMap<String, usize>,
     by_id: BTreeMap<String, usize>,
+    by_file: BTreeMap<PathBuf, usize>,
 }
 
 impl Records {
@@ -70,7 +75,7 @@ impl Records {
         files.sort();
         let mut all = Vec::new();
         for file in files {
-            all.extend(read_record(&file)?);
+            all.extend(read_record(&file, folder)?);
         }
         if all.is_empty() {
             return Err(CheckError::NoRecords {
@@ -86,6 +91,9 @@ impl Records {
         Ok(Self {
             by_urn: index(|r| &r.urn),
             by_id: index(Record::id),
+            by_file: (all.iter().enumerate())
+                .map(|(i, r)| (r.file.clone(), i))
+                .collect(),
             all,
         })
     }
@@ -104,9 +112,28 @@ impl Records {
         self.all.iter()
     }
 
-    /// The record with this `entity_id`.
+    /// The record with this `entity_id`. No record has an empty one.
     pub(crate) fn by_id(&self, id: &str) -> Option<&Record> {
-        self.by_id.get(id).and_then(|&i| self.all.get(i))
+        let found = self.by_id.get(id).filter(|_| !id.is_empty());
+        found.and_then(|&i| self.all.get(i))
+    }
+
+    /// The record that `target` names in a link of `from`: by address, or by a path from the
+    /// root of the bundle or from the folder of `from` (section 5.3 of the MIF specification).
+    fn follow(&self, from: &Record, target: &str) -> Option<&Record> {
+        let address = target.to_lowercase();
+        let index = if address.starts_with("urn:mif:") {
+            self.by_urn.get(&address)
+        } else {
+            let start = if target.starts_with('/') {
+                &from.root
+            } else {
+                from.file.parent()?
+            };
+            let place = start.join(target.trim_start_matches('/'));
+            self.by_file.get(&place.canonicalize().ok()?)
+        };
+        index.and_then(|&i| self.all.get(i))
     }
 
     /// The links of `record` that lead nowhere: to no record of the set, or without a target.
@@ -128,16 +155,22 @@ impl Records {
             .then(|| "has a relationship without a type and a target".to_owned());
         let absent = fine
             .iter()
-            .filter(|(_, target)| !self.by_urn.contains_key(target));
+            .filter(|(_, target)| self.follow(record, target).is_none());
         let reports =
             absent.map(|(link, target)| format!("{link}: target {target} is not in the set"));
         wrong.into_iter().chain(reports).collect()
     }
 
-    /// A name that no other record has: the `entity_id`, or the address where it is repeated.
+    /// A name that no other record has: the `entity_id`, or the file where it is repeated.
     pub(crate) fn label<'a>(&self, record: &'a Record) -> &'a str {
-        let same = self.by_id(record.id()).is_some_and(|r| r.urn == record.urn);
-        if same { record.name() } else { &record.urn }
+        let same = self
+            .by_id(record.id())
+            .is_some_and(|r| r.path == record.path);
+        if same || record.id().is_empty() {
+            record.name()
+        } else {
+            &record.path
+        }
     }
 
     /// The records that `from` links to by `link`. [`Records::missing`] names the others.
@@ -147,8 +180,7 @@ impl Records {
             .into_iter()
             .flatten()
             .filter(|l| l["type"].as_str() == Some(link))
-            .filter_map(|l| self.by_urn.get(l["target"].as_str()?))
-            .filter_map(|&i| self.all.get(i))
+            .filter_map(|l| self.follow(from, l["target"].as_str()?))
             .collect()
     }
 }
@@ -163,14 +195,14 @@ fn collect(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), CheckError> {
         let path = entry.path();
         if entry.file_type().map_err(failed)?.is_dir() {
             collect(&path, files)?;
-        } else if path.extension().is_some_and(|e| e == "md") {
+        } else if path.to_string_lossy().ends_with(".md") {
             files.push(path);
         }
     }
     Ok(())
 }
 
-fn read_record(file: &Path) -> Result<Option<Record>, CheckError> {
+fn read_record(file: &Path, folder: &Path) -> Result<Option<Record>, CheckError> {
     let path = file.display().to_string();
     let text = std::fs::read_to_string(file).map_err(|source| CheckError::Read {
         path: path.clone(),
@@ -184,14 +216,38 @@ fn read_record(file: &Path) -> Result<Option<Record>, CheckError> {
             path: path.clone(),
             source: Box::new(source),
         })?;
-    let data = serde_json::to_value(front).map_err(|source| CheckError::Data {
+    let not_data = |source| CheckError::Data {
         path: path.clone(),
         source,
-    })?;
+    };
+    let written = serde_json::to_string(&front).map_err(not_data)?;
+    let data = serde_json::to_value(front).map_err(not_data)?;
+    let kept = serde_json::to_string(&data).map_err(not_data)?;
+    // In JSON the names 1 and '1' are the same, and only one value of the two is kept.
+    if kept != written {
+        return Err(CheckError::Repeated { path });
+    }
     let urn = match data.get("id") {
         None => return Ok(None),
-        Some(Value::String(id)) => format!("urn:mif:{id}"),
+        Some(Value::String(id)) => format!("urn:mif:{id}").to_lowercase(),
         Some(_) => return Err(CheckError::Id { path }),
     };
-    Ok(Some(Record { path, urn, data }))
+    let unread = |source| CheckError::Read {
+        path: path.clone(),
+        source,
+    };
+    let file = file.canonicalize().map_err(unread)?;
+    let folder = folder.canonicalize().map_err(unread)?;
+    let root = file
+        .ancestors()
+        .skip(1)
+        .find(|place| place.join(".mif").is_dir());
+    let root = root.unwrap_or(&folder).to_path_buf();
+    Ok(Some(Record {
+        path,
+        urn,
+        data,
+        file,
+        root,
+    }))
 }

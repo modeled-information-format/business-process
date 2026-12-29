@@ -239,11 +239,14 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-a1", lambda d: d["relationships"].extend([{"target": "urn:mif:x"}, "pay-a2", {"type": "", "target": "q"}, {"type": "x"}]))
         self.edit("pay-e3", lambda d: d.update(entity="an event", ontology=["business-process"]))
         self.edit("role-fm", lambda d: d.update(relationships="none"))
+        self.edit("role-ac", lambda d: d.update(relationships={}))
+        self.edit("goal-1", lambda d: d.update(entity=False))
         for text in ("outcomes.0: 'Yes' is not of type 'object'", "claims: 'none' is not of type 'array'",
                      r'applies to \["PAY-A1"\], which is not in the set', "share names .*, which is no outcome",
                      "was made from nothing version", "pay-a1.md: has a relationship without a type and a target",
                      "pay-e3.md: entity is not a set of fields", "pay-e3.md: ontology is not a set of fields",
-                     "role-fm.md: has a relationship without a type and a target"):
+                     "role-fm.md: has a relationship without a type and a target", "goal-1.md: entity is not a set of fields",
+                     "role-ac.md: has a relationship without a type and a target"):
             self.expect(text)
 
     def test_kinds_of_names_and_keys_that_are_no_text(self):
@@ -275,7 +278,8 @@ class PlantedErrors(unittest.TestCase):
             check.run(ROOT / ".mif" / "ontologies", [self.docs])
 
     def test_folder_given_twice_is_read_once(self):
-        self.assertEqual(check.run(ROOT / ".mif" / "ontologies", [self.docs, self.docs]), ([], 24))
+        with contextlib.chdir(self.docs):
+            self.assertEqual(check.run(ROOT / ".mif" / "ontologies", [self.docs, self.docs, Path(".")]), ([], 24))
 
     def test_yes_and_no_are_text(self):
         text = (self.docs / "pay-d1.md").read_text()
@@ -304,6 +308,85 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-d1", lambda d: d["entity"]["outcomes"].pop())
         self.expect("is a split with fewer than two outcomes")
 
+    def test_branches_that_run_at_once_lead_to_different_steps(self):
+        def both_to_one(data):
+            for outcome in data["entity"]["outcomes"]:
+                outcome["target_id"] = "PAY-A2"
+            links = [link for link in data["relationships"] if link["type"] != "followed-by"]
+            data["relationships"] = links + [{"type": "followed-by", "target": "/pay-a2.md"}]
+
+        self.edit("pay-d1", both_to_one)
+        self.assertFalse([p for p in self.problems() if "more than one outcome" in p])
+        self.edit("pay-d1", lambda d: d["entity"].update(gateway_kind="parallel"))
+        self.expect("pay-d1.md: more than one outcome leads to PAY-A2, so it can run more than once")
+
+    def test_target_can_be_a_path_or_an_address_in_capitals(self):
+        (self.docs / "steps").mkdir()
+        shutil.move(self.docs / "pay-a1.md", self.docs / "steps" / "pay-a1.md")
+        own = {name: f"urn:mif:{check.read(EXAMPLE / name)['id']}" for name in ("pay-a1.md", "pay-d1.md", "ev-01.md")}
+
+        def write(data, **targets):
+            for link in data["relationships"]:
+                for name, target in targets.items():
+                    if link["target"] == own[f"{name.replace('_', '-')}.md"]:
+                        link["target"] = target
+
+        self.edit("pay", lambda d: write(d, pay_a1="/steps/pay-a1.md", pay_d1="./steps/../pay-d1.md"))
+        self.edit("steps/pay-a1", lambda d: write(d, pay_d1="../pay-d1.md", ev_01=own["ev-01.md"].upper()))
+        self.assertEqual(self.problems(), [])
+        (self.docs / ".mif").mkdir()
+        self.assertEqual(self.problems(), [])
+        (self.docs / "steps" / ".mif").mkdir()
+        self.edit("steps/pay-a1", lambda d: d["relationships"].append({"type": "uses", "target": "/pay-d1.md"}))
+        self.expect("pay-a1.md: uses: target /pay-d1.md is not in the set")
+        self.edit("pay", lambda d: write(d, ev_01="/steps"))
+        self.expect("pay.md: evidenced-by: target /steps is not in the set")
+
+    def test_files_that_share_an_id_are_each_checked(self):
+        for name in ("aa", "zz"):
+            with self.subTest(name):
+                shutil.copy(self.docs / "pay-a1.md", self.docs / f"{name}.md")
+                self.unlink(name, "activity-performed-by")
+                self.expect(f"{name}.md: has no activity-performed-by link")
+                (self.docs / f"{name}.md").unlink()
+        shutil.copy(self.docs / "pay-a1.md", self.docs / "aa.md")
+        self.unlink("pay-a1", "followed-by")
+        self.expect("PAY-A1 leads nowhere")
+
+    def test_file_whose_name_is_only_the_ending(self):
+        (self.docs / ".md").write_text("---\nid: a\n---\n")
+        self.expect(r"/\.md: has no entity_id")
+
+    def test_front_matter_is_read_or_refused_by_both(self):
+        read = ("---\r\r\nid: a\r\n---\r\n", "---\nid: a\nx: !foo y\n---\n", "---\nid: a\nx:\ty\n---\n",
+                "---\nid: a\t# c\nx: {b:\tc\t}\n---\n")
+        no_record = ("----------\nNote: a rule.\n", "  ---\nid: a\n", "---\n\n---\n", "---\nx: a\n---\n", "---", "Text\n---\n")
+        refused = ("---\n---\n", "--- # c\nid: a\n---\n", "----\n'@id': a\n----\n", "---\nA note.\n---\n", "---\n- a\n---\n",
+                   "---\rid: a\r---\r", "---\nid: a\n\tx: y\n---\n", "---\nid: a\nx:\n  - \tc\n---\n",
+                   "---\nid: a\nx: !!bool maybe\n---\n", "---\nid: a\nx: &q {y: *q}\n---\n", "---\nid: a\nx: {[a]: b}\n---\n",
+                   '---\nid: a\nx: "\\uD83D"\n---\n', "---\nid: a\n1: a\n'1': b\n---\n", "---\nid: !foo a\n---\n")
+        for texts, stops, count in ((read, False, 25), (no_record, False, 24), (refused, True, None)):
+            for text in texts:
+                with self.subTest(text):
+                    (self.docs / "extra.md").write_bytes(text.encode())
+                    self.assertEqual(rust.refuses(self.docs), stops)
+                    if stops:
+                        with self.assertRaisesRegex(check.Unreadable, "extra.md"):
+                            check.run(ROOT / ".mif" / "ontologies", [self.docs])
+                    else:
+                        self.assertEqual(check.run(ROOT / ".mif" / "ontologies", [self.docs])[1], count)
+                        self.problems()
+
+    def test_labels_and_names_are_compared_as_they_are_written(self):
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(label=1))
+        self.edit("run-01", lambda d: d["entity"]["outcome_shares"][0].update(outcome_label=1.0))
+        self.expect("share names PAY-D1 1.0, which is no outcome")
+        self.edit("auto-1", lambda d: (d["entity"].pop("source_definition_id"),
+                                       d["entity"]["test_cases"][0].update(expected_path=[[0.00001, 1e-7, {"a": None}]])))
+        self.edit("role-ac", lambda d: d["entity"].update(entity_id="nothing", definition_version="1"))
+        self.expect("was made from nothing version 1; the set holds nothing")
+        self.expect(r'passes through \[0.00001,1e-7,{"a":null}\], which')
+
     def test_subprocess_that_is_not_described(self):
         self.edit("pay-a1", lambda d: d["entity"].update(activity_type="subprocess"))
         self.expect("is a subprocess with no decomposed-as link")
@@ -328,6 +411,8 @@ class PlantedErrors(unittest.TestCase):
 
     def test_running_automation_without_tests(self):
         self.edit("auto-1", lambda d: (d["entity"].update(status="running"), d["entity"].pop("test_cases")))
+        self.expect("is running but has no test cases")
+        self.edit("auto-1", lambda d: d["entity"].update(test_cases="none yet"))
         self.expect("is running but has no test cases")
 
     def test_repeated_or_missing_identifier(self):
@@ -383,7 +468,9 @@ class PlainValues(unittest.TestCase):
                 found = check.load("a", f"v: {word}")["v"]
                 self.assertEqual((type(found), found), (type(value), value))
         self.assertEqual(check.load("a", "{1: a, true: b}"), {"1": "a", "true": "b"})
-        for text in ("v: 18446744073709551616", "v: -9223372036854775809", "~: a", "v: !foo x"):
+        self.assertEqual(check.load("a", "v: [!foo 5, !foo '5', !foo yes, !foo [a], !foo {b: 1}]"),
+                         {"v": [{"!foo": value} for value in (5, "5", "yes", ["a"], {"b": 1})]})
+        for text in ("v: 18446744073709551616", "v: -9223372036854775809", "~: a"):
             with self.subTest(text), self.assertRaises(check.Unreadable):
                 check.load("a", text)
 
@@ -420,19 +507,35 @@ class HarborRecords(unittest.TestCase):
 
     def test_files_of_the_wrong_shape_stop_the_check(self):
         self.record("quay", "berth")
-        for text, message in (("", "needs an id and a version"), ("ontology: {id: harbor}", "needs an id and a version"),
-                              ("ontology: {id: harbor, version: 1.0.0}\nrelationships: [a]", "relationships is not a set"),
-                              ("ontology: {id: harbor, version: 1.0.0}\nentity_types: {a: b}", "entity_types is not a list")):
+        about = "ontology: {id: harbor, version: 1.0.0}\n"
+        for text, message in (("", "is not of type 'object'"), ("ontology: {id: harbor}", "'version' is a required property"),
+                              ("ontology: {id: harbor, version: 1.0.0, extends: coast}", "ontology.extends: 'coast' is not"),
+                              (about + "relationships: [a]", "relationships: .* is not of type"),
+                              (about + "relationships: {moors-at: {from: ferry}}", "relationships.moors-at.from: 'ferry'"),
+                              (about + "entity_types: {a: b}", "entity_types: .* is not of type"),
+                              (about + "entity_types: [{base: semantic}]", "entity_types.0: 'name' is a required"),
+                              (about + "entity_types: [{name: a}]", "entity_types.0: 'base' is a required"),
+                              (about + "entity_types: [{name: a, base: b, schema: [1]}]", "entity_types.0.schema: "),
+                              (about + "traits: {a: {requires: b}}", "traits.a.requires: 'b' is not"),
+                              (about + "namespaces: {a: {children: [b]}}", r"namespaces.a.children: \['b'\] is not"),
+                              ("ontology: {id: coast, version: 1.0.0}", "another file in the folder also holds the ontology coast")):
             (self.tmp / "ontologies" / "harbor.ontology.yaml").write_text(text)
             with self.subTest(text), self.assertRaisesRegex(check.Unreadable, message):
                 self.problems()
         self.ontology("harbor", ["coast"], relationships={"moors-at": None})
         self.assertEqual(self.problems(), [])
         (self.records / ".mif").mkdir()
-        for text in ("[{name: a}]", "relationship_types: moors-at", "relationship_types: [{namespace: tide}]"):
+        for text in ("[{name: a}]", "relationship_types: moors-at", "relationship_types: [{namespace: tide}]",
+                     "relationship_types: [{name: a, inverse: true}]", "relationship_types: [{name: a, namespace: 5}]"):
             (self.records / ".mif" / "config.yaml").write_text(text)
-            with self.subTest(text), self.assertRaisesRegex(check.Unreadable, "relationship_types must be a list"):
+            with self.subTest(text), self.assertRaisesRegex(check.Unreadable, "config.yaml: .* is "):
                 self.problems()
+
+    def test_schema_that_refers_to_nothing(self):
+        kind = {"name": "buoy", "base": "semantic", "schema": {"properties": {"name": {"$ref": "#/$defs/none"}}}}
+        self.ontology("harbor", ["coast"], entity_types=[kind])
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), ["bell.md: the schema of buoy is not valid, so its values are not checked"])
 
     def test_core_links_need_no_declaration(self):
         self.ontology("harbor", ["coast"])
