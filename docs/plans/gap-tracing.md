@@ -51,8 +51,8 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 | Confidence covers a whole record, not one statement | [MIF 425](https://github.com/modeled-information-format/MIF/issues/425) |
 | Unknown types are indexed in silence | [mif-rs 326](https://github.com/modeled-information-format/mif-rs/issues/326) |
 | `impact` misses links between records | [mif-rs 326](https://github.com/modeled-information-format/mif-rs/issues/326) |
-| Answers do not show the index's age ([mif-retrieval 50](https://github.com/modeled-information-format/mif-retrieval/issues/50)) | [mif-rs 326](https://github.com/modeled-information-format/mif-rs/issues/326) |
-| Claim checks, short names and index updates ([mif-retrieval 49](https://github.com/modeled-information-format/mif-retrieval/issues/49), [mif-retrieval 51](https://github.com/modeled-information-format/mif-retrieval/issues/51), [mif-retrieval 52](https://github.com/modeled-information-format/mif-retrieval/issues/52)) | [mif-rs 327](https://github.com/modeled-information-format/mif-rs/issues/327) |
+| Answers do not show the index's age ([mif-rs 329](https://github.com/modeled-information-format/mif-rs/issues/329)) | [mif-rs 326](https://github.com/modeled-information-format/mif-rs/issues/326) |
+| Claim checks, short names and index updates ([mif-rs 328](https://github.com/modeled-information-format/mif-rs/issues/328), [mif-rs 330](https://github.com/modeled-information-format/mif-rs/issues/330), [mif-rs 331](https://github.com/modeled-information-format/mif-rs/issues/331)) | [mif-rs 327](https://github.com/modeled-information-format/mif-rs/issues/327) |
 | Search with thousands of records was never measured | [business-process 9](https://github.com/modeled-information-format/business-process/issues/9) |
 
 ## Capture, exchange and automation

@@ -39,14 +39,14 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 
 ## Phase 1: Record a process and trust the record
 
-**You can then:** write a process as MIF records, and know that a wrong value, unknown type or forbidden link will be caught. Today every general validator passes all three.
+**You can then:** write a process as MIF records, and know that a wrong value, unknown type or forbidden link will be caught. When this plan was written, every general validator passed all three.
 
 **MIF tools**
 - **`MIF`** (merged)
   1. **Inheritance rules** the specification leaves open, which a checker must follow. A trait defined again in a chain replaces the earlier one. A relationship combines field by field, from the nearest ontology that states each field. Where two unrelated parents state it differently, that is a conflict, and the checker reports it. An overridden trait field wins over the same field inherited unchanged. Namespaces are inherited.
-  2. **`okf_validate.py`** checks a bundle against its ontologies when they are given. Today it passes the same faulty records as the other validators.
+  2. **`okf_validate.py`** checks a bundle against its ontologies when they are given. Before, it passed the same faulty records as the other validators.
 - **`ontologies`** (merged)
-  1. **`technology`:** four links name this type in ontologies whose chain does not define it. `mif-generic` does, so `engineering-base` extends `mif-generic`. The type also suits purchased applications, which `component` fits badly.
+  1. **`technology`:** four links named this type in ontologies whose chain did not define it. `mif-generic` does, so `engineering-base` now extends `mif-generic`. The type also suits purchased applications, which `component` fits badly.
   2. **Generated files:** all 30 JSON-LD files are made again with the current generator, in a part of their own. A test then notices an outdated file, and CI also checks the index.
   3. **Undefined names:** `validate-ontologies.py` reports a trait or link end that the chain does not define.
   4. **`mif-docs` traits:** it uses `documented` and `versioned` but does not extend `shared-traits`, which defines them. Without this, the new checker would report every document type that uses them.
@@ -131,7 +131,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
   1. **Link metadata** in answers. The index stores it, but answers give only strength. The ontology check reports metadata that the ontology does not declare.
   2. **Unknown types and links** are named when indexing.
   3. **Impact follows links.** It found nothing for a real `precedes` link.
-  4. **Index age** in every answer ([mif-retrieval 50](https://github.com/modeled-information-format/mif-retrieval/issues/50)), because automation must not rely on an old process without knowing it.
+  4. **Index age** in every answer ([mif-rs 329](https://github.com/modeled-information-format/mif-rs/issues/329)), because automation must not rely on an old process without knowing it.
 
 **Process system**
 1. **Ready-made queries:** paths with conditions, nested subprocesses, and steps by other participants.
@@ -218,6 +218,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`, which is merged. The check of each record against its ontology in Rust needs the `mif-rs` check, and that check needs the `MIF` rules.
 - **Phase 1:** the shared cases in `MIF` come before `mif-rs` 325, which is tested against them. They are merged.
 - **Phase 3:** the process graph needs the `MIF` and `mif-rs` work.
+- **Phase 4:** the DMN export needs the structured conditions from Phase 1.
 - **Phase 5:** automation needs the structured conditions from Phase 1 and the index age from Phase 3.
 
 ## Settled with you (2026-12-29)
@@ -225,6 +226,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - **Undefined attributes:** a warning, and an error in strict mode. Process records always use strict mode.
 - **Undeclared namespaces:** the same, a warning, and an error in strict mode.
 - **A trait defined again:** it replaces the inherited one completely. 14 of the 30 published ontologies lose inherited trait fields by this, and you chose it knowing that.
+- **What a trait requires:** a trait takes over the `requires` of every trait that it extends. `MIF` 431 records this.
 - **Two unrelated parents that differ on a relationship:** a conflict, which the checker reports.
 - **Obsidian plugin:** follows the shared cases with its epic in the other plan, not in Phase 1.
 - **`technology`:** taken from `mif-generic`, which `engineering-base` extends, and used for purchased applications too. This replaces the choice to define it in `engineering-base`, which rested on a wrong finding.
@@ -236,7 +238,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - **`semantic/...` and `_semantic/...`** are the same namespace, as are the other two roots with and without the underscore.
 - **Another ontology version than the one loaded:** an error. `latest` always passes.
 - **Evidence strength** (Owner, 2026-12-29)**:** a named level and the number of separate sources. A person or a tool states the level. A tool counts the sources from the evidence links, and nobody types the number.
-- **Structured `test`** (Owner, 2026-12-29)**:** a small set of comparisons: equal, not equal, less, greater, between, and one of. They work on numbers, text, dates and yes or no. `input` names a work output of the process. A test converts directly to DMN.
+- **Structured `test`** (Owner, 2026-12-29)**:** a small set of comparisons: equal, not equal, less, greater, between, and one of. They work on numbers, text, dates and yes or no, but less, greater and between only on numbers and dates. `input` names a work output of an earlier step of the process. A test converts directly to DMN.
 - **Splits** (Owner, 2026-12-29)**:** all three rules stay. A branch may end at its own end event. Several followed-by links from one step start all of those branches at once. An exception ends the normal path.
 - **A new version of a process** (Owner, 2026-12-29)**:** the same record with a higher version. The check for automations made from an older version stays.
 - **Approval of automated actions** (Owner, 2026-12-29)**:** each automation record must have an `approval` entry, and it may say that none is needed.
