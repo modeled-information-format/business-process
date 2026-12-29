@@ -109,15 +109,29 @@ impl Records {
         self.by_id.get(id).and_then(|&i| self.all.get(i))
     }
 
-    /// The links of `record` to records that are not in the set.
+    /// The links of `record` that lead nowhere: to no record of the set, or without a target.
     pub(crate) fn missing(&self, record: &Record) -> Vec<String> {
-        let links = record.data["relationships"].as_array();
-        let targets = links.into_iter().flatten().filter_map(|l| {
-            let (link, target) = (l["type"].as_str()?, l["target"].as_str()?);
-            (!self.by_urn.contains_key(target))
-                .then(|| format!("{link}: target {target} is not in the set"))
-        });
-        targets.collect()
+        let links = match &record.data["relationships"] {
+            Value::Null => return Vec::new(),
+            Value::Array(links) => links.as_slice(),
+            _ => &[Value::Null],
+        };
+        let named = |l: &Value, name| {
+            l[name]
+                .as_str()
+                .filter(|t| !t.is_empty())
+                .map(str::to_owned)
+        };
+        let ends = |l: &Value| Some((named(l, "type")?, named(l, "target")?));
+        let fine: Vec<_> = links.iter().filter_map(ends).collect();
+        let wrong = (fine.len() < links.len())
+            .then(|| "has a relationship without a type and a target".to_owned());
+        let absent = fine
+            .iter()
+            .filter(|(_, target)| !self.by_urn.contains_key(target));
+        let reports =
+            absent.map(|(link, target)| format!("{link}: target {target} is not in the set"));
+        wrong.into_iter().chain(reports).collect()
     }
 
     /// A name that no other record has: the `entity_id`, or the address where it is repeated.

@@ -25,15 +25,19 @@ Needs PyYAML and jsonschema. It reads only. Exit status: 0 no problems, 1 proble
 2 the check could not run.
 """
 import argparse
+import functools
 import json
+import math
 import os
 import re
 import sys
 from collections import defaultdict
+from decimal import Decimal
 from pathlib import Path
 
 import yaml
 from jsonschema import Draft202012Validator, SchemaError
+from yaml.constructor import ConstructorError
 
 ELEMENTS = {"process-activity", "decision-point", "process-event", "process-exception"}
 FLOW = {"process-activity", "decision-point", "process-event"}
@@ -57,25 +61,38 @@ class Loader(yaml.SafeLoader):
         fields = {}
         for key_node, value_node in node.value:
             key = self.construct_object(key_node, deep=True)
-            key = key if isinstance(key, str) else shown(key)
+            if key is None:
+                raise ConstructorError(None, None, "a field has no name", key_node.start_mark)
+            key = shown(key)
             if key in fields:
-                raise yaml.constructor.ConstructorError(None, None, f"{key} is stated twice", key_node.start_mark)
+                raise ConstructorError(None, None, f"{key} is stated twice", key_node.start_mark)
             fields[key] = self.construct_object(value_node, deep=deep)
         return fields
 
     def construct_number(self, node):
+        """A number that JSON can hold: `.inf` is nothing, and one that is too large for a decimal stays text."""
         text = node.value
-        return int(text, 0) if WHOLE.fullmatch(text) else float(re.sub(r"\.(inf|nan)", r"\1", text.lower()))
+        if WHOLE.fullmatch(text):
+            if not -2**63 <= int(text, 0) < 2**64:
+                raise ConstructorError(None, None, f"{text} is too large", node.start_mark)
+            return int(text, 0)
+        if text.lower().endswith(("inf", "nan")):
+            return None
+        return float(text) if math.isfinite(float(text)) else text
 
 
 WHOLE = re.compile(r"[-+]?(?:0|[1-9][0-9]*|0x[0-9a-fA-F]+|0o[0-7]+|0b[01]+)")
-DECIMAL = re.compile(r"[-+]?(?:\.[0-9]+|(?:0|[1-9][0-9]*)(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)")
+DECIMAL = re.compile(r"[-+]?(?:(?:\.[0-9]+|[0-9]+\.[0-9]*)(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+)|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)")
 NUMBER = "tag:mif,number"
 Loader.yaml_implicit_resolvers = {}
 Loader.add_implicit_resolver("tag:yaml.org,2002:null", re.compile("^(?:~|null|Null|NULL|)$"), ["~", "n", "N", ""])
 Loader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile("^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
 Loader.add_implicit_resolver(NUMBER, re.compile(f"^(?:{WHOLE.pattern}|{DECIMAL.pattern})$"), list("-+.0123456789"))
 Loader.add_constructor(NUMBER, Loader.construct_number)
+for name in ("timestamp", "binary"):
+    Loader.add_constructor(f"tag:yaml.org,2002:{name}", Loader.construct_yaml_str)
+for name, as_what in (("set", Loader.construct_yaml_map), ("omap", Loader.construct_yaml_seq)):
+    Loader.add_constructor(f"tag:yaml.org,2002:{name}", as_what)
 
 
 def load(path, text=None):
@@ -91,14 +108,20 @@ def markdown_files(folder):
     def stop(error):
         raise Unreadable(error) from error
 
-    found = [Path(place) / name for place, _, names in os.walk(folder, onerror=stop) for name in names]
-    return sorted(path for path in found if path.suffix == ".md")
+    found = []
+    for place, folders, files in os.walk(folder, onerror=stop):
+        links = [name for name in folders if (Path(place) / name).is_symlink()]  # not followed, so read as files
+        found += [Path(place) / name for name in files + links if name.endswith(".md")]
+    return sorted(found)
 
 
 def shown(value):
     """A value as a person would write it."""
     if value is None:
         return "nothing"
+    if isinstance(value, float):  # as the Rust command writes it: 0.00001 and 1e-7
+        small = 1e-5 <= abs(value) < 1e-4
+        return f"{Decimal(repr(value)):f}" if small else repr(value).replace("e-0", "e-")
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -126,13 +149,13 @@ def link_token(name, prefix=None):
 
 
 def config_links(folder):
-    """The relationship types that the bundle of `folder` declares, with their inverses."""
+    """The relationship types that the nearest .mif/config.yaml at or above `folder` declares, with their inverses."""
     folder = Path(folder).resolve()
     for place in (folder, *folder.parents):
         path = place / ".mif" / "config.yaml"
         if path.is_file():
             config = load(path) or {}
-            declared = (config.get("relationship_types") if isinstance(config, dict) else config) or []
+            declared = (config.get("relationship_types") if isinstance(config, dict) else "none") or []
             if not isinstance(declared, list) or not all(isinstance(t, dict) and text_of(t, "name") for t in declared):
                 raise Unreadable(f"{path}: relationship_types must be a list, and each entry needs a name")
             return {link_token(t[key], t.get("namespace")) for t in declared for key in ("name", "inverse") if t.get(key)}
@@ -312,8 +335,7 @@ def tidy(doc):
     links = doc.get("relationships") or []
     fine = [link for link in links if isinstance(link, dict) and text_of(link, "type") and text_of(link, "target")
             ] if isinstance(links, list) else []
-    if fine != links:
-        out.append("has a relationship without a type and a target")
+    doc["_links_wrong"] = fine != links
     doc["relationships"] = fine
     return out
 
@@ -416,9 +438,11 @@ def check_processes(docs, ids):
         def bad(text, path=path):
             out.append(f"{path}: {text}")
 
-        for link in doc.get("relationships") or []:
-            if link.get("target") not in ids:
-                bad(f"{link.get('type')}: target {link.get('target')} is not in the set")
+        if doc["_links_wrong"]:
+            bad("has a relationship without a type and a target")
+        for link in doc["relationships"]:
+            if link["target"] not in ids:
+                bad(f"{link['type']}: target {link['target']} is not in the set")
         if k == "process-definition":
             parts = [t for t in links[(urn, "has-element")]]
             flow = [p for p in parts if kind(p) in FLOW]
@@ -500,9 +524,9 @@ def check_processes(docs, ids):
 def run(ontology_dir, folders):
     onts = Ontologies(ontology_dir)
     problems = []
-    docs, ids, declared = {}, {}, {}
+    docs, ids, links_near = {}, {}, functools.cache(config_links)
     for folder in folders:
-        links, count = config_links(folder), 0
+        count = 0
         for path in markdown_files(folder):
             doc = read(path)
             if doc is None:
@@ -512,13 +536,13 @@ def run(ontology_dir, folders):
                 continue
             problems += [f"{path}: {line}" for line in tidy(doc)]
             doc["_urn"] = f"urn:mif:{doc['id']}"
-            docs[str(path)], ids[doc["_urn"]], declared[str(path)] = doc, doc, links
+            docs[str(path)], ids[doc["_urn"]] = doc, doc
         if not count:
             raise Unreadable(f"no MIF documents in {folder}")
     for oid in sorted({text_of(d.get("ontology") or {}, "id") for d in docs.values()} & set(onts.files)):
         problems += check_ontology(oid, onts.files[oid], onts.chain(oid))
     for path, doc in docs.items():
-        problems += [f"{path}: {line}" for line in check_document(doc, onts, ids, declared[path])]
+        problems += [f"{path}: {line}" for line in check_document(doc, onts, ids, links_near(Path(path).parent))]
     return problems + check_processes(docs, ids), len(docs)
 
 

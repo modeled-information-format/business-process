@@ -232,7 +232,7 @@ class PlantedErrors(unittest.TestCase):
         self.edit("rule-1", lambda d: d["entity"].update(applies_to_ids=[["PAY-A1"]]))
         self.edit("run-01", lambda d: d["entity"].update(outcome_shares=[{"decision_id": ["PAY-D1"]}]))
         self.edit("auto-1", lambda d: d["entity"].update(source_definition_id=7))
-        self.edit("pay-a1", lambda d: d["relationships"].extend([{"target": "urn:mif:x"}, "pay-a2"]))
+        self.edit("pay-a1", lambda d: d["relationships"].extend([{"target": "urn:mif:x"}, "pay-a2", {"type": "", "target": "q"}, {"type": "x"}]))
         self.edit("pay-e3", lambda d: d.update(entity="an event", ontology=["business-process"]))
         self.edit("role-fm", lambda d: d.update(relationships="none"))
         for text in ("outcomes.0: 'Yes' is not of type 'object'", "claims: 'none' is not of type 'array'",
@@ -263,6 +263,11 @@ class PlantedErrors(unittest.TestCase):
         hidden.chmod(0)
         self.addCleanup(hidden.chmod, 0o700)
         with self.assertRaisesRegex(check.Unreadable, "hidden"):
+            check.run(ROOT / ".mif" / "ontologies", [self.docs])
+
+    def test_link_with_an_ending_that_looks_like_a_record_stops_the_check(self):
+        (self.docs / "l.md").symlink_to(self.tmp, target_is_directory=True)
+        with self.assertRaisesRegex(check.Unreadable, "l.md"):
             check.run(ROOT / ".mif" / "ontologies", [self.docs])
 
     def test_folder_given_twice_is_read_once(self):
@@ -358,15 +363,24 @@ class PlantedErrors(unittest.TestCase):
 class PlainValues(unittest.TestCase):
     def test_values_are_read_as_the_mif_tools_read_them(self):
         """The expected values come from mif-frontmatter 0.20.0."""
-        text = ("yes", "off", "010", "00", "1_000", "12:30", "2026-02-30", "=", "1e", "0x", "-x")
+        text = ("yes", "off", "010", "00", "1_000", "12:30", "2026-02-30", "=", "1e", "0x", "-x", "-.nan", "1e400")
         values = {**{word: word for word in text}, "0x1F": 31, "0o17": 15, "0b11": 3, "1e3": 1000.0, "1.": 1.0,
-                  "+5": 5, "-5": -5, ".5": 0.5, "~": None, "Null": None, "True": True, "FALSE": False, "1.0": 1.0}
+                  "+5": 5, "-5": -5, ".5": 0.5, "~": None, ".nan": None, "-.inf": None, "01.5": 1.5, "012e3": 12000.0, "0.": 0.0,
+                  "18446744073709551615": 2**64 - 1, "!!timestamp 2026-01-01": "2026-01-01", "!!set {a, b}": {"a": None, "b": None},
+                  "Null": None, "True": True, "FALSE": False, "1.0": 1.0}
         for word, value in values.items():
             with self.subTest(word):
                 found = check.load("a", f"v: {word}")["v"]
                 self.assertEqual((type(found), found), (type(value), value))
-        self.assertEqual(check.load("a", "v: -.inf")["v"], float("-inf"))
         self.assertEqual(check.load("a", "{1: a, true: b}"), {"1": "a", "true": "b"})
+        for text in ("v: 18446744073709551616", "v: -9223372036854775809", "~: a", "v: !foo x"):
+            with self.subTest(text), self.assertRaises(check.Unreadable):
+                check.load("a", text)
+
+    def test_values_are_written_as_the_command_writes_them(self):
+        values = {".inf": "nothing", "1.0e-7": "1e-7", "0.00001": "0.00001", "1e16": "1e+16", "0.5": "0.5", "true": "true"}
+        for word, text in values.items():
+            self.assertEqual(check.shown(check.load("a", f"v: {word}")["v"]), text)
 
 
 class HarborRecords(unittest.TestCase):
@@ -405,7 +419,7 @@ class HarborRecords(unittest.TestCase):
         self.ontology("harbor", ["coast"], relationships={"moors-at": None})
         self.assertEqual(self.problems(), [])
         (self.records / ".mif").mkdir()
-        for text in ("[a]", "relationship_types: moors-at", "relationship_types: [{namespace: tide}]"):
+        for text in ("[{name: a}]", "relationship_types: moors-at", "relationship_types: [{namespace: tide}]"):
             (self.records / ".mif" / "config.yaml").write_text(text)
             with self.subTest(text), self.assertRaisesRegex(check.Unreadable, "relationship_types must be a list"):
                 self.problems()
@@ -438,6 +452,10 @@ class HarborRecords(unittest.TestCase):
         found = check.run(self.tmp / "ontologies", [other, self.records])[0]
         self.assertEqual([p for p in found if "not declared" in p],
                          [f"{self.records}/quay.md: relationship tide:sails-past is not declared"])
+        shutil.move(other, self.records / "other")
+        for folders in ([self.records, self.records / "other"], [self.records / "other", self.records]):
+            found = check.run(self.tmp / "ontologies", folders)[0]
+            self.assertEqual(len([p for p in found if "not declared" in p]), 1)
 
     def test_version_latest_is_always_right(self):
         self.ontology("harbor", ["coast"])
