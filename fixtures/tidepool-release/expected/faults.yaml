@@ -41,8 +41,7 @@
   record: rel-a7
   drop_links: followed-by
   add_link: {type: followed-by, to: rel-a8}
-  expect: "REL-D3"
-  pending: Nothing checks that every split closes
+  expect: "branches of REL-D3 meet at REL-A8 without a join"
 - fault: A misspelled condition on a link
   record: rel-a1
   add_link: {type: followed-by, to: rel-a2, metadata: {conditon: always}}

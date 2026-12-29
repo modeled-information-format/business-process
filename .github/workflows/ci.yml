@@ -17,7 +17,7 @@ jobs:
   check:
     name: just check
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       ACTIONLINT_VERSION: v1.7.12
       MIF_CLI_VERSION: 0.21.0
@@ -26,9 +26,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100.1
+        with:
+          components: clippy, rustfmt, llvm-tools
+
+      - name: Install the oldest Rust version that must work
+        run: rustup toolchain install 1.95 --profile minimal
+
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
-          tool: just,uv
+          tool: just,uv,cargo-llvm-cov,cargo-deny
 
       - name: Install actionlint
         run: |

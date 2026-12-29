@@ -17,24 +17,31 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
-| `scripts/`, `tests/` | A checker for what the MIF validators leave out, and its tests |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, and splits that close |
+| `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests that hold it and the Rust command to the same answers, apart from splits |
 | `research_notes/` | The notes behind the report, with sources and gaps |
 | `.mif/ontologies/` | Copies of the parent ontologies, and a link to the draft |
 
 ## Check everything
 
-You need [just](https://just.systems), [uv](https://docs.astral.sh/uv/), `mif-cli`, `actionlint` and ShellCheck.
+You need [just](https://just.systems), [uv](https://docs.astral.sh/uv/), Rust 1.95 and a current Rust with `cargo-llvm-cov` and `cargo-deny`, `mif-cli`, `actionlint` and ShellCheck.
 
 ```bash
 just check
 ```
 
-It runs the Python lint, every test, the checker on all three sets of records, `mif-cli` on each record, and the checks of the workflows. CI runs the same command.
+CI runs the same command. The recipes in the `justfile` say what it checks.
 
-To check one folder of records against the ontology and as a process, from the root of the repository:
+To check one folder of records, run both commands from the root of the repository:
 
 ```bash
+cargo run --quiet -- check examples/supplier-invoice
 uv run python scripts/check_process_records.py examples/supplier-invoice
 ```
 
-It takes the ontologies from `.mif/ontologies`. Name another folder with `--ontologies`. A Markdown file without front matter or without an `id` is not a record and is not counted, so compare the count in the last line with the number of records you expect.
+- **The Rust command** checks the folder as a process. Only this one finds splits that do not close.
+- **The Python checker** checks each record against its ontology, and applies the other process rules as well. It takes the ontologies from `.mif/ontologies`. Name another folder with `--ontologies`.
+
+A Markdown file without front matter or without an `id` is not a record and is not counted, so compare the count in the last line with the number of records you expect.
+
+The first command ends with status 0 for no problems, 1 for problems, 2 for wrong use, and 4 if the check could not run.

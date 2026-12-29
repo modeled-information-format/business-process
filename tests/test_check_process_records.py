@@ -17,6 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import check_process_records as check
+import rust
 
 EXAMPLE = ROOT / "examples" / "supplier-invoice"
 
@@ -29,7 +30,12 @@ class PlantedErrors(unittest.TestCase):
         shutil.copytree(EXAMPLE, self.docs)
 
     def problems(self, ontologies=ROOT / ".mif" / "ontologies"):
-        return check.run(ontologies, [self.docs])[0]
+        """What the Python checker finds. The Rust command must find the same in the process."""
+        with mock.patch.object(check, "check_processes", wraps=check.check_processes) as whole:
+            found = check.run(ontologies, [self.docs])[0]
+        in_process = check.check_processes(*whole.call_args.args)
+        self.assertCountEqual(rust.without_splits(rust.process_problems(self.docs)), in_process)
+        return found
 
     def edit(self, name, change):
         path = self.docs / f"{name}.md"

@@ -60,7 +60,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 **Process system**
 1. **Base:** the research, draft ontology, 39 records, the [Tidepool fixture](../../../fixtures/tidepool-release/README.md) with its planted faults, and Python checker.
 2. **Process rules in Rust:** every element is reachable, every outcome has its link, and every activity has a performer and evidence.
-3. **Closed splits:** every branch reaches a join or an end. Nothing checks this today.
+3. **Closed splits:** every branch reaches a join or an end, and branches that run at the same time meet only at a join. No join can wait for a branch that never comes. The Rust command checks this; the Python checker does not.
 4. **Ontology 0.2.0:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside each outcome's text condition. This waits for `ontologies` 155.
 5. **Record check in Rust:** each record is held to its ontology in strict mode by the Rust command too. This waits for `mif-rs` 325.
 

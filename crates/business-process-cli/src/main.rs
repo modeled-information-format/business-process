@@ -1,0 +1,69 @@
+//! The `business-process` command.
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use business_process_core::{CheckError, Records, check_processes};
+use clap::{Parser, Subcommand};
+
+/// Works with business processes that are recorded as MIF documents.
+#[derive(Debug, Parser)]
+#[command(name = "business-process", version)]
+struct Arguments {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Checks the records of a folder as a process: owners, evidence, order, and splits that
+    /// close. It reads only. It does not check a record against its ontology.
+    ///
+    /// Exit status: 0 no problems, 1 problems, 2 wrong use, 4 the check could not run.
+    Check {
+        /// The folder with the records. Its subfolders are read too
+        folder: PathBuf,
+    },
+}
+
+fn main() -> ExitCode {
+    let Command::Check { folder } = Arguments::parse().command;
+    let (text, code) = match check(&folder) {
+        Ok(result) => result,
+        Err(error) => {
+            let text = format!("Error: {error}\n  Fix: {}\n", fix(&error));
+            return written(&mut std::io::stderr(), &text, 4);
+        },
+    };
+    written(&mut std::io::stdout(), &text, code)
+}
+
+fn check(folder: &Path) -> Result<(String, u8), CheckError> {
+    let records = Records::read(folder)?;
+    let problems = check_processes(&records);
+    let mut lines = problems.clone();
+    lines.push(format!(
+        "{} documents checked, {} problems\n",
+        records.len(),
+        problems.len()
+    ));
+    Ok((lines.join("\n"), u8::from(!problems.is_empty())))
+}
+
+const fn fix(error: &CheckError) -> &'static str {
+    match error {
+        CheckError::NoRecords { .. } => "name a folder that holds MIF documents",
+        CheckError::Read { .. } => "check that the folder is there and that you may read it",
+        _ => "correct the front matter; `mif-cli validate <file>` says more",
+    }
+}
+
+/// Writes the text. A stream that cannot be written to is a failure, whatever the check found.
+fn written(stream: &mut dyn Write, text: &str, code: u8) -> ExitCode {
+    ExitCode::from(if stream.write_all(text.as_bytes()).is_ok() {
+        code
+    } else {
+        5
+    })
+}

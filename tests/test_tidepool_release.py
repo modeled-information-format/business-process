@@ -18,6 +18,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import check_process_records as check
+import rust
 
 FIXTURE = ROOT / "fixtures" / "tidepool-release"
 ONTOLOGIES = ROOT / ".mif" / "ontologies"
@@ -167,7 +168,9 @@ class TidepoolRelease(unittest.TestCase):
                     data["relationships"].append(link)
                 path.write_text(f"---\n{yaml.safe_dump(data, sort_keys=False)}---\n{body}")
                 problems = check.run(ONTOLOGIES, [records])[0]
-                reported = any(f["expect"] in p for p in problems)
+                in_process = rust.process_problems(records)
+                self.assertLessEqual(set(rust.without_splits(in_process)), set(problems))
+                reported = any(f["expect"] in p for p in {*problems, *in_process})
                 if "pending" in f:
                     self.assertFalse(reported, "now reported: remove its pending mark")
                 else:

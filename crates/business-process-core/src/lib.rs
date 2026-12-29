@@ -1,0 +1,13 @@
+//! Checks a set of MIF process records as a process: what no single record can show.
+
+mod error;
+mod flow;
+mod records;
+mod rules;
+mod splits;
+
+pub use error::CheckError;
+pub use flow::{Flow, Gateway, Step};
+pub use records::Records;
+pub use rules::check_processes;
+pub use splits::check_splits;

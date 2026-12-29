@@ -1,0 +1,153 @@
+//! The records of a folder, and the links between them.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+use crate::CheckError;
+
+/// One record: its file, its address, and its front matter.
+#[derive(Debug)]
+pub struct Record {
+    pub(crate) path: String,
+    pub(crate) urn: String,
+    data: Value,
+}
+
+impl Record {
+    /// The `entity` part, or null.
+    pub(crate) fn entity(&self) -> &Value {
+        &self.data["entity"]
+    }
+
+    /// A text attribute of the entity, or an empty text.
+    pub(crate) fn text(&self, name: &str) -> &str {
+        self.entity()[name].as_str().unwrap_or_default()
+    }
+
+    /// The items of a list attribute of the entity.
+    pub(crate) fn list(&self, name: &str) -> &[Value] {
+        self.entity()[name].as_array().map_or(&[], Vec::as_slice)
+    }
+
+    pub(crate) fn kind(&self) -> &str {
+        self.text("entity_type")
+    }
+
+    pub(crate) fn id(&self) -> &str {
+        self.text("entity_id")
+    }
+}
+
+/// The records of a folder and its subfolders, in the order of their paths.
+#[derive(Debug)]
+pub struct Records {
+    all: Vec<Record>,
+    by_urn: BTreeMap<String, usize>,
+    by_id: BTreeMap<String, usize>,
+}
+
+impl Records {
+    /// Reads every MIF record below `folder`. A Markdown file without front matter or
+    /// without an `id` is no record.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a file cannot be read, or if there is no record at all.
+    pub fn read(folder: &Path) -> Result<Self, CheckError> {
+        let mut files = Vec::new();
+        collect(folder, &mut files)?;
+        files.sort();
+        let mut all = Vec::new();
+        for file in files {
+            all.extend(read_record(&file)?);
+        }
+        if all.is_empty() {
+            return Err(CheckError::NoRecords {
+                folder: folder.display().to_string(),
+            });
+        }
+        let index = |key: fn(&Record) -> &str| {
+            all.iter()
+                .enumerate()
+                .map(|(i, r)| (key(r).to_owned(), i))
+                .collect()
+        };
+        Ok(Self {
+            by_urn: index(|r| &r.urn),
+            by_id: index(Record::id),
+            all,
+        })
+    }
+
+    /// How many records there are.
+    pub const fn len(&self) -> usize {
+        self.all.len()
+    }
+
+    /// Whether there is no record. [`Records::read`] never returns such a set.
+    pub const fn is_empty(&self) -> bool {
+        self.all.is_empty()
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &Record> {
+        self.all.iter()
+    }
+
+    /// The record with this `entity_id`.
+    pub(crate) fn by_id(&self, id: &str) -> Option<&Record> {
+        self.by_id.get(id).and_then(|&i| self.all.get(i))
+    }
+
+    /// The records that `from` links to by `link`. A target outside the set is left out.
+    pub(crate) fn targets(&self, from: &Record, link: &str) -> Vec<&Record> {
+        let links = from.data["relationships"].as_array();
+        links
+            .into_iter()
+            .flatten()
+            .filter(|l| l["type"].as_str() == Some(link))
+            .filter_map(|l| self.by_urn.get(l["target"].as_str()?))
+            .filter_map(|&i| self.all.get(i))
+            .collect()
+    }
+}
+
+fn collect(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), CheckError> {
+    let failed = |source| CheckError::Read {
+        path: folder.display().to_string(),
+        source,
+    };
+    for entry in std::fs::read_dir(folder).map_err(failed)? {
+        let entry = entry.map_err(failed)?;
+        let path = entry.path();
+        if entry.file_type().map_err(failed)?.is_dir() {
+            collect(&path, files)?;
+        } else if path.extension().is_some_and(|e| e == "md") {
+            files.push(path);
+        }
+    }
+    Ok(())
+}
+
+fn read_record(file: &Path) -> Result<Option<Record>, CheckError> {
+    let path = file.display().to_string();
+    let text = std::fs::read_to_string(file).map_err(|source| CheckError::Read {
+        path: path.clone(),
+        source,
+    })?;
+    if text.lines().next() != Some("---") {
+        return Ok(None);
+    }
+    let (front, _) =
+        mif_frontmatter::parse_markdown(&text).map_err(|source| CheckError::FrontMatter {
+            path: path.clone(),
+            source: Box::new(source),
+        })?;
+    let data = serde_json::to_value(front).map_err(|source| CheckError::Data {
+        path: path.clone(),
+        source,
+    })?;
+    let urn = data["id"].as_str().map(|id| format!("urn:mif:{id}"));
+    Ok(urn.map(|urn| Record { path, urn, data }))
+}
