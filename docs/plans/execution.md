@@ -90,9 +90,9 @@ The orchestrating session runs this. Each stack moves through these states, and 
 
 1. **`ontologies` 155.** It needs nothing else. The merge changes no published ontology.
 2. **`MIF` 424.** It needs nothing else either. The merge makes `mif-spec.dev` build again, with all that is merged in `.github` and `doc-site`.
-3. **`business-process` 7, first parts.** They need nothing else. Ontology 0.2.0 follows once 155 is merged.
+3. **`business-process` 7, first parts,** with the process rules in Rust. They need nothing else. Ontology 0.2.0 follows once 155 is merged.
 4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from the merged `MIF` 424.
-5. **`business-process` 7, process rules in Rust,** after `mif-rs` 325 is merged.
+5. **`business-process` 7, the check of each record against its ontology in Rust,** after `mif-rs` 325 is merged.
 
 A stack that is ready does not wait for one it does not need. Before each merge, the stack is brought up to date with `main` and its checks run again. After it, the forks that depend on it are told to go on.
 
