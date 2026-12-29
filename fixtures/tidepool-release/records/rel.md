@@ -18,6 +18,7 @@ entity:
   model_state: as-documented
   definition_version: '1'
   status: disputed
+  evidence_level: quote-verified
   purpose: Publish a version that users can install and trust
   trigger: The changes for a version are merged
   result: The version is announced, refused or withdrawn

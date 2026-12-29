@@ -96,6 +96,41 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-a1", lambda d: d["relationships"].append({"type": "supported-by-system", "target": role}))
         self.expect("supported-by-system: to may not be role; allowed: component, technology")
 
+    def test_element_past_draft_states_how_strong_its_evidence_is(self):
+        self.edit("pay-a1", lambda d: d["entity"].pop("evidence_level"))
+        self.expect("pay-a1.md: is past draft but has no evidence_level")
+        self.edit("pay-a1", lambda d: d["entity"].update(status="draft"))
+        self.assertEqual(self.problems(), [])
+
+    def test_unknown_evidence_level(self):
+        self.edit("pay-a1", lambda d: d["entity"].update(evidence_level="certain"))
+        self.expect("evidence_level: 'certain' is not one of")
+
+    def test_number_of_sources_is_not_typed(self):
+        self.edit("pay-a1", lambda d: d["entity"].update(source_count=3))
+        self.expect("attribute source_count is not defined")
+
+    def test_observed_in_practice_needs_an_observation(self):
+        self.edit("pay-d1", lambda d: d["entity"].update(evidence_level="observed-in-practice"))
+        self.expect("pay-d1.md: is observed-in-practice but links to no run, log or observation")
+        for kind in ("event-log", "in-person-observation", "desktop-observation"):
+            with self.subTest(kind):
+                self.edit("ev-01", lambda d, kind=kind: d["entity"].update(source_kind=kind))
+                self.assertEqual(self.problems(), [])
+
+    def test_verified_quote_needs_a_quote(self):
+        self.edit("pay-a3", lambda d: d["entity"].update(evidence_level="quote-verified"))
+        self.expect("pay-a3.md: is quote-verified but links to no evidence with an exact_quote")
+        for name in ("ev-01", "ev-02"):
+            self.edit(name, lambda d: d["entity"].update(exact_quote=""))
+        self.expect("pay-d1.md: is quote-verified but links to no evidence with an exact_quote")
+
+    def test_levels_that_the_links_cannot_show(self):
+        for level in ("extracted", "confirmed-by-one-person", "confirmed-by-two-roles"):
+            with self.subTest(level):
+                self.edit("pay-d1", lambda d, level=level: d["entity"].update(evidence_level=level))
+                self.assertEqual(self.problems(), [])
+
     def test_wrong_base_type(self):
         self.edit("pay-a1", lambda d: d.update(type="semantic"))
         self.expect("type is semantic, but process-activity is procedural")

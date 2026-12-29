@@ -17,7 +17,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, and splits that close |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, and splits that close. It also counts the sources behind each element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests that hold it and the Rust command to the same answers, apart from splits |
 | `research_notes/` | The notes behind the report, with sources and gaps |
 | `.mif/ontologies/` | Copies of the parent ontologies, from commit `5577ad3` of [`ontologies`](https://github.com/modeled-information-format/ontologies/tree/5577ad3a174af9dc2fcefeb5d35a6f843c811972/ontologies), and a link to the draft |
@@ -44,7 +44,15 @@ uv run python scripts/check_process_records.py examples/supplier-invoice
 
 A Markdown file without front matter or without an `id` is not a record, and linked folders are not opened. Neither is counted, so compare the count in the last line with the number of records you expect. A link whose name ends in `.md` has to lead to a file, or the check stops.
 
-Both commands end with one of these statuses:
+To see how strong the evidence of each element is:
+
+```bash
+cargo run --quiet -- evidence examples/supplier-invoice
+```
+
+Each line has the element, the level that its record states, and the number of separate sources behind it. The command counts the sources from the evidence links: several passages from one source count once. A level of `nothing` means that the record states none.
+
+The two checks end with one of these statuses:
 
 | Status | Rust command | Python checker |
 |---|---|---|

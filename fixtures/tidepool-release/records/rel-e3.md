@@ -17,6 +17,7 @@ entity:
   event_position: end
   event_kind: none
   status: confirmed
+  evidence_level: quote-verified
 relationships:
 - type: evidenced-by
   target: urn:mif:690659e2-7c99-5b8c-8cd3-6ed044f3e4f1

@@ -20,6 +20,7 @@ entity:
   reason: The package index is slow
   sanctioned: unknown
   status: confirmed
+  evidence_level: observed-in-practice
 relationships:
 - type: exception-of
   target: urn:mif:7427de38-ea5f-5cd9-ad7b-1cc41ffb4c8f

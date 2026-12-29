@@ -151,6 +151,9 @@ class TidepoolRelease(unittest.TestCase):
                 same = self.assertEqual if q["ask"] == "path" else self.assertCountEqual
                 same(found, q["answer"])
 
+    def test_evidence_is_as_strong_as_counted_by_hand(self):
+        self.assertEqual(rust.evidence_strength(FIXTURE / "records"), expected("evidence"))
+
     def test_planted_faults(self):
         for f in expected("faults"):
             with self.subTest(f["fault"]), tempfile.TemporaryDirectory() as tmp:

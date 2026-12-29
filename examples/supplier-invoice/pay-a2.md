@@ -17,6 +17,7 @@ entity:
   activity_type: user
   display_order: 2
   status: disputed
+  evidence_level: quote-verified
   side_effect: commit
   reversible: true
   undo_method: Withdraw the approval before the payment run

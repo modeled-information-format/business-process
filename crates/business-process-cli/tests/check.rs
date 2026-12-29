@@ -137,6 +137,42 @@ mod check {
     }
 
     #[test]
+    fn sources_are_counted_once_and_the_level_is_as_stated() {
+        let folder = folder("evidence");
+        let write = |name: &str, fields: &str, links: &[&str]| {
+            let links: Vec<String> = (links.iter())
+                .map(|to| format!("\n- {{type: evidenced-by, target: 'urn:mif:{to}'}}"))
+                .collect();
+            let text = format!(
+                "---\nid: {name}\nentity: {{entity_id: {name}, {fields}}}\nrelationships:{}\n---\n",
+                links.concat()
+            );
+            std::fs::write(folder.join(format!("{name}.md")), text).unwrap();
+        };
+        let activity = "entity_type: process-activity, status: draft";
+        let stated = format!("{activity}, evidence_level: extracted");
+        // Two passages of one log, the run taken from it, a run without a log, one link twice,
+        // a record that is no evidence, and one that is not there
+        write("a", &stated, &["e1", "e2", "r1", "r2", "r2", "b", "none"]);
+        write("b", activity, &[]);
+        for name in ["e1", "e2"] {
+            write(
+                name,
+                "entity_type: evidence-item, source_ref: log.json",
+                &[],
+            );
+        }
+        write("r1", "entity_type: process-run, log_ref: log.json", &[]);
+        write("r2", "entity_type: process-run", &[]);
+        let expected = "a\textracted\t2\nb\tnothing\t0\n";
+        assert_eq!(
+            run_as("evidence", &folder),
+            (Some(0), expected.to_owned(), String::new())
+        );
+        assert_eq!(run_as("evidence", &folder.join("no")).0, Some(4));
+    }
+
+    #[test]
     fn a_check_that_could_not_run_gives_status_4() {
         let folder = folder("stopped");
         let stops = |path: &Path, message: &str| {

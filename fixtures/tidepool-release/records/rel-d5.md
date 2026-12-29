@@ -15,6 +15,7 @@ entity:
   entity_type: decision-point
   entity_id: REL-D5
   status: confirmed
+  evidence_level: quote-verified
   outcomes:
   - label: Verified
     condition: Every signature verifies

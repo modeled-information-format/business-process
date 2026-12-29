@@ -21,6 +21,7 @@ entity:
   modalities:
   - obligation
   status: active
+  evidence_level: quote-verified
   authority: Release procedure, section 2
   order_template: precedence
   applies_to_ids:
