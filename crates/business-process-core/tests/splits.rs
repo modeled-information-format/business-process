@@ -166,13 +166,41 @@ mod splits {
 
     #[test]
     fn a_split_behind_an_exception_is_checked() {
-        let mut flow = flow("s>a a>e h>x x>b x>c b>j c>j j>e", "x=x j=+)");
+        for step in ["s", "a"] {
+            let mut flow = flow("s>a a>e h>x x>b x>c b>j c>j j>e", "x=x j=+)");
+            flow.depart(step, "h");
+            let expected = [
+                "j can wait for b without end",
+                "j can wait for c without end",
+            ];
+            assert_eq!(check_splits(&flow), expected, "exception at {step}");
+        }
+    }
+
+    #[test]
+    fn exceptions_that_change_nothing_do_not_make_a_process_too_large() {
+        let branches: Vec<String> = (0..30)
+            .map(|i| format!("d>a{i} a{i}>j h{i}>a{i}"))
+            .collect();
+        let mut flow = flow(&format!("s>d {} j>e", branches.join(" ")), "d=+ j=+)");
+        for i in 0..30 {
+            flow.depart(&format!("a{i}"), &format!("h{i}"));
+        }
+        assert_eq!(check_splits(&flow), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_exception_that_skips_to_the_next_step_is_no_second_branch() {
+        let mut flow = flow("s>a a>b b>e h>b", "");
         flow.depart("a", "h");
-        let expected = [
-            "j can wait for b without end",
-            "j can wait for c without end",
-        ];
-        assert_eq!(check_splits(&flow), expected);
+        assert_eq!(check_splits(&flow), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_exception_can_be_the_way_out_of_a_loop() {
+        let mut flow = flow("s>a a>b b>a h>e", "");
+        flow.depart("a", "h");
+        assert_eq!(check_splits(&flow), Vec::<String>::new());
     }
 
     #[test]

@@ -102,7 +102,7 @@ impl<'a> Net<'a> {
         found
     }
 
-    /// Steps in a loop with no way out. A step that leads nowhere is another rule's fault.
+    /// Steps in a loop with no way out. An exception can be the way out. A step that leads nowhere is another rule's fault.
     fn without_an_end(&self) -> Vec<String> {
         let names = || self.steps.keys().copied();
         let last: Vec<&str> = names().filter(|s| self.out_of(s).is_empty()).collect();
@@ -114,27 +114,51 @@ impl<'a> Net<'a> {
         vec![format!("no way leads to an end from {}", stuck.join(", "))]
     }
 
-    /// Takes out each piece of work with one link in and one link out.
+    /// Takes out what changes nothing, so that fewer states are left to follow.
     fn shorten(mut self) -> Self {
-        let work: Vec<&str> = (self.steps.iter())
-            .filter(|(_, s)| **s == Step::Work)
-            .map(|(n, _)| *n)
-            .collect();
-        for step in work {
-            if let ([before], [after]) = (&*self.links_to(step), &*self.out_of(step))
-                && before != after
-                && self.departures(step).is_empty()
-            {
-                let (before, after) = (*before, *after);
-                let mut joined = self.links[after].clone();
-                joined.from = self.links[before].from;
-                joined.departs = self.links[before].departs;
-                self.links[before] = joined;
-                self.links.remove(after);
-                self.steps.remove(step);
-            }
-        }
+        while self.take_out_departure() || self.take_out_work() {}
         self
+    }
+
+    /// Takes out an exception that leads back to its own step, or to where the work goes anyway.
+    fn take_out_departure(&mut self) -> bool {
+        let same = |l: &Link<'a>| match &*self.out_of(l.from) {
+            [only] => self.links[*only].to == l.to && !self.waits(l.to),
+            _ => false,
+        };
+        let idle = self
+            .links
+            .iter()
+            .position(|l| l.departs && (l.from == l.to || same(l)));
+        idle.is_some_and(|link| {
+            self.links.remove(link);
+            true
+        })
+    }
+
+    /// Whether a step may need more than one token to start.
+    fn waits(&self, step: &str) -> bool {
+        matches!(self.steps[step], Step::Join(kind) if kind != Gateway::Exclusive)
+    }
+
+    /// Takes out a piece of work with one link in, one link out and no exception.
+    fn take_out_work(&mut self) -> bool {
+        let found = self.steps.iter().find_map(|(step, kind)| {
+            let (before, after) = (self.links_to(step), self.out_of(step));
+            let plain = *kind == Step::Work && self.departures(step).is_empty();
+            match (&*before, &*after) {
+                ([before], [after]) if plain && before != after => Some((*step, *before, *after)),
+                _ => None,
+            }
+        });
+        let Some((step, before, after)) = found else {
+            return false;
+        };
+        self.links[before].to = self.links[after].to;
+        self.links[before].last = self.links[after].last;
+        self.links.remove(after);
+        self.steps.remove(step);
+        true
     }
 
     /// Follows every state. If there are too many, the last line says so.
@@ -145,10 +169,14 @@ impl<'a> Net<'a> {
         let mut seen: HashSet<State> = HashSet::new();
         let starts = net.steps.iter().filter(|(_, s)| **s == Step::Start);
         let mut todo: VecDeque<(State, Vec<&str>)> = starts
-            .map(|(start, _)| {
+            .flat_map(|(start, _)| {
                 let first = net.out_of(start);
                 let split = (first.len() > 1).then_some(*start);
-                (first.into_iter().collect(), split.into_iter().collect())
+                let away = net
+                    .departures(start)
+                    .into_iter()
+                    .map(|one| (State::from([one]), Vec::new()));
+                away.chain([(first.into_iter().collect(), split.into_iter().collect())])
             })
             .collect();
         let mut too_large = None;
