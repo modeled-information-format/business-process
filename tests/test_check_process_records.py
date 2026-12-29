@@ -1,0 +1,255 @@
+"""Plant one error at a time in the example and confirm that the check names it.
+
+  python3 -m unittest discover tests
+"""
+import contextlib
+import io
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import check_process_records as check
+
+EXAMPLE = ROOT / "examples" / "supplier-invoice"
+
+
+class PlantedErrors(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.docs = self.tmp / "docs"
+        shutil.copytree(EXAMPLE, self.docs)
+
+    def problems(self, ontologies=ROOT / ".mif" / "ontologies"):
+        return check.run(ontologies, [self.docs])[0]
+
+    def edit(self, name, change):
+        path = self.docs / f"{name}.md"
+        _, front, body = path.read_text().split("---\n", 2)
+        data = yaml.safe_load(front)
+        change(data)
+        path.write_text(f"---\n{yaml.safe_dump(data, sort_keys=False)}---\n{body}")
+
+    def expect(self, pattern):
+        found = self.problems()
+        self.assertTrue(any(re.search(pattern, p) for p in found), f"{pattern!r} not in {found}")
+
+    def unlink(self, name, kind):
+        self.edit(name, lambda d: d.update(relationships=[r for r in d["relationships"] if r["type"] != kind]))
+
+    def test_example_is_clean(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_wrong_value(self):
+        self.edit("pay-a1", lambda d: d["entity"].update(activity_type="robot"))
+        self.expect("activity_type: 'robot' is not one of")
+
+    def test_missing_attribute(self):
+        self.edit("ev-01", lambda d: d["entity"].pop("source_ref"))
+        self.expect("'source_ref' is a required property")
+
+    def test_unknown_attribute(self):
+        self.edit("pay-a1", lambda d: d["entity"].update(perfomer="clerk"))
+        self.expect("attribute perfomer is not defined")
+
+    def test_unknown_type(self):
+        self.edit("pay-a1", lambda d: d["entity"].update(entity_type="proces-activity"))
+        self.expect("entity type proces-activity is not defined")
+
+    def test_wrong_trait_value(self):
+        self.edit("pay-a1", lambda d: d["entity"].update(status_history="none"))
+        self.expect("status_history: 'none' is not of type 'array'")
+
+    def test_wrong_base_type(self):
+        self.edit("pay-a1", lambda d: d.update(type="semantic"))
+        self.expect("type is semantic, but process-activity is procedural")
+
+    def test_unknown_namespace(self):
+        self.edit("pay-a1", lambda d: d.update(namespace="_procedural/procesess"))
+        self.expect("namespace _procedural/procesess is not declared")
+
+    def test_wrong_ontology_version(self):
+        self.edit("pay-a1", lambda d: d["ontology"].update(version="9.9.9"))
+        self.expect("names ontology version 9.9.9")
+
+    def test_link_to_a_type_not_allowed(self):
+        role = yaml.safe_load((self.docs / "role-ac.md").read_text().split("---\n")[1])["id"]
+        self.edit("pay-a1", lambda d: d["relationships"].append({"type": "followed-by", "target": f"urn:mif:{role}"}))
+        self.expect("followed-by: to may not be role")
+
+    def test_subtype_stands_for_its_parent(self):
+        """governs-work and process-owned-by name business-process; the example uses its subtype."""
+        self.assertFalse([p for p in self.problems() if "process-owned-by" in p])
+
+    def test_undeclared_link(self):
+        self.edit("pay-a1", lambda d: d["relationships"][0].update(type="goes-to"))
+        self.expect("relationship goes-to is not declared")
+
+    def test_target_not_in_the_set(self):
+        (self.docs / "ev-02.md").unlink()
+        self.expect("evidenced-by: target .* is not in the set")
+
+    def test_outcome_without_a_link(self):
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][1].update(target_id="PAY-A3"))
+        self.expect("outcome target PAY-A3 has no followed-by link")
+        self.expect("followed-by link to PAY-E3 has no outcome")
+
+    def test_element_that_cannot_be_reached(self):
+        self.unlink("pay-a2", "followed-by")
+        self.expect("PAY-A2 leads nowhere")
+        self.expect("PAY-A3 cannot be reached")
+
+    def test_no_owner(self):
+        self.unlink("pay", "process-owned-by")
+        self.expect("has no process-owned-by link")
+
+    def test_no_evidence(self):
+        self.unlink("pay-e3", "evidenced-by")
+        self.expect("pay-e3.md: is past draft but has no evidenced-by link")
+
+    def test_share_of_no_outcome(self):
+        self.edit("run-01", lambda d: d["entity"]["outcome_shares"][0].update(outcome_label="Maybe"))
+        self.expect("share names PAY-D1 Maybe")
+
+    def test_claim_without_evidence(self):
+        self.edit("dis-1", lambda d: d["entity"]["claims"][0].update(evidence_id="EV-99"))
+        self.expect("claim names evidence EV-99")
+
+    def test_automation_from_an_older_version(self):
+        self.edit("pay", lambda d: d["entity"].update(definition_version="2"))
+        self.expect("was made from PAY version 1; the set holds 2")
+
+    def test_approved_automation_without_assessment(self):
+        self.edit("auto-1", lambda d: d["entity"].update(status="approved"))
+        self.unlink("auto-1", "based-on-assessment")
+        self.expect("is approved but has no based-on-assessment link")
+
+    def test_repeated_entity_id(self):
+        self.edit("pay-e2", lambda d: d["entity"].update(entity_id="PAY-E3"))
+        self.expect("entity_id PAY-E3 is also in")
+
+    def test_ontology_naming_what_does_not_exist(self):
+        folder = self.tmp / "ontologies"
+        shutil.copytree(ROOT / ".mif" / "ontologies", folder)
+        path = folder / "business-process.ontology.yaml"
+        data = yaml.safe_load(path.read_text())
+        data["entity_types"][0]["traits"].append("no-such-trait")
+        data["relationships"]["run-of"]["to"].append("no-such-type")
+        path.write_text(yaml.safe_dump(data, sort_keys=False))
+        found = "\n".join(self.problems(folder))
+        self.assertIn("trait no-such-trait is not defined", found)
+        self.assertIn("to names no-such-type, which is not defined", found)
+
+    def test_empty_folder_is_an_error_not_a_pass(self):
+        shutil.rmtree(self.docs)
+        self.docs.mkdir()
+        with self.assertRaises(FileNotFoundError):
+            self.problems()
+
+
+    def test_ontology_that_is_not_there(self):
+        self.edit("pay-a1", lambda d: d["ontology"].update(id="no-such-ontology"))
+        self.expect("ontology no-such-ontology is not loaded")
+
+    def test_trait_that_needs_citations(self):
+        folder = self.changed_ontology(lambda d: d["entity_types"][1]["traits"].append("cited"))
+        self.assertTrue(any("trait cited needs citations" in p for p in self.problems(folder)))
+
+    def changed_ontology(self, change):
+        folder = self.tmp / "ontologies"
+        shutil.copytree(ROOT / ".mif" / "ontologies", folder)
+        path = folder / "business-process.ontology.yaml"
+        data = yaml.safe_load(path.read_text())
+        change(data)
+        path.write_text(yaml.safe_dump(data, sort_keys=False))
+        return folder
+
+    def test_ontology_with_a_broken_type(self):
+        def change(data):
+            data["ontology"]["extends"].append("no-such-ontology")
+            kinds = {t["name"]: t for t in data["entity_types"]}
+            kinds["process-definition"]["subtype_of"].append("no-such-parent")
+            kinds["process-rule"]["schema"]["required"].remove("statements")
+            kinds["process-measure"]["schema"]["properties"]["unit"]["type"] = "no-such-kind"
+
+        # The schema of a type with an unknown kind cannot check a record, so none is kept.
+        for path in self.docs.glob("meas-*.md"):
+            path.unlink()
+        found = "\n".join(self.problems(self.changed_ontology(change)))
+        for text in ("extends no-such-ontology, which is not in the folder", "parent type no-such-parent is not defined",
+                     "type process-rule: must require statements, as constraint does",
+                     "type process-measure: schema is not valid"):
+            self.assertIn(text, found)
+
+    def test_process_without_a_start_or_an_end(self):
+        self.edit("pay-e1", lambda d: d["entity"].update(event_position="intermediate"))
+        for name in ("pay-e2", "pay-e3"):
+            self.edit(name, lambda d: d["entity"].update(event_position="intermediate"))
+        self.expect("has no start event")
+        self.expect("has no end event")
+
+    def test_flow_that_leaves_the_process(self):
+        target = check.read(self.docs / "pay-a3.md")["id"]
+        self.edit("pay", lambda d: d.update(
+            relationships=[r for r in d["relationships"] if r["target"] != f"urn:mif:{target}"]))
+        self.expect("PAY-A3 is in the flow but is not an element")
+
+    def test_split_with_one_outcome(self):
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"].pop())
+        self.expect("is a split with fewer than two outcomes")
+
+    def test_subprocess_that_is_not_described(self):
+        self.edit("pay-a1", lambda d: d["entity"].update(activity_type="subprocess"))
+        self.expect("is a subprocess with no decomposed-as link")
+
+    def test_activity_that_nobody_performs(self):
+        self.unlink("pay-a1", "activity-performed-by")
+        self.expect("has no activity-performed-by link")
+
+    def test_settled_disagreement_that_nobody_decided(self):
+        self.edit("dis-1", lambda d: d["entity"].update(resolution_state="resolved"))
+        self.expect("is settled but has no decided-by link")
+
+    def test_rule_for_an_element_that_is_not_there(self):
+        self.edit("rule-1", lambda d: d["entity"].update(applies_to_ids=["PAY-A9"]))
+        self.expect("applies to PAY-A9, which is not in the set")
+
+    def test_running_automation_without_tests(self):
+        self.edit("auto-1", lambda d: (d["entity"].update(status="running"), d["entity"].pop("test_cases")))
+        self.expect("is running but has no test cases")
+
+    def test_repeated_or_missing_identifier(self):
+        shutil.copy(self.docs / "pay-e2.md", self.docs / "copy.md")
+        self.edit("pay-e1", lambda d: d["entity"].pop("entity_id"))
+        self.expect("is used twice")
+        self.expect("pay-e1.md: has no entity_id")
+
+    def test_command_says_what_it_found(self):
+        def command(*folders):
+            out, err = io.StringIO(), io.StringIO()
+            with (mock.patch.object(sys, "argv", ["check", "--ontologies", str(ROOT / ".mif" / "ontologies"), *folders]),
+                  contextlib.redirect_stdout(out), contextlib.redirect_stderr(err)):
+                return check.main(), out.getvalue(), err.getvalue()
+
+        self.assertEqual(command(str(self.docs)), (0, "24 documents checked, 0 problems\n", ""))
+        self.unlink("pay", "process-owned-by")
+        status, out, _ = command(str(self.docs))
+        self.assertEqual(status, 1)
+        self.assertTrue(out.endswith("pay.md: has no process-owned-by link\n24 documents checked, 1 problems\n"), out)
+        (self.docs / "note.md").write_text("Not a MIF document\n")
+        self.assertEqual(command(str(self.docs))[0], 1)
+        status, _, err = command(str(self.tmp / "no-such-folder"))
+        self.assertEqual(status, 2)
+        self.assertIn("no MIF documents in", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

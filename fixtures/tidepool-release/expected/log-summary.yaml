@@ -1,0 +1,21 @@
+# Counted by hand from the ten releases in sources/release-log.ocel.json.
+cases: 10
+events_by_activity:
+  Choose the version: 10
+  Run the release check: 14          # v1.1.1 and v1.3.0 ran it twice, v1.5.0 three times
+  Correct the fault: 4
+  Approve or refuse the release: 8   # none for v1.2.0 and v1.4.1
+  Push the tag: 9                    # v1.4.0 was refused
+  Publish the package: 9
+  Build and sign the downloads: 9
+  Restart the publish job: 2         # v1.1.0 and v1.3.0
+  Verify the signatures: 8           # none for v1.2.1
+  Announce the version: 8
+  Withdraw the release: 1            # v2.0.0
+outcome_shares:                      # [times taken, times decided]
+  REL-D1: {Pass: [10, 14], Fail: [4, 14]}
+  REL-D2: {Approved: [7, 8], Refused: [1, 8]}
+  REL-D5: {Verified: [7, 8], Not verified: [1, 8]}
+unmatched_activities: [Restart the publish job]
+tagged_without_approval: [v1.2.0, v1.4.1]
+announced_without_verification: [v1.2.1]

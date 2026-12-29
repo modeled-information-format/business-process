@@ -1,0 +1,39 @@
+# Answers worked out by hand. Those about the process come from the sources; the identifiers are
+# those of the records. The last question and the one on records that point to the release check
+# are about the records themselves.
+- question: What happens when the release check fails?
+  ask: path
+  from: REL-D1
+  outcome: Fail
+  steps: 2
+  answer: [REL-A3, REL-A2]
+- question: What does the documented process put before the tag? DIS-1 disputes the approval.
+  ask: always-before
+  element: REL-A5
+  answer: [REL-E1, REL-A1, REL-A2, REL-D1, REL-A4, REL-D2]
+- question: Which steps cannot be undone?
+  ask: irreversible
+  answer: [REL-A5, REL-A6]
+- question: Who approves a release?
+  ask: performed-by
+  element: REL-A4
+  answer: [ROLE-MT]
+- question: How can a release end?
+  ask: ends
+  answer: [REL-E2, REL-E3, REL-E4]
+- question: Under which condition is a release withdrawn?
+  ask: condition
+  from: REL-D5
+  to: REL-A10
+  answer: ["A signature does not verify"]
+- question: Which two steps run at the same time?
+  ask: next
+  element: REL-D3
+  answer: [REL-A6, REL-A7]
+- question: Which records point to the release check?
+  ask: linked-from
+  element: REL-A2
+  answer: [REL, REL-A1, REL-A3, RULE-2, ASM-1, AUTO-1]
+- question: Where do the sources disagree?
+  ask: disagreements
+  answer: [DIS-1, DIS-2]

@@ -1,0 +1,43 @@
+# Mappings from the draft MIF business-process ontology to outside vocabularies.
+# DRAFT for review. MIF has no field for these in an ontology file, and its
+# converter drops unknown keys, so they are kept here.
+#
+# closeMatch: near enough to exchange data. broadMatch: the outside term is wider.
+# relatedMatch: connected, not the same.
+# Term names were checked on 2026-12-29 against P-Plan 1.3 and PKO 2.0.0 (its class
+# list was read as a summary), and against the W3C PROV-O and ORG files.
+# The addresses name the definitions in the ontology. A link in a record has the
+# address https://mif-spec.dev/ns/<name>, so translate it before you use a mapping.
+# BPMN, DMN, and OCEL publish no term addresses that were checked, so they are
+# named in notes. Nothing is copied from any of these vocabularies.
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix pplan: <http://purl.org/net/p-plan#> .
+@prefix pko: <https://w3id.org/pko#> .
+@prefix org: <http://www.w3.org/ns/org#> .
+@prefix type: <https://mif-spec.dev/ns/entityType/> .
+@prefix rel: <https://mif-spec.dev/ns/relationship/> .
+
+type:process-definition skos:closeMatch pplan:Plan, pko:Procedure ;
+    skos:note "BPMN: Process." .
+type:process-activity skos:closeMatch pplan:Step ;
+    skos:note "BPMN: Activity (Task or Sub-Process). With decomposed-as it corresponds to pplan:MultiStep." .
+type:decision-point skos:note "BPMN: Gateway. DMN: the decision behind it is a Decision. PKO has no gateway class; its transition between two steps is nearer to followed-by." .
+type:process-event skos:note "BPMN: Start, Intermediate, and End Event. An OCEL event is an occurrence, so it belongs to a process run, not here." .
+type:process-run skos:closeMatch pko:ProcedureExecution ;
+    skos:broadMatch prov:Activity ;
+    skos:note "OCEL 2.0: a run is derived from events and objects; the log is referred to, not copied." .
+type:process-exception skos:relatedMatch pko:Error, pko:IssueOccurrence ;
+    skos:note "Ours is the known path. pko:Error is the error that can be met, and pko:hasFallbackStep names the step for it, near to our handled-by-activity. pko:IssueOccurrence is one occurrence. BPMN: boundary event with its handler." .
+type:evidence-item skos:broadMatch prov:Entity .
+type:role skos:closeMatch org:Role .
+type:organization-unit skos:closeMatch org:OrganizationalUnit .
+
+rel:followed-by skos:closeMatch pko:nextStep ;
+    skos:relatedMatch pplan:isPrecededBy, pko:Transition ;
+    skos:note "pko:nextStep links steps only, and several next steps may run in any order; after a decision point ours are alternatives. pko:Transition is the link as a thing of its own. pplan:isPrecededBy runs the opposite way and is transitive; followed-by is not." .
+rel:decomposed-as skos:closeMatch pplan:isDecomposedAsPlan .
+rel:has-element skos:relatedMatch pplan:isStepOfPlan ;
+    skos:note "Opposite direction." .
+rel:evidenced-by skos:relatedMatch prov:wasDerivedFrom ;
+    skos:note "Only where both ends are entities. A process run is a prov:Activity: for a run as the evidence, prov:wasGeneratedBy is nearer." .

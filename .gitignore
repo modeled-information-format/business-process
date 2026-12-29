@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+.coverage
+.ruff_cache/
+.claude/settings.local.json
+.DS_Store
