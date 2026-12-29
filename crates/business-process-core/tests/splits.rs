@@ -197,6 +197,13 @@ mod splits {
     }
 
     #[test]
+    fn a_join_that_waits_for_its_own_exception_is_reported() {
+        let mut flow = flow("s>d d>a d>b a>j b>j j>e h>j", "d=+ j=+)");
+        flow.depart("j", "h");
+        assert_eq!(check_splits(&flow), ["j can wait for h without end"]);
+    }
+
+    #[test]
     fn an_exception_can_be_the_way_out_of_a_loop() {
         let mut flow = flow("s>a a>b b>a h>e", "");
         flow.depart("a", "h");

@@ -10,7 +10,10 @@
 //!
 //! An exception takes the work out of the normal flow, so it is one more choice at its step.
 //!
-//! A step with one link in and one link out changes nothing, so it is taken out first.
+//! What changes nothing is taken out first: work with one link in, one link out and no
+//! exception, and an exception that leads back to its own step or to where the work goes
+//! anyway. An exception that leads to a join that waits stays, because the join counts it.
+//! `tests/plain_search.rs` holds the result to a search without these shortcuts.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
@@ -123,13 +126,12 @@ impl<'a> Net<'a> {
     /// Takes out an exception that leads back to its own step, or to where the work goes anyway.
     fn take_out_departure(&mut self) -> bool {
         let same = |l: &Link<'a>| match &*self.out_of(l.from) {
-            [only] => self.links[*only].to == l.to && !self.waits(l.to),
+            [only] => self.links[*only].to == l.to,
             _ => false,
         };
-        let idle = self
-            .links
-            .iter()
-            .position(|l| l.departs && (l.from == l.to || same(l)));
+        let changes_nothing =
+            |l: &Link<'a>| l.departs && !self.waits(l.to) && (l.from == l.to || same(l));
+        let idle = self.links.iter().position(changes_nothing);
         idle.is_some_and(|link| {
             self.links.remove(link);
             true
