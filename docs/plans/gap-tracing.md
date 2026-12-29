@@ -22,6 +22,7 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 | Misspelled attributes pass | [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325) |
 | Links to a missing target, or a wrong ontology version, pass in some tools | [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325) |
 | Nothing checks the process as a whole: reachable steps, owners, closed splits | [business-process 7](https://github.com/modeled-information-format/business-process/issues/7) |
+| A record does not say how strong its evidence is | [business-process 7](https://github.com/modeled-information-format/business-process/issues/7) |
 | The Obsidian plugin does not check values | [obsidian-plugin 40](https://github.com/modeled-information-format/obsidian-plugin/issues/40) |
 | Obsidian warnings never stop a faulty record | [obsidian-plugin 40](https://github.com/modeled-information-format/obsidian-plugin/issues/40) |
 
@@ -30,7 +31,8 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 | Gap | Epic |
 |---|---|
 | `technology` and two traits are used but not defined | [ontologies 155](https://github.com/modeled-information-format/ontologies/issues/155) |
-| The corpus check does not report undefined names, trait conflicts or unknown keys | [ontologies 156](https://github.com/modeled-information-format/ontologies/issues/156) |
+| The corpus check does not report undefined traits and link ends | [ontologies 155](https://github.com/modeled-information-format/ontologies/issues/155) |
+| The corpus check does not report trait conflicts or unknown keys | [ontologies 156](https://github.com/modeled-information-format/ontologies/issues/156) |
 | Link names with underscores cannot be used in documents | [ontologies 156](https://github.com/modeled-information-format/ontologies/issues/156) |
 | Purchased applications have no fitting type | [ontologies 155](https://github.com/modeled-information-format/ontologies/issues/155), [business-process 7](https://github.com/modeled-information-format/business-process/issues/7) |
 | No field for matches to outside vocabularies | [MIF 425](https://github.com/modeled-information-format/MIF/issues/425) |
@@ -49,8 +51,8 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 | Confidence covers a whole record, not one statement | [MIF 425](https://github.com/modeled-information-format/MIF/issues/425) |
 | Unknown types are indexed in silence | [mif-rs 326](https://github.com/modeled-information-format/mif-rs/issues/326) |
 | `impact` misses links between records | [mif-rs 326](https://github.com/modeled-information-format/mif-rs/issues/326) |
-| Answers do not show the index's age (issue 50) | [mif-rs 326](https://github.com/modeled-information-format/mif-rs/issues/326) |
-| Claim checks, short names and index updates (issues 49, 51, 52) | [mif-rs 327](https://github.com/modeled-information-format/mif-rs/issues/327) |
+| Answers do not show the index's age ([mif-retrieval 50](https://github.com/modeled-information-format/mif-retrieval/issues/50)) | [mif-rs 326](https://github.com/modeled-information-format/mif-rs/issues/326) |
+| Claim checks, short names and index updates ([mif-retrieval 49](https://github.com/modeled-information-format/mif-retrieval/issues/49), [mif-retrieval 51](https://github.com/modeled-information-format/mif-retrieval/issues/51), [mif-retrieval 52](https://github.com/modeled-information-format/mif-retrieval/issues/52)) | [mif-rs 327](https://github.com/modeled-information-format/mif-rs/issues/327) |
 | Search with thousands of records was never measured | [business-process 9](https://github.com/modeled-information-format/business-process/issues/9) |
 
 ## Capture, exchange and automation

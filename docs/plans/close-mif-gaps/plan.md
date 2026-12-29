@@ -27,7 +27,7 @@ Gaps that a process system does not need are in [a separate plan](../other-mif-g
 
 Nothing counts as built until its tests, evaluations and validations pass. They are written first, and code decides the result every time. No model and no person's impression decides whether code passes. People still decide whether a process record is true, and that is recorded as evidence, not as a test result.
 
-1. **Cases come first.** Each stack's lowest part adds its cases: an input and the exact expected result. Cases with no code behind them yet are on a pending list. A listed case that starts to pass fails the run until it is taken off the list. The list must be empty when the phase ends.
+1. **Cases come first.** Each stack's lowest part adds its cases: an input and the exact expected result. Cases with no code behind them yet are on a pending list. A listed case that starts to pass fails the run until it is taken off the list. When a phase ends, the list holds only cases that belong to a later phase, and each one names that phase.
 2. **Tests** give the same answer every time: invented data, fixed clock and seeds, sorted output, and no network. Whole files are compared byte for byte with a committed expected file. Coverage is at least 90%.
 3. **Validations** check real artifacts: every record, ontology, release and exported file, against its schema and its rules.
 4. **Evaluations** cover what a test cannot, such as search quality and model output. Code scores them against fixed answers. Targets are set before the first scored run, one set of cases is used for tuning, and another gives the reported result.
@@ -48,7 +48,8 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - **`ontologies`**
   1. **`technology`:** four links name this type in ontologies whose chain does not define it. `mif-generic` does, so `engineering-base` extends `mif-generic`. The type also suits purchased applications, which `component` fits badly.
   2. **Generated files:** all 30 JSON-LD files are made again with the current generator, in a part of their own. A test then notices an outdated file, and CI also checks the index.
-  3. **`mif-docs` traits:** it uses `documented` and `versioned` but does not extend `shared-traits`, which defines them. Without this, the new checker would report every document type that uses them.
+  3. **Undefined names:** `validate-ontologies.py` reports a trait or link end that the chain does not define.
+  4. **`mif-docs` traits:** it uses `documented` and `versioned` but does not extend `shared-traits`, which defines them. Without this, the new checker would report every document type that uses them.
 - **`mif-rs`**
   1. **Model:** load traits and namespaces, and combine relationships by the rules above.
   2. **Document check:** type, values, trait fields, base type, namespace and ontology version. An undefined attribute is a warning, or an error in strict mode.
@@ -57,18 +58,18 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
   5. **Same check** in the `mif-mcp` validation tools, and as an option of `ingest`.
 
 **Process system**
-1. **Base:** the research, draft ontology, 39 records and Python checker.
+1. **Base:** the research, draft ontology, 39 records, the [Tidepool fixture](../../../fixtures/tidepool-release/README.md) with its planted faults, and Python checker.
 2. **Ontology 0.2.0:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside each outcome's text condition.
 3. **Process rules in Rust:** every element is reachable, every outcome has its link, and every activity has a performer and evidence.
 4. **Closed splits:** every branch reaches a join or an end. Nothing checks this today.
 
 **Tests**
 - One case or more for each inheritance rule above, each defect in the research's test table, and each problem code. Each has a matching case that must pass.
-- The Rust checks and the Python checker agree on every shared case and on all 24 existing Python tests. Any difference is listed with its reason.
+- The Rust checks and the Python checker agree on every shared case and on every fault that the Python tests plant. Any difference is listed with its reason.
 - Order does not matter: shuffled files and links give the same output.
 
 **Validations**
-- All 39 records and every published ontology are checked. Any problem that is not on a reviewed list fails.
+- Every record in the folders that the `justfile` lists, and every published ontology, is checked. These are the 39 records of the research and its example, and the Tidepool fixture. Any problem that is not on a reviewed list fails.
 - An unclosed branch, an unreachable step and a misspelled type each fail.
 
 **Evaluation:** none needed, because every result is exact.
@@ -129,7 +130,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
   1. **Link metadata** in answers. The index stores it, but answers give only strength. The ontology check reports metadata that the ontology does not declare.
   2. **Unknown types and links** are named when indexing.
   3. **Impact follows links.** It found nothing for a real `precedes` link.
-  4. **Index age** in every answer (issue 50), because automation must not rely on an old process without knowing it.
+  4. **Index age** in every answer ([mif-retrieval 50](https://github.com/modeled-information-format/mif-retrieval/issues/50)), because automation must not rely on an old process without knowing it.
 
 **Process system**
 1. **Ready-made queries:** paths with conditions, nested subprocesses, and steps by other participants.
@@ -167,6 +168,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 5. **Loss report:** names everything a format could not carry.
 
 **Not known:** the licences of the BPMN, DMN and OCEL schemas.
+
 **Tests**
 - Each element and condition the process ontology can hold has an export case with an expected file.
 - Round trip: records to BPMN and back give the same records, apart from exactly the losses listed.
@@ -240,4 +242,5 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 ## Still open
 
 - **What carries out an automated workflow** in Phase 5: which program starts each step, waits for approvals and records what happened. Settled with you before Phase 5 begins.
+- **The licences** of the BPMN, DMN and OCEL schemas, and **the independent BPMN tool** that opens the exported files. Both are needed for Phase 4.
 - **Target scores** for extraction, search and agent runs. They are settled with you before the first scored run of each. One published test of GPT-4o found 0.77 of the true elements, and 0.68 of what it extracted was correct. That is a comparison, not a target. Quotes, kept changes and refused actions already have a target of every case.

@@ -47,4 +47,4 @@
   record: rel-a1
   add_link: {type: followed-by, to: rel-a2, metadata: {conditon: always}}
   expect: "conditon"
-  pending: An ontology cannot declare the metadata of a link
+  pending: An ontology cannot declare the metadata of a link. Phase 3, MIF 425 and mif-rs 326

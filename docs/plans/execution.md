@@ -52,13 +52,13 @@ The orchestrating session compares it with your intent and the plans. The work p
 
 ## Stacks
 
-All work goes through the `stacked-prs` skill, in both plans: one stack for each repository in each phase.
+All work goes through the `stacked-prs` skill, in both plans: one stack for each repository in each phase, or several where a part has to wait for another repository. `business-process` 7 is such a case.
 
 - **The parts are those the plans list, lowest first.** The cases are the lowest part and the code builds on them, so even work with one item in the plan is a stack of at least two parts.
 - **Each part passes the repository's full check by itself.** Cases still waiting for code are on the pending list, so the lowest part passes too.
 - **Review fixes go into the part that holds the cause,** not on top. This includes corrections to documents.
 - **The skill's own script** checks the stack before each risky step, and before and after a merge.
-- **One label on every pull request,** in every repository and both plans: `project: business-process`. All seven repositories have it since 2026-12-29. Each part gets it when its draft is opened, and a stack is not reported as opened until every part has it.
+- **One label on every pull request,** in every repository and both plans: `project: business-process`. All six repositories of the plans have it since 2026-12-29. Each part gets it when its draft is opened, and a stack is not reported as opened until every part has it.
 - **Two approvals from you for each stack** (settled 2026-12-29): one closes both reviews and opens the draft pull requests, and a separate one merges it. The next phase starts from the merged result.
 
 ## Reports
@@ -96,13 +96,15 @@ The orchestrating session runs this. Each stack moves through these states, and 
 
 A stack that is ready does not wait for one it does not need. Before each merge, the stack is brought up to date with `main` and its checks run again. After it, the forks that depend on it are told to go on.
 
+**Who does what with an open stack:** the fork that built it opens the drafts, adds the label and the project, corrects what fails in CI, and marks the parts as ready when CI is green. The orchestrating session merges.
+
 **Releases are separate and later.** `MIF` is released before `ontologies`. Each release needs its own yes from you.
 
 ## Reviews
 
 Each stack goes through these in order, before its pull requests are opened:
 
-1. **The repository's full check,** with no pending cases.
+1. **The repository's full check,** with no pending cases except those of a later phase.
 2. **`health-review` of the change, with its defaults.** It starts at `medium`. Every defect that came with the change is fixed, and so is every important older one. It takes at most six passes for each slice of the change.
 3. **`project-docs` review of the change, with its defaults.** It also starts at `medium`, and takes at most three rounds. A new, separate reader does each one. It comes second, so that the pages describe the reviewed code.
 4. **The full check again,** because both reviews change files.
@@ -127,7 +129,7 @@ Each phase has an epic in the private repository, with one sub-issue for each st
 ## Finding all of the work
 
 ```bash
-gh search prs --owner modeled-information-format --label "project: business-process"
+gh search prs --owner modeled-information-format --label "project: business-process" --limit 200
 ```
 
 This lists every pull request of both plans, open and merged. **GitHub Project:** [Business process](https://github.com/orgs/modeled-information-format/projects/16), number 16, is private. Each pull request is added to it when its draft is opened:
@@ -142,4 +144,4 @@ The orchestrating session compares the list and the project with the plans at th
 
 - The main plan has 12 stacks: four in Phase 1, three in Phase 2, three in Phase 3, one in Phase 4 and one in Phase 5. The other plan has five groups of work, one for each repository.
 - Each of these 17 gets both reviews. The limits are six code passes for each slice and three documentation rounds. A review ends sooner when a pass finds nothing important.
-- With two approvals for each stack, you are asked about 34 times in all, apart from questions.
+- With two approvals for each stack, you are asked at least 34 times in all, apart from questions.
