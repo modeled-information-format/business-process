@@ -4,17 +4,16 @@ type: semantic
 created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Finance system
-summary: Holds invoices, purchase orders, and payments.
+summary: A purchased application that holds invoices, purchase orders, and payments.
 namespace: _semantic/entities
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.1.0
+  version: 0.2.0
 entity:
   name: Finance system
-  entity_type: component
+  entity_type: technology
   entity_id: SYS-FIN
-  responsibility: Record and pay supplier invoices
 temporal:
   validFrom: '2026-12-29T09:00:00Z'
   recordedAt: '2026-12-29T09:00:00Z'
@@ -26,6 +25,6 @@ provenance:
 
 # Finance system
 
-Holds invoices, purchase orders, and payments.
+A purchased application that holds invoices, purchase orders, and payments.
 
 This record is invented. It shows how the draft ontology is used.

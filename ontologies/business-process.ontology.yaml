@@ -32,12 +32,12 @@
 # the ontology schema has no field for them.
 ontology:
   id: business-process
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Business process domain ontology: versioned process definitions with their activities, decision points, events, rules, and exceptions; planned and observed work; the evidence behind each element and the disagreements between sources; and the assessment and control of automation"
   schema_url: >-
     https://mif-spec.dev/schema/ontology/ontology.schema.json
   extends:
-    - enterprise-architecture  # business-process, role, organization-unit, component, constraint, goal; brings in the bases
+    - enterprise-architecture  # business-process, role, organization-unit, component, constraint, goal; brings in the bases, and through engineering-base also technology
 
 namespaces:
   _procedural:
@@ -857,9 +857,9 @@ relationships:
     to: [role]
     symmetric: false
   activity-performed-by:
-    description: "An activity is performed by a role, an organization unit, or a component. Named apart from performed-by, which links a capability or process to an organization unit"
+    description: "An activity is performed by a role, an organization unit, a component, or a technology. Named apart from performed-by, which links a capability or process to an organization unit"
     from: [process-activity]
-    to: [role, organization-unit, component]
+    to: [role, organization-unit, component, technology]
     symmetric: false
   decided-by:
     description: "A role makes the decision, settles the disagreement, or accepts the assessment"
@@ -877,9 +877,9 @@ relationships:
     to: [information-concept, data-object]
     symmetric: false
   supported-by-system:
-    description: "An activity uses an application or other component"
+    description: "An activity or decision uses a system: a component that you design or run as part of your architecture, or a technology that you buy or adopt, such as a purchased application"
     from: [process-activity, decision-point]
-    to: [component]
+    to: [component, technology]
     symmetric: false
   governs-work:
     description: "A rule applies to a process or to one of its elements"

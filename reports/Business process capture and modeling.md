@@ -71,7 +71,7 @@ Several studies report gains when a rule engine or code controls the order and t
 
 `enterprise-architecture` already defines `business-process`, but only as a stub: a name, a trigger, a result and an owner. The corpus has **no type for a step, an order of steps, a decision in the flow, a run or an automation** ([MIF fit notes](../research_notes/Business%20process%20capture%20and%20modeling/mif_fit_and_tools.md)).
 
-The draft ontology `business-process` 0.1.0 adds them. **It is a draft for your review**, saved as [ontologies/business-process.ontology.yaml](../ontologies/business-process.ontology.yaml).
+The draft ontology `business-process` adds them. This report describes version 0.1.0. The file now holds 0.2.0, and the points below say what changed. **It is a draft for your review**, saved as [ontologies/business-process.ontology.yaml](../ontologies/business-process.ontology.yaml).
 
 Thirteen types is close to the limit the evidence supports. A review of 65 process meta-models found only 11 elements shared by at least a quarter of them ([Adamo and others, 2025](https://www.cambridge.org/core/product/CEF1E656083E50D7FC36C68DFB60D44B/core-reader)). Remove any type that the trial does not use.
 
@@ -101,7 +101,7 @@ The mappings are "close matches": similar ideas, not identical ones. They belong
 
 ### What is reused, and how the records link
 
-Eleven types are reused unchanged: `business-capability`, `role`, `organization-unit`, `component`, `information-concept`, `data-object`, `control`, `policy`, `goal`, `constraint` and `standard`. Assign activities to a role, a unit or a component, never to a named person.
+Eleven types are reused unchanged: `business-capability`, `role`, `organization-unit`, `component`, `information-concept`, `data-object`, `control`, `policy`, `goal`, `constraint` and `standard`. Version 0.2.0 adds `technology`, for purchased systems. Assign activities to a role, a unit or a system, never to a named person.
 
 | Purpose | Main links |
 |---|---|
@@ -151,11 +151,11 @@ The first draft was compared with the notes. Nine points were then changed:
 | An error could be an event or an exception | The definitions now say: the event is what happens, the exception is the path taken |
 | New names were not all checked for clashes | All 38 new names were compared with the corpus. None is taken |
 
-Three points are still open for your review:
+Three points were open for your review. Version 0.2.0 settles the last one:
 
 - **No named evidence level.** The checker finds an element with no evidence, but it does not say how strong the evidence is. Decide in the trial whether counting separate sources is enough.
 - **`case_ref` may identify a person.** The draft warns about this, but nothing enforces it.
-- **`component` requires a `responsibility`.** This suits designed software better than a purchased application. Test it with real systems.
+- **`component` requires a `responsibility`.** This suits designed software better than a purchased application. Version 0.2.0 settles it: a purchased application is a `technology`, which needs only a name.
 
 Subtypes need extra care. MIF does not copy a parent's attributes to a subtype, so the draft repeats them. Links that name `business-process` need a checker that accepts `process-definition` in its place. The new checker does.
 

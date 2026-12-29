@@ -20,7 +20,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, and splits that close |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests that hold it and the Rust command to the same answers, apart from splits |
 | `research_notes/` | The notes behind the report, with sources and gaps |
-| `.mif/ontologies/` | Copies of the parent ontologies, and a link to the draft |
+| `.mif/ontologies/` | Copies of the parent ontologies, from commit `5577ad3` of [`ontologies`](https://github.com/modeled-information-format/ontologies/tree/5577ad3a174af9dc2fcefeb5d35a6f843c811972/ontologies), and a link to the draft |
 
 ## Check everything
 

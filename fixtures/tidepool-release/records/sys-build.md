@@ -9,7 +9,7 @@ namespace: _semantic/entities
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.1.0
+  version: 0.2.0
 entity:
   name: Build system
   entity_type: component
