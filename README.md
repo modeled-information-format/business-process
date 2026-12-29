@@ -39,8 +39,15 @@ cargo run --quiet -- check examples/supplier-invoice
 uv run python scripts/check_process_records.py examples/supplier-invoice
 ```
 
-- **The Rust command** checks the folder as a process. Only this one finds splits that do not close.
+- **The Rust command** checks the folder as a process. Only this one finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
 - **The Python checker** checks each record against its ontology, and applies the other process rules as well. It takes the ontologies from `.mif/ontologies` in this repository, not from the folder that you check. Name another folder with `--ontologies`.
+
+A problem is one line with its file, and the last line has the counts. One cause can give several lines:
+
+```text
+examples/supplier-invoice/pay-a1.md: is past draft but has no evidence_level
+24 documents checked, 1 problems
+```
 
 A Markdown file without front matter or without an `id` is not a record, and linked folders are not opened. Neither is counted, so compare the count in the last line with the number of records you expect. A link whose name ends in `.md` has to lead to a file, or the check stops.
 
@@ -61,6 +68,8 @@ Every element past draft has to state its `evidence_level`. From weak to strong:
 | `confirmed-by-one-person` | Someone who knows the work said that the record is right |
 | `confirmed-by-two-roles` | People in two roles said so |
 | `observed-in-practice` | A log or an observation shows it |
+
+State the last one that holds. The checks ask for an exact quote behind `quote-verified`, and for a run, a log or an observation behind `observed-in-practice`. They cannot tell whether somebody confirmed a record, so for the other levels no problem does not mean that the level is right.
 
 The command shows `nothing` where the record states no level. It ends with status 0, or as in the Rust column below if it cannot read the records or write the result.
 
