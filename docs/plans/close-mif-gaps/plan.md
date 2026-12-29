@@ -61,9 +61,9 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 1. **Base** (merged)**:** the research, draft ontology, 39 records, the [Tidepool fixture](../../../fixtures/tidepool-release/README.md) with its planted faults, and Python checker.
 2. **Process rules in Rust** (merged)**:** every element is reachable, every outcome has its link, and every activity has a performer, and evidence once it is past draft.
 3. **Closed splits** (merged)**:** every branch reaches a join or an end, and branches that run at the same time meet only at a join. No join can wait for a branch that never comes. The Rust command checks this; the Python checker does not.
-4. **Ontology 0.2.0** (built)**:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside each outcome's text condition.
+4. **Ontology 0.2.0** (built)**:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside the text condition of each outcome that one comparison can decide.
 5. **Record check in Rust:** each record is held to its ontology in strict mode by the Rust command too. This waits for `mif-rs` 325.
-6. **Shared cases:** the Python checker runs the shared cases of `MIF`, and each difference is corrected or listed with its reason. Known differences are the traits that extend others, conflicts between traits, and some forbidden ends and conflicts between relationships. This waits for nothing.
+6. **Shared cases:** the Python checker runs the shared cases of `MIF`, and each difference is corrected or listed with its reason. The differences known so far are the traits that extend others, conflicts between traits, some forbidden ends and conflicts between relationships, and records without an ontology, a version or an entity type. This waits for nothing.
 
 **Tests**
 - One case or more for each inheritance rule above, each defect in the research's test table, and each problem code. Each has a matching case that must pass.
@@ -239,7 +239,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - **`semantic/...` and `_semantic/...`** are the same namespace, as are the other two roots with and without the underscore.
 - **Another ontology version than the one loaded:** an error. `latest` always passes.
 - **Evidence strength** (Owner, 2026-12-29)**:** a named level and the number of separate sources. A person or a tool states the level. A tool counts the sources from the evidence links, and nobody types the number.
-- **Structured `test`** (Owner, 2026-12-29)**:** a small set of comparisons: equal, not equal, less, greater, between, and one of. They work on numbers, text, dates and yes or no, but less, greater and between only on numbers and dates. `input` names a work output of an earlier step of the process. A test converts directly to DMN.
+- **Structured `test`** (Owner, 2026-12-29)**:** a small set of comparisons: equal, not equal, less, greater, between, and one of. They work on numbers, text, dates and yes or no, but less, greater and between only on numbers and dates. `input` names a work output of an earlier step of the process, or of any step where the process has no fixed order. No two of these outputs may have the same name. A test converts directly to DMN.
 - **Splits** (Owner, 2026-12-29)**:** all three rules stay. A branch may end at its own end event. Several followed-by links from one step start all of those branches at once. An exception ends the normal path.
 - **A new version of a process** (Owner, 2026-12-29)**:** the same record with a higher version. The check for automations made from an older version stays.
 - **Approval of automated actions** (Owner, 2026-12-29)**:** each automation record must have an `approval` entry, and it may say that none is needed.

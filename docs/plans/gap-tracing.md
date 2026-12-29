@@ -7,7 +7,7 @@ title: "Where each researched gap is closed"
 
 # Where each researched gap is closed
 
-**Status:** draft. Last changed 2026-12-29. Each gap closes when all of its epics do. `ontologies` 155 and `MIF` 424 are closed, so the gaps that name only these are closed in the source. No release holds the fixes yet. Of `business-process` 7, two things are left: the record check in Rust, and the comparison of the Python checker with the shared cases of `MIF`.
+**Status:** draft. Last changed 2026-12-29. Each gap closes when all of its epics do. `ontologies` 155 and `MIF` 424 are closed, so the gaps that name only these are closed in the source. No release holds the fixes yet. Three rows name only these two, and are marked as closed. Of `business-process` 7, two things are left once ontology 0.2.0 is merged: the record check in Rust, and the comparison of the Python checker with the shared cases of `MIF`.
 
 The gaps come from the [report](<../../reports/Business process capture and modeling.md>) and the [notes on the MIF tools](<../../research_notes/Business process capture and modeling/mif_fit_and_tools.md>). The epics follow the [main plan](close-mif-gaps/plan.md) and the [plan for the other gaps](other-mif-gaps/plan.md).
 
@@ -16,7 +16,7 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 | Gap | Epic |
 |---|---|
 | General validators accept wrong values, unknown types, undeclared links and forbidden ends | [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325) |
-| `okf_validate.py` accepts the same faulty records | [MIF 424](https://github.com/modeled-information-format/MIF/issues/424) |
+| `okf_validate.py` accepts the same faulty records (closed) | [MIF 424](https://github.com/modeled-information-format/MIF/issues/424) |
 | Trait fields are not checked by any tool that was tested | [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325), [MIF 424](https://github.com/modeled-information-format/MIF/issues/424) |
 | The specification leaves inheritance cases open | [MIF 424](https://github.com/modeled-information-format/MIF/issues/424), [MIF 426](https://github.com/modeled-information-format/MIF/issues/426) |
 | Misspelled attributes pass | [mif-rs 325](https://github.com/modeled-information-format/mif-rs/issues/325), [MIF 424](https://github.com/modeled-information-format/MIF/issues/424) |
@@ -30,8 +30,8 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 
 | Gap | Epic |
 |---|---|
-| `technology` and two traits are used but not defined | [ontologies 155](https://github.com/modeled-information-format/ontologies/issues/155) |
-| The corpus check does not report undefined traits and link ends | [ontologies 155](https://github.com/modeled-information-format/ontologies/issues/155) |
+| `technology` and two traits are used but not defined (closed) | [ontologies 155](https://github.com/modeled-information-format/ontologies/issues/155) |
+| The corpus check does not report undefined traits and link ends (closed) | [ontologies 155](https://github.com/modeled-information-format/ontologies/issues/155) |
 | The corpus check does not report trait conflicts or unknown keys | [ontologies 156](https://github.com/modeled-information-format/ontologies/issues/156) |
 | Link names with underscores cannot be used in documents | [ontologies 156](https://github.com/modeled-information-format/ontologies/issues/156) |
 | Purchased applications have no fitting type | [ontologies 155](https://github.com/modeled-information-format/ontologies/issues/155), [business-process 7](https://github.com/modeled-information-format/business-process/issues/7) |
