@@ -493,6 +493,8 @@ def check_processes(docs, ids):
             for ref in [shown(claim.get("evidence_id")) for claim in rows(entity, "claims")]:
                 if ref not in by_id:
                     bad(f"claim names evidence {ref}, which is not in the set")
+                elif text_of(by_id[ref].get("entity") or {}, "entity_type") not in ("evidence-item", "process-run"):
+                    bad(f"claim names {ref}, which is no evidence or run")
             if entity.get("resolution_state") != "open" and not links[(urn, "decided-by")]:
                 bad("is settled but has no decided-by link")
         if k == "process-rule":

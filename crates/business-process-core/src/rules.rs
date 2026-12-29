@@ -242,6 +242,16 @@ fn disagreement(records: &Records, record: &Record) -> Vec<String> {
     let mut found: Vec<String> = (unknown(records, claims).iter())
         .map(|e| format!("claim names evidence {e}, which is not in the set"))
         .collect();
+    for named in record
+        .list("claims")
+        .iter()
+        .map(|c| shown(&c["evidence_id"]))
+    {
+        let kind = records.by_id(&named).map_or("process-run", Record::kind);
+        if !matches!(kind, "evidence-item" | "process-run") {
+            found.push(format!("claim names {named}, which is no evidence or run"));
+        }
+    }
     if record.text("resolution_state") != "open" && !has(records, record, "decided-by") {
         found.push("is settled but has no decided-by link".to_owned());
     }

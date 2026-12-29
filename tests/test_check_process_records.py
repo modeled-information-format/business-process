@@ -129,6 +129,10 @@ class PlantedErrors(unittest.TestCase):
         self.edit("dis-1", lambda d: d["entity"]["claims"][0].update(evidence_id="EV-99"))
         self.expect("claim names evidence EV-99")
 
+    def test_claim_that_names_a_role(self):
+        self.edit("dis-1", lambda d: d["entity"]["claims"][0].update(evidence_id="ROLE-FM"))
+        self.expect("claim names ROLE-FM, which is no evidence or run")
+
     def test_automation_from_an_older_version(self):
         self.edit("pay", lambda d: d["entity"].update(definition_version="2"))
         self.expect("was made from PAY version 1; the set holds 2")
