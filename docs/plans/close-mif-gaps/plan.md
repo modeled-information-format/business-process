@@ -1,6 +1,13 @@
+---
+id: 738bd55a-59a3-4522-a271-e221eebe5d18
+type: procedural
+created: '2026-12-29T13:04:55-05:00'
+title: "Capture business processes in MIF, and close the tool gaps that stand in the way"
+---
+
 # Capture business processes in MIF, and close the tool gaps that stand in the way
 
-**Status:** Phase 1 started on 2026-12-29, except `mif-rs`, which waits for its v0.21.0 release. Last changed 2026-12-29.
+**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. Last changed 2026-12-29.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 

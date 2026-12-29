@@ -1,3 +1,10 @@
+---
+id: 7355d925-1369-4247-9589-603011b6d491
+type: procedural
+created: '2026-12-29T13:04:55-05:00'
+title: "Close the other MIF gaps the research found"
+---
+
 # Close the other MIF gaps the research found
 
 **Status:** draft, still being worked on. Nothing in it has been started. Last changed 2026-12-29.

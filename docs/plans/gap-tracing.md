@@ -1,3 +1,10 @@
+---
+id: f177bf7c-71a4-4cc3-b0d7-0712c257aa19
+type: semantic
+created: '2026-12-29T13:04:55-05:00'
+title: "Where each researched gap is closed"
+---
+
 # Where each researched gap is closed
 
 **Status:** draft. Last changed 2026-12-29. None of these gaps is closed yet: each closes when its epic does.
