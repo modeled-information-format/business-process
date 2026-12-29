@@ -6,8 +6,12 @@ mod check {
     use std::process::{Command, Output};
 
     fn run(folder: &Path) -> (Option<i32>, String, String) {
+        run_as("check", folder)
+    }
+
+    fn run_as(command: &str, folder: &Path) -> (Option<i32>, String, String) {
         let done: Output = Command::new(env!("CARGO_BIN_EXE_business-process"))
-            .arg("check")
+            .arg(command)
             .arg(folder)
             .output()
             .unwrap();
@@ -102,6 +106,34 @@ mod check {
         ] {
             assert!(out.contains(line), "{line} is not in {out}");
         }
+    }
+
+    #[test]
+    fn records_are_printed_with_the_file_that_each_link_leads_to() {
+        let folder = folder("read");
+        std::fs::create_dir(folder.join(".mif")).unwrap();
+        let links = "relationships:\n- target: urn:mif:B\n- target: ../b.md\n- target: /below/a.md\n- target: /c.md\n- none\n";
+        std::fs::write(
+            folder.join("below/a.md"),
+            format!("---\nid: a\n{links}---\n"),
+        )
+        .unwrap();
+        std::fs::write(folder.join("b.md"), "---\nid: b\n---\n").unwrap();
+        let (a, b) = (folder.join("below/a.md"), folder.join("b.md"));
+        let (a, b) = (a.display(), b.display());
+        let (code, out, err) = run_as("read", &folder);
+        assert_eq!((code, err.as_str()), (Some(0), ""));
+        assert!(
+            out.contains(&format!(r#""targets":["{b}","{b}","{a}",null,null]"#)),
+            "{out}"
+        );
+        assert!(
+            out.contains(&format!(
+                r#"{{"path":"{b}","data":{{"id":"b"}},"targets":[]}}"#
+            )),
+            "{out}"
+        );
+        assert_eq!(run_as("read", &folder.join("none")).0, Some(4));
     }
 
     #[test]

@@ -44,14 +44,19 @@ fn identifiers(records: &Records) -> Vec<String> {
     let mut first = BTreeMap::new();
     for record in records.iter() {
         let path = &record.path;
-        for (name, value) in [("id", record.urn.as_str()), ("entity_id", record.id())] {
-            if value.is_empty() {
-                found.push(format!("{path}: has no entity_id"));
-            } else if let Some(other) = first.get(&(name, value)) {
-                let value = value.strip_prefix("urn:mif:").unwrap_or(value);
+        let id = record.urn.strip_prefix("urn:mif:").unwrap_or_default();
+        let entity = record.id();
+        if entity.is_empty() {
+            found.push(format!("{path}: has no entity_id"));
+        }
+        for (name, value, key) in [
+            ("id", id, record.address()),
+            ("entity_id", entity, entity.to_owned()),
+        ] {
+            if let Some(other) = first.get(&(name, key.clone())) {
                 found.push(format!("{path}: {name} {value} is also in {other}"));
-            } else {
-                first.insert((name, value), path);
+            } else if !value.is_empty() {
+                first.insert((name, key), path);
             }
         }
     }
@@ -220,7 +225,7 @@ fn split(records: &Records, record: &Record) -> Vec<String> {
                 .filter(|o| shown(&o["target_id"]) == *n)
                 .count()
         };
-        let repeated = named.iter().filter(|n| leading(n) > 1);
+        let repeated = named.iter().filter(|n| *n != "nothing" && leading(n) > 1);
         found.extend(repeated.map(|target| {
             format!("more than one outcome leads to {target}, so it can run more than once")
         }));

@@ -44,4 +44,14 @@ uv run python scripts/check_process_records.py examples/supplier-invoice
 
 A Markdown file without front matter or without an `id` is not a record and is not counted, so compare the count in the last line with the number of records you expect.
 
-The first command ends with status 0 for no problems, 1 for problems, 2 for wrong use, 4 if the check could not run, and 5 if writing the result failed, for example to a closed pipe.
+Both commands end with one of these statuses:
+
+| Status | Rust command | Python checker |
+|---|---|---|
+| 0 | No problems | No problems |
+| 1 | Problems | Problems |
+| 2 | Wrong use | Wrong use, or the check could not run |
+| 4 | The check could not run | |
+| 5 | Writing the result failed, for example to a closed pipe | |
+
+The Python checker builds the Rust command and lets it read the records (`business-process read`), so both work with the same values.

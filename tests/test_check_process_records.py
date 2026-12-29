@@ -4,6 +4,7 @@
 """
 import contextlib
 import io
+import json
 import re
 import shutil
 import sys
@@ -32,7 +33,7 @@ class PlantedErrors(unittest.TestCase):
     def problems(self, ontologies=ROOT / ".mif" / "ontologies"):
         """What the Python checker finds. The Rust command must find the same in the process."""
         with mock.patch.object(check, "check_processes", wraps=check.check_processes) as whole:
-            found = check.run(ontologies, [self.docs])[0]
+            found = check.run(ontologies, self.docs)[0]
         in_process = check.check_processes(*whole.call_args.args)
         self.assertCountEqual(rust.without_splits(rust.process_problems(self.docs)), in_process)
         return found
@@ -205,7 +206,7 @@ class PlantedErrors(unittest.TestCase):
         self.expect("has no end event")
 
     def test_flow_that_leaves_the_process(self):
-        target = check.read(self.docs / "pay-a3.md")["id"]
+        target = rust.front(self.docs / "pay-a3.md")["id"]
         self.edit("pay", lambda d: d.update(
             relationships=[r for r in d["relationships"] if r["target"] != f"urn:mif:{target}"]))
         self.expect("PAY-A3 is in the flow but is not an element")
@@ -226,7 +227,7 @@ class PlantedErrors(unittest.TestCase):
         self.expect("has no start event")
 
     def test_end_event_that_leads_on(self):
-        target = check.read(self.docs / "pay-a3.md")["id"]
+        target = rust.front(self.docs / "pay-a3.md")["id"]
         self.edit("pay-e2", lambda d: d["relationships"].append({"type": "followed-by", "target": f"urn:mif:{target}"}))
         self.expect("PAY-E2 is an end event but leads on")
 
@@ -270,20 +271,16 @@ class PlantedErrors(unittest.TestCase):
         hidden.chmod(0)
         self.addCleanup(hidden.chmod, 0o700)
         with self.assertRaisesRegex(check.Unreadable, "hidden"):
-            check.run(ROOT / ".mif" / "ontologies", [self.docs])
+            check.run(ROOT / ".mif" / "ontologies", self.docs)
 
     def test_link_with_an_ending_that_looks_like_a_record_stops_the_check(self):
         (self.docs / "l.md").symlink_to(self.tmp, target_is_directory=True)
         with self.assertRaisesRegex(check.Unreadable, "l.md"):
-            check.run(ROOT / ".mif" / "ontologies", [self.docs])
-
-    def test_folder_given_twice_is_read_once(self):
-        with contextlib.chdir(self.docs):
-            self.assertEqual(check.run(ROOT / ".mif" / "ontologies", [self.docs, self.docs, Path(".")]), ([], 24))
+            check.run(ROOT / ".mif" / "ontologies", self.docs)
 
     def test_yes_and_no_are_text(self):
         text = (self.docs / "pay-d1.md").read_text()
-        label = check.read(self.docs / "pay-d1.md")["entity"]["outcomes"][0]["label"]
+        label = rust.front(self.docs / "pay-d1.md")["entity"]["outcomes"][0]["label"]
         for name in ("pay-d1", "run-01"):
             path = self.docs / f"{name}.md"
             path.write_text(re.sub(rf"(label: )'?{re.escape(label)}'?\n", r"\1Yes\n", path.read_text()))
@@ -323,7 +320,7 @@ class PlantedErrors(unittest.TestCase):
     def test_target_can_be_a_path_or_an_address_in_capitals(self):
         (self.docs / "steps").mkdir()
         shutil.move(self.docs / "pay-a1.md", self.docs / "steps" / "pay-a1.md")
-        own = {name: f"urn:mif:{check.read(EXAMPLE / name)['id']}" for name in ("pay-a1.md", "pay-d1.md", "ev-01.md")}
+        own = {name: f"urn:mif:{rust.front(EXAMPLE / name)['id']}" for name in ("pay-a1.md", "pay-d1.md", "ev-01.md")}
 
         def write(data, **targets):
             for link in data["relationships"]:
@@ -357,25 +354,48 @@ class PlantedErrors(unittest.TestCase):
         (self.docs / ".md").write_text("---\nid: a\n---\n")
         self.expect(r"/\.md: has no entity_id")
 
-    def test_front_matter_is_read_or_refused_by_both(self):
-        read = ("---\r\r\nid: a\r\n---\r\n", "---\nid: a\nx: !foo y\n---\n", "---\nid: a\nx:\ty\n---\n",
-                "---\nid: a\t# c\nx: {b:\tc\t}\n---\n")
-        no_record = ("----------\nNote: a rule.\n", "  ---\nid: a\n", "---\n\n---\n", "---\nx: a\n---\n", "---", "Text\n---\n")
-        refused = ("---\n---\n", "--- # c\nid: a\n---\n", "----\n'@id': a\n----\n", "---\nA note.\n---\n", "---\n- a\n---\n",
-                   "---\rid: a\r---\r", "---\nid: a\n\tx: y\n---\n", "---\nid: a\nx:\n  - \tc\n---\n",
-                   "---\nid: a\nx: !!bool maybe\n---\n", "---\nid: a\nx: &q {y: *q}\n---\n", "---\nid: a\nx: {[a]: b}\n---\n",
-                   '---\nid: a\nx: "\\uD83D"\n---\n', "---\nid: a\n1: a\n'1': b\n---\n", "---\nid: !foo a\n---\n")
-        for texts, stops, count in ((read, False, 25), (no_record, False, 24), (refused, True, None)):
+    def test_unusual_front_matter(self):
+        """The Rust command reads the records for both checkers, as every MIF tool does."""
+        read = ("---\r\r\nid: a\r\n---\r\n", "---\nid: a\nx: !foo y\n---\n", "---\nid: a\nx:\tb\tc\n---\n")
+        no_record = ("----------\nNote: a rule.\n", "---\n\n---\n", "---\nx: a\n---\n", "Text\n---\n")
+        refused = ("---\n---\n", "--- # c\nid: a\n---\n", "---\nA note.\n---\n", "---\n[]\n---\n", "---\n0\n---\n",
+                   "---\rid: a\r---\r", "---\nid: a\nid: b\n---\n", "---\nid: a\n1: a\n'1': b\n---\n", "---\nid: !foo a\n---\n")
+        for texts, count in ((read, 25), (no_record, 24), (refused, None)):
             for text in texts:
                 with self.subTest(text):
                     (self.docs / "extra.md").write_bytes(text.encode())
-                    self.assertEqual(rust.refuses(self.docs), stops)
-                    if stops:
-                        with self.assertRaisesRegex(check.Unreadable, "extra.md"):
-                            check.run(ROOT / ".mif" / "ontologies", [self.docs])
+                    if count:
+                        self.assertEqual(len(check.read_records(self.docs)), count)
                     else:
-                        self.assertEqual(check.run(ROOT / ".mif" / "ontologies", [self.docs])[1], count)
-                        self.problems()
+                        with self.assertRaisesRegex(check.Unreadable, "extra.md"):
+                            check.read_records(self.docs)
+
+    def test_link_from_a_file_that_is_itself_a_link(self):
+        """A path starts at the folder where the record stands, not where its text is kept."""
+        kept = self.tmp / "kept"
+        kept.mkdir()
+        shutil.move(self.docs / "pay-a1.md", kept / "pay-a1.md")
+        (self.docs / "pay-a1.md").symlink_to(kept / "pay-a1.md")
+        self.edit("pay-a1", lambda d: d["relationships"].append({"type": "uses", "target": "pay-d1.md"}))
+        self.assertTrue((self.docs / "pay-a1.md").is_symlink())
+        self.assertEqual(self.problems(), [])
+        self.edit("pay-a1", lambda d: d["relationships"].append({"type": "uses", "target": "PAY-D1.md"}))
+        self.expect("uses: target PAY-D1.md is not in the set")
+
+    def test_step_that_is_named_by_its_address(self):
+        """An id with capitals keeps them in every name."""
+        old = f"urn:mif:{rust.front(self.docs / 'pay-a2.md')['id']}"
+        self.edit("pay-a2", lambda d: (d.update(id="Step-X"), d["entity"].pop("entity_id")))
+        for path in self.docs.glob("*.md"):
+            path.write_text(path.read_text().replace(old, "urn:mif:Step-X"))
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="urn:mif:Step-X"))
+        found = self.problems()
+        self.assertFalse([p for p in found if "outcome" in p], found)
+
+    def test_outcomes_without_a_target(self):
+        self.edit("pay-d1", lambda d: d["entity"].update(gateway_kind="parallel", outcomes=[{"label": "a"}, {"label": "b"}]))
+        self.expect("outcome target nothing has no followed-by link")
+        self.assertFalse([p for p in self.problems() if "more than one outcome" in p])
 
     def test_labels_and_names_are_compared_as_they_are_written(self):
         self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(label=1))
@@ -435,49 +455,46 @@ class PlantedErrors(unittest.TestCase):
         self.assertTrue(out.endswith("pay.md: has no process-owned-by link\n24 documents checked, 1 problems\n"), out)
         (self.docs / "note.md").write_text("Not a MIF document\n")
         self.assertEqual(command(str(self.docs))[0], 1)
-        for folders in (["no-such-folder"], ["docs", "no-such-folder"]):
-            status, _, err = command(*(str(self.tmp / folder) for folder in folders))
-            self.assertEqual(status, 2)
-            self.assertRegex(err, "No such file or directory: .*no-such-folder")
+        status, _, err = command(str(self.tmp / "no-such-folder"))
+        self.assertEqual(status, 2)
+        self.assertRegex(err, "cannot read .*no-such-folder")
         (self.tmp / "empty").mkdir()
-        self.assertIn("no MIF documents in", command(str(self.docs), str(self.tmp / "empty"))[2])
-        for content, message in ((b"---\nid: \xe9\n---\n", "can't decode"), (b"---\nid: [\n---\n", "while parsing"),
-                                 (b"---\nid: a\n", "must start on the first line"),
-                                 (b"\n---\nid: a\n---\n", "must start on the first line"),
-                                 (b"--- \nid: a\n---\n", "must start on the first line"),
-                                 (b"---\nid: a\nid: b\n---\n", "id is stated twice"),
-                                 (b"---\nid:\n---\n", "id is not text"), (b"---\nid: 5\n---\n", "id is not text")):
+        self.assertIn("no MIF documents in", command(str(self.tmp / "empty"))[2])
+        for content, message in ((b"---\nid: \xe9\n---\n", "UTF-8"), (b"---\nid: [\n---\n", "while parsing"),
+                                 (b"---\nid: a\n", "no YAML frontmatter block"), (b"---\nid: 5\n---\n", "is not text")):
             (self.docs / "note.md").write_bytes(content)
             status, _, err = command(str(self.docs))
             self.assertEqual(status, 2)
-            self.assertIn("note.md: ", err)
+            self.assertIn("note.md", err)
             self.assertIn(message, err)
 
+    def test_command_that_cannot_be_built(self):
+        check.command.cache_clear()
+        self.addCleanup(check.command.cache_clear)
+        with mock.patch.dict("os.environ", PATH=str(self.tmp)), self.assertRaisesRegex(check.Unreadable, "could not be built"):
+            check.read_records(self.docs)
 
 
 class PlainValues(unittest.TestCase):
-    def test_values_are_read_as_the_mif_tools_read_them(self):
-        """The expected values come from mif-frontmatter 0.21.0."""
-        text = ("yes", "off", "010", "00", "1_000", "12:30", "2026-02-30", "=", "1e", "0x", "-x", "-.nan", "1e400")
-        values = {**{word: word for word in text}, "0x1F": 31, "0o17": 15, "0b11": 3, "1e3": 1000.0, "1.": 1.0,
-                  "+5": 5, "-5": -5, ".5": 0.5, "~": None, ".nan": None, "-.inf": None, "01.5": 1.5, "012e3": 12000.0, "0.": 0.0,
-                  "18446744073709551615": 2**64 - 1, "!!timestamp 2026-01-01": "2026-01-01", "!!set {a, b}": {"a": None, "b": None},
-                  "Null": None, "True": True, "FALSE": False, "1.0": 1.0}
-        for word, value in values.items():
-            with self.subTest(word):
-                found = check.load("a", f"v: {word}")["v"]
-                self.assertEqual((type(found), found), (type(value), value))
-        self.assertEqual(check.load("a", "{1: a, true: b}"), {"1": "a", "true": "b"})
-        self.assertEqual(check.load("a", "v: [!foo 5, !foo '5', !foo yes, !foo [a], !foo {b: 1}]"),
-                         {"v": [{"!foo": value} for value in (5, "5", "yes", ["a"], {"b": 1})]})
-        for text in ("v: 18446744073709551616", "v: -9223372036854775809", "~: a"):
-            with self.subTest(text), self.assertRaises(check.Unreadable):
-                check.load("a", text)
+    def test_an_ontology_is_read_without_guesses(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "values.yaml"
+            words = ("yes", "off", "010", "12:30", "2026-02-30", "1_000")
+            values = {**{word: word for word in words}, "5": 5, "-5": -5, "0.5": 0.5, "~": None, "": None, "true": True}
+            for word, value in values.items():
+                with self.subTest(word):
+                    path.write_text(f"v: {word}")
+                    found = check.load(path)["v"]
+                    self.assertEqual((type(found), found), (type(value), value))
+            for text in ("a: 1\na: 2", "[a]: b", "a: &x {}\nb: *x", "a: !foo x", "a: !!bool maybe", "a: !!int ''"):
+                with self.subTest(text), self.assertRaisesRegex(check.Unreadable, "values.yaml"):
+                    path.write_text(text)
+                    check.load(path)
 
     def test_values_are_written_as_the_command_writes_them(self):
-        values = {".inf": "nothing", "1.0e-7": "1e-7", "0.00001": "0.00001", "1e16": "1e+16", "0.5": "0.5", "true": "true"}
+        values = {"1e-7": "1e-7", "0.00001": "0.00001", "1e16": "1e+16", "0.5": "0.5", "true": "true", "null": "nothing"}
         for word, text in values.items():
-            self.assertEqual(check.shown(check.load("a", f"v: {word}")["v"]), text)
+            self.assertEqual(check.shown(json.loads(word)), text)
 
 
 class HarborRecords(unittest.TestCase):
@@ -503,7 +520,7 @@ class HarborRecords(unittest.TestCase):
         (self.records / f"{name}.md").write_text(f"---\n{yaml.safe_dump(front, sort_keys=False)}\n---\n\n{name}\n")
 
     def problems(self):
-        return [p.removeprefix(f"{self.records}/") for p in check.run(self.tmp / "ontologies", [self.records])[0]]
+        return [p.removeprefix(f"{self.records}/") for p in check.run(self.tmp / "ontologies", self.records)[0]]
 
     def test_files_of_the_wrong_shape_stop_the_check(self):
         self.record("quay", "berth")
@@ -562,13 +579,10 @@ class HarborRecords(unittest.TestCase):
         shutil.copytree(self.records, other)
         (other / ".mif").mkdir()
         (other / ".mif" / "config.yaml").write_text("relationship_types: [{name: sails-past, namespace: tide}]\n")
-        found = check.run(self.tmp / "ontologies", [other, self.records])[0]
+        shutil.move(other, self.records / "other")
+        found = check.run(self.tmp / "ontologies", self.records)[0]
         self.assertEqual([p for p in found if "not declared" in p],
                          [f"{self.records}/quay.md: relationship tide:sails-past is not declared"])
-        shutil.move(other, self.records / "other")
-        for folders in ([self.records, self.records / "other"], [self.records / "other", self.records]):
-            found = check.run(self.tmp / "ontologies", folders)[0]
-            self.assertEqual(len([p for p in found if "not declared" in p]), 1)
 
     def test_version_latest_is_always_right(self):
         self.ontology("harbor", ["coast"])

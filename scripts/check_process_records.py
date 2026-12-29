@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check MIF documents against their ontology, and process records as a graph.
 
-  python3 scripts/check_process_records.py [--ontologies DIR] FOLDER...
+  python3 scripts/check_process_records.py [--ontologies DIR] FOLDER
 
 The MIF validators check the format of a document. They do not check it against
 its ontology. This script loads the ontologies in DIR (default .mif/ontologies)
@@ -21,15 +21,14 @@ and checks:
   for each element past draft, shares that name real outcomes, an automation made from
   the current version, and an assessment and owner behind each approved automation.
 
-Needs PyYAML and jsonschema. It reads only. Exit status: 0 no problems, 1 problems,
+The Rust command `business-process read` reads the records, so this needs cargo, PyYAML and jsonschema. It changes no record. Exit status: 0 no problems, 1 problems,
 2 the check could not run.
 """
 import argparse
 import functools
 import json
-import math
-import os
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from decimal import Decimal
@@ -40,6 +39,7 @@ from jsonschema import Draft202012Validator, SchemaError
 from referencing.exceptions import Unresolvable
 from yaml.constructor import ConstructorError
 
+ROOT = Path(__file__).resolve().parent.parent
 ELEMENTS = {"process-activity", "decision-point", "process-event", "process-exception"}
 FLOW = {"process-activity", "decision-point", "process-event"}
 # The core relationship types of MIF (SPECIFICATION.md 8.2)
@@ -73,80 +73,37 @@ ONTOLOGY = {
         "traits": named(requires=TEXTS, fields=PART),
         "namespaces": {"$ref": "#/$defs/spaces"}}}
 CONFIG = {**PART, "properties": {"relationship_types": rows_of(["name"], name=TEXT, namespace=SOME_TEXT, inverse=SOME_TEXT)}}
-# How a record starts: `---` on the first line that is not blank. Anything else after the dashes is a mistake
-# if the next line gives a key of a record. As mif_frontmatter::opens_with_frontmatter.
-OPENING = re.compile(r"""(?:[ \t\f\v]*[\r\n])*---(?:[ \t\f\v]*[\r\n]
-    |[^\r\n]*[\r\n](?:[ \t\f\v]*[\r\n])*["']*(?:@?id|@?type|@context|conceptType)["']*[ \t]*:)""".replace("\n    ", ""))
-
 
 class Unreadable(Exception):
     """A folder, file or front matter that cannot be read. The check stops."""
 
 
 class Loader(yaml.SafeLoader):
-    """Reads plain values as the MIF tools do: `yes`, `010`, `12:30` and dates are text."""
+    """Reads an ontology: `yes`, `12:30` and dates are text, each name is stated once, and nothing is an alias."""
+
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.AliasEvent):
+            raise ConstructorError(None, None, "an alias is not read here", self.peek_event().start_mark)
+        return super().compose_node(parent, index)
 
     def construct_mapping(self, node, deep=False):
-        """A mapping as in JSON, with text for keys. A repeated key is an error."""
-        fields = {}
-        for key_node, value_node in node.value:
-            key = self.construct_object(key_node, deep=True)
-            if key is None or isinstance(key, (list, dict)):
-                raise ConstructorError(None, None, "a field has no name", key_node.start_mark)
-            key = shown(key)
-            if key in fields:
-                raise ConstructorError(None, None, f"{key} is stated twice", key_node.start_mark)
-            fields[key] = self.construct_object(value_node, deep=deep)
-        return fields
-
-    def scan_to_next_token(self):
-        """Skips a tab between two parts of a line, as the MIF tools do."""
-        super().scan_to_next_token()
-        while self.peek() == "\t" and (self.flow_level or not self.allow_simple_key):
-            self.forward()
-            super().scan_to_next_token()
-
-    def construct_tagged(self, suffix, node):
-        """A value with a tag of its own, such as `!foo 5`: a set of fields with the tag as its only name."""
-        plain = {yaml.ScalarNode: "scalar", yaml.SequenceNode: "seq", yaml.MappingNode: "map"}[type(node)]
-        tag = self.resolve(type(node), node.value, (not node.style, False)) if plain == "scalar" else f"tag:yaml.org,2002:{plain}"
-        value = type(node)(tag, node.value, node.start_mark, node.end_mark)
-        return {f"!{suffix}": self.construct_object(value, deep=True)}
-
-    def construct_number(self, node):
-        """A number that JSON can hold: `.inf` is nothing, and one that is too large for a decimal stays text."""
-        text = node.value
-        if WHOLE.fullmatch(text):
-            if not -2**63 <= int(text, 0) < 2**64:
-                raise ConstructorError(None, None, f"{text} is too large", node.start_mark)
-            return int(text, 0)
-        if text.lower().endswith(("inf", "nan")):
-            return None
-        return float(text) if math.isfinite(float(text)) else text
+        names = [key.value for key, _ in node.value]
+        for key, _ in node.value:
+            if not isinstance(key, yaml.ScalarNode) or names.count(key.value) > 1:
+                raise ConstructorError(None, None, f"{key.value} is no name, or is stated twice", key.start_mark)
+        return super().construct_mapping(node, deep=deep)
 
 
-WHOLE = re.compile(r"[-+]?(?:0|[1-9][0-9]*|0x[0-9a-fA-F]+|0o[0-7]+|0b[01]+)")
-DECIMAL = re.compile(r"[-+]?(?:(?:\.[0-9]+|[0-9]+\.[0-9]*)(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+)|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)")
-NUMBER = "tag:mif,number"
 Loader.yaml_implicit_resolvers = {}
-Loader.add_implicit_resolver("tag:yaml.org,2002:null", re.compile("^(?:~|null|Null|NULL|)$"), ["~", "n", "N", ""])
-Loader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile("^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
-Loader.add_implicit_resolver(NUMBER, re.compile(f"^(?:{WHOLE.pattern}|{DECIMAL.pattern})$"), list("-+.0123456789"))
-Loader.add_constructor(NUMBER, Loader.construct_number)
-for name in ("timestamp", "binary"):
-    Loader.add_constructor(f"tag:yaml.org,2002:{name}", Loader.construct_yaml_str)
-for name, as_what in (("set", Loader.construct_yaml_map), ("omap", Loader.construct_yaml_seq)):
-    Loader.add_constructor(f"tag:yaml.org,2002:{name}", as_what)
-Loader.add_multi_constructor("!", Loader.construct_tagged)
+for tag, pattern, start in (("null", "~|null|", ["~", "n", ""]), ("bool", "true|false", ["t", "f"]),
+                            ("int", "-?(?:0|[1-9][0-9]*)", "-0123456789"), ("float", r"-?[0-9]+\.[0-9]+", "-0123456789")):
+    Loader.add_implicit_resolver(f"tag:yaml.org,2002:{tag}", re.compile(f"^(?:{pattern})$"), list(start))
 
 
-def load(path, text=None):
-    """The YAML of a file, or of the part of it given as `text`."""
+def load(path):
     try:
-        data = yaml.load(path.read_text(encoding="utf-8-sig") if text is None else text, Loader)
-        json.dumps(data, ensure_ascii=False).encode()  # refuses a value inside itself, and half a character
-        return data
-    except (OSError, ValueError, KeyError, yaml.YAMLError) as error:  # KeyError: `!!bool maybe`
+        return yaml.load(path.read_text(encoding="utf-8-sig"), Loader)
+    except (OSError, ValueError, LookupError, TypeError, RecursionError, yaml.YAMLError) as error:
         raise Unreadable(f"{path}: {error}") from error
 
 
@@ -159,16 +116,24 @@ def load_as(path, shape):
     return data
 
 
-def markdown_files(folder):
-    """Every Markdown file below a folder. A folder that cannot be listed stops the check."""
-    def stop(error):
-        raise Unreadable(error) from error
+@functools.cache
+def command():
+    """Builds the business-process command once and returns its path."""
+    try:
+        built = subprocess.run(["cargo", "build", "--quiet", "--locked", "--message-format", "json-render-diagnostics"],
+                               cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise Unreadable(f"the business-process command could not be built: {error}") from error
+    made = [json.loads(line).get("executable") for line in built.splitlines() if line.startswith("{")]
+    return next(path for path in made if path)
 
-    found = []
-    for place, folders, files in os.walk(folder, onerror=stop):
-        links = [name for name in folders if (Path(place) / name).is_symlink()]  # not followed, so read as files
-        found += [Path(place) / name for name in files + links if name.endswith(".md")]
-    return sorted(found)
+
+def read_records(folder):
+    """The records of a folder as the Rust command reads them, so that there is one reader and not two."""
+    done = subprocess.run([command(), "read", str(folder)], capture_output=True, encoding="utf-8", check=False)
+    if done.returncode:
+        raise Unreadable(done.stderr.strip())
+    return json.loads(done.stdout)
 
 
 def shown(value):
@@ -357,30 +322,10 @@ def check_ontology(oid, data, chain):
     return [f"ontology {oid}: {line}" for line in out]
 
 
-def read(path):
-    """The front matter of a record, or None for a file that is no record."""
-    try:
-        text = path.read_bytes().decode("utf-8-sig")
-    except (OSError, UnicodeDecodeError) as error:
-        raise Unreadable(f"{path}: {error}") from error
-    text = re.sub("\r+\n", "\n", text)
-    if not OPENING.match(text):
-        return None
-    front = re.match(r"---\n(.*?\n)---", text, re.DOTALL)
-    if front is None:
-        raise Unreadable(f"{path}: the front matter must start on the first line with --- and end with ---")
-    doc = load(path, front[1])
-    if not isinstance(doc or {}, dict):
-        raise Unreadable(f"{path}: the front matter is not a set of fields")
-    if doc is None or "id" not in doc:
-        return None
-    if not isinstance(doc["id"], str):
-        raise Unreadable(f"{path}: the id is not text")
-    return doc
+def tidy(doc, targets):
+    """Takes out what has the wrong shape, so that the other checks can go on. Returns what it found.
 
-
-def tidy(doc):
-    """Takes out what has the wrong shape, so that the other checks can go on. Returns what it found."""
+    `targets` has the file that each link leads to, or None."""
     out = []
     for name in ("entity", "ontology"):
         if not isinstance(doc.get(name, {}), (dict, type(None))):
@@ -390,24 +335,11 @@ def tidy(doc):
     fine = [link for link in links if isinstance(link, dict) and text_of(link, "type") and text_of(link, "target")
             ] if isinstance(links, list) else []
     doc["_links_wrong"] = fine != links
+    for link, target in zip(links if isinstance(links, list) else [], targets, strict=True):
+        if isinstance(link, dict):
+            link["_to"] = target
     doc["relationships"] = fine
     return out
-
-
-def root_of(path, folder):
-    """The root of the bundle that holds a file: the folder with its .mif folder, or else the folder to check."""
-    return next((place for place in Path(path).resolve().parents if (place / ".mif").is_dir()), Path(folder))
-
-
-def follow(target, path, root, files, ids):
-    """The file of the record that a target names, by address or by path (SPECIFICATION.md 5.3), or None."""
-    if target.lower().startswith("urn:mif:"):
-        return ids.get(target.lower())
-    try:
-        place = root / target.lstrip("/") if target.startswith("/") else Path(path).parent / target
-        return files.get(place.resolve(strict=True))
-    except (OSError, ValueError):
-        return None
 
 
 def wrong_ends(types, rel, ends):
@@ -491,13 +423,13 @@ def check_processes(docs):
     first, by_id = {}, {}
     for path, doc in docs.items():
         ref = text_of(doc.get("entity") or {}, "entity_id")
-        for name, value in (("id", doc["_urn"]), ("entity_id", ref)):
-            if not value:
-                out.append(f"{path}: has no entity_id")
-            elif (name, value) in first:
-                out.append(f"{path}: {name} {value.removeprefix('urn:mif:')} is also in {first[name, value]}")
-            else:
-                first[name, value] = path
+        if not ref:
+            out.append(f"{path}: has no entity_id")
+        for name, value, key in (("id", doc["id"], doc["id"].lower()), ("entity_id", ref, ref)):
+            if (name, key) in first:
+                out.append(f"{path}: {name} {value} is also in {first[name, key]}")
+            elif value:
+                first[name, key] = path
         if ref:
             by_id[ref] = doc
     handlers = defaultdict(list)  # the activities that handle the exceptions of each step
@@ -551,7 +483,7 @@ def check_processes(docs):
             if len(rows(entity, "outcomes")) < 2:
                 bad("is a split with fewer than two outcomes")
             named_twice = Counter(shown(o.get("target_id")) for o in rows(entity, "outcomes"))
-            for target in sorted(t for t in named_twice if named_twice[t] > 1):
+            for target in sorted(t for t in named_twice if named_twice[t] > 1 and t != "nothing"):
                 if entity.get("gateway_kind") in ("parallel", "inclusive"):
                     bad(f"more than one outcome leads to {target}, so it can run more than once")
             for missing in sorted(outcomes - linked):
@@ -604,30 +536,14 @@ def check_processes(docs):
     return out
 
 
-def run(ontology_dir, folders):
+def run(ontology_dir, folder):
     onts = Ontologies(ontology_dir)
-    problems = []
-    docs, ids, files, roots, read_before, links_near = {}, {}, {}, {}, set(), functools.cache(config_links)
-    for folder in folders:
-        count = 0
-        for path in markdown_files(folder):
-            doc = read(path)
-            if doc is None:
-                continue
-            count += 1
-            place = path.parent.resolve() / path.name  # one file, however its folder is written
-            if place in read_before:
-                continue
-            read_before.add(place)
-            problems += [f"{path}: {line}" for line in tidy(doc)]
-            doc["_urn"] = f"urn:mif:{doc['id']}".lower()
-            docs[str(path)], roots[str(path)] = doc, root_of(path, folder)
-            ids[doc["_urn"]] = files[path.resolve()] = str(path)
-        if not count:
-            raise Unreadable(f"no MIF documents in {folder}")
-    for path, doc in docs.items():
-        for link in doc["relationships"]:
-            link["_to"] = follow(link["target"], path, roots[path], files, ids)
+    problems, docs, links_near = [], {}, functools.cache(config_links)
+    for record in read_records(folder):
+        path, doc = record["path"], record["data"]
+        problems += [f"{path}: {line}" for line in tidy(doc, record["targets"])]
+        doc["_urn"] = f"urn:mif:{doc['id']}"
+        docs[path] = doc
     for oid in sorted({text_of(d.get("ontology") or {}, "id") for d in docs.values()} & set(onts.files)):
         problems += check_ontology(oid, onts.files[oid], onts.chain(oid))
     for path, doc in docs.items():
@@ -638,10 +554,10 @@ def run(ontology_dir, folders):
 def main():
     parser = argparse.ArgumentParser(description="Check MIF process records against their ontology.")
     parser.add_argument("--ontologies", default=".mif/ontologies")
-    parser.add_argument("folders", nargs="+", metavar="FOLDER")
+    parser.add_argument("folder", metavar="FOLDER")
     args = parser.parse_args()
     try:
-        problems, count = run(args.ontologies, args.folders)
+        problems, count = run(args.ontologies, args.folder)
     except Unreadable as error:
         print(f"The check could not run: {error}", file=sys.stderr)
         return 2

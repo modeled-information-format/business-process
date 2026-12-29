@@ -30,7 +30,7 @@ def expected(name):
 
 class Graph:
     def __init__(self):
-        docs = [check.read(p) for p in sorted((FIXTURE / "records").glob("*.md"))]
+        docs = [record["data"] for record in check.read_records(FIXTURE / "records")]
         self.entity = {d["entity"]["entity_id"]: d["entity"] for d in docs}
         ids = {f"urn:mif:{d['id']}": d["entity"]["entity_id"] for d in docs}
         self.links = [(d["entity"]["entity_id"], r["type"], ids[r["target"]])
@@ -86,7 +86,7 @@ class TidepoolRelease(unittest.TestCase):
         cls.log = json.loads((FIXTURE / "sources" / "release-log.ocel.json").read_text())
 
     def test_records_have_no_problems(self):
-        self.assertEqual(check.run(ONTOLOGIES, [FIXTURE / "records"])[0], [])
+        self.assertEqual(check.run(ONTOLOGIES, FIXTURE / "records")[0], [])
 
     def test_records_and_procedure_are_valid_mif(self):
         self.assertIsNotNone(shutil.which("mif-cli"), "mif-cli is needed for this test")
@@ -164,10 +164,10 @@ class TidepoolRelease(unittest.TestCase):
                     data["relationships"] = [r for r in data["relationships"] if r["type"] != f["drop_links"]]
                 if "add_link" in f:
                     link = dict(f["add_link"])
-                    link["target"] = f"urn:mif:{check.read(records / (link.pop('to') + '.md'))['id']}"
+                    link["target"] = f"urn:mif:{rust.front(records / (link.pop('to') + '.md'))['id']}"
                     data["relationships"].append(link)
                 path.write_text(f"---\n{yaml.safe_dump(data, sort_keys=False)}---\n{body}")
-                problems = check.run(ONTOLOGIES, [records])[0]
+                problems = check.run(ONTOLOGIES, records)[0]
                 in_process = rust.process_problems(records)
                 self.assertLessEqual(set(rust.without_splits(in_process)), set(problems))
                 reported = any(f["expect"] in p for p in {*problems, *in_process})
