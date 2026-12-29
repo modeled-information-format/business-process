@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -48,3 +48,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - run: just check
+
+  # The shared check reads more spellings of `uses` than the local one in `just check`.
+  pins:
+    uses: modeled-information-format/.github/.github/workflows/pin-check.yml@9011068f67e68245e402fbe75464bd3251512d76

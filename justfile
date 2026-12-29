@@ -30,8 +30,10 @@ records:
 format:
     for folder in {{records}}; do \
         found=0; \
-        for file in "$folder"/*.md; do mif-cli validate "$file" --level 3 >/dev/null; found=$((found + 1)); done; \
-        echo "$folder: $found records are valid MIF"; \
+        while IFS= read -r -d '' file; do \
+            mif-cli validate "$file" --level 3 >/dev/null; found=$((found + 1)); \
+        done < <(find "$folder" -name '*.md' -print0); \
+        test "$found" -gt 0; echo "$folder: $found records are valid MIF"; \
     done
 
 # Workflows, action pins and shell scripts
