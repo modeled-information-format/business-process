@@ -66,7 +66,7 @@ The rules under "What governs development" in the main plan apply here too: case
 
 ## Viewing (`obsidian-plugin`)
 
-This waits for the shared cases of [MIF 424](https://github.com/modeled-information-format/MIF/issues/424), in Phase 1 of the main plan.
+This builds on the shared cases of [MIF 424](https://github.com/modeled-information-format/MIF/issues/424), which are merged.
 
 1. **Attribute values:** check them, including trait fields. Today the plugin checks only that required ones are present.
 2. **Strict mode:** an optional setting that refuses to save a faulty record through the plugin's own commands. Warnings are only advice today.
