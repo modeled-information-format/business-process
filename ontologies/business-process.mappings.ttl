@@ -5,6 +5,8 @@
 # closeMatch: near enough to exchange data. relatedMatch: connected, not the same.
 # Term names were checked on 2026-12-29 against P-Plan 1.3 and PKO 2.0.0 (its class
 # list was read as a summary), and against the W3C PROV-O and ORG files.
+# The addresses name the definitions in the ontology. A link in a record has the
+# address https://mif-spec.dev/ns/<name>, so translate it before you use a mapping.
 # BPMN, DMN, and OCEL publish no term addresses that were checked, so they are
 # named in notes. Nothing is copied from any of these vocabularies.
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
@@ -35,4 +37,5 @@ rel:followed-by skos:relatedMatch pplan:isPrecededBy ;
 rel:decomposed-as skos:closeMatch pplan:isDecomposedAsPlan .
 rel:has-element skos:relatedMatch pplan:isStepOfPlan ;
     skos:note "Opposite direction." .
-rel:evidenced-by skos:closeMatch prov:wasDerivedFrom .
+rel:evidenced-by skos:relatedMatch prov:wasDerivedFrom ;
+    skos:note "Only where both ends are entities. A process run is a prov:Activity: for a run as the evidence, prov:wasGeneratedBy is nearer." .

@@ -8,7 +8,7 @@ This interview is invented. It is a fixture for tests.
 
 **00:01:40 Analyst:** When did you last say no?
 
-**00:02:00 Maintainer:** In September. A migration was missing, so we waited for the next version.
+**00:02:00 Maintainer:** In August. A migration was missing, so we waited for the next version.
 
 **00:03:10 Analyst:** Is a release ever done without your approval?
 

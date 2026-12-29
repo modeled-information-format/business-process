@@ -37,4 +37,4 @@ This record is invented. It shows how the draft ontology is used.
 
 ## Relationships
 
-- evidenced-by [Supplier invoices paid, October to December](urn:mif:5d7249ad-4163-5d2f-b738-8107b7cd536b)
+- evidenced-by [Supplier invoices paid, 1 October to 15 December](urn:mif:5d7249ad-4163-5d2f-b738-8107b7cd536b)

@@ -46,4 +46,4 @@ This record is invented. It shows how the draft ontology is used.
 
 - followed-by [Invoice paid](urn:mif:cec5363b-90c1-56e1-b5ea-c8256930eca8)
 - activity-performed-by [Finance system](urn:mif:1ec6b0d2-b2b2-5f11-9b62-eb531c877afa)
-- evidenced-by [Supplier invoices paid, October to December](urn:mif:5d7249ad-4163-5d2f-b738-8107b7cd536b)
+- evidenced-by [Supplier invoices paid, 1 October to 15 December](urn:mif:5d7249ad-4163-5d2f-b738-8107b7cd536b)

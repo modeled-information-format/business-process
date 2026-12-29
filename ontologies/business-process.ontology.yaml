@@ -101,7 +101,7 @@ entity_types:
           description: "As described: what people say. As documented: what a document says, whether or not anyone approved it. As observed: what logs or observation show. As prescribed: the approved way. To be: a proposed future way"
         definition_version:
           type: string
-          description: "Version of this definition"
+          description: "Version of this definition. An automation specification can be made only from a definition that has one"
         status:
           type: string
           enum: [draft, confirmed, disputed, retired]
@@ -136,7 +136,7 @@ entity_types:
         flow_style:
           type: string
           enum: [ordered, constrained, mixed]
-          description: "Ordered: followed-by links give the flow. Constrained: rules limit the order and people choose within them"
+          description: "Ordered: followed-by links give the flow. Constrained: rules limit the order and people choose within them. If it is missing, the flow is treated as ordered"
         process_level:
           type: integer
           minimum: 1
@@ -263,7 +263,7 @@ entity_types:
           description: "Terms or steps whose meaning is not settled"
 
   - name: decision-point
-    description: "A place in a process where the flow splits or joins. A split states the question and every outcome"
+    description: "A place in a process where the flow splits or joins. A split states every outcome, and the question where a choice is made"
     base: procedural
     traits:
       - lifecycle
@@ -296,7 +296,7 @@ entity_types:
           type: string
         outcomes:
           type: array
-          minItems: 1
+          minItems: 2
           items:
             type: object
             required: [label, target_id]
@@ -311,7 +311,7 @@ entity_types:
                 description: "entity_id of the element that follows; a followed-by link must point to the same element"
               is_default:
                 type: boolean
-          description: "The outcomes of a split. How often each one happens is an observation, so it belongs in outcome_shares on a process run"
+          description: "The outcomes of a split, two or more. How often each one happens is an observation, so it belongs in outcome_shares on a process run"
         judgment_needed:
           type: boolean
           description: "True where the outcome cannot be reduced to stated conditions"
@@ -348,7 +348,7 @@ entity_types:
           description: "For a timer: the schedule or delay"
 
   - name: process-rule
-    description: "A constraint on how work is done, as opposed to how a design is made. It keeps the EARS statements, hardness, and authority of a constraint, and adds how conformance is checked"
+    description: "A constraint on how work is done, as opposed to how a design is made. It keeps the EARS statements, hardness, and authority of a constraint, and adds how conformance is checked. It leaves out the other attributes of a constraint"
     base: semantic
     subtype_of:
       - constraint
@@ -389,6 +389,7 @@ entity_types:
         status:
           type: string
           enum: [proposed, active, superseded, retired]
+          description: "State of the rule. An open disagreement about it is found through the disputes link of a source-disagreement"
         authority:
           type: string
           description: "The law, contract, policy, or decision the rule rests on"
@@ -446,7 +447,7 @@ entity_types:
           type: string
 
   - name: work-commitment
-    description: "Work that is planned or scheduled under a definition and has not yet been observed to happen"
+    description: "Work that was planned or scheduled under a definition, whether or not it has since been done. What was observed is a process-run"
     base: episodic
     schema:
       required:
@@ -727,6 +728,7 @@ entity_types:
         - source_definition_id
         - source_definition_version
         - permitted_actions
+        - approval
         - stop_method
         - fallback
       properties:
@@ -743,11 +745,12 @@ entity_types:
           description: "entity_id of the process definition the specification was made from"
         source_definition_version:
           type: string
-          description: "definition_version it was made from. A newer definition makes the specification out of date"
+          description: "definition_version it was made from. A newer definition makes the specification out of date. The check compares it with the record that source_definition_id names"
         intended_purpose:
           type: string
         permitted_actions:
           type: array
+          minItems: 1
           items:
             type: string
         forbidden_actions:
@@ -761,6 +764,7 @@ entity_types:
           description: "Limits on money, volume, time, or cost"
         approval:
           type: object
+          required: [needed]
           properties:
             needed:
               type: string
@@ -775,8 +779,10 @@ entity_types:
                 type: string
         stop_method:
           type: string
+          minLength: 1
         fallback:
           type: string
+          minLength: 1
           description: "How people do the work when the automation is stopped"
         retry_rule:
           type: string
@@ -797,7 +803,7 @@ entity_types:
                 type: array
                 items:
                   type: string
-                description: "entity_ids the run must pass through, in order"
+                description: "entity_ids the whole case must pass through, in order, whoever does the work"
         pass_threshold:
           type: string
         implementation_ref:

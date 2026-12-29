@@ -52,4 +52,4 @@ This record is invented. It shows how the draft ontology is used.
 
 - assesses [Match invoice to purchase order](urn:mif:6b69b176-60ad-543c-998d-959389751014)
 - decided-by [Finance manager](urn:mif:f31c71ce-9efd-5b98-bdf8-e6bfa41bd693)
-- evidenced-by [Supplier invoices paid, October to December](urn:mif:5d7249ad-4163-5d2f-b738-8107b7cd536b)
+- evidenced-by [Supplier invoices paid, 1 October to 15 December](urn:mif:5d7249ad-4163-5d2f-b738-8107b7cd536b)

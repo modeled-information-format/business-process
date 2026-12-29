@@ -22,10 +22,7 @@ entity:
   - obligation
   status: active
   authority: Payment procedure, section 4.2
-  order_template: precedence
-  applies_to_ids:
-  - PAY-A2
-  - PAY-A3
+  order_template: none
   check_method: sampled
   check_reference: Monthly payment review
 relationships:

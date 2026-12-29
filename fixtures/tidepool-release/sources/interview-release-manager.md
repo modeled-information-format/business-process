@@ -2,9 +2,9 @@
 
 This interview is invented. It is a fixture for tests.
 
-**00:00:40 Analyst:** Tell me about the last release you did.
+**00:00:40 Analyst:** Tell me about a release that did not go smoothly.
 
-**00:01:05 Release manager:** I looked at the changes and picked the number. Then the check ran, and it was red the first time.
+**00:01:05 Release manager:** The one in July. I looked at the changes and picked the number. Then the check ran, and it was red the first time.
 
 **00:01:50 Analyst:** What happened then?
 
@@ -20,4 +20,4 @@ This interview is invented. It is a fixture for tests.
 
 **00:05:30 Analyst:** And the signatures?
 
-**00:05:45 Release manager:** I check them. Once I was in a hurry and announced it first.
+**00:05:45 Release manager:** I check them. Once I was in a hurry and announced it without checking.

@@ -17,7 +17,7 @@ entity:
   claims:
   - claim: A version is announced when every signature verifies
     evidence_id: EV-11
-  - claim: The release manager once announced a version first
+  - claim: The release manager once announced a version without checking it
     evidence_id: EV-14
   - claim: 1 of 8 announced releases has no verification
     evidence_id: RUN-1
@@ -52,5 +52,5 @@ This record is invented. It belongs to the Tidepool release fixture.
 
 - disputes [Verify the signatures](urn:mif:43f5d02b-1654-5a21-8f9c-e98fbb32a206)
 - evidenced-by [Procedure: announcing](urn:mif:253e3dcd-e8f6-57c5-a016-5edb6f771238)
-- evidenced-by [Release manager: announcing first](urn:mif:b6bc1b80-abbd-591d-b546-e5a8126188af)
+- evidenced-by [Release manager: announcing without a check](urn:mif:b6bc1b80-abbd-591d-b546-e5a8126188af)
 - evidenced-by [Ten Tidepool releases, March to November 2026](urn:mif:bea8d610-db0b-5d18-9804-640c32307709)

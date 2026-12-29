@@ -3,7 +3,7 @@ id: 5d7249ad-4163-5d2f-b738-8107b7cd536b
 type: episodic
 created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
-title: Supplier invoices paid, October to December
+title: Supplier invoices paid, 1 October to 15 December
 summary: A summary of 1,204 cases from the finance system.
 namespace: _episodic/runs
 ontology:
@@ -11,16 +11,16 @@ ontology:
   id: business-process
   version: 0.1.0
 entity:
-  name: Supplier invoices paid, October to December
+  name: Supplier invoices paid, 1 October to 15 December
   entity_type: process-run
   entity_id: RUN-01
   run_scope: summary
   case_count: 1204
   started: '2026-10-01T00:00:00Z'
   ended: '2026-12-15T00:00:00Z'
-  run_outcome: 1,108 paid, 96 rejected
+  run_outcome: 1,108 paid, 96 rejected. Of 214 paid invoices above 10,000 dollars, 81 had one approval
   log_format: ocel-2.0
-  log_ref: https://example.org/logs/invoices-2026-q4.json
+  log_ref: https://example.org/logs/invoices-2026-10-01-to-2026-12-15.json
   discovery_settings: Invented for this example
   outcome_shares:
   - decision_id: PAY-D1
@@ -41,7 +41,7 @@ provenance:
   agent: claude-opus-5-6
 ---
 
-# Supplier invoices paid, October to December
+# Supplier invoices paid, 1 October to 15 December
 
 A summary of 1,204 cases from the finance system.
 

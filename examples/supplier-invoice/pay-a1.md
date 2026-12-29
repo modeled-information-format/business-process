@@ -81,4 +81,4 @@ This record is invented. It shows how the draft ontology is used.
 - measured-by [Invoices matched correctly](urn:mif:311c1f35-5fd4-57aa-bb6f-71cb2befa0b8)
 - evidenced-by [Clerk interview, missing order numbers](urn:mif:fbe72eb4-21c3-5c29-81ba-16c05edbc7af)
 - evidenced-by [Payment procedure, section 4.2](urn:mif:29caf77b-1bbd-53eb-9729-478d1f25e33d)
-- evidenced-by [Supplier invoices paid, October to December](urn:mif:5d7249ad-4163-5d2f-b738-8107b7cd536b)
+- evidenced-by [Supplier invoices paid, 1 October to 15 December](urn:mif:5d7249ad-4163-5d2f-b738-8107b7cd536b)

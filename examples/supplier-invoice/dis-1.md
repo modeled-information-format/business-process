@@ -51,4 +51,4 @@ This record is invented. It shows how the draft ontology is used.
 - disputes [Approve payment](urn:mif:2c221e30-486d-5e33-9f0b-95b6f9d99058)
 - disputes [Second approval above the limit](urn:mif:b5830a85-8cbc-5451-9fa6-e1aa491ce12d)
 - evidenced-by [Payment procedure, section 4.2](urn:mif:29caf77b-1bbd-53eb-9729-478d1f25e33d)
-- evidenced-by [Supplier invoices paid, October to December](urn:mif:5d7249ad-4163-5d2f-b738-8107b7cd536b)
+- evidenced-by [Supplier invoices paid, 1 October to 15 December](urn:mif:5d7249ad-4163-5d2f-b738-8107b7cd536b)
