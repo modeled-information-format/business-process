@@ -287,6 +287,12 @@ fn automation(records: &Records, record: &Record) -> Vec<String> {
             "was made from {source} version {made_from}; the set holds {now}"
         ));
     }
+    let cases = record.list("test_cases").iter();
+    let steps = cases
+        .filter_map(|case| case["expected_path"].as_array())
+        .flatten();
+    let line = |step| format!("a test case passes through {step}, which is not in the set");
+    found.extend(unknown(records, steps).into_iter().map(line));
     let status = record.text("status");
     if !matches!(status, "approved" | "running") {
         return found;

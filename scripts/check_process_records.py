@@ -512,6 +512,10 @@ def check_processes(docs, ids):
             now = shown((by_id.get(source, {}).get("entity") or {}).get("definition_version"))
             if now == "nothing" or made_from != now:
                 bad(f"was made from {source or 'nothing'} version {made_from}; the set holds {now}")
+            paths = [case.get("expected_path") for case in rows(entity, "test_cases")]
+            for ref in [ref for path in paths if isinstance(path, list) for ref in path]:
+                if shown(ref) not in by_id:
+                    bad(f"a test case passes through {shown(ref)}, which is not in the set")
         if k == "automation-specification" and entity.get("status") in ("approved", "running"):
             for need in ("based-on-assessment", "process-owned-by", "automates"):
                 if not links[(urn, need)]:

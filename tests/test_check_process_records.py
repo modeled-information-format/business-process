@@ -316,6 +316,12 @@ class PlantedErrors(unittest.TestCase):
         self.edit("rule-1", lambda d: d["entity"].update(applies_to_ids=["PAY-A9"]))
         self.expect("applies to PAY-A9, which is not in the set")
 
+    def test_test_case_with_a_step_that_is_not_there(self):
+        self.edit("auto-1", lambda d: d["entity"]["test_cases"][0].update(expected_path=["PAY-A1", "PAY-A9"]))
+        self.expect("a test case passes through PAY-A9, which is not in the set")
+        self.edit("auto-1", lambda d: d["entity"].update(test_cases=["none", {"expected_path": "PAY-A1"}]))
+        self.expect("test_cases.0: 'none' is not of type 'object'")
+
     def test_running_automation_without_tests(self):
         self.edit("auto-1", lambda d: (d["entity"].update(status="running"), d["entity"].pop("test_cases")))
         self.expect("is running but has no test cases")
