@@ -151,6 +151,31 @@ mod splits {
     }
 
     #[test]
+    fn an_exception_takes_the_work_to_its_handler_instead() {
+        let branches = |after: &str| {
+            let mut flow = flow(&format!("s>d d>a d>b a>j b>j j>e h>{after}"), "d=+ j=+)");
+            flow.depart("a", "h");
+            check_splits(&flow)
+        };
+        assert_eq!(branches("a"), Vec::<String>::new());
+        assert_eq!(branches("e2"), ["j can wait for a without end"]);
+        let mut again = flow("s>a a>e", "");
+        again.depart("a", "a");
+        assert_eq!(check_splits(&again), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_split_behind_an_exception_is_checked() {
+        let mut flow = flow("s>a a>e h>x x>b x>c b>j c>j j>e", "x=x j=+)");
+        flow.depart("a", "h");
+        let expected = [
+            "j can wait for b without end",
+            "j can wait for c without end",
+        ];
+        assert_eq!(check_splits(&flow), expected);
+    }
+
+    #[test]
     fn a_loop_with_no_way_out_is_reported() {
         fails("s>a a>b b>a", "", &["no way leads to an end from a, b, s"]);
     }
@@ -172,6 +197,11 @@ mod splits {
         let kinds: Vec<String> = (0..18).map(|i| format!("x{i}=x")).collect();
         let kinds = format!("d=+ {} j=+)", kinds.join(" "));
         fails(&format!("s>d {} j>e", many.join(" ")), &kinds, &expected);
+        let two: Vec<String> = (0..12)
+            .map(|i| format!("p>a{i} a{i}>j q>b{i} b{i}>j"))
+            .collect();
+        let links = format!("s>d d>p d>q {} j>e", two.join(" "));
+        fails(&links, "d=+ p=o q=o j=o)", &expected);
         let expected = ["d has more than 12 branches, too many to check"];
         let wide: Vec<String> = (0..13).map(|i| format!("d>a{i} a{i}>j")).collect();
         fails(

@@ -35,6 +35,7 @@ pub enum Step {
 pub struct Flow {
     pub(crate) steps: BTreeMap<String, Step>,
     pub(crate) links: BTreeSet<(String, String)>,
+    pub(crate) departures: BTreeSet<(String, String)>,
 }
 
 impl Flow {
@@ -47,5 +48,10 @@ impl Flow {
     /// a link of an unknown step is left out.
     pub fn link(&mut self, from: &str, to: &str) {
         self.links.insert((from.to_owned(), to.to_owned()));
+    }
+
+    /// Says that an exception at `from` is handled by `to`, instead of what follows `from`.
+    pub fn depart(&mut self, from: &str, to: &str) {
+        self.departures.insert((from.to_owned(), to.to_owned()));
     }
 }

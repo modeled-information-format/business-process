@@ -32,6 +32,7 @@ pub fn check_processes(records: &Records) -> Vec<String> {
             _ => Vec::new(),
         };
         let lines = lines.into_iter().chain(evidence(records, record));
+        let lines = lines.chain(records.missing(record));
         found.extend(lines.map(|line| format!("{}: {line}", record.path)));
     }
     found
@@ -73,7 +74,8 @@ fn definition(records: &Records, record: &Record) -> Vec<String> {
         .filter(|p| FLOW.contains(&p.kind()))
         .collect();
     let at = |place: &str| -> Vec<&Record> {
-        let there = flow.iter().filter(|p| p.text("event_position") == place);
+        let events = flow.iter().filter(|p| p.kind() == "process-event");
+        let there = events.filter(|p| p.text("event_position") == place);
         there.copied().collect()
     };
     let starts = at("start");
@@ -84,20 +86,8 @@ fn definition(records: &Records, record: &Record) -> Vec<String> {
     if ends.is_empty() {
         found.push("has no end event".to_owned());
     }
-    let followed = reachable(&starts, |here| records.targets(here, "followed-by"));
     let handlers = handlers(records);
-    let reached = reachable(&starts, |here| {
-        let away = handlers
-            .get(here.urn.as_str())
-            .into_iter()
-            .flatten()
-            .copied();
-        records
-            .targets(here, "followed-by")
-            .into_iter()
-            .chain(away)
-            .collect()
-    });
+    let reached = reachable(records, &starts, &handlers);
     let seen: BTreeSet<&str> = reached.iter().map(|p| p.urn.as_str()).collect();
     for part in &flow {
         if ends.contains(part.urn.as_str()) && has(records, part, "followed-by") {
@@ -118,14 +108,15 @@ fn definition(records: &Records, record: &Record) -> Vec<String> {
     }
     let outside = reached.iter().filter(|p| !members.contains(p.urn.as_str()));
     found.extend(outside.map(|p| format!("{} is in the flow but is not an element", p.id())));
-    // Whether work goes on beside an exception is not recorded, so only the normal flow is played.
-    found.extend(check_splits(&flow_of(records, &followed)));
+    found.extend(check_splits(&flow_of(records, &reached, &handlers)));
     found
 }
 
-/// The activities that handle the exceptions of each step.
-fn handlers(records: &Records) -> BTreeMap<&str, Vec<&Record>> {
-    let mut found: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
+/// The activities that handle the exceptions of each step, by the address of the step.
+type Handlers<'a> = BTreeMap<&'a str, Vec<&'a Record>>;
+
+fn handlers(records: &Records) -> Handlers<'_> {
+    let mut found = Handlers::new();
     for exception in records.iter().filter(|r| r.kind() == "process-exception") {
         for step in records.targets(exception, "exception-of") {
             let activities = records.targets(exception, "handled-by-activity");
@@ -139,8 +130,9 @@ fn handlers(records: &Records) -> BTreeMap<&str, Vec<&Record>> {
 }
 
 fn reachable<'a>(
+    records: &'a Records,
     starts: &[&'a Record],
-    after: impl Fn(&'a Record) -> Vec<&'a Record>,
+    handlers: &Handlers<'a>,
 ) -> Vec<&'a Record> {
     let mut seen = BTreeSet::new();
     let mut found = Vec::new();
@@ -148,14 +140,15 @@ fn reachable<'a>(
     while let Some(here) = todo.pop() {
         if seen.insert(here.urn.as_str()) {
             found.push(here);
-            todo.extend(after(here));
+            todo.extend(records.targets(here, "followed-by"));
+            todo.extend(handlers.get(here.urn.as_str()).into_iter().flatten());
         }
     }
     found.sort_by_key(|r| r.path.as_str());
     found
 }
 
-fn flow_of(records: &Records, parts: &[&Record]) -> Flow {
+fn flow_of(records: &Records, parts: &[&Record], handlers: &Handlers<'_>) -> Flow {
     let mut flow = Flow::default();
     for part in parts {
         let gateway = match part.text("gateway_kind") {
@@ -177,6 +170,9 @@ fn flow_of(records: &Records, parts: &[&Record]) -> Flow {
         flow.step(part.id(), step);
         for next in records.targets(part, "followed-by") {
             flow.link(part.id(), next.id());
+        }
+        for handler in handlers.get(part.urn.as_str()).into_iter().flatten() {
+            flow.depart(part.id(), handler.id());
         }
     }
     flow

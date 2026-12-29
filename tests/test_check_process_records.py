@@ -219,6 +219,10 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-x1", lambda d: d["relationships"].append({"type": "handled-by-activity", "target": handler}))
         self.assertEqual(self.problems(), [])
 
+    def test_only_an_event_can_start_a_process(self):
+        self.edit("pay-e1", lambda d: d["entity"].update(entity_type="process-activity"))
+        self.expect("has no start event")
+
     def test_end_event_that_leads_on(self):
         target = check.read(self.docs / "pay-a3.md")["id"]
         self.edit("pay-e2", lambda d: d["relationships"].append({"type": "followed-by", "target": f"urn:mif:{target}"}))

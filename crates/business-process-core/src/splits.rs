@@ -8,6 +8,8 @@
 //! - tokens that cannot move: a join waits for a branch that never comes;
 //! - steps that no longer have a way to an end.
 //!
+//! An exception takes the work out of the normal flow, so it is one more choice at its step.
+//!
 //! A step with one link in and one link out changes nothing, so it is taken out first.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
@@ -28,6 +30,8 @@ struct Link<'a> {
     to: &'a str,
     /// The last step before `to` in the process as written.
     last: &'a str,
+    /// Whether an exception leads this way, instead of all the other links.
+    departs: bool,
 }
 
 struct Net<'a> {
@@ -55,22 +59,26 @@ impl<'a> Net<'a> {
     fn new(flow: &'a Flow) -> Self {
         let steps: BTreeMap<&str, Step> =
             flow.steps.iter().map(|(n, s)| (n.as_str(), *s)).collect();
-        let links = flow
-            .links
-            .iter()
-            .map(|(from, to)| (from.as_str(), to.as_str()))
-            .filter(|(from, to)| steps.contains_key(from) && steps.contains_key(to))
-            .map(|(from, to)| Link {
+        let normal = flow.links.iter().map(|l| (l, false));
+        let links = normal
+            .chain(flow.departures.iter().map(|l| (l, true)))
+            .map(|((from, to), departs)| Link {
                 from,
                 to,
                 last: from,
+                departs,
             })
+            .filter(|l| steps.contains_key(l.from) && steps.contains_key(l.to))
             .collect();
         Self { steps, links }
     }
 
     fn out_of(&self, step: &str) -> Vec<usize> {
-        self.positions(|l| l.from == step)
+        self.positions(|l| l.from == step && !l.departs)
+    }
+
+    fn departures(&self, step: &str) -> Vec<usize> {
+        self.positions(|l| l.from == step && l.departs)
     }
 
     fn links_to(&self, step: &str) -> Vec<usize> {
@@ -115,10 +123,12 @@ impl<'a> Net<'a> {
         for step in work {
             if let ([before], [after]) = (&*self.links_to(step), &*self.out_of(step))
                 && before != after
+                && self.departures(step).is_empty()
             {
                 let (before, after) = (*before, *after);
                 let mut joined = self.links[after].clone();
                 joined.from = self.links[before].from;
+                joined.departs = self.links[before].departs;
                 self.links[before] = joined;
                 self.links.remove(after);
                 self.steps.remove(step);
@@ -143,15 +153,6 @@ impl<'a> Net<'a> {
             .collect();
         let mut too_large = None;
         while let Some((state, splits)) = todo.pop_front() {
-            if !seen.insert(state.clone()) {
-                continue;
-            }
-            if seen.len() > MOST_STATES {
-                too_large = Some(format!(
-                    "has more than {MOST_STATES} states of parallel work, too many to check"
-                ));
-                break;
-            }
             let moves = match net.moves(&state) {
                 Ok(moves) => moves,
                 Err(split) => {
@@ -167,9 +168,16 @@ impl<'a> Net<'a> {
             for step in moves {
                 let used = latest(&splits, step.split);
                 match step.after(&state) {
-                    Ok(after) => todo.push_back((after, used)),
+                    Ok(after) if seen.insert(after.clone()) => todo.push_back((after, used)),
+                    Ok(_) => (),
                     Err(link) => _ = twice.insert(net.clash(link, &used)),
                 }
+            }
+            if seen.len() > MOST_STATES {
+                too_large = Some(format!(
+                    "has more than {MOST_STATES} states of parallel work, too many to check"
+                ));
+                break;
             }
         }
         faults.extend(net.meeting_places(twice));
@@ -200,7 +208,8 @@ impl<'a> Net<'a> {
             let Some(taken) = self.taken(name, token, state) else {
                 continue;
             };
-            for given in self.given(name).ok_or(name)? {
+            let away = self.departures(name).into_iter().map(|one| vec![one]);
+            for given in self.given(name).ok_or(name)?.into_iter().chain(away) {
                 moves.push(Move {
                     taken: taken.clone(),
                     split: (given.len() > 1).then_some(name),

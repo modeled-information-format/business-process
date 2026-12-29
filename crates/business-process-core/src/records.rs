@@ -100,7 +100,18 @@ impl Records {
         self.by_id.get(id).and_then(|&i| self.all.get(i))
     }
 
-    /// The records that `from` links to by `link`. A target outside the set is left out.
+    /// The links of `record` to records that are not in the set.
+    pub(crate) fn missing(&self, record: &Record) -> Vec<String> {
+        let links = record.data["relationships"].as_array();
+        let targets = links.into_iter().flatten().filter_map(|l| {
+            let (link, target) = (l["type"].as_str()?, l["target"].as_str()?);
+            (!self.by_urn.contains_key(target))
+                .then(|| format!("{link}: target {target} is not in the set"))
+        });
+        targets.collect()
+    }
+
+    /// The records that `from` links to by `link`. [`Records::missing`] names the others.
     pub(crate) fn targets(&self, from: &Record, link: &str) -> Vec<&Record> {
         let links = from.data["relationships"].as_array();
         links

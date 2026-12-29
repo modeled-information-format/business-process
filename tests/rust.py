@@ -12,10 +12,10 @@ SPLITS = ("without a join", "without end", "can start again while", "no way lead
 @functools.cache
 def command():
     """Builds the command once and returns its path."""
-    subprocess.run(["cargo", "build", "--quiet", "--locked"], cwd=ROOT, check=True)
-    about = subprocess.run(["cargo", "metadata", "--no-deps", "--locked", "--format-version", "1"],
-                           cwd=ROOT, check=True, capture_output=True, text=True).stdout
-    return Path(json.loads(about)["target_directory"]) / "debug" / "business-process"
+    built = subprocess.run(["cargo", "build", "--quiet", "--locked", "--message-format", "json-render-diagnostics"],
+                           cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
+    made = [json.loads(line).get("executable") for line in built.splitlines() if line.startswith("{")]
+    return next(path for path in made if path)
 
 
 def process_problems(folder):
