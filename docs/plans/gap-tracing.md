@@ -78,6 +78,8 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 
 The notes on the MIF tools say that nothing in MIF stops a record from holding a person's name. You did not ask for a check, so none is planned.
 
+They also leave open whether the process ontology goes into the shared corpus. No plan does that: it stays a draft in this repository.
+
 ## Handled by the process ontology, with no change to MIF
 
 | Limit of MIF | How it is handled |
@@ -86,6 +88,8 @@ The notes on the MIF tools say that nothing in MIF stops a record from holding a
 | Links have no branch or join | `decision-point` records |
 | A link joins only two records | A record of its own for the assignment, rule or decision |
 | Each record is a file, which does not suit large event logs | The log stays outside, and a `process-run` record sums it up |
+| No way to mark a record as today's process, the intended one or a variant | The `model_state` attribute and the `variant-of` link |
+| No fields for durations, costs and frequencies | Measures in `process-run` records |
 | A citation needs a web address, which an interview does not have | `evidence-item` records |
 
 ## Out of scope by your decision (2026-12-29)

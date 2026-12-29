@@ -1,6 +1,7 @@
 # Business process capture
 
-Draft work on recording business processes as MIF documents, so that the records
+Draft work on recording business processes as documents in
+[MIF](https://mif-spec.dev), the Modeled Information Format, so that the records
 can feed a knowledge graph and AI automation. Nothing here is published.
 
 Start with the [report](<reports/Business process capture and modeling.md>).

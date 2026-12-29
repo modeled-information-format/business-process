@@ -2,6 +2,8 @@
 
 **Build a small evidence-first system on top of the MIF tools you already have, and prove it on one process before you widen it.** The system should store what each source says about a process, show where sources disagree, let named roles settle the process, and only then generate automation from the approved record. Use one new MIF ontology that extends `enterprise-architecture` with thirteen record types, and map those types to outside standards instead of importing a large process ontology. MIF can already write, check, search and release records, but its current ontologies have no types for steps, order, decisions or runs, and no general tool checks whether links obey the ontology. A draft ontology and a first version of a stricter checker now exist for your review. The main build work left is the capture and generation steps at each end. The evidence supports parts of this design, but **no field trial of the whole chain was found, so the end-to-end method is a reasoned proposal**. The first trial should test it with documents, watching people work, interviews and one system log. Leave desktop recording until its legal conditions are met.
 
+*The [plan](../docs/plans/close-mif-gaps/plan.md) holds what was decided after this report, including the four decisions in its conclusion that are settled. The correction of the inheritance pages that it asks for was already made: the research read an older copy.*
+
 *Date: 29 December 2026. Legal content here is information, not advice. "My proposal" or "inference" marks the researcher's or writer's own reasoning, not a sourced finding. Labels such as "preprint", "vendor" and "abstract only" show weaker evidence.*
 
 ## Every capture method misses something, so combine four and keep them apart
