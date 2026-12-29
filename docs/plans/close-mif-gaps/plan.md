@@ -70,7 +70,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - Order does not matter: shuffled files and links give the same output.
 
 **Validations**
-- Every record in the folders that the `justfile` lists, and every published ontology, is checked. These are the 39 records of the research and its example, and the Tidepool fixture. Any problem that is not on a reviewed list fails.
+- Every record in the folders that the `justfile` lists is checked here: the 39 records of the research and its example, and the Tidepool fixture. Every published ontology is checked in `ontologies`. Any problem that is not on a reviewed list fails.
 - An unclosed branch, an unreachable step and a misspelled type each fail.
 
 **Evaluation:** none needed, because every result is exact.
@@ -232,7 +232,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - **`technology`:** taken from `mif-generic`, which `engineering-base` extends, and used for purchased applications too. This replaces the choice to define it in `engineering-base`, which rested on a wrong finding.
 - **Generated files in `ontologies`:** all 30 are made again, in a separate part, with the current generator. It changes their RDF form, so the next `ontologies` release waits for the `MIF` release that explains the change.
 - **Outdated files in `ontologies`:** CI runs the index check, and a test compares each JSON-LD file with its ontology.
-- **Core links:** the nine core links of MIF, and links declared in a bundle's `.mif/config.yaml`, need no declaration in an ontology. The Python checker changes to match.
+- **Core links:** the nine core links of MIF, and links declared in a bundle's `.mif/config.yaml`, need no declaration in an ontology. The Python checker does the same.
 - **A link whose target is missing:** always a warning, as the specification says. The process checker still demands every target.
 - **An ontology that cannot be found,** named by a record or extended by another: an error.
 - **`semantic/...` and `_semantic/...`** are the same namespace, as are the other two roots with and without the underscore.
@@ -249,7 +249,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 
 ## Still open
 
-- **How the plans are carried out:** the parts of [that page](../execution.md) that are not marked as settled are a proposal. Phase 1 follows it.
+- **How the plans are carried out:** the parts of [that page](../execution.md) that do not name you as their source are a proposal: "Your requirements" and "(Owner, 2026-12-29)" mark what you decided. Phase 1 follows it.
 - **Where BPMN, DMN and OCEL support lives:** the process system is proposed in Phase 4.
 - **When the work of the [other plan](../other-mif-gaps/plan.md) is done,** before, between or after these phases.
 - **What carries out an automated workflow** in Phase 5: which program starts each step, waits for approvals and records what happened. Settled with you before Phase 5 begins.

@@ -67,7 +67,7 @@ A fork reports at these points:
 
 1. **When its study is done,** with its work plan. It waits only if a decision of yours blocks the work. Otherwise it goes on.
 2. **When its draft pull requests are open,** with both reviews passed, **and when all of them are ready.**
-3. **At once** when a check fails for a reason it cannot explain, a review runs out of passes with an important defect open, the plan does not fit the code, or an interface that another repository uses has to change.
+3. **At once** when a check fails for a reason it cannot explain, a review runs out of passes with an important defect that is not fixed, the plan does not fit the code, or an interface that another repository uses has to change.
 
 Questions that block nothing are collected and asked together.
 
@@ -113,7 +113,7 @@ Each stack goes through these in order, before its pull requests are opened:
 3. **`project-docs` review of the change, with its defaults.** It also starts at `medium`, and takes at most three rounds. A new, separate reader does each one. It comes second, so that the pages describe the reviewed code.
 4. **The full check again,** because both reviews change files.
 
-**A review passes when it reaches its stopping point** (Owner, 2026-12-29). Either it ended healthy, or its passes are used. In both cases, what it found is fixed. In the second case, the pull requests say that it did not end healthy, and what no reviewer read. Only a review that runs out of passes with something important open comes to you.
+**A review passes when it reaches its stopping point** (Owner, 2026-12-29). Either it ended healthy, or its passes are used and everything important that it found is fixed. Minor defects are fixed in both cases. In the second case, the pull requests say that it did not end healthy, and which fixes no reviewer read. Only a review that runs out of passes with an important defect that is not fixed comes to you.
 
 **Who agrees and closes a review:** both skills ask the owner to agree the plan and to close the review. Here the orchestrating session does both, by the rule above. The fork records that as a choice made in your place, and never as your words.
 
@@ -150,4 +150,4 @@ The orchestrating session compares the list and the project with the plans at th
 
 - The main plan has at least 14 stacks: six in Phase 1, three in Phase 2, three in Phase 3, one in Phase 4 and one in Phase 5. Phase 1 has six because `business-process` 7 needs three: the first parts, ontology 0.2.0 and the record check. The other plan has five groups of work, one for each repository.
 - Each of these 19 gets both reviews. The limits are six code passes for each slice and three documentation rounds. A review ends sooner when a pass finds nothing important.
-- You are asked when a plan leaves something open, when a review runs out of passes with something important open, when a check of a finished stack needs your decision, before an epic closes, and before each release. No stack needs an approval.
+- You are asked when a plan leaves something open, when a review runs out of passes with an important defect that is not fixed, when a check of a finished stack needs your decision, before an epic closes, and before each release. No stack needs an approval.
