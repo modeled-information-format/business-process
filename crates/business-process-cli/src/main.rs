@@ -26,11 +26,24 @@ enum Command {
         /// The folder with the records. Its subfolders are read too
         folder: PathBuf,
     },
+    /// Prints the records of a folder as JSON, for a program that checks more: for each one its
+    /// `path`, its front matter as `data`, and in `targets` the file each link leads to, or null.
+    ///
+    /// Exit status: 0 done, 2 wrong use, 4 a record could not be read, 5 writing the result failed.
+    Read {
+        /// The folder with the records. Its subfolders are read too
+        folder: PathBuf,
+    },
 }
 
 fn main() -> ExitCode {
-    let Command::Check { folder } = Arguments::parse().command;
-    let (text, code) = match check(&folder) {
+    let result = match Arguments::parse().command {
+        Command::Check { folder } => check(&folder),
+        Command::Read { folder } => {
+            Records::read(&folder).map(|records| (format!("{}\n", records.to_json()), 0))
+        },
+    };
+    let (text, code) = match result {
         Ok(result) => result,
         Err(error) => {
             let text = format!("Error: {error}\n  Fix: {}\n", fix(&error));
@@ -60,6 +73,7 @@ fn fix(error: &CheckError) -> &'static str {
     match error {
         CheckError::NoRecords { .. } => "name a folder that holds MIF documents",
         CheckError::Read { source, .. } if is_not_text(source) => "save the file as UTF-8",
+        CheckError::Id { .. } => "write the id as text, in quotes if it is a number",
         CheckError::Read { .. } => "check that the folder is there and that you may read it",
         _ => "correct the front matter; `mif-cli validate <file>` says more",
     }

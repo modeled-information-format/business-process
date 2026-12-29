@@ -1,9 +1,9 @@
 //! The records of a folder, and the links between them.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::CheckError;
 
@@ -13,6 +13,10 @@ pub struct Record {
     pub(crate) path: String,
     pub(crate) urn: String,
     data: Value,
+    /// The place of the file, by which a path in a link is compared.
+    place: PathBuf,
+    /// The root of the bundle that holds the file.
+    root: PathBuf,
 }
 
 impl Record {
@@ -31,12 +35,26 @@ impl Record {
         self.entity()[name].as_array().map_or(&[], Vec::as_slice)
     }
 
+    /// The address in the form in which two addresses are compared: without capitals.
+    pub(crate) fn address(&self) -> String {
+        self.urn.to_lowercase()
+    }
+
     pub(crate) fn kind(&self) -> &str {
         self.text("entity_type")
     }
 
     pub(crate) fn id(&self) -> &str {
         self.text("entity_id")
+    }
+
+    /// The `entity_id`, or the address of a record without one.
+    pub(crate) fn name(&self) -> &str {
+        if self.id().is_empty() {
+            &self.urn
+        } else {
+            self.id()
+        }
     }
 }
 
@@ -46,6 +64,7 @@ pub struct Records {
     all: Vec<Record>,
     by_urn: BTreeMap<String, usize>,
     by_id: BTreeMap<String, usize>,
+    by_place: BTreeMap<PathBuf, usize>,
 }
 
 impl Records {
@@ -56,12 +75,17 @@ impl Records {
     ///
     /// Fails if a file cannot be read, or if there is no record at all.
     pub fn read(folder: &Path) -> Result<Self, CheckError> {
+        let here = folder.canonicalize().map_err(|source| CheckError::Read {
+            path: folder.display().to_string(),
+            source,
+        })?;
         let mut files = Vec::new();
         collect(folder, &mut files)?;
         files.sort();
         let mut all = Vec::new();
         for file in files {
-            all.extend(read_record(&file)?);
+            let place = here.join(file.strip_prefix(folder).unwrap_or(&file));
+            all.extend(read_record(&file, place, &here)?);
         }
         if all.is_empty() {
             return Err(CheckError::NoRecords {
@@ -75,8 +99,13 @@ impl Records {
                 .collect()
         };
         Ok(Self {
-            by_urn: index(|r| &r.urn),
+            by_urn: (all.iter().enumerate())
+                .map(|(i, r)| (r.address(), i))
+                .collect(),
             by_id: index(Record::id),
+            by_place: (all.iter().enumerate())
+                .map(|(i, r)| (r.place.clone(), i))
+                .collect(),
             all,
         })
     }
@@ -95,20 +124,81 @@ impl Records {
         self.all.iter()
     }
 
-    /// The record with this `entity_id`.
+    /// The record with this `entity_id`. No record has an empty one.
     pub(crate) fn by_id(&self, id: &str) -> Option<&Record> {
-        self.by_id.get(id).and_then(|&i| self.all.get(i))
+        let found = self.by_id.get(id).filter(|_| !id.is_empty());
+        found.and_then(|&i| self.all.get(i))
     }
 
-    /// The links of `record` to records that are not in the set.
+    /// The record that `target` names in a link of `from`: by address, or by a path from the
+    /// root of the bundle or from the folder of `from` (section 5.3 of the MIF specification).
+    /// A path is compared as it is written: capitals count, and linked folders are not followed.
+    fn follow(&self, from: &Record, target: &str) -> Option<&Record> {
+        let address = target.to_lowercase();
+        let from_root = target.strip_prefix('/');
+        let index = if address.starts_with("urn:mif:") {
+            self.by_urn.get(&address)
+        } else {
+            let start = from_root.map_or_else(|| from.place.parent(), |_| Some(&from.root));
+            let place = start?.join(target.trim_start_matches('/'));
+            self.by_place.get(&without_dots(&place))
+        };
+        index.and_then(|&i| self.all.get(i))
+    }
+
+    /// The links of `record` that lead nowhere: to no record of the set, or without a target.
     pub(crate) fn missing(&self, record: &Record) -> Vec<String> {
-        let links = record.data["relationships"].as_array();
-        let targets = links.into_iter().flatten().filter_map(|l| {
-            let (link, target) = (l["type"].as_str()?, l["target"].as_str()?);
-            (!self.by_urn.contains_key(target))
-                .then(|| format!("{link}: target {target} is not in the set"))
-        });
-        targets.collect()
+        let links = match &record.data["relationships"] {
+            Value::Null => return Vec::new(),
+            Value::Array(links) => links.as_slice(),
+            _ => &[Value::Null],
+        };
+        let named = |l: &Value, name| {
+            l[name]
+                .as_str()
+                .filter(|t| !t.is_empty())
+                .map(str::to_owned)
+        };
+        let ends = |l: &Value| Some((named(l, "type")?, named(l, "target")?));
+        let fine: Vec<_> = links.iter().filter_map(ends).collect();
+        let wrong = (fine.len() < links.len())
+            .then(|| "has a relationship without a type and a target".to_owned());
+        let absent = fine
+            .iter()
+            .filter(|(_, target)| self.follow(record, target).is_none());
+        let reports =
+            absent.map(|(link, target)| format!("{link}: target {target} is not in the set"));
+        wrong.into_iter().chain(reports).collect()
+    }
+
+    /// A name that no other record has: the usual one, or the file where that is repeated.
+    pub(crate) fn label<'a>(&self, record: &'a Record) -> &'a str {
+        let last = if record.id().is_empty() {
+            self.follow(record, &record.urn)
+        } else {
+            self.by_id(record.id())
+        };
+        let only = last.is_some_and(|r| r.path == record.path);
+        if only { record.name() } else { &record.path }
+    }
+
+    /// The records as JSON, for a program that checks more: for each one its `path`, its front
+    /// matter as `data`, and in `targets` the file that each link leads to, or null.
+    pub fn to_json(&self) -> Value {
+        let one = |record: &Record| {
+            let links = record.data["relationships"].as_array();
+            let to = |link: &Value| self.follow(record, link["target"].as_str()?);
+            let targets = links
+                .into_iter()
+                .flatten()
+                .map(|link| to(link).map(|r| &r.path));
+            json!({
+                "path": record.path,
+                "data": record.data,
+                "targets": targets.collect::<Vec<_>>(),
+            })
+        };
+        self.all.iter().map(one).collect()
     }
 
     /// The records that `from` links to by `link`. [`Records::missing`] names the others.
@@ -118,8 +208,7 @@ impl Records {
             .into_iter()
             .flatten()
             .filter(|l| l["type"].as_str() == Some(link))
-            .filter_map(|l| self.by_urn.get(l["target"].as_str()?))
-            .filter_map(|&i| self.all.get(i))
+            .filter_map(|l| self.follow(from, l["target"].as_str()?))
             .collect()
     }
 }
@@ -134,20 +223,20 @@ fn collect(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), CheckError> {
         let path = entry.path();
         if entry.file_type().map_err(failed)?.is_dir() {
             collect(&path, files)?;
-        } else if path.extension().is_some_and(|e| e == "md") {
+        } else if path.to_string_lossy().ends_with(".md") {
             files.push(path);
         }
     }
     Ok(())
 }
 
-fn read_record(file: &Path) -> Result<Option<Record>, CheckError> {
+fn read_record(file: &Path, place: PathBuf, folder: &Path) -> Result<Option<Record>, CheckError> {
     let path = file.display().to_string();
     let text = std::fs::read_to_string(file).map_err(|source| CheckError::Read {
         path: path.clone(),
         source,
     })?;
-    if text.lines().next() != Some("---") {
+    if !mif_frontmatter::opens_with_frontmatter(text.as_bytes()) {
         return Ok(None);
     }
     let (front, _) =
@@ -155,10 +244,59 @@ fn read_record(file: &Path) -> Result<Option<Record>, CheckError> {
             path: path.clone(),
             source: Box::new(source),
         })?;
-    let data = serde_json::to_value(front).map_err(|source| CheckError::Data {
+    let not_data = |source| CheckError::Data {
         path: path.clone(),
         source,
-    })?;
-    let urn = data["id"].as_str().map(|id| format!("urn:mif:{id}"));
-    Ok(urn.map(|urn| Record { path, urn, data }))
+    };
+    let written = serde_json::to_string(&front).map_err(not_data)?;
+    let data = serde_json::to_value(front).map_err(not_data)?;
+    let kept = serde_json::to_string(&data).map_err(not_data)?;
+    // In JSON the names 1 and '1' are the same, and only one value of the two is kept.
+    if kept != written {
+        return Err(CheckError::Repeated { path });
+    }
+    if merges(&data) {
+        return Err(CheckError::Merge { path });
+    }
+    let urn = match data.get("id") {
+        None => return Ok(None),
+        Some(Value::String(id)) => format!("urn:mif:{id}"),
+        Some(_) => return Err(CheckError::Id { path }),
+    };
+    let root = place
+        .ancestors()
+        .skip(1)
+        .find(|above| above.join(".mif").is_dir());
+    let root = root.unwrap_or(folder).to_path_buf();
+    Ok(Some(Record {
+        path,
+        urn,
+        data,
+        place,
+        root,
+    }))
+}
+
+/// Whether a part has the name `<<`. It is kept as a name, so what it stands for would go unchecked.
+fn merges(data: &Value) -> bool {
+    match data {
+        Value::Object(parts) => parts.contains_key("<<") || parts.values().any(merges),
+        Value::Array(parts) => parts.iter().any(merges),
+        _ => false,
+    }
+}
+
+/// A path without `.` and `..`, read as in a link: nothing on the disk is looked up.
+fn without_dots(path: &Path) -> PathBuf {
+    let mut found = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {},
+            Component::ParentDir => {
+                found.pop();
+            },
+            other => found.push(other),
+        }
+    }
+    found
 }

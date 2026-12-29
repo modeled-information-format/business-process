@@ -4,8 +4,11 @@
 """
 import contextlib
 import io
+import json
+import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -32,7 +35,7 @@ class PlantedErrors(unittest.TestCase):
     def problems(self, ontologies=ROOT / ".mif" / "ontologies"):
         """What the Python checker finds. The Rust command must find the same in the process."""
         with mock.patch.object(check, "check_processes", wraps=check.check_processes) as whole:
-            found = check.run(ontologies, [self.docs])[0]
+            found = check.run(ontologies, self.docs)[0]
         in_process = check.check_processes(*whole.call_args.args)
         self.assertCountEqual(rust.without_splits(rust.process_problems(self.docs)), in_process)
         return found
@@ -129,6 +132,10 @@ class PlantedErrors(unittest.TestCase):
         self.edit("dis-1", lambda d: d["entity"]["claims"][0].update(evidence_id="EV-99"))
         self.expect("claim names evidence EV-99")
 
+    def test_claim_that_names_a_role(self):
+        self.edit("dis-1", lambda d: d["entity"]["claims"][0].update(evidence_id="ROLE-FM"))
+        self.expect("claim names ROLE-FM, which is no evidence or run")
+
     def test_automation_from_an_older_version(self):
         self.edit("pay", lambda d: d["entity"].update(definition_version="2"))
         self.expect("was made from PAY version 1; the set holds 2")
@@ -157,7 +164,7 @@ class PlantedErrors(unittest.TestCase):
     def test_empty_folder_is_an_error_not_a_pass(self):
         shutil.rmtree(self.docs)
         self.docs.mkdir()
-        with self.assertRaises(FileNotFoundError):
+        with self.assertRaises(check.Unreadable):
             self.problems()
 
 
@@ -186,13 +193,11 @@ class PlantedErrors(unittest.TestCase):
             kinds["process-rule"]["schema"]["required"].remove("statements")
             kinds["process-measure"]["schema"]["properties"]["unit"]["type"] = "no-such-kind"
 
-        # The schema of a type with an unknown kind cannot check a record, so none is kept.
-        for path in self.docs.glob("meas-*.md"):
-            path.unlink()
         found = "\n".join(self.problems(self.changed_ontology(change)))
         for text in ("extends no-such-ontology, which is not in the folder", "parent type no-such-parent is not defined",
                      "type process-rule: must require statements, as constraint does",
-                     "type process-measure: schema is not valid"):
+                     "type process-measure: schema is not valid",
+                     "meas-1.md: the schema of process-measure is not valid, so its values are not checked"):
             self.assertIn(text, found)
 
     def test_process_without_a_start_or_an_end(self):
@@ -203,7 +208,7 @@ class PlantedErrors(unittest.TestCase):
         self.expect("has no end event")
 
     def test_flow_that_leaves_the_process(self):
-        target = check.read(self.docs / "pay-a3.md")["id"]
+        target = rust.front(self.docs / "pay-a3.md")["id"]
         self.edit("pay", lambda d: d.update(
             relationships=[r for r in d["relationships"] if r["target"] != f"urn:mif:{target}"]))
         self.expect("PAY-A3 is in the flow but is not an element")
@@ -224,13 +229,191 @@ class PlantedErrors(unittest.TestCase):
         self.expect("has no start event")
 
     def test_end_event_that_leads_on(self):
-        target = check.read(self.docs / "pay-a3.md")["id"]
+        target = rust.front(self.docs / "pay-a3.md")["id"]
         self.edit("pay-e2", lambda d: d["relationships"].append({"type": "followed-by", "target": f"urn:mif:{target}"}))
         self.expect("PAY-E2 is an end event but leads on")
+
+    def test_records_of_the_wrong_shape_are_reported_and_the_check_goes_on(self):
+        self.edit("pay-d1", lambda d: d["entity"].update(outcomes=["Yes", 5]))
+        self.edit("dis-1", lambda d: d["entity"].update(claims="none"))
+        self.edit("rule-1", lambda d: d["entity"].update(applies_to_ids=[["PAY-A1"]]))
+        self.edit("run-01", lambda d: d["entity"].update(outcome_shares=[{"decision_id": ["PAY-D1"]}]))
+        self.edit("auto-1", lambda d: d["entity"].update(source_definition_id=7))
+        self.edit("pay-a1", lambda d: d["relationships"].extend([{"target": "urn:mif:x"}, "pay-a2", {"type": "", "target": "q"}, {"type": "x"}]))
+        self.edit("pay-e3", lambda d: d.update(entity="an event", ontology=["business-process"]))
+        self.edit("role-fm", lambda d: d.update(relationships="none"))
+        self.edit("role-ac", lambda d: d.update(relationships={}))
+        self.edit("goal-1", lambda d: d.update(entity=False))
+        for text in ("outcomes.0: 'Yes' is not of type 'object'", "claims: 'none' is not of type 'array'",
+                     r'applies to \["PAY-A1"\], which is not in the set', "share names .*, which is no outcome",
+                     "was made from nothing version", "pay-a1.md: has a relationship without a type and a target",
+                     "pay-e3.md: entity is not a set of fields", "pay-e3.md: ontology is not a set of fields",
+                     "role-fm.md: has a relationship without a type and a target", "goal-1.md: entity is not a set of fields",
+                     "role-ac.md: has a relationship without a type and a target"):
+            self.expect(text)
+
+    def test_kinds_of_names_and_keys_that_are_no_text(self):
+        self.edit("role-ac", lambda d: d["entity"].update(entity_type=["role"]))
+        self.edit("pay-a1", lambda d: d["entity"].update({5: "x", "zz": "y"}))
+        self.expect(r'entity type \["role"\] is not defined')
+        self.expect("attribute 5 is not defined for process-activity")
+
+    def test_link_to_a_record_that_is_not_there(self):
+        self.edit("pay-a1", lambda d: d["relationships"].append({"type": "followed-by", "target": "urn:mif:ghost"}))
+        self.expect("pay-a1.md: followed-by: target urn:mif:ghost is not in the set")
+
+    def test_empty_flow_style_means_ordered(self):
+        self.edit("pay", lambda d: d["entity"].update(flow_style=None))
+        self.edit("pay-e1", lambda d: d["entity"].update(event_position="intermediate"))
+        self.expect("has no start event")
+
+    def test_folder_that_cannot_be_listed_stops_the_check(self):
+        hidden = self.docs / "hidden"
+        hidden.mkdir()
+        hidden.chmod(0)
+        self.addCleanup(hidden.chmod, 0o700)
+        with self.assertRaisesRegex(check.Unreadable, "hidden"):
+            check.run(ROOT / ".mif" / "ontologies", self.docs)
+
+    def test_link_with_an_ending_that_looks_like_a_record_stops_the_check(self):
+        (self.docs / "l.md").symlink_to(self.tmp, target_is_directory=True)
+        with self.assertRaisesRegex(check.Unreadable, "l.md"):
+            check.run(ROOT / ".mif" / "ontologies", self.docs)
+
+    def test_yes_and_no_are_text(self):
+        text = (self.docs / "pay-d1.md").read_text()
+        label = rust.front(self.docs / "pay-d1.md")["entity"]["outcomes"][0]["label"]
+        for name in ("pay-d1", "run-01"):
+            path = self.docs / f"{name}.md"
+            path.write_text(re.sub(rf"(label: )'?{re.escape(label)}'?\n", r"\1Yes\n", path.read_text()))
+        self.assertNotEqual(text, (self.docs / "pay-d1.md").read_text())
+        self.assertIn("label: Yes\n", (self.docs / "run-01.md").read_text())
+        self.assertEqual(self.problems(), [])
+
+    def test_value_that_does_not_fit_its_format(self):
+        def change(data):
+            kinds = {t["name"]: t for t in data["entity_types"]}
+            kinds["process-activity"]["schema"]["properties"]["name"]["format"] = "date"
+
+        self.assertTrue(any("is not a 'date'" in p for p in self.problems(self.changed_ontology(change))))
+
+    def test_mark_at_the_start_and_no_line_break_at_the_end(self):
+        path = self.docs / "pay-a2.md"
+        front = path.read_text().split("\n---\n")[0]
+        path.write_text(f"\ufeff{front}\n---")
+        self.assertEqual(self.problems(), [])
 
     def test_split_with_one_outcome(self):
         self.edit("pay-d1", lambda d: d["entity"]["outcomes"].pop())
         self.expect("is a split with fewer than two outcomes")
+
+    def test_branches_that_run_at_once_lead_to_different_steps(self):
+        def both_to_one(data):
+            for outcome in data["entity"]["outcomes"]:
+                outcome["target_id"] = "PAY-A2"
+            links = [link for link in data["relationships"] if link["type"] != "followed-by"]
+            data["relationships"] = links + [{"type": "followed-by", "target": "/pay-a2.md"}]
+
+        self.edit("pay-d1", both_to_one)
+        self.assertFalse([p for p in self.problems() if "more than one outcome" in p])
+        self.edit("pay-d1", lambda d: d["entity"].update(gateway_kind="parallel"))
+        self.expect("pay-d1.md: more than one outcome leads to PAY-A2, so it can run more than once")
+
+    def test_target_can_be_a_path_or_an_address_in_capitals(self):
+        (self.docs / "steps").mkdir()
+        shutil.move(self.docs / "pay-a1.md", self.docs / "steps" / "pay-a1.md")
+        own = {name: f"urn:mif:{rust.front(EXAMPLE / name)['id']}" for name in ("pay-a1.md", "pay-d1.md", "ev-01.md")}
+
+        def write(data, **targets):
+            for link in data["relationships"]:
+                for name, target in targets.items():
+                    if link["target"] == own[f"{name.replace('_', '-')}.md"]:
+                        link["target"] = target
+
+        self.edit("pay", lambda d: write(d, pay_a1="//steps/pay-a1.md", pay_d1="./steps/../pay-d1.md"))
+        self.edit("steps/pay-a1", lambda d: write(d, pay_d1="../pay-d1.md", ev_01=own["ev-01.md"].upper()))
+        self.assertEqual(self.problems(), [])
+        (self.docs / ".mif").mkdir()
+        self.assertEqual(self.problems(), [])
+        (self.docs / "steps" / ".mif").mkdir()
+        self.edit("steps/pay-a1", lambda d: d["relationships"].append({"type": "uses", "target": "/pay-d1.md"}))
+        self.expect("pay-a1.md: uses: target /pay-d1.md is not in the set")
+        self.edit("pay", lambda d: write(d, ev_01="/steps"))
+        self.expect("pay.md: evidenced-by: target /steps is not in the set")
+
+    def test_files_that_share_an_id_are_each_checked(self):
+        for name in ("aa", "zz"):
+            with self.subTest(name):
+                shutil.copy(self.docs / "pay-a1.md", self.docs / f"{name}.md")
+                self.unlink(name, "activity-performed-by")
+                self.expect(f"{name}.md: has no activity-performed-by link")
+                (self.docs / f"{name}.md").unlink()
+        shutil.copy(self.docs / "pay-a1.md", self.docs / "aa.md")
+        self.unlink("pay-a1", "followed-by")
+        self.expect("PAY-A1 leads nowhere")
+
+    def test_file_whose_name_is_only_the_ending(self):
+        (self.docs / ".md").write_text("---\nid: a\n---\n")
+        self.expect(r"/\.md: has no entity_id")
+
+    def test_unusual_front_matter(self):
+        """The Rust command reads the records for both checkers, as every MIF tool does."""
+        read = ("---\r\r\nid: a\r\n---\r\n", "---\nid: a\nx: !foo y\n---\n", "---\nid: a\nx:\tb\tc\n---\n")
+        no_record = ("----------\nNote: a rule.\n", "---\n\n---\n", "---\nx: a\n---\n", "Text\n---\n")
+        refused = ("---\n---\n", "--- # c\nid: a\n---\n", "---\nA note.\n---\n", "---\n[]\n---\n", "---\n0\n---\n",
+                   "---\rid: a\r---\r", "---\nid: a\nid: b\n---\n", "---\nid: a\n1: a\n'1': b\n---\n", "---\nid: !foo a\n---\n", "---\nid: a\nextensions: &x {b: c}\nd: [{<<: *x}]\n---\n")
+        for texts, count in ((read, 25), (no_record, 24), (refused, None)):
+            for text in texts:
+                with self.subTest(text):
+                    (self.docs / "extra.md").write_bytes(text.encode())
+                    if count:
+                        self.assertEqual(len(check.read_records(self.docs)), count)
+                    else:
+                        with self.assertRaisesRegex(check.Unreadable, "extra.md"):
+                            check.read_records(self.docs)
+
+    def test_link_from_a_file_that_is_itself_a_link(self):
+        """A path starts at the folder where the record stands, not where its text is kept."""
+        kept = self.tmp / "kept"
+        kept.mkdir()
+        shutil.move(self.docs / "pay-a1.md", kept / "pay-a1.md")
+        (self.docs / "pay-a1.md").symlink_to(kept / "pay-a1.md")
+        self.edit("pay-a1", lambda d: d["relationships"].append({"type": "uses", "target": "pay-d1.md"}))
+        self.assertTrue((self.docs / "pay-a1.md").is_symlink())
+        self.assertEqual(self.problems(), [])
+        (self.docs / "linked").symlink_to(self.docs)
+        for target in ("PAY-D1.md", "linked/pay-d1.md"):
+            self.edit("pay-a1", lambda d, target=target: d["relationships"].append({"type": "uses", "target": target}))
+            self.expect(f"uses: target {target} is not in the set")
+
+    def test_step_that_is_named_by_its_address(self):
+        """An id with capitals keeps them in every name."""
+        old = f"urn:mif:{rust.front(self.docs / 'pay-a2.md')['id']}"
+        self.edit("pay-a2", lambda d: (d.update(id="Step-X"), d["entity"].pop("entity_id")))
+        for path in self.docs.glob("*.md"):
+            path.write_text(path.read_text().replace(old, "urn:mif:Step-X"))
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="urn:mif:step-x"))
+        found = self.problems()
+        self.assertFalse([p for p in found if "outcome" in p], found)
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"].pop(0))
+        self.expect("followed-by link to urn:mif:Step-X has no outcome")
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="URN:mif:Gone"))
+        self.expect("outcome target URN:mif:Gone has no followed-by link")
+
+    def test_outcomes_without_a_target(self):
+        self.edit("pay-d1", lambda d: d["entity"].update(gateway_kind="parallel", outcomes=[{"label": "a"}, {"label": "b"}]))
+        self.expect("outcome target nothing has no followed-by link")
+        self.assertFalse([p for p in self.problems() if "more than one outcome" in p])
+
+    def test_labels_and_names_are_compared_as_they_are_written(self):
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(label=1))
+        self.edit("run-01", lambda d: d["entity"]["outcome_shares"][0].update(outcome_label=1.0))
+        self.expect("share names PAY-D1 1.0, which is no outcome")
+        self.edit("auto-1", lambda d: (d["entity"].pop("source_definition_id"),
+                                       d["entity"]["test_cases"][0].update(expected_path=[[0.00001, 1e-7, {"a": None}]])))
+        self.edit("role-ac", lambda d: d["entity"].update(entity_id="nothing", definition_version="1"))
+        self.expect("was made from nothing version 1; the set holds nothing")
+        self.expect(r'passes through \[0.00001,1e-7,{"a":null}\], which')
 
     def test_subprocess_that_is_not_described(self):
         self.edit("pay-a1", lambda d: d["entity"].update(activity_type="subprocess"))
@@ -248,15 +431,25 @@ class PlantedErrors(unittest.TestCase):
         self.edit("rule-1", lambda d: d["entity"].update(applies_to_ids=["PAY-A9"]))
         self.expect("applies to PAY-A9, which is not in the set")
 
+    def test_test_case_with_a_step_that_is_not_there(self):
+        self.edit("auto-1", lambda d: d["entity"]["test_cases"][0].update(expected_path=["PAY-A1", "PAY-A9"]))
+        self.expect("a test case passes through PAY-A9, which is not in the set")
+        self.edit("auto-1", lambda d: d["entity"].update(test_cases=["none", {"expected_path": "PAY-A1"}]))
+        self.expect("test_cases.0: 'none' is not of type 'object'")
+
     def test_running_automation_without_tests(self):
         self.edit("auto-1", lambda d: (d["entity"].update(status="running"), d["entity"].pop("test_cases")))
+        self.expect("is running but has no test cases")
+        self.edit("auto-1", lambda d: d["entity"].update(test_cases="none yet"))
         self.expect("is running but has no test cases")
 
     def test_repeated_or_missing_identifier(self):
         shutil.copy(self.docs / "pay-e2.md", self.docs / "copy.md")
         self.edit("pay-e1", lambda d: d["entity"].pop("entity_id"))
-        self.expect("is used twice")
+        self.expect("copy.md: id .* is also in|pay-e2.md: id .* is also in .*copy.md")
         self.expect("pay-e1.md: has no entity_id")
+        self.edit("role-ac", lambda d: d.update(id=""))
+        self.expect("role-ac.md: has no id")
 
     def test_command_says_what_it_found(self):
         def command(*folders):
@@ -274,8 +467,68 @@ class PlantedErrors(unittest.TestCase):
         self.assertEqual(command(str(self.docs))[0], 1)
         status, _, err = command(str(self.tmp / "no-such-folder"))
         self.assertEqual(status, 2)
-        self.assertIn("no MIF documents in", err)
+        self.assertRegex(err, "cannot read .*no-such-folder")
+        with contextlib.chdir(self.tmp):
+            shutil.copytree(self.docs, "-x")
+            self.assertEqual(command("--", "-x")[0], 1)
+        for stream, folder in (("stdout", self.docs), ("stderr", self.tmp / "no-such-folder")):
+            with (self.subTest(stream), open("/dev/null") as unwritable, mock.patch.object(check.os, "dup2") as reset,
+                  mock.patch.object(sys, "argv", ["check", "--ontologies", str(ROOT / ".mif" / "ontologies"), str(folder)]),
+                  mock.patch.object(sys, stream, unwritable)):
+                self.assertEqual(check.main(), 5)
+                reset.assert_called_once()
+        (self.tmp / "empty").mkdir()
+        self.assertIn("no MIF documents in", command(str(self.tmp / "empty"))[2])
+        for content, message in ((b"---\nid: \xe9\n---\n", "UTF-8"), (b"---\nid: [\n---\n", "while parsing"),
+                                 (b"---\nid: a\n", "no YAML frontmatter block"), (b"---\nid: 5\n---\n", "is not text")):
+            (self.docs / "note.md").write_bytes(content)
+            status, _, err = command(str(self.docs))
+            self.assertEqual(status, 2)
+            self.assertIn("note.md", err)
+            self.assertIn(message, err)
 
+    def test_output_that_is_closed_or_not_in_utf_8(self):
+        arguments = [sys.executable, str(ROOT / "scripts" / "check_process_records.py"), str(self.docs)]
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="Pr\u00fcfung"))
+        done = subprocess.run(arguments, cwd=ROOT, capture_output=True, env={**os.environ, "PYTHONIOENCODING": "ascii"}, check=False)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("outcome target Pr\u00fcfung has", done.stdout.decode("utf-8"))
+        self.assertTrue(check.say("not wanted", None))
+
+    def test_command_that_cannot_be_built(self):
+        check.command.cache_clear()
+        self.addCleanup(check.command.cache_clear)
+        with mock.patch.dict("os.environ", PATH=str(self.tmp)), self.assertRaisesRegex(check.Unreadable, "could not be built"):
+            check.read_records(self.docs)
+
+
+class PlainValues(unittest.TestCase):
+    def test_an_ontology_is_read_without_guesses(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "values.yaml"
+            words = ("yes", "off", "010", "12:30", "2026-02-30", "1_000")
+            values = {**{word: word for word in words}, "5": 5, "-5": -5, "0.5": 0.5, "+5": 5, "0x1F": 31, "-0o7": -7, "0b11": 3,
+                      ".5": 0.5, "5.": 5.0, "1e3": 1000.0, "+1.5E-1": 0.15, ".inf": None, "-.INF": None, ".NaN": None, "0X1": "0X1", "1e": "1e", "~": None, "Null": None, "": None, "true": True, "False": False}
+            for word, value in values.items():
+                with self.subTest(word):
+                    path.write_text(f"v: {word}")
+                    found = check.load(path)["v"]
+                    self.assertEqual((type(found), found), (type(value), value))
+            path.write_text("5: &x {1: a}\nb: *x")
+            self.assertEqual(check.load(path), {"5": {"1": "a"}, "b": {"1": "a"}})
+            front = Path(folder) / "record.md"
+            front.write_text("---\nid: a\nv:\n" + "".join(f"- {word}\n" for word in values) + "---\n")
+            read = check.read_records(front.parent)[0]["data"]["v"]
+            self.assertEqual([(type(v), v) for v in read], [(type(v), v) for v in values.values()])
+            for text in ("a: 1\na: 2", "a: &x {b: c}\nd: {<<: *x}", "a: " + "[" * 2000 + "]" * 2000, "[a]: b", "a: !!timestamp x", "a: &x !!pairs [b: *x]", "a: !foo x", "a: !!bool maybe", "a: !!int ''"):
+                with self.subTest(text), self.assertRaisesRegex(check.Unreadable, "values.yaml"):
+                    path.write_text(text)
+                    check.load(path)
+
+    def test_values_are_written_as_the_command_writes_them(self):
+        values = {"1e-7": "1e-7", "0.00001": "0.00001", "1e16": "1e+16", "0.5": "0.5", "true": "true", "null": "nothing"}
+        for word, text in values.items():
+            self.assertEqual(check.shown(json.loads(word)), text)
 
 
 class HarborRecords(unittest.TestCase):
@@ -301,7 +554,49 @@ class HarborRecords(unittest.TestCase):
         (self.records / f"{name}.md").write_text(f"---\n{yaml.safe_dump(front, sort_keys=False)}\n---\n\n{name}\n")
 
     def problems(self):
-        return [p.removeprefix(f"{self.records}/") for p in check.run(self.tmp / "ontologies", [self.records])[0]]
+        return [p.removeprefix(f"{self.records}/") for p in check.run(self.tmp / "ontologies", self.records)[0]]
+
+    def test_files_of_the_wrong_shape_stop_the_check(self):
+        self.record("quay", "berth")
+        about = "ontology: {id: harbor, version: 1.0.0}\n"
+        for text, message in (("", "is not of type 'object'"), ("ontology: {id: harbor}", "'version' is a required property"),
+                              ("ontology: {id: harbor, version: 1.0.0, extends: coast}", "ontology.extends: 'coast' is not"),
+                              (about + "relationships: [a]", "relationships: .* is not of type"),
+                              (about + "relationships: {moors-at: {from: ferry}}", "relationships.moors-at.from: 'ferry'"),
+                              (about + "relationships: {moors-at: {symmetric: 'no'}}", "symmetric: 'no' is not"),
+                              (about + "namespaces: &x {a: {children: *x}}", "a part of it holds itself"),
+                              (about + "entity_types: [{name: a, base: b, schema: {properties: &x {a: {properties: *x}}}}]", "holds itself"),
+                              (about + "a0: &a0 [1]\n" + "".join(f"a{n}: &a{n} [*a{n - 1}, *a{n - 1}]\n" for n in range(1, 31)), "too large"),
+                              (about + "entity_types: {a: b}", "entity_types: .* is not of type"),
+                              (about + "entity_types: [{base: semantic}]", "entity_types.0: 'name' is a required"),
+                              (about + "entity_types: [{name: a}]", "entity_types.0: 'base' is a required"),
+                              (about + "entity_types: [{name: a, base: b, schema: [1]}]", "entity_types.0.schema: "),
+                              (about + "traits: {a: {requires: b}}", "traits.a.requires: 'b' is not"),
+                              (about + "namespaces: {a: {children: [b]}}", r"namespaces.a.children: \['b'\] is not"),
+                              ("ontology: {id: coast, version: 1.0.0}", "another file in the folder also holds the ontology coast")):
+            (self.tmp / "ontologies" / "harbor.ontology.yaml").write_text(text)
+            with self.subTest(text), self.assertRaisesRegex(check.Unreadable, message):
+                self.problems()
+        self.ontology("harbor", ["coast"], relationships={"moors-at": None})
+        self.assertEqual(self.problems(), [])
+        (self.records / ".mif").mkdir()
+        for text in ("[{name: a}]", "relationship_types: moors-at", "relationship_types: [{namespace: tide}]",
+                     "relationship_types: [{name: a, inverse: true}]", "relationship_types: [{name: a, namespace: 5}]"):
+            (self.records / ".mif" / "config.yaml").write_text(text)
+            with self.subTest(text), self.assertRaisesRegex(check.Unreadable, "config.yaml: .* is "):
+                self.problems()
+
+    def test_schema_that_refers_to_nothing(self):
+        kind = {"name": "buoy", "base": "semantic", "schema": {"properties": {"name": {"$ref": "#/$defs/none"}}}}
+        self.ontology("harbor", ["coast"], entity_types=[kind])
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), ["bell.md: the schema of buoy is not valid, so its values are not checked"])
+
+    def test_schema_that_refers_to_itself(self):
+        kind = {"name": "buoy", "base": "semantic", "schema": {"allOf": [{"$ref": "#"}]}}
+        self.ontology("harbor", ["coast"], entity_types=[kind])
+        self.record("bell", "buoy")
+        self.assertIn("bell.md: the schema of buoy is not valid, so its values are not checked", self.problems())
 
     def test_core_links_need_no_declaration(self):
         self.ontology("harbor", ["coast"])
@@ -320,6 +615,21 @@ class HarborRecords(unittest.TestCase):
         (self.records / ".mif" / "config.yaml").write_text(
             "relationship_types:\n- {name: SailsPast, namespace: tide, inverse: PassedBy}\n")
         self.assertEqual(self.problems(), [])
+        (self.records / "inner" / ".mif").mkdir(parents=True)  # a bundle of its own, which declares nothing
+        shutil.move(self.records / "heron.md", self.records / "inner" / "heron.md")
+        self.assertEqual(self.problems(), ["inner/heron.md: relationship tide:sails-past is not declared"])
+
+    def test_links_that_one_bundle_declares_are_not_declared_in_another(self):
+        self.ontology("harbor", ["coast"])
+        self.record("quay", "berth", ("tide:sails-past", "quay"))
+        other = self.tmp / "other"
+        shutil.copytree(self.records, other)
+        (other / ".mif").mkdir()
+        (other / ".mif" / "config.yaml").write_text("relationship_types: [{name: sails-past, namespace: tide}]\n")
+        shutil.move(other, self.records / "other")
+        found = check.run(self.tmp / "ontologies", self.records)[0]
+        self.assertEqual([p for p in found if "not declared" in p],
+                         [f"{self.records}/quay.md: relationship tide:sails-past is not declared"])
 
     def test_version_latest_is_always_right(self):
         self.ontology("harbor", ["coast"])

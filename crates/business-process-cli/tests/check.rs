@@ -6,8 +6,12 @@ mod check {
     use std::process::{Command, Output};
 
     fn run(folder: &Path) -> (Option<i32>, String, String) {
+        run_as("check", folder)
+    }
+
+    fn run_as(command: &str, folder: &Path) -> (Option<i32>, String, String) {
         let done: Output = Command::new(env!("CARGO_BIN_EXE_business-process"))
-            .arg("check")
+            .arg(command)
             .arg(folder)
             .output()
             .unwrap();
@@ -51,6 +55,88 @@ mod check {
     }
 
     #[test]
+    fn a_repeated_entity_id_does_not_hide_a_split_that_stays_open() {
+        let folder = folder("repeated");
+        let write = |name: &str, kind: &str, fields: &str, links: &[(&str, &str)]| {
+            let links: Vec<String> = (links.iter())
+                .map(|(link, to)| format!("\n- {{type: {link}, target: 'urn:mif:{to}'}}"))
+                .collect();
+            let text = format!(
+                "\u{feff}---\nid: {name}\nentity: {{entity_type: {kind}, status: draft, {fields}}}\nrelationships:{}\n---",
+                links.concat()
+            );
+            std::fs::write(folder.join(format!("{name}.md")), text).unwrap();
+        };
+        let parts = ["s", "d", "a", "b", "c", "e"].map(|to| ("has-element", to));
+        write("p", "process-definition", "entity_id: P", &parts);
+        write(
+            "s",
+            "process-event",
+            "entity_id: S, event_position: start",
+            &[("followed-by", "d")],
+        );
+        let split = "entity_id: D, direction: split, gateway_kind: parallel";
+        write(
+            "d",
+            "decision-point",
+            split,
+            &[("followed-by", "a"), ("followed-by", "b")],
+        );
+        for name in ["a", "b"] {
+            write(
+                name,
+                "process-activity",
+                "entity_id: X",
+                &[("followed-by", "c")],
+            );
+        }
+        write(
+            "c",
+            "process-activity",
+            "entity_id: C",
+            &[("followed-by", "e")],
+        );
+        write("e", "process-event", "event_position: end", &[]);
+        let (code, out, _) = run(&folder);
+        assert_eq!(code, Some(1));
+        for line in [
+            "branches of D meet at C without a join",
+            "entity_id X is also in",
+            "e.md: has no entity_id",
+        ] {
+            assert!(out.contains(line), "{line} is not in {out}");
+        }
+    }
+
+    #[test]
+    fn records_are_printed_with_the_file_that_each_link_leads_to() {
+        let folder = folder("read");
+        std::fs::create_dir(folder.join(".mif")).unwrap();
+        let links = "relationships:\n- target: urn:mif:B\n- target: ../b.md\n- target: /below/a.md\n- target: /c.md\n- none\n";
+        std::fs::write(
+            folder.join("below/a.md"),
+            format!("---\nid: a\n{links}---\n"),
+        )
+        .unwrap();
+        std::fs::write(folder.join("b.md"), "---\nid: b\n---\n").unwrap();
+        let (a, b) = (folder.join("below/a.md"), folder.join("b.md"));
+        let (a, b) = (a.display(), b.display());
+        let (code, out, err) = run_as("read", &folder);
+        assert_eq!((code, err.as_str()), (Some(0), ""));
+        assert!(
+            out.contains(&format!(r#""targets":["{b}","{b}","{a}",null,null]"#)),
+            "{out}"
+        );
+        assert!(
+            out.contains(&format!(
+                r#"{{"path":"{b}","data":{{"id":"b"}},"targets":[]}}"#
+            )),
+            "{out}"
+        );
+        assert_eq!(run_as("read", &folder.join("none")).0, Some(4));
+    }
+
+    #[test]
     fn a_check_that_could_not_run_gives_status_4() {
         let folder = folder("stopped");
         let stops = |path: &Path, message: &str| {
@@ -65,6 +151,10 @@ mod check {
         stops(&folder.join("no-such-folder"), "cannot read");
         std::fs::write(folder.join("bad.md"), "---\nid: [\n---\n").unwrap();
         stops(&folder, "the front matter of");
+        std::fs::write(folder.join("bad.md"), "---\nid: 5\n---\n").unwrap();
+        stops(&folder, "is not text");
+        std::fs::write(folder.join("bad.md"), "---\nid:\n---\n").unwrap();
+        stops(&folder, "is not text");
         std::fs::write(folder.join("bad.md"), [b'-', 0xff]).unwrap();
         stops(&folder, "Fix: save the file as UTF-8");
     }
