@@ -169,16 +169,19 @@ mod import_log_doubts {
         let output = json!({"label": "Result"});
         let outcomes = [outcome("Yes", "ok"), outcome("No", "bad")];
         let examples: Vec<Value> = serde_json::from_str(EXAMPLES).unwrap();
+        let mut wrong = Vec::new();
         for example in &examples {
             let [name, flow, gives, log] =
                 ["name", "flow", "gives", "log"].map(|part| example[part].as_str().unwrap());
             let write = |folder: &Path| write_process(folder, flow, gives, &output, &outcomes);
             let (taken, notes) = count(name, write, log);
             let notes: Vec<String> = notes.iter().map(|note| format!("D: {note}")).collect();
-            assert_eq!(json!(notes), example["notes"], "{name}");
             let expected = json!({"Yes": example["taken"][0], "No": example["taken"][1]});
-            assert_eq!(json!(taken), expected, "{name}");
+            if json!(notes) != example["notes"] || json!(taken) != expected {
+                wrong.push(format!("{name}: {taken:?} {notes:#?}"));
+            }
         }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     /// A way that no outcome names is no reason to doubt a value.
@@ -421,5 +424,19 @@ mod import_log_doubts {
             let error = import("wrong-version", write(held), log, &option).unwrap_err();
             assert!(error.contains("cannot have followed version"), "{error}");
         }
+    }
+
+    #[test]
+    fn an_outcome_can_name_its_step_by_address() {
+        let write = |folder: &Path| {
+            write_loop(folder);
+            change(folder, "Repair", r#""entity_id":"Repair","#, "");
+            let address = r#""target_id":"URN:MIF:Repair""#;
+            change(folder, "D", r#""target_id":"Repair""#, address);
+        };
+        let (taken, notes) = count("address", write, "Check@1=ok Repair@2");
+        assert_eq!(taken["Yes"], 1);
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(notes[0].contains("the way of another outcome"), "{notes:?}");
     }
 }

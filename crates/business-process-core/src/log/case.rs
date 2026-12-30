@@ -1,6 +1,6 @@
 //! Which values of one case count for a decision, and what the case leaves open.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 
@@ -16,6 +16,10 @@ pub(super) struct Case<'e, 'f> {
     pub(super) passed_over: Vec<&'e Event>,
     /// Whether the times of the events agree with the order of the log.
     is_in_order: bool,
+    /// Whether an event that was passed over may show the split.
+    is_open: bool,
+    /// One event of each name, by the moment.
+    at: BTreeMap<Timestamp, BTreeMap<&'e str, &'e Event>>,
     flow: &'f Flow<'f>,
 }
 
@@ -74,7 +78,15 @@ impl<'e, 'f> Case<'e, 'f> {
                 events.sort_by_key(|(_, event)| moment(event));
             }
         }
+        let mut at: BTreeMap<_, BTreeMap<&str, &Event>> = BTreeMap::new();
+        for (_, event) in &events {
+            if let Some(time) = moment(event) {
+                at.entry(time).or_default().insert(&event.activity, event);
+            }
+        }
         Self {
+            is_open: passed_over.iter().any(|event| flow.may_follow(event)),
+            at,
             events,
             passed_over,
             is_in_order,
@@ -110,16 +122,16 @@ impl<'e, 'f> Case<'e, 'f> {
                 between,
                 next,
             };
-            self.judge(*number, &after, &mut shown);
+            self.judge(*place, *number, &after, &mut shown);
             shown.is_against |= label(value).is_some_and(|label| self.is_against(&after, label));
         }
         let all: Vec<&Event> = self.events.iter().map(|(_, event)| *event).collect();
-        shown.is_more = self.passes(&all).len() > values.len() - shown.replaced.len();
+        shown.is_more = self.sure_passes(&all) > values.len() - shown.replaced.len();
         shown
     }
 
     /// Whether the value with this number counts, and how sure that is.
-    fn judge(&self, number: usize, after: &After<'_, 'e>, shown: &mut Shown) {
+    fn judge(&self, place: usize, number: usize, after: &After<'_, 'e>, shown: &mut Shown) {
         let value = after.value;
         let passing: Vec<Option<bool>> = (after.between.iter())
             .map(|(_, event)| self.flow.passes(value, event))
@@ -132,8 +144,9 @@ impl<'e, 'f> Case<'e, 'f> {
                 (false, self.is_passed_inside(after))
             } else {
                 let (is_replaced, is_sure) = self.replaces(value, next);
-                let is_open = passing.contains(&None) || self.may_have_passed(value, next);
-                (is_replaced, is_sure && !(is_replaced && is_open))
+                let may_have_passed =
+                    || passing.contains(&None) || self.may_have_passed(value, next);
+                (is_replaced, is_sure && !(is_replaced && may_have_passed()))
             };
             let has_order =
                 matches!((moment(value), moment(next)), (Some(one), Some(next)) if one < next);
@@ -148,7 +161,8 @@ impl<'e, 'f> Case<'e, 'f> {
         let mut between = after.between.iter();
         if between.any(|(_, event)| self.flow.goes_elsewhere(value, event)) {
             shown.elsewhere.insert(number);
-        } else if after.next.is_none() && !passing.contains(&None) && !self.is_reached(value) {
+        } else if after.next.is_none() && !passing.contains(&None) && !self.is_reached(place, value)
+        {
             shown.stopped.insert(number);
         }
     }
@@ -156,7 +170,7 @@ impl<'e, 'f> Case<'e, 'f> {
     /// Whether `next` gives the value again before the split, and whether that is sure.
     fn replaces(&self, value: &Event, next: &Event) -> (bool, bool) {
         let is_after = self.flow.may_follow(next);
-        match self.flow.leads_to(value, next) {
+        match self.flow.needs_no_split(value, next) {
             _ if self.flow.is_unknown(next) => (true, false),
             // Only by way of the split, or in a way that the records do not have
             Some(false) => (false, is_after),
@@ -188,31 +202,33 @@ impl<'e, 'f> Case<'e, 'f> {
     /// Whether an event whose place is not known may show that the split came between two values:
     /// one without a time, or one at the moment of a value.
     fn may_have_passed(&self, value: &Event, next: &Event) -> bool {
-        let is_tied = |event: &Event| {
-            let time = moment(event);
-            time.is_some() && (time == moment(value) || time == moment(next))
-        };
-        let mut events = self.events.iter().map(|(_, event)| *event);
-        self.passed_over
-            .iter()
-            .any(|event| self.flow.may_follow(event))
-            || events.any(|e| is_tied(e) && self.flow.passes(value, e) != Some(false))
+        let mut tied = [value, next].into_iter().filter_map(moment);
+        self.is_open
+            || tied.any(|time| {
+                let mut events = self.at.get(&time).into_iter().flat_map(BTreeMap::values);
+                events.any(|event| self.flow.passes(value, event) != Some(false))
+            })
     }
 
-    /// Whether the case can have reached the split after its last value. Yes where nobody can tell.
-    fn is_reached(&self, value: &Event) -> bool {
-        if self.flow.is_unknown(value) {
+    /// Whether the case can have reached the split after its last value, which stands at this
+    /// place. Yes where nobody can tell.
+    fn is_reached(&self, value_at: usize, value: &Event) -> bool {
+        if self.is_open || self.flow.is_unknown(value) {
             return true;
         }
-        let is_before = |event: &Event| matches!((moment(event), moment(value)), (Some(event), Some(value)) if event < value);
-        let events = self.events.iter().map(|(_, event)| *event);
-        let all = events.chain(self.passed_over.iter().copied());
-        let later: Vec<&Event> = all.filter(|event| !is_before(event)).collect();
-        let done = later.iter().map(|event| event.activity.as_str()).collect();
-        self.passed_over
-            .iter()
-            .any(|event| self.flow.may_follow(event))
-            || self.flow.is_reached(value, &done)
+        let is_before = |place: usize, event: &Event| match (moment(event), moment(value)) {
+            (Some(event), Some(value)) => event < value,
+            _ => self.is_in_order && place < value_at,
+        };
+        let events = self.events.iter().enumerate();
+        let later = events
+            .filter(|(place, (_, event))| !is_before(*place, event))
+            .map(|(_, (_, event))| *event);
+        let done = later
+            .chain(self.passed_over.iter().copied())
+            .map(|event| event.activity.as_str())
+            .collect();
+        self.flow.is_reached(value, &done)
     }
 
     /// Whether the case went on where only the way of another outcome leads, the first time that
@@ -222,7 +238,7 @@ impl<'e, 'f> Case<'e, 'f> {
             .chain(after.between.iter().map(|(_, event)| *event))
             .chain(after.next)
             .collect();
-        let passes = self.passes_after(&events, 1);
+        let passes = self.passes_after(&events, 1, |_, _| true);
         let Some(first) = passes.first() else {
             return false;
         };
@@ -235,23 +251,52 @@ impl<'e, 'f> Case<'e, 'f> {
         })
     }
 
-    /// The places of the events that show that the case passed the split once more.
-    fn passes(&self, events: &[&Event]) -> Vec<usize> {
-        self.passes_after(events, 0)
+    /// How often the events show for certain that the case passed the split. Events of one moment
+    /// can have happened in another order.
+    fn sure_passes(&self, events: &[&Event]) -> usize {
+        let is_later = |earlier: Option<&Event>, event: &Event| {
+            let Some(earlier) = earlier else {
+                let tied = moment(event).and_then(|time| self.at.get(&time));
+                let mut names = tied.into_iter().flat_map(BTreeMap::values);
+                let is_known = |other: &Event| !self.flow.is_unknown(other);
+                return !names.any(|other| other.activity != event.activity && is_known(other));
+            };
+            match (moment(earlier), moment(event)) {
+                (Some(earlier), Some(event)) => earlier < event,
+                _ => self.is_in_order,
+            }
+        };
+        self.passes_after(events, 0, is_later).len()
     }
 
-    /// The same, where the first `known` events came before.
-    fn passes_after(&self, events: &[&Event], known: usize) -> Vec<usize> {
-        let (mut found, mut since) = (Vec::new(), Vec::new());
+    /// The places of the events that show that the case passed the split once more, where the
+    /// first `known` events came before. `is_later` says whether an event is later than the one
+    /// that it is compared with, or than all others if there is none.
+    fn passes_after(
+        &self,
+        events: &[&Event],
+        known: usize,
+        is_later: impl Fn(Option<&Event>, &Event) -> bool,
+    ) -> Vec<usize> {
+        let mut found = Vec::new();
+        // The last event of each name since the last pass. An earlier one says nothing more
+        let mut since: Vec<&Event> = Vec::new();
         for (place, event) in events.iter().enumerate() {
             if self.flow.is_unknown(event) {
                 continue;
             }
-            if place >= known && self.flow.is_new_pass(&since, event) {
+            let is_later = |earlier: Option<&Event>| is_later(earlier, event);
+            if place >= known
+                && self
+                    .flow
+                    .is_new_pass(&since, event, |one| is_later(Some(one)))
+                && (!since.is_empty() || is_later(None))
+            {
                 found.push(place);
                 since.clear();
             }
-            since.push(*event);
+            since.retain(|one| one.activity != event.activity);
+            since.push(event);
         }
         found
     }

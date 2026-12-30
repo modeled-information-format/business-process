@@ -111,13 +111,13 @@ A value counts if the split was reached with it. If a case has several values, e
 2. Otherwise they are put in the order of their times. Events of the same moment stay in the order of the log.
 3. In the second case, an event without a time keeps its place if the events of the case that have one already stand in the order of time in the log, and it stands between two of them. Otherwise it is passed over: steps 2 and 3 do not see it.
 
-**What an event after a value shows.** "Leads to" means by way of the flow, without passing the split on the way.
+**What an event after a value shows.** "Leads to" means by way of the flow, without passing the split on the way. Two activities **run beside each other** if they lie on two different ways of one parallel or inclusive split. What several of its ways lead to lies on none of them. Two events run beside each other if this is so for an activity with the name of the one and an activity with the name of the other.
 
-- An event between the two values shows that the case **passed the split** if the split leads to its activity, and the activity of the first value does not. If several activities share the name of the event, each is judged by itself: all of them have to show it. If only some do, it is open. It is open as well if several activities share the name of the first value, and only some of them lead there.
-- Otherwise the activity of the next value decides. If the activity of the first value leads to it, the first value is replaced. It is replaced as well if that holds only for some of the activities with these names. If not, the first value counts, because only the split can have come between.
+- An event between the two values shows that the case **passed the split** if the split leads to its activity, and the activity of the first value neither leads to it nor runs beside it. If several activities share the name of the event, each is judged by itself: all of them have to show it. If only some do, it is open. It is open as well if several activities share the name of the first value, and only some of them lead there or run beside it.
+- Otherwise the activity of the next value decides. If the activity of the first value leads to it or runs beside it, the first value is replaced. It is replaced as well if that holds only for some of the activities with these names. If not, the first value counts, because only the split can have come between.
 - An event whose name is no activity of the process shows nothing.
 
-For example, a check runs before the split, and the split leads to a repair, which leads back to the check. Then `check, repair, check` in one case gives two decisions, and so does `check, check`, because the way back goes only by the split. If an exception of the check also leads straight back to the check, `check, check` gives one decision and one replaced value that is not sure, and `check, repair, check` still gives two.
+For example, a check runs before the split, and the split leads to a repair, which leads back to the check. Then `check, repair, check` in one case gives two decisions, and so does `check, check`, because the way back goes only by the split. If an exception of the check also leads straight back to the check, `check, check` gives one decision and one replaced value that is not sure, and `check, repair, check` still gives two. If two checks run beside each other and both give a value, the last value counts.
 
 **Where the log does not show it,** the rule above still decides, but `notes` counts the first of the two values as not sure. Here "the split leads to a name" means that it leads to at least one activity with that name.
 
@@ -132,7 +132,7 @@ If no event between the two shows the split, the first value is not sure if
 
 - it counts, and the split does not lead to the name of the next value;
 - it is replaced, and the split leads to the name of the next value;
-- it is replaced, and the activity of the first value leads only to some of the activities with the name of the next;
+- it is replaced, and the activity of the first value leads to, or runs beside, only some of the activities with the name of the next;
 - it is replaced, and it is open whether an event between the two shows the split;
 - it is replaced, and an event of the case at the very moment of one of the two shows the split, or leaves it open; or
 - it is replaced, and the split leads to the name of an event that was passed over anywhere in the case.
@@ -151,7 +151,7 @@ The counts never change by this step. Each of these is only a line in `notes`, f
 
 If several activities share the name of the event, this has to be so for each of them, and each activity with the name of the value has to lead there. For the last point it is enough that one of those leads to the parallel or inclusive split.
 
-**The case did not come to the decision.** This is the last value of a case, where no event after it shows the split or leaves it open, none shows another way, and an activity between the value and the split is missing. To see that, follow the flow from the activity of the value: through each activity that has an event at the moment of the value or later, or without a time, and through everything that is no activity. A parallel join lets through only if each step before it was reached to which the activity of the value leads. If this does not come to the split, `notes` counts the value. It does not if the split leads to the name of an event that was passed over.
+**The case did not come to the decision.** This is the last value of a case, where no event after it shows the split or leaves it open, none shows another way, and an activity between the value and the split is missing. To see that, follow the flow from the activity of the value: through each activity that has an event which is not before the value, and through everything that is no activity. If both have a time, the times say whether it is before. If one has none, the order of the events in the case does, but only if the events of the case that have a time stand in the order of time in the log. An event that was passed over is never before the value. A parallel join lets through only if each step before it was reached to which the activity of the value leads. If this does not come to the split, `notes` counts the value. It does not if the split leads to the name of an event that was passed over.
 
 If the event of a value belongs to several cases, `notes` counts it only if one of these two is so in every case where the value counts. If the first one is so in at least one of them, it is counted there, and otherwise as the second.
 
@@ -159,13 +159,15 @@ If the event of a value belongs to several cases, `notes` counts it only if one 
 
 To count the passes, go through the events of the case in their order. Names that are no activity of the process are left out. An event shows a new pass if the split leads to every activity with its name, and
 
-- if there are events since the last pass, that one included: take the last of them that does not run beside this event. Each activity with its name has to lead to the split, and to no activity with the name of this event. If all run beside it, there is no new pass. Two events run beside each other if they lie on two different ways of one parallel or inclusive split. What several of its ways lead to lies on none of them.
-- if there is none, so at the first event of the case: no activity with its name can be reached from the start of the process without passing the split. The start is each activity, event and decision point that the process names and that no step leads to. If there is none, there is no new pass.
+- if there are events since the last pass, that one included: one of them leads there only by way of the split. This means that it does not run beside this event, that each activity with its name leads to the split, and that none leads to an activity with the name of this event. Each event between the two has to run beside one of them.
+- if there is none, so at the first event of the case: no activity with its name can be reached from the start of the process without passing the split. The start is each activity, event and decision point that the process names and that no step leads to. If the start does not lead to the split, there is no new pass.
+
+For this note, a pass counts only if the order of the events is certain. The event has to be later than the one that leads there by way of the split. If several do, the last one is taken. If one of the two has no time, the events of the case that have one have to stand in the order of time in the log. At the first event of the case, no event with another name may have the same moment.
 
 **The value says one way, and the case went another.** The way of an outcome begins at the step that its `target_id` names, and leads on without passing the split again. `notes` counts the cases where an event after a value shows the split, lies on the way of at least one outcome, and not on that of the outcome that the value stands for. If several activities share the name of the event, one of them on the way is enough.
 
 - The next value of the case is such an event too, if its time is after that of the value. Any other event has to lie between the two for certain, as in step 2.
-- Only the first pass after the value is looked at: the events from that pass to the one before the next pass. The passes are counted as above, beginning at the value.
+- Only the first pass after the value is looked at: the events from that pass to the one before the next pass. The passes are counted as above, beginning at the value, but also where the order of the events is not certain.
 - If the split has no `followed-by` link to the step of one of its outcomes, no case is counted here.
 
 ### 4. Which outcome the value stands for

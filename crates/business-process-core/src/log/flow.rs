@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Event;
 use crate::Records;
 use crate::records::Record;
-use crate::rules::handlers;
+use crate::rules::{comparable, handlers};
 
 /// The steps that the flow leads to, by their number.
 type Steps = BTreeSet<usize>;
@@ -76,8 +76,9 @@ impl<'a> Flow<'a> {
         let forks = steps().filter(|(_, r)| is_gateway(r, "split", &["parallel", "inclusive"]));
         let mut ways = BTreeMap::new();
         for outcome in split.list("outcomes") {
+            let target = outcome["target_id"].as_str().map(comparable);
             let to = records.targets(split, "followed-by").into_iter();
-            let mut to = to.filter(|to| Some(to.id()) == outcome["target_id"].as_str());
+            let mut to = to.filter(|to| Some(comparable(to.name())) == target);
             if let (Some(label), Some(to)) = (outcome["label"].as_str(), to.next()) {
                 ways.extend(number(&to).map(|to| (label, to)));
             }
@@ -146,17 +147,45 @@ impl<'a> Flow<'a> {
 
     /// Whether one event leads to another without passing the split. `None` if that is so only
     /// for some of the activities with their names.
-    pub(super) fn leads_to(&self, from: &Event, to: &Event) -> Option<bool> {
-        let leads = (self.places(to).iter())
-            .flat_map(|to| (self.places(from).iter()).map(|from| self.leads(*from, *to)));
-        all_or_none(leads)
+    fn leads_to(&self, from: &Event, to: &Event) -> Option<bool> {
+        self.for_each(from, to, |from, to| self.leads(from, to))
+    }
+
+    /// Whether another event can come after one without passing the split: the one leads to it, or
+    /// they run beside each other. `None` if that is so only for some of the activities.
+    pub(super) fn needs_no_split(&self, from: &Event, to: &Event) -> Option<bool> {
+        self.for_each(from, to, |from, to| self.is_same_round(from, to))
+    }
+
+    fn for_each(
+        &self,
+        from: &Event,
+        to: &Event,
+        is: impl Fn(usize, usize) -> bool,
+    ) -> Option<bool> {
+        let is = &is;
+        let pairs = (self.places(to).iter())
+            .flat_map(|to| (self.places(from).iter()).map(move |from| is(*from, *to)));
+        all_or_none(pairs)
+    }
+
+    fn is_same_round(&self, from: usize, to: usize) -> bool {
+        self.leads(from, to) || self.is_beside(from, to)
+    }
+
+    /// Whether two steps run at the same time on two ways of a fork.
+    fn is_beside(&self, one: usize, other: usize) -> bool {
+        self.forks.iter().any(|fork| fork.are_beside(one, other))
     }
 
     /// Whether the split lies between two events, whatever way the case took. `None` if the names
     /// of the activities leave it open.
     pub(super) fn passes(&self, from: &Event, to: &Event) -> Option<bool> {
         let shows = |to: &usize| {
-            let leads = self.places(from).iter().map(|from| self.leads(*from, *to));
+            let leads = self
+                .places(from)
+                .iter()
+                .map(|from| self.is_same_round(*from, *to));
             match (self.is_after(*to), all_or_none(leads)) {
                 (false, _) | (_, Some(true)) => Some(false),
                 (true, Some(false)) => Some(true),
@@ -185,36 +214,46 @@ impl<'a> Flow<'a> {
     }
 
     /// Whether an event shows that the case passed the split once more, after the events `since`
-    /// the last time. The last of them that does not run beside this one decides. Without such
-    /// events, the start of the process does.
-    pub(super) fn is_new_pass(&self, since: &[&Event], event: &Event) -> bool {
+    /// the last time. One of these has to lead there by way of the split only, and each one after
+    /// it has to run beside it or beside the event. Without such events, the start of the process
+    /// decides. `comes_after` says whether the event is later than an earlier one.
+    pub(super) fn is_new_pass(
+        &self,
+        since: &[&Event],
+        event: &Event,
+        comes_after: impl Fn(&Event) -> bool,
+    ) -> bool {
         let places = self.places(event);
         if places.is_empty() || !places.iter().all(|to| self.is_after(*to)) {
             return false;
         }
         if since.is_empty() {
-            return !self.from_start.is_empty()
+            return self.from_start.contains(&self.split)
                 && !places.iter().any(|to| self.from_start.contains(to));
         }
-        let mut earlier = since
-            .iter()
-            .rev()
-            .filter(|one| !self.are_beside(one, event));
-        earlier.next().is_some_and(|last| {
-            let mut last = self.places(last).iter();
-            last.all(|from| {
+        let leads_by_split = |one: &Event| {
+            self.places(one).iter().all(|from| {
                 self.leads(*from, self.split) && !places.iter().any(|to| self.leads(*from, *to))
             })
-        })
+        };
+        let mut later: Vec<&Event> = Vec::new();
+        for one in since
+            .iter()
+            .rev()
+            .filter(|one| !self.are_beside(one, event))
+        {
+            if leads_by_split(one) && later.iter().all(|other| self.are_beside(one, other)) {
+                return comes_after(one);
+            }
+            later.push(one);
+        }
+        false
     }
 
     /// Whether two events run at the same time on two ways of a fork.
     fn are_beside(&self, one: &Event, other: &Event) -> bool {
         let others = self.places(other);
-        (self.places(one).iter()).any(|one| {
-            let is_beside = |other: &usize| self.forks.iter().any(|f| f.are_beside(*one, *other));
-            others.iter().any(is_beside)
-        })
+        (self.places(one).iter()).any(|one| others.iter().any(|other| self.is_beside(*one, *other)))
     }
 
     /// Whether the way of the outcome with this label leads to an event. Yes if the records do not

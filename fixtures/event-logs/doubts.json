@@ -343,5 +343,143 @@
   "notes": [
    "D: 1 event where the log does not show whether the decision was made before the value was given again"
   ]
+ },
+ {
+  "name": "past-the-join",
+  "about": "The step beside the check says nothing about the way that the check's own way took",
+  "flow": "start>P P>A,Check Check>D D>J,Repair Repair>Check A>J J>Tell Tell>end",
+  "gives": "Check",
+  "log": "Check@1=bad A@2 Tell@3",
+  "taken": [
+   0,
+   1
+  ],
+  "notes": [
+   "D: 1 case that went on the way of another outcome than the value stands for"
+  ]
+ },
+ {
+  "name": "again-past-the-join",
+  "about": "The same, where the case passed the split a second time",
+  "flow": "start>P P>A,Check Check>D D>J,Repair Repair>Check A>J J>Tell Tell>end",
+  "gives": "Check",
+  "log": "Check@1=bad Repair@2 Check@3 A@4 Tell@5",
+  "taken": [
+   0,
+   1
+  ],
+  "notes": [
+   "D: 1 event where w has no value, left out of its counts",
+   "D: 1 case that passed the decision more often than it has values, and only the values are counted"
+  ]
+ },
+ {
+  "name": "two-beside",
+  "about": "Two checks at the same time give one decision, and the last value counts",
+  "flow": "start>P P>C1,C2 C1>J C2>J J>D D>Go,Fix Fix>P Go>end",
+  "gives": "C1 C2",
+  "log": "C1@1=bad C2@2=ok Go@3",
+  "taken": [
+   1,
+   0
+  ],
+  "notes": [
+   "D: 1 event whose value was given again before the decision, so only the last one counts",
+   "D: 1 event where the log does not show whether the decision was made before the value was given again"
+  ]
+ },
+ {
+  "name": "two-beside-once",
+  "about": "The same without a way back, so that nothing is in doubt",
+  "flow": "start>P P>C1,C2 C1>J C2>J J>D D>Go,Fix Fix>end Go>end",
+  "gives": "C1 C2",
+  "log": "C1@1=bad C2@2=ok Go@3",
+  "taken": [
+   1,
+   0
+  ],
+  "notes": [
+   "D: 1 event whose value was given again before the decision, so only the last one counts"
+  ]
+ },
+ {
+  "name": "two-beside-twice",
+  "about": "With the repair in the log, both rounds count",
+  "flow": "start>P P>C1,C2 C1>J C2>J J>D D>Go,Fix Fix>P Go>end",
+  "gives": "C1 C2",
+  "log": "C1@1=ok C2@2=bad Fix@3 C1@4=bad C2@5=ok Go@6",
+  "taken": [
+   1,
+   1
+  ],
+  "notes": [
+   "D: 2 events whose value was given again before the decision, so only the last one counts",
+   "D: 2 events where the log does not show whether the decision was made before the value was given again"
+  ]
+ },
+ {
+  "name": "step-beside",
+  "about": "A step beside the check does not show the split, and Approve is missing",
+  "flow": "start>P P>A,Check A>J Check>Approve Approve>J J>D D>Go,Fix Fix>P Go>end",
+  "gives": "Check",
+  "log": "Check@1=ok A@2",
+  "taken": [
+   1,
+   0
+  ],
+  "notes": [
+   "D: 1 event after which the log does not show that the case came to the decision, so perhaps none was made"
+  ]
+ },
+ {
+  "name": "no-known-start",
+  "about": "Only a step beside the flow has none before it, so the start of a case is not known",
+  "flow": "Check>D D>Go,Repair Repair>Check Go>end Audit>end",
+  "gives": "Check",
+  "log": "Check@1=ok Go@2",
+  "taken": [
+   1,
+   0
+  ],
+  "notes": []
+ },
+ {
+  "name": "no-times",
+  "about": "Without times, the order of the log says what came before the value",
+  "flow": "start>Check Check>Approve Approve>D D>Go,Repair Repair>Check Go>end",
+  "gives": "Check",
+  "log": "Check=bad Approve Repair Check=ok",
+  "taken": [
+   1,
+   1
+  ],
+  "notes": [
+   "D: 1 event where the log does not show whether the decision was made before the value was given again",
+   "D: 1 event after which the log does not show that the case came to the decision, so perhaps none was made"
+  ]
+ },
+ {
+  "name": "one-moment",
+  "about": "Events of one moment can have happened in another order",
+  "flow": "start>Check Check>D D>Go,Stop Go>Tell Tell>end Stop>end",
+  "gives": "Check",
+  "log": "Go@1 Check@1=ok Tell@1",
+  "taken": [
+   1,
+   0
+  ],
+  "notes": []
+ },
+ {
+  "name": "one-moment-first",
+  "about": "The same at the start of the case only",
+  "flow": "start>Check Check>D D>Go,Stop Go>Tell Tell>end Stop>end",
+  "gives": "Check",
+  "log": "Go@1 Check@1=ok Tell@2",
+  "taken": [
+   1,
+   0
+  ],
+  "notes": []
  }
 ]

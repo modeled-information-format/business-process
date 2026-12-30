@@ -200,7 +200,7 @@ fn flow_of(records: &Records, parts: &[&Record], handlers: &Handlers<'_>) -> Flo
 }
 
 /// The name of a step in the form in which two are compared: an address without capitals.
-fn comparable(name: &str) -> String {
+pub(crate) fn comparable(name: &str) -> String {
     let address = name.to_lowercase();
     if address.starts_with("urn:mif:") {
         address
