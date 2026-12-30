@@ -21,8 +21,14 @@ REFERENCE = re.compile(rf"{NAME}{BETWEEN}{VERSION}|{VERSION}{BETWEEN}{NAME}")
 LEFT_OUT = ("tests/test_ontology_version.py", "research_notes/")
 
 
+# A program may keep the number in a constant at the start of a line, and name that constant in the reference
+CONSTANT = re.compile(r"""^([A-Z][A-Z_]*) = ["'](\d+(?:\.\d+)+)["']""", re.MULTILINE)
+
+
 def named(text):
-    """The versions of this ontology that a text names."""
+    """The versions of this ontology that a text names, also through a constant."""
+    for constant, number in CONSTANT.findall(text):
+        text = re.sub(rf"(version{BETWEEN}:\s*){constant}\b", rf'\g<1>"{number}"', text)
     return [one or other for one, other in REFERENCE.findall(text)]
 
 
@@ -51,6 +57,9 @@ class OntologyVersion(unittest.TestCase):
                      '{"id": "business-process", "version": "0.1.0"}', "{'version': '0.1.0', 'id': 'business-process'}",
                      r'"ontology:\n  id: business-process\n  version: 0.1.0\n"', r'"{\"id\": \"business-process\", \"version\": \"0.1.0\"}"'):
             self.assertEqual(named(text), ["0.1.0"], text)
+        through = 'NUMBER = "0.1.0"  # of the ontology\n{"id": "business-process", "version": NUMBER}'
+        self.assertEqual(named(through), ["0.1.0"])
+        self.assertEqual(named(through.replace("version\": NUMBER", "version\": OTHER")), [])
         for text in ("id: business-process-x\nversion: 0.1.0", "id: engineering-base\nversion: 0.1.0", "Ontology 0.1.0"):
             self.assertEqual(named(text), [], text)
 
