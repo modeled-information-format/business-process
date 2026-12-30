@@ -18,6 +18,12 @@ entity:
   display_order: 8
   side_effect: read
   reversible: true
+  work_outputs:
+  - label: Signature result
+    done_when: The signature of every file was checked
+    allowed_values:
+    - pass
+    - fail
   status: disputed
   evidence_level: observed-in-practice
 relationships:

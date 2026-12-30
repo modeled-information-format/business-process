@@ -83,7 +83,7 @@ The mappings are "close matches": similar ideas, not identical ones. They belong
 |---|---|---|---|
 | Definition | `process-definition` (subtype of `business-process`) | One versioned account of repeatable work: purpose, outcomes, trigger, end states, review dates. `model_state` says whether it is as described, documented, observed, prescribed or to be | P-Plan `Plan`, PKO `Procedure`, ISO/IEC/IEEE 24774* |
 | Definition | `process-activity` | One unit of work: inputs, outputs with a done test, exact tool, side effect, whether it can be undone | P-Plan `Step`, BPMN task or subprocess |
-| Definition | `decision-point` | The question, gateway kind, split or join, and `outcomes[]` with condition and target | BPMN gateway, DMN decision |
+| Definition | `decision-point` | The question, gateway kind, split or join, and `outcomes[]` with condition, target and, since version 0.2.0, a `test` that a program can decide | BPMN gateway, DMN decision |
 | Definition | `process-event` | Something that starts, interrupts, resumes or ends the process | BPMN events |
 | Definition | `process-rule` (subtype of `constraint`) | EARS rule sentences, strictness and authority, plus how the rule is checked and its order template | SBVR rules*, DECLARE templates* |
 | Definition | `process-exception` | An exception, workaround or rework path: how it is noticed, handled and explained | BPMN boundary event, PKO fallback step |

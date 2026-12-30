@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::evidence::evidence;
+use crate::outcomes::wrong_tests;
 use crate::records::Record;
 use crate::{Flow, Gateway, Records, Step, check_splits};
 
@@ -131,9 +132,9 @@ fn definition(records: &Records, record: &Record) -> Vec<String> {
 }
 
 /// The activities that handle the exceptions of each step, by the file of the step.
-type Handlers<'a> = BTreeMap<&'a str, Vec<&'a Record>>;
+pub(crate) type Handlers<'a> = BTreeMap<&'a str, Vec<&'a Record>>;
 
-fn handlers(records: &Records) -> Handlers<'_> {
+pub(crate) fn handlers(records: &Records) -> Handlers<'_> {
     let mut found = Handlers::new();
     for exception in records.iter().filter(|r| r.kind() == "process-exception") {
         for step in records.targets(exception, "exception-of") {
@@ -240,6 +241,7 @@ fn split(records: &Records, record: &Record) -> Vec<String> {
     found.extend(missing.map(|(_, m)| format!("outcome target {m} has no followed-by link")));
     let extra = linked.iter().filter(|(key, _)| !named.contains_key(*key));
     found.extend(extra.map(|(_, e)| format!("followed-by link to {e} has no outcome")));
+    found.extend(wrong_tests(records, record));
     found
 }
 

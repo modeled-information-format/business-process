@@ -19,9 +19,17 @@ entity:
   outcomes:
   - label: Pass
     condition: The check passed
+    test:
+      input: Check result
+      operator: equal
+      value: pass
     target_id: REL-A4
   - label: Fail
     condition: The check failed
+    test:
+      input: Check result
+      operator: equal
+      value: fail
     target_id: REL-A3
   gateway_kind: exclusive
   direction: split

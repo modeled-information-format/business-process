@@ -179,6 +179,102 @@ mod check {
     }
 
     #[test]
+    fn a_test_uses_a_work_output_of_the_process_and_a_value_it_can_have() {
+        let folder = folder("outcomes");
+        let write = |name: &str, text: &str| {
+            std::fs::write(
+                folder.join(format!("{name}.md")),
+                format!("---\nid: {name}\n{text}\n---\n"),
+            )
+            .unwrap();
+        };
+        write(
+            "p",
+            "entity: {entity_type: process-definition, entity_id: P, flow_style: flexible}\nrelationships:\n- {type: has-element, target: 'urn:mif:a'}\n- {type: has-element, target: 'urn:mif:d'}",
+        );
+        let result = "{label: Result, allowed_values: [good, bad]}";
+        write(
+            "a",
+            &format!(
+                "entity: {{entity_type: process-activity, entity_id: A, work_outputs: [{result}, {{label: Due, allowed_values: ['2026-01-01', '2026-06-01', later]}}, {{label: Amount}}, {{label: Twice}}, {{label: Twice}}]}}"
+            ),
+        );
+        // Outside the process, so its work output does not count
+        write(
+            "b",
+            "entity: {entity_type: process-activity, entity_id: B, work_outputs: [{label: Colour}]}",
+        );
+        let problems = |test: &str| {
+            let outcome = format!("{{label: One, target_id: A, test: {test}}}");
+            let fields = "entity_type: decision-point, entity_id: D, direction: split";
+            write("d", &format!("entity: {{{fields}, outcomes: [{outcome}]}}"));
+            let (_, out, _) = run(&folder);
+            let about_tests = out
+                .lines()
+                .filter(|line| line.contains("outcome One tests"));
+            let line = |line: &str| line.split_once("tests ").unwrap().1.to_owned();
+            about_tests.map(line).collect::<Vec<_>>()
+        };
+        for fine in [
+            "{input: Result, operator: one-of, value: [good, bad]}",
+            "{input: Amount, operator: between, value: [2, 2.5]}",
+            "{input: Amount, operator: between, value: ['2026-01-01', 5]}",
+            "{input: Due, operator: less, value: '2026-03-01'}",
+            "{input: Due, operator: greater, value: '2026-03-01'}",
+            "{input: Due, operator: between, value: ['2026-01-01', '2026-01-02']}",
+            "{input: Due, operator: between, value: ['2026-01-01']}",
+            "{input: Due, operator: less, value: soon}",
+            "{operator: equal, value: 5}",
+            "{input: Result, operator: equal}",
+            "{input: Result, operator: equal, value: {a: 1}}",
+            "{input: Amount, operator: between, value: [9007199254740993, 9007199254740992]}",
+            "nonsense",
+        ] {
+            assert_eq!(problems(fine), Vec::<String>::new(), "{fine}");
+        }
+        for (test, problem) in [
+            (
+                "{input: Colour, operator: equal, value: red}",
+                "Colour, which no step of the process gives",
+            ),
+            (
+                "{input: Twice, operator: equal, value: red}",
+                "Twice, which one step gives more than once",
+            ),
+            (
+                "{input: Result, operator: one-of, value: [good, 5]}",
+                "for 5, but the allowed values of Result are texts",
+            ),
+            (
+                "{input: Result, operator: equal, value: better}",
+                "for better, which Result cannot be",
+            ),
+            (
+                "{input: Result, operator: less, value: '2026-03-01'}",
+                "less than 2026-03-01, which no allowed value of Result meets",
+            ),
+            (
+                "{input: Due, operator: greater, value: '2026-06-01'}",
+                "greater than 2026-06-01, which no allowed value of Due meets",
+            ),
+            (
+                "{input: Due, operator: between, value: ['2026-02-01', '2026-03-01']}",
+                "between 2026-02-01 and 2026-03-01, which no allowed value of Due meets",
+            ),
+            (
+                "{input: Amount, operator: between, value: [3, 2.5]}",
+                "between 3 and 2.5, which holds nothing",
+            ),
+            (
+                "{input: Amount, operator: between, value: ['2026-02-01', '2026-01-01']}",
+                "between 2026-02-01 and 2026-01-01, which holds nothing",
+            ),
+        ] {
+            assert_eq!(problems(test), [problem], "{test}");
+        }
+    }
+
+    #[test]
     fn a_check_that_could_not_run_gives_status_4() {
         let folder = folder("stopped");
         let stops = |path: &Path, message: &str| {

@@ -17,7 +17,8 @@ and checks:
   core types of MIF, and types declared in the bundle's .mif/config.yaml, need no
   declaration in the ontology.
 - process: start and end events, every element reachable, every outcome of a split
-  matched by a link, one performer or more for each activity, an owner, evidence
+  matched by a link, a test of an outcome that names one work output of an
+  earlier step and a value it can have, no two outcomes with the same test where only one is taken, one performer or more for each activity, an owner, evidence
   and its level for each element past draft, a level that the evidence can bear, shares that name real outcomes, an automation made from
   the current version, and an assessment and owner behind each approved automation.
 
@@ -436,6 +437,107 @@ def check_document(doc, onts, docs, declared=frozenset()):
     return out
 
 
+def equal_tests(entity):
+    """Outcomes that a program cannot choose between, where only one may be taken."""
+    out, first = [], {}
+    for outcome in rows(entity, "outcomes") if entity.get("gateway_kind") == "exclusive" else []:
+        test, label = outcome.get("test"), shown(outcome.get("label"))
+        if isinstance(test, dict):
+            if not (text_of(test, "input") and text_of(test, "operator")) or test.get("value") is None:
+                continue  # the schema check reports it
+            same = meaning(test)
+            if same in first:
+                out.append(f"outcomes {first[same]} and {label} have the same test")
+            first.setdefault(same, label)
+    return out
+
+
+def meaning(test):
+    """What a test compares, equal for tests that mean the same: 1 is 1.0, and the order of a one-of list does not count."""
+    def plain(value):
+        # Whole numbers stay as they are written: a decimal number cannot tell two neighbours above 2^53 apart
+        whole = isinstance(value, float) and value.is_integer()
+        return as_json(int(value) if whole else value)
+
+    value = test["value"]
+    values = [plain(one) for one in value] if isinstance(value, list) else plain(value)
+    if test["operator"] == "one-of" and isinstance(value, list):
+        values = sorted(set(values))
+    return as_json([test["input"], test["operator"], values])
+
+
+def wrong_input(name, test, outputs, steps):
+    """What is wrong with the input of a test, and with its value. `outputs` has those of each step that can give one."""
+    named = [[o for o in of_step if o.get("label") == name] for of_step in outputs]
+    if any(len(of_step) > 1 for of_step in named):
+        return [f"{name}, which one step gives more than once"]
+    # Several steps may give it, on two branches or in a loop, so every value of each is allowed.
+    # Which of them ran last is not worked out here.
+    named = [o for of_step in named for o in of_step]
+    if not named:
+        return [f"{name}, which no {steps} gives"]
+    lists, value, out = [o.get("allowed_values") for o in named], test.get("value"), []
+    if all(isinstance(one, list) for one in lists):
+        allowed = [value for one in lists for value in one]
+        # The limit of a comparison only has to lie between the values, so it need not be one of them
+        is_limit = test.get("operator") in ("less", "greater", "between")
+        for one in value if isinstance(value, list) else [value]:
+            if isinstance(one, (int, float)):
+                out.append(f"for {shown(one)}, but the allowed values of {name} are texts")
+            elif isinstance(one, str) and not is_limit and one not in allowed:
+                out.append(f"for {shown(one)}, which {name} cannot be")
+        out += unmet(name, test, allowed)
+    return out
+
+
+def unmet(name, test, allowed):
+    """A comparison with dates that no allowed value can meet, so the outcome is never chosen."""
+    def is_date(one):  # dates in this form sort by time
+        return isinstance(one, str) and re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}", one) and FORMATS.conforms(one, "date")
+
+    operator, value = test.get("operator"), test.get("value")
+    limits = value if operator == "between" and isinstance(value, list) else [value]
+    if operator not in ("less", "greater", "between") or len(limits) != 1 + (operator == "between"):
+        return []
+    if not all(map(is_date, limits)) or limits[0] > limits[-1]:
+        return []  # the schema check or empty_range reports it
+    low, high = limits[0], limits[-1]
+    dates = [one for one in allowed if is_date(one)]
+    if operator == "between":
+        met, limit = any(low <= one <= high for one in dates), f"between {low} and {high}"
+    elif operator == "less":
+        met, limit = any(one < low for one in dates), f"less than {low}"
+    else:
+        met, limit = any(one > low for one in dates), f"greater than {low}"
+    return [] if met else [f"{limit}, which no allowed value of {name} meets"]
+
+
+def empty_range(test):
+    value = test.get("value")
+    if test.get("operator") != "between" or not isinstance(value, list) or len(value) != 2:
+        return []
+    low, high = value
+    if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+        empty = float(low) > float(high)  # as the Rust command compares them
+    else:
+        empty = all(isinstance(v, str) for v in value) and low > high
+    return [f"between {shown(low)} and {shown(high)}, which holds nothing"] if empty else []
+
+
+def wrong_tests(entity, processes):
+    """What is wrong with the tests of a split. `processes` has, for each process that it is in, the work outputs
+    that it can test and which steps give them. The schema check reports a test or value of the wrong shape."""
+    out = equal_tests(entity)
+    for outcome in rows(entity, "outcomes"):
+        test = outcome.get("test")
+        name = text_of(test, "input") if isinstance(test, dict) else ""
+        if name:
+            wrong = [line for process in processes for line in wrong_input(name, test, *process)]
+            lines = [f"outcome {shown(outcome.get('label'))} tests {line}" for line in wrong + empty_range(test)]
+            out += [line for line in dict.fromkeys(lines) if line not in out]
+    return out
+
+
 def check_processes(docs):
     """Rules that need the whole set of records, not one document."""
     out = []
@@ -469,6 +571,28 @@ def check_processes(docs):
     for path in [p for p in docs if kind(p) == "process-exception"]:
         for step in links[(path, "exception-of")]:
             handlers[step] += links[(path, "handled-by-activity")]
+    ways = defaultdict(list)  # the steps that lead to each step
+    for path in docs:
+        for step in links[(path, "followed-by")] + handlers[path]:
+            ways[step].append(path)
+
+    def inputs(split):
+        """The work outputs that a split can test, by step, and which steps these are, for each process that it is in."""
+        before, todo, found = set(), list(ways[split]), []  # the steps that lead to the split, also by way of a loop
+        while todo:
+            here = todo.pop()
+            if here not in before:
+                before.add(here)
+                todo += ways[here]
+        processes = [p for p in docs if kind(p) == "process-definition" and split in links[(p, "has-element")]]
+        for path in processes:
+            parts = sorted(set(links[(path, "has-element")]))
+            ordered = text_of(docs[path]["entity"], "flow_style") in ("", "ordered")
+            steps = [p for p in parts if kind(p) == "process-activity" and (p in before or not ordered)]
+            named = f"{'earlier ' if ordered else ''}step of the process" + (f" {eid(path)}" if len(processes) > 1 else "")
+            found.append(([rows(docs[p]["entity"], "work_outputs") for p in steps], named))
+        return found or [([], "step of the process")]
+
     for path, doc in docs.items():
         entity = doc.get("entity") or {}
         k = text_of(entity, "entity_type")
@@ -524,6 +648,8 @@ def check_processes(docs):
                 bad(f"outcome target {outcomes[missing]} has no followed-by link")
             for extra in sorted(linked.keys() - outcomes.keys()):
                 bad(f"followed-by link to {linked[extra]} has no outcome")
+            for line in wrong_tests(entity, inputs(path)):
+                bad(line)
         if k == "process-activity":
             if not links[(path, "activity-performed-by")]:
                 bad("has no activity-performed-by link")

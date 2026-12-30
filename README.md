@@ -17,7 +17,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, and splits that close. It also counts the sources behind each element |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, and splits that close. It also counts the sources behind each element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests that hold it and the Rust command to the same answers, apart from splits |
 | `research_notes/` | The notes behind the report, with sources and gaps |
 | `.mif/ontologies/` | Copies of the parent ontologies, from commit `5577ad3` of [`ontologies`](https://github.com/modeled-information-format/ontologies/tree/5577ad3a174af9dc2fcefeb5d35a6f843c811972/ontologies), and a link to the draft |
@@ -39,7 +39,7 @@ cargo run --quiet -- check examples/supplier-invoice
 uv run python scripts/check_process_records.py examples/supplier-invoice
 ```
 
-- **The Rust command** checks the folder as a process. Only this one finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
+- **The Rust command** checks the folder as a process. This includes the structured `test` of an outcome, such as `Match result`, `equal`, `agrees`, with which a program can choose the branch. The [ontology](ontologies/business-process.ontology.yaml) says how to write one. Only this one finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
 - **The Python checker** checks each record against its ontology, and applies the other process rules as well. It takes the ontologies from `.mif/ontologies` in this repository, not from the folder that you check. Name another folder with `--ontologies`.
 
 A problem is one line with its file, and the last line has the counts. One cause can give several lines:
