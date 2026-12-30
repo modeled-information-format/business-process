@@ -8,8 +8,8 @@ sha256: c555f77e84783147f7c1dcc4f1b2ee490d3b9869e8955d4c49e4eeb9e4d26274
 # The Python checker has one mode, the strict one, and no warnings: each problem fails the check. So the severity of a
 # problem is not compared.
 
-# Beyond the cases, each record of a process has to name an ontology, its version, a namespace and an entity type, and an ontology
-# may not name what nothing defines. The test leaves these rules out where a case has records without such a name.
+# Two rules go beyond the cases. Each record of a process has to name an ontology, its version, a namespace and an entity type.
+# The test leaves this rule out. And an ontology may not name what nothing defines, which the test does apply.
 
 # Cases with another result on purpose, and why
 differences:

@@ -1003,9 +1003,23 @@ class HarborRecords(unittest.TestCase):
         self.ontology("harbor", ["coast"], entity_types=self.buoy("lit", "counted"), traits={
             "lit": {"fields": {"side": {"type": "no-such-kind"}}}, "counted": {"fields": {"count": {"type": "integer"}}}})
         self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "count": "many"})
-        self.assertEqual(self.problems(), [
-            "bell.md: count: 'many' is not of type 'integer'",
-            "bell.md: the schema of side, from a trait of buoy, is not valid, so its values are not checked"])
+        broken = "ontology harbor: trait lit: the schema of side is not valid: "
+        self.assertEqual([p.split(broken)[0] for p in self.problems()], ["", "bell.md: count: 'many' is not of type 'integer'"])
+        self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "side": "left"})
+        self.assertIn("bell.md: the schema of side, from a trait of buoy, is not valid, so its values are not checked", self.problems())
+
+    def test_field_of_a_trait_may_refer_to_a_part_of_itself(self):
+        field = {"$defs": {"side": {"type": "string"}}, "type": "array", "items": {"$ref": "#/$defs/side"}}
+        self.ontology("harbor", ["coast"], traits={"lit": {"fields": {"sides": field}}}, entity_types=self.buoy("lit"))
+        for sides, found in ((["left"], []), (["left", 5], [("wrong-value", "entity.sides", "sides.1: 5 is not of type 'string'")])):
+            self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "sides": sides})
+            onts, docs = check.Ontologies(self.tmp / "ontologies"), check.read_set(self.records)[1]
+            self.assertEqual([problem[1:] for problem in check.against_ontologies(onts, docs)], found)
+
+    def test_empty_text_is_a_value_too(self):
+        self.ontology("harbor", ["coast"], traits={"told": {"requires": ["summary"]}}, entity_types=self.buoy("told"))
+        self.record("bell", "buoy", summary="")
+        self.assertEqual(self.problems(), [])
 
     def test_place_of_a_problem_with_the_whole_entity(self):
         kind = {"name": "buoy", "base": "semantic", "schema": {"anyOf": [{"required": ["depth"]}]}}

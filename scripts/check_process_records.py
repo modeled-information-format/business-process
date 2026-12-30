@@ -364,7 +364,8 @@ def check_circles(onts, oid):
 
 
 def check_conflicts(onts, oid):
-    """The conflicts that arise in this ontology. One that it takes over from another is reported there."""
+    """The conflicts that arise in this ontology. One that a parent has already is reported there, and only there, as in
+    the checker of MIF: also if other traits or ontologies differ on the same field here."""
     out, above = [], {key for parent in onts.parents(oid) if parent in onts.files for key in onts.chain(parent)["conflicts"]}
     for (kind, name, field), sources in sorted(onts.chain(oid)["conflicts"].items()):
         between = " and ".join(sources)
@@ -402,6 +403,11 @@ def check_ontology(onts, oid):
         except SchemaError as error:
             out.append((None, "", f"type {t['name']}: schema is not valid: {error.message}"))
     for name, trait in data["traits"].items():
+        for field, schema in (trait.get("fields") or {}).items():
+            try:
+                Draft202012Validator.check_schema(schema)
+            except SchemaError as error:
+                out.append((None, "", f"trait {name}: the schema of {field} is not valid: {error.message}"))
         for other in trait.get("extends") or []:
             if whole and other not in chain["traits"]:
                 out.append((None, "", f"trait {name}: extends {other}, which is not defined"))
@@ -490,22 +496,25 @@ def check_values(entity, chain, kind):
     found, _ = attributes(chain, kind)
     out = [("undeclared-attribute", f"entity.{extra}", f"attribute {extra} is not defined for {kind}")
            for extra in sorted(set(entity) - {"name", "entity_type", "entity_id", *found, *(own.get("required") or [])})]
-    of_traits = {field: one for field, one in found.items() if field not in (own.get("properties") or {})}
-    schemas = [(kind, own)] + [(f"{field}, from a trait of {kind},", {"properties": {field: one}}) for field, one in of_traits.items()]
-    for name, schema in schemas:
+    # The definition of a trait's field is a schema of its own, as in MIF: a $ref in it leads to a part of itself.
+    schemas = [(kind, own, entity, [])] + [
+        (f"{field}, from a trait of {kind},", one, entity[field], [field])
+        for field, one in found.items() if field in entity and field not in (own.get("properties") or {})]
+    for name, schema, value, start in schemas:
         try:
             Draft202012Validator.check_schema(schema)
-            errors = list(Draft202012Validator(schema, format_checker=FORMATS).iter_errors(entity))
+            errors = list(Draft202012Validator(schema, format_checker=FORMATS).iter_errors(value))
         except (SchemaError, Unresolvable, RecursionError):  # the last for a schema that refers to itself
             out.append((None, "", f"the schema of {name} is not valid, so its values are not checked"))
             continue
         for error in errors:
-            where = ".".join(str(p) for p in error.absolute_path)
-            if error.validator == "required" and not where:
+            path = [*start, *error.absolute_path]
+            if error.validator == "required" and not path:
                 out += [("missing-attribute", f"entity.{gone}", f"entity: {gone!r} is a required property")
                         for gone in error.validator_value if gone not in entity]
-            else:
-                out.append(("wrong-value", f"entity.{where}" if where else "entity", f"{where or 'entity'}: {error.message}"))
+            else:  # the place is the attribute, also for a value inside it
+                out.append(("wrong-value", ".".join(["entity", *map(str, path[:1])]),
+                            f"{'.'.join(map(str, path)) or 'entity'}: {error.message}"))
     return list(dict.fromkeys(out))  # each missing one is an error of its own, and names them all
 
 
