@@ -88,7 +88,7 @@ The mappings are "close matches": similar ideas, not identical ones. They belong
 | Definition | `process-rule` (subtype of `constraint`) | EARS rule sentences, strictness and authority, plus how the rule is checked and its order template | SBVR rules*, DECLARE templates* |
 | Definition | `process-exception` | An exception, workaround or rework path: how it is noticed, handled and explained | BPMN boundary event, PKO fallback step |
 | Planned | `work-commitment` | Work that is planned or scheduled, and not yet seen to happen | Valueflows `Commitment`* |
-| Observed | `process-run` | One observed case, or a summary of many, with a pointer to the event log and the share of cases that took each outcome | PROV-O `Activity`, PKO `ProcedureExecution`, OCEL 2.0 log |
+| Observed | `process-run` | One observed case, or a summary of many, with a pointer to the event log, how often each activity ran, and how often each outcome was taken | PROV-O `Activity`, PKO `ProcedureExecution`, OCEL 2.0 log |
 | Evidence | `evidence-item` | Interview, document, log or observation: exact quote or place, capture method, legal basis, and agreement to take part as a separate field | PROV-O `Entity`, DCAT `Resource`*, W3C Web Annotation* |
 | Evidence | `source-disagreement` | The competing claims, their evidence, the status and the role that decided | No standard vocabulary for causes was found |
 | Measure | `process-measure` | Definition, unit, baseline, period and sample | None identified in the notes |
@@ -142,7 +142,7 @@ The first draft was compared with the notes. Nine points were then changed:
 | Point found | Change made |
 |---|---|
 | `as-described` mixed what people say with what documents say | Added `as-documented`. `as-described` now means people only |
-| A decision outcome held an observed share with no period or sample | Moved the share to `process-run`, as `outcome_shares` |
+| A decision outcome held an observed share with no period or sample | Moved the share to `process-run`, as `outcome_shares`. Version 0.2.0 stores counts there instead, in `decision_counts` |
 | Several quotes from one document could look like several sources | `source_ref` is now required, and a source version and digest can be recorded |
 | A run could link only to a whole process | A run can now link to one activity too |
 | Planned work could not say who should do it | Added `commitment-assigned-to` |

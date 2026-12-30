@@ -7,7 +7,7 @@ title: "Where each researched gap is closed"
 
 # Where each researched gap is closed
 
-**Status:** draft. Last changed 2026-12-29. Each gap closes when all of its epics do. `ontologies` 155 and `MIF` 424 are closed, so the gaps that name only these are closed in the source. No release holds the fixes yet. Three rows name only these two, and are marked as closed. Of `business-process` 7, only the record check in Rust is left, beside the shared cases of `MIF` 433 to 435.
+**Status:** draft. Last changed 2026-12-30. Each gap closes when all of its epics do. `ontologies` 155 and `MIF` 424 are closed, so the gaps that name only these are closed in the source. No release holds the fixes yet. Three rows name only these two, and are marked as closed. Of `business-process` 7, only the record check in Rust is left.
 
 The gaps come from the [report](<../../reports/Business process capture and modeling.md>) and the [notes on the MIF tools](<../../research_notes/Business process capture and modeling/mif_fit_and_tools.md>). The epics follow the [main plan](close-mif-gaps/plan.md) and the [plan for the other gaps](other-mif-gaps/plan.md).
 
@@ -89,7 +89,7 @@ They also leave open whether the process ontology goes into the shared corpus. N
 | A link joins only two records | A record of its own for the assignment, rule or decision |
 | Each record is a file, which does not suit large event logs | The log stays outside, and a `process-run` record sums it up |
 | No way to mark a record as today's process, the intended one or a variant | The `model_state` attribute and the `variant-of` link |
-| No fields for durations, costs and frequencies | Measures in `process-run` records |
+| No fields for durations, costs and frequencies | Counts in `process-run` records, and `process-measure` records for the rest |
 | A citation needs a web address, which an interview does not have | `evidence-item` records |
 
 ## Out of scope by your decision (2026-12-29)

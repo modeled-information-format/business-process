@@ -23,13 +23,14 @@ entity:
   log_ref: https://example.org/logs/invoices-2026-10-01-to-2026-12-15.json
   log_digest: sha256:80914f0274ced542b3c64fd18666296efc1be86f90fc57f02ac5b46ed46d4489
   discovery_settings: Invented for this example
-  outcome_shares:
+  decision_counts:
   - decision_id: PAY-D1
-    outcome_label: Agree
-    share: 0.92
-  - decision_id: PAY-D1
-    outcome_label: Differ
-    share: 0.08
+    count: 1204
+    outcome_counts:
+    - outcome_label: Agree
+      count: 1108
+    - outcome_label: Differ
+      count: 96
 relationships:
 - type: run-of
   target: urn:mif:16dcd319-d2f7-5d02-82be-dc4c76884cbe

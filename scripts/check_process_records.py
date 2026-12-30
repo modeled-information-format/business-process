@@ -22,8 +22,8 @@ and checks:
 - process: start and end events, every element reachable, every outcome of a split
   matched by a link, a test of an outcome that names one work output of an
   earlier step and a value it can have, no two outcomes with the same test where only one is taken, one performer or more for each activity, an owner, evidence
-  and its level for each element past draft, a level that the evidence can bear, shares that name real outcomes, an automation made from
-  the current version, and an assessment and owner behind each approved automation.
+  and its level for each element past draft, a level that the evidence can bear, a run whose version the process has or had, and whose counts fit together and name its
+  activities, splits and outcomes, a log name that belongs to one activity, an automation made from the current version, and an assessment and owner behind each approved automation.
 
 The Rust command `business-process read` reads the records, so this needs cargo, PyYAML and jsonschema. It changes no record. Exit status: 0 no problems, 1 problems,
 2 wrong use or the check could not run, 5 writing the result failed.
@@ -32,6 +32,7 @@ import argparse
 import functools
 import io
 import json
+import operator
 import os
 import re
 import subprocess
@@ -695,6 +696,122 @@ def wrong_tests(entity, processes):
     return out
 
 
+def repeated(names):
+    return sorted(name for name, times in Counter(names).items() if times > 1)
+
+
+def is_older(version, than):
+    """Whether a version comes before another: numbers divided by dots or hyphens, perhaps after a `v`."""
+    def parts(text):
+        found = re.split("[.-]", re.sub("^[vV]", "", text))
+        if not all(re.fullmatch("[0-9]+", one) for one in found):
+            return None
+        digits = [one.lstrip("0") for one in found]
+        return [(len(one), one) for one in digits]  # sorted by length first, digits sort as numbers of any size do
+
+    one, other = parts(version), parts(than)
+    if one is None or other is None:
+        return False
+    longest = max(len(one), len(other))
+    return one + [(0, "")] * (longest - len(one)) < other + [(0, "")] * (longest - len(other))
+
+
+def wrong_counts(entity, processes):
+    """What is wrong with the version and the counts of a run. `processes` has those that it is of: the entity of each,
+    the entities of its elements, and whether the run names it directly."""
+    version, activities, decisions = entity.get("definition_version"), rows(entity, "activity_counts"), rows(entity, "decision_counts")
+    if version is None and not activities and not decisions:
+        return []
+    if not processes:
+        return ["has counts or a version, but no run-of link that leads to a process"]
+    out, versions = [], [shown(process.get("definition_version")) for process, _, _ in processes]
+    # The set no longer holds an older version, so nobody can tell what elements it had
+    moved_on = [version is not None and is_older(shown(version), now) for now in versions]
+    same = [version is None or shown(version) == now for now in versions]
+    whole = not any(moved_on)
+    # Of the processes that share the activity that the run is of, the version tells which one it was
+    chosen = any(is_same and not direct for (_, _, direct), is_same in zip(processes, same, strict=True))
+    held = [e for (_, parts, direct), is_same, moved in zip(processes, same, moved_on, strict=True)
+            if not moved and (direct or is_same or not chosen) for e in parts]
+    changed = [e for (_, parts, _), moved in zip(processes, moved_on, strict=True) if moved for e in parts]
+    if whole and not any(same):
+        out.append(f"followed version {shown(version)}, which is not the version in the set and no older one; "
+                   f"the set holds {', '.join(sorted(set(versions)))}")
+
+    def part(kind, ref):
+        def is_it(e):
+            return text_of(e, "entity_type") == kind and ref and text_of(e, "entity_id") == ref
+
+        # An element of a process that has moved on may have changed with it
+        return None if any(map(is_it, changed)) else next(filter(is_it, held), None)
+
+    counted = [shown(row.get("activity_id")) for row in activities]
+    out += [f"counts activity {ref} more than once" for ref in repeated(counted)]
+    out += [f"counts activity {ref}, which is no activity of the process" for ref in sorted(set(counted))
+            if whole and part("process-activity", ref) is None]
+    out += [f"counts decision {ref} more than once" for ref in repeated(shown(row.get("decision_id")) for row in decisions)]
+    for row in decisions:
+        ref = shown(row.get("decision_id"))
+        split = part("decision-point", ref)
+        split = split if split and split.get("direction") == "split" else None
+        if whole and split is None:
+            out.append(f"counts decision {ref}, which is no split of the process")
+        else:
+            out += wrong_decision(ref, row, split)
+    return out
+
+
+def wrong_decision(ref, row, split):
+    """What is wrong with the counts of one decision. Without its split, only what holds for every kind."""
+    taken = rows(row, "outcome_counts")
+    labels = [shown(one.get("outcome_label")) for one in taken]
+    out = [f"counts outcome {label} of {ref} more than once" for label in repeated(labels)]
+    if split:
+        own = {shown(one.get("label")) for one in rows(split, "outcomes")}
+        out += [f"counts outcome {label} of {ref}, which it does not have" for label in sorted(set(labels) - own)]
+        out += [f"has no count for outcome {label} of {ref}" for label in sorted(own - set(labels))]
+    unclear = 0 if row.get("unclear_count") is None else row["unclear_count"]
+    numbers = [row.get("count"), unclear, *(one.get("count") for one in taken)]
+    # The check against the ontology reports a number that is missing or of the wrong kind
+    if out or not all(isinstance(one, (int, float)) and not isinstance(one, bool) for one in numbers):
+        return out
+    count, unclear, *numbers = (float(one) + 0.0 for one in numbers)  # as the Rust command reads them, with 0 for -0
+    return wrong_sums(ref, text_of(split or {}, "gateway_kind"), count, unclear, dict(zip(labels, numbers, strict=True)))
+
+
+def wrong_sums(ref, kind, count, unclear, taken):
+    """Whether the counts of the outcomes fit how often the decision came up."""
+    def plain(number):
+        return f"{Decimal(repr(number)):f}".removesuffix(".0").replace("Infinity", "inf")  # as the Rust command writes it
+
+    clear, total = count - unclear, functools.reduce(operator.add, taken.values(), 0.0)  # sum() rounds in another way than Rust
+    if clear < 0:
+        return [f"{ref} has the count {plain(count)}, but the higher unclear_count {plain(unclear)}"]
+    times = f"{plain(clear)}, the times that its outcome is clear"
+    if kind in ("exclusive", "event-based"):
+        return [f"the outcomes of {ref} add up to {plain(total)}, not to {times}"] if total != clear else []
+    out = [f"the outcomes of {ref} add up to {plain(total)}, less than {times}"] if kind == "inclusive" and total < clear else []
+    for label, number in taken.items():
+        if number > clear or (kind == "parallel" and number < clear):
+            than = "more than" if number > clear else "less than"
+            out.append(f"outcome {label} of {ref} has the count {plain(number)}, {than} {times}")
+    return out
+
+
+def shared_log_names(activities):
+    """The log names that belong to more than one activity of a process, each given as its name and its entity. The same own
+    name of two activities, neither with a list, says nothing about a log."""
+    names, listed = defaultdict(list), set()
+    for step, entity in activities:
+        own = entity.get("log_names")
+        found = {one for one in own if isinstance(one, str)} if isinstance(own, list) else {text_of(entity, "name")}
+        for name in found:
+            names[name].append(step)
+        listed |= found if isinstance(own, list) else set()
+    return [f"log name {name} belongs to more than one activity: {', '.join(names[name])}"
+            for name in sorted(listed) if len(names[name]) > 1]
+
+
 def check_processes(docs, entity_problems=()):
     """Rules that need the whole set of records, not one document. The reader finds the problems of the entities."""
     out = list(entity_problems)
@@ -734,6 +851,12 @@ def check_processes(docs, entity_problems=()):
         for step in links[(path, "followed-by")] + handlers[path]:
             ways[step].append(path)
 
+    def followed(run):
+        """The processes that a run is of, directly or by one of their activities, with their elements."""
+        of = set(links[(run, "run-of")])
+        return [(docs[p]["entity"], [ends[part].get("entity") or {} for part in links[(p, "has-element")]], p in of) for p in docs
+                if kind(p) == "process-definition" and of & {p, *links[(p, "has-element")]}]
+
     def inputs(split):
         """The work outputs that a split can test, by step, and which steps these are, for each process that it is in."""
         before, todo, found = set(), list(ways[split]), []  # the steps that lead to the split, also by way of a loop
@@ -767,6 +890,8 @@ def check_processes(docs, entity_problems=()):
                 bad(f"{link['type']}: target {link['target']} is only an entity, but a {kind(link['_to'])} needs a MIF record")
         if k == "process-definition":
             parts = [t for t in links[(path, "has-element")]]
+            for line in shared_log_names([(eid(p), ends[p]["entity"]) for p in dict.fromkeys(parts) if kind(p) == "process-activity"]):
+                bad(line)
             flow = [p for p in parts if kind(p) in FLOW]
             events = [p for p in flow if kind(p) == "process-event"]
             starts = [p for p in events if ends[p]["entity"].get("event_position") == "start"]
@@ -841,11 +966,8 @@ def check_processes(docs, entity_problems=()):
                 if ref not in by_id:
                     bad(f"applies to {ref}, which is not in the set")
         if k == "process-run":
-            for share in rows(entity, "outcome_shares"):
-                point = by_id.get(text_of(share, "decision_id"), {}).get("entity") or {}
-                if shown(share.get("outcome_label")) not in [shown(o.get("label")) for o in rows(point, "outcomes")]:
-                    bad(f"share names {shown(share.get('decision_id'))} {shown(share.get('outcome_label'))}, "
-                        "which is no outcome")
+            for line in wrong_counts(entity, followed(path)):
+                bad(line)
         if k == "automation-specification":
             source = text_of(entity, "source_definition_id")
             made_from = shown(entity.get("source_definition_version"))

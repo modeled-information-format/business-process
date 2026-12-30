@@ -17,7 +17,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, and splits that close. It also counts the sources behind each element |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from splits, and hold it to the [shared cases of MIF](tests/shared_cases.yaml) |
 | `research_notes/` | The notes behind the report, with sources and gaps |
 | `.mif/ontologies/` | Copies of the parent ontologies, from commit `5577ad3` of [`ontologies`](https://github.com/modeled-information-format/ontologies/tree/5577ad3a174af9dc2fcefeb5d35a6f843c811972/ontologies), and a link to the draft |
@@ -39,8 +39,10 @@ cargo run --quiet -- check examples/supplier-invoice
 uv run python scripts/check_process_records.py examples/supplier-invoice
 ```
 
-- **The Rust command** checks the folder as a process. This includes the structured `test` of an outcome, such as `Match result`, `equal`, `agrees`, with which a program can choose the branch. The [ontology](ontologies/business-process.ontology.yaml) says how to write one. Only this one finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
+- **The Rust command** checks the folder as a process. This includes the structured `test` of an outcome, such as `Match result`, `equal`, `agrees`, with which a program can choose the branch. The [ontology](ontologies/business-process.ontology.yaml) says how to write one. Only this command finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
 - **The Python checker** checks each record against its ontology, and that ontology with all that it extends, and applies the other process rules as well. It takes the ontologies from `.mif/ontologies` in this repository, not from the folder that you check. Name another folder with `--ontologies`.
+
+Both check each `process-run`: the version it states, and its counts, which have to fit together and name activities and outcomes of the process. Both also check that a name from a log belongs to one activity only. For a run of an older version, they check less, because the set no longer holds that version. Only the Python checker reports a count or a version that is of the wrong kind, or missing where the ontology requires it. The rules are in the [ontology](ontologies/business-process.ontology.yaml): `definition_version`, `activity_counts` and `decision_counts` under `process-run`, and `log_names` under `process-activity`.
 
 A problem is one line with its file, or with the ontology that it is in, and the last line has the counts. One cause can give several lines:
 

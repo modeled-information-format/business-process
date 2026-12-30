@@ -130,15 +130,17 @@ class TidepoolRelease(unittest.TestCase):
         self.assertEqual(run["case_count"], want["cases"])
         self.assertEqual((run["started"], run["ended"]), (self.log["events"][0]["time"], self.log["events"][-1]["time"]))
         self.assertEqual(run["unmatched_activities"], want["unmatched_activities"])
-        shares = {(s["decision_id"], s["outcome_label"]): s["share"] for s in run["outcome_shares"]}
-        self.assertEqual(shares, {(d, o): round(n / of, 4) for d, outs in want["outcome_shares"].items()
-                                  for o, (n, of) in outs.items()})
+        self.assertEqual({d["decision_id"]: {o["outcome_label"]: [o["count"], d["count"]] for o in d["outcome_counts"]}
+                          for d in run["decision_counts"]}, want["decision_counts"])
+        events = {name: number for name, number in want["events_by_activity"].items() if name not in want["unmatched_activities"]}
+        self.assertEqual({self.graph.entity[a["activity_id"]]["name"]: a["count"] for a in run["activity_counts"]}, events)
+        self.assertEqual(run["definition_version"], self.graph.entity["REL"]["definition_version"])
         results = Counter((e["type"], a["value"]) for e in self.log["events"] for a in e["attributes"])
         for decision, activity, labels in (("REL-D1", "Run the release check", {"Pass": "pass", "Fail": "fail"}),
                                            ("REL-D2", "Approve or refuse the release", {"Approved": "approved", "Refused": "refused"}),
                                            ("REL-D5", "Verify the signatures", {"Verified": "pass", "Not verified": "fail"})):
             for label, value in labels.items():
-                self.assertEqual(results[(activity, value)], want["outcome_shares"][decision][label][0])
+                self.assertEqual(results[(activity, value)], want["decision_counts"][decision][label][0])
 
     def test_structured_tests_give_the_logged_shares(self):
         """The value that each outcome tests for is in the log as often as the outcome was taken."""
@@ -150,7 +152,7 @@ class TidepoolRelease(unittest.TestCase):
                 with self.subTest(outcome["label"]):
                     self.assertEqual((outcome["test"]["input"], outcome["test"]["operator"]), (output, "equal"))
                     self.assertEqual(results[(self.graph.entity[activity]["name"], outcome["test"]["value"])],
-                                     want["outcome_shares"][decision][outcome["label"]][0])
+                                     want["decision_counts"][decision][outcome["label"]][0])
 
     def test_logged_activities_are_recorded_or_listed_as_unmatched(self):
         names = {self.graph.entity[i]["name"] for i in self.graph.of_type("process-activity")}

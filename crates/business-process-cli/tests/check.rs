@@ -184,6 +184,86 @@ mod check {
         }
     }
 
+    /// What the check says of a run, in a process with two activities and one split.
+    fn run_with(name: &str, kind: &str, counts: &str) -> String {
+        let folder = folder(name);
+        let write = |id: &str, entity: &str, links: &str| {
+            let text = format!(
+                "---\nid: {id}\nentity: {{{entity}, entity_id: {id}}}\nrelationships: [{links}]\n---\n"
+            );
+            std::fs::write(folder.join(format!("{id}.md")), text).unwrap();
+        };
+        let link = |kind: &str, to: &str| format!("{{type: {kind}, target: 'urn:mif:{to}'}}");
+        let parts = ["A", "B", "D"].map(|to| link("has-element", to)).join(", ");
+        write(
+            "P",
+            "entity_type: process-definition, flow_style: mixed, definition_version: '1.10'",
+            &parts,
+        );
+        write(
+            "A",
+            "entity_type: process-activity, name: Sort, status: draft, log_names: [Sort it, Send]",
+            "",
+        );
+        write(
+            "B",
+            "entity_type: process-activity, name: Send, status: draft",
+            "",
+        );
+        let split = format!(
+            "entity_type: decision-point, status: draft, direction: split, gateway_kind: {kind}, outcomes: [{{label: Yes it is}}, {{label: Not yet}}]"
+        );
+        write("D", &split, "");
+        write(
+            "R",
+            &format!("entity_type: process-run, {counts}"),
+            &link("run-of", "P"),
+        );
+        run(&folder).1
+    }
+
+    #[test]
+    fn counts_of_a_run_are_held_to_its_process() {
+        let decision = |count: &str, yes: &str, no: &str| {
+            format!(
+                "decision_counts: [{{decision_id: D, {count}, outcome_counts: [{{outcome_label: Yes it is, count: {yes}}}, {{outcome_label: Not yet, count: {no}}}]}}]"
+            )
+        };
+        let clear = "the times that its outcome is clear";
+        for (kind, run, expected) in [
+            ("exclusive", decision("count: 3", "2", "0"), format!("the outcomes of D add up to 2, not to 3, {clear}")),
+            ("inclusive", decision("count: 3", "1", "1"), format!("the outcomes of D add up to 2, less than 3, {clear}")),
+            ("inclusive", decision("count: 3", "4", "1"), format!("outcome Yes it is of D has the count 4, more than 3, {clear}")),
+            ("parallel", decision("count: 3", "3", "2"), format!("outcome Not yet of D has the count 2, less than 3, {clear}")),
+            ("parallel", decision("count: 1, unclear_count: 2", "0", "0"), "D has the count 1, but the higher unclear_count 2".to_owned()),
+            ("parallel", "decision_counts: [{decision_id: A}, {decision_id: A}]".to_owned(), "counts decision A more than once".to_owned()),
+            ("parallel", "decision_counts: [{decision_id: A}]".to_owned(), "counts decision A, which is no split of the process".to_owned()),
+            ("parallel", "decision_counts: [{decision_id: D, outcome_counts: [{outcome_label: Maybe}]}]".to_owned(), "counts outcome Maybe of D, which it does not have".to_owned()),
+            ("parallel", "decision_counts: [{decision_id: D}]".to_owned(), "has no count for outcome Not yet of D".to_owned()),
+            ("parallel", "activity_counts: [{activity_id: D, count: 1}]".to_owned(), "counts activity D, which is no activity of the process".to_owned()),
+            ("parallel", "definition_version: v2".to_owned(), "followed version v2, which is not the version in the set and no older one; the set holds 1.10".to_owned()),
+        ] {
+            let out = run_with("counts", kind, &run);
+            assert!(out.contains(&format!("R.md: {expected}\n")), "{expected} is not in {out}");
+        }
+        for run in [
+            decision("count: 3, unclear_count: 1", "2", "0"),
+            "definition_version: v1.9, activity_counts: [{activity_id: gone, count: 1}]".to_owned(),
+        ] {
+            let out = run_with("counts", "exclusive", &run);
+            assert!(!out.contains("R.md"), "{out}");
+        }
+    }
+
+    #[test]
+    fn a_log_name_of_two_activities_is_reported() {
+        let out = run_with("names", "exclusive", "run_scope: summary");
+        assert!(
+            out.contains("P.md: log name Send belongs to more than one activity: A, B\n"),
+            "{out}"
+        );
+    }
+
     #[test]
     fn sources_are_counted_once_and_the_level_is_as_stated() {
         let folder = folder("evidence");
