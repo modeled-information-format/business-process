@@ -1,0 +1,431 @@
+{
+ "about": "Invented decisions with every form of a test, and with what DMN takes in another way or not at all. A record is its type, its fields, and its links by entity_id. The answers were written by hand before the first run.",
+ "records": {
+  "P": {
+   "type": "process-definition",
+   "name": "Lend a <book>",
+   "has-element": [
+    "A1",
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "A2",
+    "A3",
+    "D7",
+    "D8",
+    "D9",
+    "E1"
+   ]
+  },
+  "A1": {
+   "type": "process-activity",
+   "name": "Look at the card",
+   "activity_type": "manual",
+   "work_outputs": [
+    {
+     "label": "Age"
+    },
+    {
+     "label": "Fee (EUR)"
+    },
+    {
+     "label": "Kind",
+     "allowed_values": [
+      "novel",
+      "map",
+      "\"rare\""
+     ]
+    },
+    {
+     "label": "Paid"
+    },
+    {
+     "label": "Due on"
+    },
+    {
+     "label": "Mixed",
+     "allowed_values": [
+      "2026-12-31",
+      "open"
+     ]
+    },
+    {
+     "label": "Fee__EUR_"
+    }
+   ],
+   "followed-by": [
+    "D1"
+   ]
+  },
+  "D1": {
+   "type": "decision-point",
+   "name": "May it go out?",
+   "gateway_kind": "exclusive",
+   "direction": "split",
+   "outcomes": [
+    {
+     "label": "Child",
+     "condition": "Younger than 12",
+     "test": {
+      "input": "Age",
+      "operator": "less",
+      "value": 12
+     },
+     "target_id": "A2"
+    },
+    {
+     "label": "Teen",
+     "test": {
+      "input": "Age",
+      "operator": "between",
+      "value": [
+       12,
+       17.5
+      ]
+     },
+     "target_id": "A2"
+    },
+    {
+     "label": "Else",
+     "condition": "Everybody else",
+     "is_default": true,
+     "target_id": "D2"
+    }
+   ],
+   "question": "Who wants it?",
+   "decided-by": [
+    "DESK",
+    "HEAD"
+   ],
+   "followed-by": [
+    "A2",
+    "D2"
+   ]
+  },
+  "D2": {
+   "type": "decision-point",
+   "name": "What does it need?",
+   "gateway_kind": "inclusive",
+   "direction": "split",
+   "outcomes": [
+    {
+     "label": "Bag",
+     "test": {
+      "input": "Kind",
+      "operator": "one-of",
+      "value": [
+       "map",
+       "\"rare\""
+      ]
+     },
+     "target_id": "A2"
+    },
+    {
+     "label": "Stamp",
+     "test": {
+      "input": "Paid",
+      "operator": "equal",
+      "value": true
+     },
+     "target_id": "A3"
+    },
+    {
+     "label": "Reminder",
+     "test": {
+      "input": "Due on",
+      "operator": "greater",
+      "value": "2026-12-29"
+     },
+     "target_id": "A3"
+    },
+    {
+     "label": "Note",
+     "condition": "The cover is torn",
+     "target_id": "A2"
+    }
+   ],
+   "decided-by": [
+    "DESK"
+   ],
+   "followed-by": [
+    "A2",
+    "A3"
+   ]
+  },
+  "D3": {
+   "type": "decision-point",
+   "name": "How much is it?",
+   "gateway_kind": "exclusive",
+   "direction": "split",
+   "outcomes": [
+    {
+     "label": "Free",
+     "test": {
+      "input": "Fee (EUR)",
+      "operator": "equal",
+      "value": 0
+     },
+     "target_id": "A2"
+    },
+    {
+     "label": "Not free",
+     "test": {
+      "input": "Fee (EUR)",
+      "operator": "not-equal",
+      "value": 0
+     },
+     "target_id": "A3"
+    }
+   ],
+   "status": "retired",
+   "followed-by": [
+    "A2",
+    "A3"
+   ],
+   "decided-by": [
+    "NOBODY"
+   ]
+  },
+  "D4": {
+   "type": "decision-point",
+   "name": "Is it worth > 5% (EUR)?",
+   "gateway_kind": "exclusive",
+   "direction": "split",
+   "outcomes": [
+    {
+     "label": "Yes",
+     "condition": "The reader is glad",
+     "target_id": "A2"
+    },
+    {
+     "label": "No",
+     "is_default": true,
+     "test": {
+      "input": "Age",
+      "operator": "greater",
+      "value": 99
+     },
+     "target_id": "A3"
+    }
+   ],
+   "judgment_needed": true,
+   "followed-by": [
+    "A2",
+    "A3"
+   ]
+  },
+  "D5": {
+   "type": "decision-point",
+   "name": "Both",
+   "gateway_kind": "parallel",
+   "direction": "split",
+   "outcomes": [
+    {
+     "label": "One",
+     "target_id": "A2"
+    },
+    {
+     "label": "Two",
+     "target_id": "A3"
+    }
+   ],
+   "followed-by": [
+    "A2",
+    "A3"
+   ]
+  },
+  "D6": {
+   "type": "decision-point",
+   "name": "Meet",
+   "gateway_kind": "exclusive",
+   "direction": "join",
+   "followed-by": [
+    "A2"
+   ]
+  },
+  "A2": {
+   "type": "process-activity",
+   "name": "Hand it out",
+   "activity_type": "manual",
+   "work_outputs": [],
+   "followed-by": []
+  },
+  "A3": {
+   "type": "process-activity",
+   "name": "Write it down",
+   "activity_type": "manual",
+   "work_outputs": [
+    {
+     "label": "Age"
+    }
+   ],
+   "followed-by": []
+  },
+  "DESK": {
+   "type": "role",
+   "name": "Desk"
+  },
+  "HEAD": {
+   "type": "role",
+   "name": "Head"
+  },
+  "R1": {
+   "type": "process-rule",
+   "name": "Children first",
+   "statements": [
+    "Children shall wait less.",
+    "Nobody shall wait long."
+   ],
+   "constraint_type": "operational",
+   "status": "active",
+   "governs-work": [
+    "D1",
+    "D2",
+    "A2"
+   ]
+  },
+  "NOBODY": {
+   "type": "role",
+   "name": "Not stated in the sources"
+  },
+  "D7": {
+   "type": "decision-point",
+   "name": "When is it back?",
+   "gateway_kind": "exclusive",
+   "direction": "split",
+   "judgment_needed": true,
+   "outcomes": [
+    {
+     "label": "2027-03-31",
+     "test": {
+      "input": "Mixed",
+      "operator": "less",
+      "value": "2027-01-01"
+     },
+     "target_id": "A2"
+    },
+    {
+     "label": "Dear",
+     "test": {
+      "input": "Fee__EUR_",
+      "operator": "greater",
+      "value": 5
+     },
+     "target_id": "A3"
+    },
+    {
+     "label": "Never",
+     "target_id": "A3"
+    },
+    {
+     "label": "Later",
+     "is_default": true,
+     "target_id": "A2"
+    }
+   ],
+   "followed-by": [
+    "A2",
+    "A3",
+    "D6"
+   ]
+  },
+  "D8": {
+   "type": "decision-point",
+   "name": "When is it back?",
+   "gateway_kind": "exclusive",
+   "direction": "split",
+   "judgment_needed": false,
+   "outcomes": [
+    {
+     "label": "Same",
+     "test": {
+      "input": "Age",
+      "operator": "less",
+      "value": 5
+     },
+     "target_id": "A2"
+    },
+    {
+     "label": "Same",
+     "is_default": true,
+     "target_id": "A3"
+    },
+    {
+     "label": "Broken",
+     "condition": "The card is damaged",
+     "is_default": true,
+     "target_id": "A3"
+    }
+   ],
+   "followed-by": [
+    "A2",
+    "A3"
+   ]
+  },
+  "D9": {
+   "type": "decision-point",
+   "name": "Who carries it?",
+   "gateway_kind": "exclusive",
+   "direction": "split",
+   "outcomes": [
+    {
+     "label": "Parent",
+     "test": {
+      "input": "Age",
+      "operator": "less",
+      "value": 3
+     },
+     "target_id": "A2"
+    },
+    {
+     "label": "Reader",
+     "test": {
+      "input": "Kind",
+      "operator": "equal",
+      "value": "map"
+     },
+     "target_id": "A3"
+    },
+    {
+     "label": "Desk",
+     "is_default": true,
+     "target_id": "A2"
+    }
+   ],
+   "followed-by": [
+    "A2",
+    "A3"
+   ]
+  },
+  "E1": {
+   "type": "decision-point",
+   "name": "Is it too hard?",
+   "gateway_kind": "exclusive",
+   "direction": "split",
+   "judgment_needed": true,
+   "outcomes": [
+    {
+     "label": "Too hard",
+     "test": {
+      "input": "Age",
+      "operator": "less",
+      "value": 1
+     },
+     "target_id": "A2"
+    },
+    {
+     "label": "Fine",
+     "is_default": true,
+     "target_id": "A3"
+    }
+   ],
+   "followed-by": [
+    "A2",
+    "A3"
+   ]
+  }
+ }
+}

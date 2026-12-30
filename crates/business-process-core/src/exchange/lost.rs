@@ -4,32 +4,59 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
-use super::model::{Model, Shape};
 use crate::Records;
 use crate::records::Record;
 
-/// The fields of each type that BPMN carries. All others of a drawn record are lost.
-const CARRIED: [(&str, &[&str]); 5] = [
-    ("process-definition", &["purpose"]),
-    ("process-activity", &["activity_type", "instructions"]),
-    (
-        "decision-point",
-        &["question", "gateway_kind", "direction", "outcomes"],
-    ),
-    ("process-event", &["event_position", "event_kind", "timing"]),
-    ("process-exception", &["detected_when", "handling"]),
-];
+/// What a format carries of the records that it shows. Everything else of them is lost.
+pub(super) struct Carried {
+    /// The fields of each type.
+    fields: &'static [(&'static str, &'static [&'static str])],
+    links: &'static [&'static str],
+}
+
+pub(super) const BPMN: Carried = Carried {
+    fields: &[
+        ("process-definition", &["purpose"]),
+        ("process-activity", &["activity_type", "instructions"]),
+        (
+            "decision-point",
+            &["question", "gateway_kind", "direction", "outcomes"],
+        ),
+        ("process-event", &["event_position", "event_kind", "timing"]),
+        ("process-exception", &["detected_when", "handling"]),
+    ],
+    links: &[
+        "has-element",
+        "followed-by",
+        "activity-performed-by",
+        "decided-by",
+        "decomposed-as",
+        "exception-of",
+        "handled-by-activity",
+    ],
+};
+pub(super) const DMN: Carried = Carried {
+    fields: &[
+        ("process-definition", &[]),
+        (
+            "decision-point",
+            &[
+                "question",
+                "gateway_kind",
+                "direction",
+                "outcomes",
+                "judgment_needed",
+            ],
+        ),
+        (
+            "process-rule",
+            &["statements", "constraint_type", "applies_to_ids"],
+        ),
+    ],
+    links: &["followed-by", "decided-by", "governs-work"],
+};
 /// Of every type.
 const ALWAYS: [&str; 3] = ["name", "entity_type", "entity_id"];
-const LINKS: [&str; 7] = [
-    "has-element",
-    "followed-by",
-    "activity-performed-by",
-    "decided-by",
-    "decomposed-as",
-    "exception-of",
-    "handled-by-activity",
-];
 
 /// What is said, each with its records.
 type Entries<'a> = Vec<(String, Vec<&'a Record>)>;
@@ -69,37 +96,41 @@ fn to_json(all: &Entries<'_>) -> Value {
 }
 
 /// What was drawn, and what was not.
-pub(super) fn report(records: &Records, model: &Model<'_>) -> Value {
-    let lanes = model.lanes.iter().filter_map(|lane| lane.record);
-    let told = model.told.iter().map(|(one, _)| *one);
-    let nodes = model.nodes.iter().map(|node| node.record);
-    let drawn = std::iter::once(model.definition).chain(nodes);
-    let drawn: Vec<&Record> = drawn.chain(told).chain(lanes).collect();
+pub(super) fn report(
+    records: &Records,
+    process: &Record,
+    drawn: &[&Record],
+    counts: &Value,
+    notes: &Notes<'_>,
+    format: &Carried,
+) -> Value {
     let mut fields: BTreeMap<(usize, &str, &str), Vec<&Record>> = BTreeMap::new();
     let mut links: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
     for one in drawn.iter().copied() {
-        let place = CARRIED.iter().position(|(kind, _)| *kind == one.kind());
-        let carried = place.and_then(|place| CARRIED.get(place));
+        let place = (format.fields.iter()).position(|(kind, _)| *kind == one.kind());
+        let carried = place.and_then(|place| format.fields.get(place));
         let carried = carried.map_or(&[][..], |(_, fields)| fields);
         let of = one.entity().as_object().into_iter().flatten();
         for (name, value) in of {
             let name = name.as_str();
             if !(value.is_null() || ALWAYS.contains(&name) || carried.contains(&name)) {
-                let place = place.unwrap_or(CARRIED.len());
+                let place = place.unwrap_or(format.fields.len());
                 let all = fields.entry((place, one.kind(), name)).or_default();
                 all.push(one);
             }
         }
         for link in one.link_types() {
-            if !LINKS.contains(&link) {
+            if !format.links.contains(&link) {
                 links.entry(link).or_default().push(one);
             }
         }
     }
     let mut lost: Entries<'_> = Vec::new();
-    lost.extend(model.notes.lost.iter().cloned());
+    lost.extend(notes.lost.iter().cloned());
     let cut = drawn.iter().copied();
-    let cut: Vec<&Record> = cut.filter(|one| records.is_cut(one, &LINKS)).collect();
+    let cut: Vec<&Record> = cut
+        .filter(|one| records.is_cut(one, format.links))
+        .collect();
     if !cut.is_empty() {
         let what = "A link to a record that is not in the folder";
         lost.push((what.to_owned(), cut));
@@ -110,7 +141,7 @@ pub(super) fn report(records: &Records, model: &Model<'_>) -> Value {
     lost.extend(links.map(|(link, all)| (format!("The links `{link}`"), all)));
     let what =
         "The text of a record, and what its front matter has beside `entity` and `relationships`";
-    lost.push((what.to_owned(), drawn.clone()));
+    lost.push((what.to_owned(), drawn.to_vec()));
     let mut others: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
     for one in records.iter() {
         if !drawn.iter().any(|drawn| drawn.path == one.path) {
@@ -119,20 +150,10 @@ pub(super) fn report(records: &Records, model: &Model<'_>) -> Value {
     }
     let others = others.into_iter();
     lost.extend(others.map(|(kind, all)| (format!("Records of the type {kind}"), all)));
-    let count = |is_it: &dyn Fn(&Shape) -> bool| {
-        let nodes = model.nodes.iter();
-        nodes.filter(|node| is_it(&node.shape)).count()
-    };
     json!({
-        "process": model.definition.name(),
-        "drawn": {
-            "activities": count(&|shape| matches!(shape, Shape::Task(_))),
-            "decisions": count(&|shape| matches!(shape, Shape::Gateway(_))),
-            "events": count(&|shape| matches!(shape, Shape::Start | Shape::Between { .. } | Shape::End)),
-            "exceptions": count(&|shape| matches!(shape, Shape::Border(_))),
-            "flows": model.edges.len(),
-        },
-        "shown_otherwise": to_json(&model.notes.shown),
+        "process": process.name(),
+        "drawn": counts,
+        "shown_otherwise": to_json(&notes.shown),
         "lost": to_json(&lost),
     })
 }

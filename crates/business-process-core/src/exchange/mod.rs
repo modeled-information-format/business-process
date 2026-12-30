@@ -1,6 +1,7 @@
 //! Takes a process into the formats of other tools, and says what is lost on the way.
 
 mod bpmn;
+mod dmn;
 mod feel;
 mod ids;
 mod layout;
@@ -33,8 +34,36 @@ pub fn export_bpmn(records: &Records, process: Option<&str>) -> Result<Exported,
         definition(records, process).map_err(|known| ReadBackError::Process { known })?;
     let mut model = model::Model::new(records, definition);
     let text = bpmn::write(&mut model);
-    Ok(Exported {
-        text,
-        report: lost::report(records, &model),
-    })
+    let (drawn, counts) = (model.drawn(), model.count());
+    let report = lost::report(
+        records,
+        definition,
+        &drawn,
+        &counts,
+        &model.notes,
+        &lost::BPMN,
+    );
+    Ok(Exported { text, report })
+}
+
+/// The decisions of the process as DMN 1.6: a table for each that has tests, and a diagram.
+///
+/// # Errors
+///
+/// Fails if the process is not named, and the records do not hold exactly one.
+pub fn export_dmn(records: &Records, process: Option<&str>) -> Result<Exported, ReadBackError> {
+    let definition =
+        definition(records, process).map_err(|known| ReadBackError::Process { known })?;
+    let mut model = dmn::Decisions::new(records, definition);
+    let text = model.write(records);
+    let (drawn, counts) = (model.drawn(), model.count());
+    let report = lost::report(
+        records,
+        definition,
+        &drawn,
+        &counts,
+        &model.notes,
+        &lost::DMN,
+    );
+    Ok(Exported { text, report })
 }

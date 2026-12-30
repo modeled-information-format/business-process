@@ -4,7 +4,7 @@ mod ask;
 mod assess;
 mod check_action;
 mod compare;
-mod export_bpmn;
+mod export;
 mod export_github;
 mod generate;
 mod graph;
@@ -158,7 +158,12 @@ enum Command {
     ///
     /// Exit status: 0 done, 2 wrong use, 3 the file is already there, 4 the process is not clear or
     /// a record could not be read, 5 writing failed. If that was the output only, the file is there.
-    ExportBpmn(export_bpmn::ExportBpmn),
+    ExportBpmn(export::Export),
+    /// Writes the decisions of a process as DMN 1.6: a table for each that has tests, and a diagram.
+    /// Prints as JSON what the file has, what it has in another way than the records, and what was lost.
+    ///
+    /// Exit status: as for `export-bpmn`.
+    ExportDmn(export::Export),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -228,7 +233,8 @@ fn main() -> ExitCode {
         Command::Ask(ask) => ask.run(),
         Command::Graph(graph) => return graph.run(),
         Command::Context(context) => context.run(),
-        Command::ExportBpmn(export) => export.run(),
+        Command::ExportBpmn(export) => export.run(business_process_core::export_bpmn),
+        Command::ExportDmn(export) => export.run(business_process_core::export_dmn),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {

@@ -82,3 +82,5 @@ uv run python scripts/official_schemas.py <FILE>
 ```
 
 This holds a file to the official schema of the Object Management Group. The first run fetches the schemas and compares them with fixed checksums. The repository holds no copy of them.
+
+The tests also let an independent open-source reader open each file: [bpmn-moddle](https://github.com/bpmn-io/bpmn-moddle), which is the reader inside the BPMN tool bpmn-js. It has to find everything that is drawn, without a warning.
