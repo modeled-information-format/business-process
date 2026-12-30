@@ -7,7 +7,7 @@ mod export_github {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
 
-    use serde_json::Value;
+    use serde_json::{Value, json};
 
     /// Gives the answer that a file holds, or what gh says about something that is not there.
     const GH: &str = r#"#!/bin/sh
@@ -83,12 +83,12 @@ cat "$file"
         let (code, out, err) = run(&folder, "", REPOSITORY);
         assert_eq!((code, err.as_str()), (Some(1), ""));
         assert!(
-            out.starts_with("14 events of 9 objects written to log.json\nleft out: 1 x draft"),
+            out.starts_with("15 events of 10 objects written to log.json, after 16 requests to GitHub\nleft out: 1 x draft"),
             "{out}"
         );
         let log = std::fs::read_to_string(folder.join("log.json")).unwrap();
         let log: Value = serde_json::from_str(&log).unwrap();
-        assert_eq!(log["events"].as_array().unwrap().len(), 14);
+        assert_eq!(log["events"].as_array().unwrap().len(), 15);
         // Nothing is read if the result has no place to go
         let (code, _, err) = run(&folder, "gh: not to be asked", REPOSITORY);
         assert_eq!(code, Some(3));
@@ -106,7 +106,114 @@ cat "$file"
             .replace("\"id\":32", "\"id\":34");
         std::fs::write(folder.join("answers").join(page(2)), second).unwrap();
         let (_, out, err) = run(&folder, "", REPOSITORY);
-        assert!(out.starts_with("16 events of 9 objects"), "{out}{err}");
+        assert!(out.starts_with("17 events of 10 objects"), "{out}{err}");
+    }
+
+    #[test]
+    fn a_long_export_says_how_many_requests_it_has_sent() {
+        let folder = folder("long");
+        let runs = "repos_tidepool_tidepool_actions_runs_per_page_100_page_1";
+        let runs = folder.join("answers").join(runs);
+        let mut answer: Value =
+            serde_json::from_str(&std::fs::read_to_string(&runs).unwrap()).unwrap();
+        // One request for each attempt before the last one
+        answer["workflow_runs"][1]["run_attempt"] = Value::from(100);
+        std::fs::write(&runs, answer.to_string()).unwrap();
+        let (_, out, err) = run(&folder, "", REPOSITORY);
+        assert_eq!(
+            err,
+            "50 requests sent to GitHub\n100 requests sent to GitHub\n"
+        );
+        assert!(out.contains(", after 114 requests to GitHub\n"), "{out}");
+    }
+
+    /// Records of how a pull request is checked: the check runs again until it passes.
+    fn write_process(folder: &Path) {
+        std::fs::create_dir(folder).unwrap();
+        let step = |id: &str, name: &str| json!({"entity_type": "process-activity", "entity_id": id, "name": name});
+        let mut check = step("check", "Run the workflow CI");
+        check["work_outputs"] =
+            json!([{"label": "Result", "allowed_values": ["success", "failure"]}]);
+        let outcome = |label: &str, value: &str, target: &str| json!({"label": label, "target_id": target, "test": {"input": "Result", "operator": "equal", "value": value}});
+        let outcomes = [
+            outcome("Passed", "success", "review"),
+            outcome("Failed", "failure", "check"),
+        ];
+        let split = json!({"entity_type": "decision-point", "entity_id": "D", "gateway_kind": "exclusive", "direction": "split", "outcomes": outcomes});
+        let process =
+            json!({"entity_type": "process-definition", "entity_id": "whole", "name": "All of it"});
+        let parts = ["open", "check", "D", "review", "merge"];
+        for (id, entity, link, targets) in [
+            (
+                "open",
+                step("open", "Open the pull request"),
+                "followed-by",
+                &["check"][..],
+            ),
+            ("check", check, "followed-by", &["D"]),
+            ("D", split, "followed-by", &["review", "check"]),
+            (
+                "review",
+                step("review", "Review the pull request"),
+                "followed-by",
+                &["merge"],
+            ),
+            (
+                "merge",
+                step("merge", "Merge the pull request"),
+                "followed-by",
+                &[],
+            ),
+            ("whole", process, "has-element", &parts),
+        ] {
+            let links = targets.iter();
+            let links = links.map(|to| json!({"type": link, "target": format!("urn:mif:{to}")}));
+            let links: Value = links.collect();
+            let front = json!({"id": id, "entity": entity, "relationships": links});
+            let file = folder.join(format!("{id}.md"));
+            std::fs::write(file, format!("---\n{front}\n---\n")).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_import_counts_an_exported_log() {
+        let folder = folder("import");
+        assert_eq!(run(&folder, "", REPOSITORY).0, Some(1));
+        write_process(&folder.join("records"));
+        let done = Command::new(env!("CARGO_BIN_EXE_business-process"))
+            .current_dir(&folder)
+            .args(["import-log", "log.json", "--records", "records"])
+            .args(["--case-type", "pull request", "--decision", "D", "result"])
+            .output()
+            .unwrap();
+        let mut found: Value = serde_json::from_slice(&done.stdout).unwrap();
+        found.as_object_mut().unwrap().remove("log_digest");
+        // Made by hand from the answers
+        let expected = json!({
+            "cases": 3,
+            "started": "2026-02-27T09:00:00Z",
+            "ended": "2026-03-12T09:00:00Z",
+            "events_by_activity": {
+                "Open the pull request": 3,
+                "Merge the pull request": 2,
+                // The first run failed, on an earlier commit
+                "Run the workflow CI": 2,
+                "Review the pull request": 2,
+                "Run the workflow Release": 2,
+                "Close the pull request without a merge": 1,
+            },
+            "outcome_shares": {"D": {"Passed": [1, 2], "Failed": [1, 2]}},
+            "unmatched_activities": ["Run the workflow Release", "Close the pull request without a merge"],
+            "without": [],
+            "notes": [
+                // Two releases, and a run on a commit of no pull request
+                "3 events of no case, left out",
+                // The second pull request was merged without a check
+                "D: 1 case that passed the decision more often than it has values, and only the values are counted",
+            ],
+        });
+        assert_eq!(found, expected);
+        assert_eq!(done.status.code(), Some(1));
     }
 
     #[test]

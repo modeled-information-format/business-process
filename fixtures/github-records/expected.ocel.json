@@ -178,6 +178,12 @@
       "relationships": []
     },
     {
+      "id": "tidepool/tidepool/actions/runs/89",
+      "type": "workflow run",
+      "attributes": [],
+      "relationships": []
+    },
+    {
       "id": "tidepool/tidepool/actions/runs/90",
       "type": "workflow run",
       "attributes": [],
@@ -316,6 +322,51 @@
         {
           "objectId": "tidepool/tidepool#3",
           "qualifier": "pull request"
+        },
+        {
+          "objectId": "tidepool/tidepool@v1.1.0",
+          "qualifier": "release"
+        }
+      ]
+    },
+    {
+      "id": "tidepool/tidepool/actions/runs/89/attempts/1",
+      "type": "Run the workflow CI",
+      "time": "2026-03-08T09:20:00Z",
+      "attributes": [
+        {
+          "name": "repository",
+          "value": "tidepool/tidepool"
+        },
+        {
+          "name": "result",
+          "value": "failure"
+        },
+        {
+          "name": "trigger",
+          "value": "pull_request"
+        },
+        {
+          "name": "attempt",
+          "value": "1"
+        },
+        {
+          "name": "started",
+          "value": "2026-03-08T09:10:00Z"
+        },
+        {
+          "name": "source",
+          "value": "https://github.com/tidepool/tidepool/actions/runs/89/attempts/1"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "tidepool/tidepool#3",
+          "qualifier": "pull request"
+        },
+        {
+          "objectId": "tidepool/tidepool/actions/runs/89",
+          "qualifier": "workflow run"
         },
         {
           "objectId": "tidepool/tidepool@v1.1.0",

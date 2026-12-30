@@ -1,5 +1,7 @@
 //! `business-process export-github`: writes GitHub records as an event log.
 
+use std::cell::Cell;
+use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
@@ -40,7 +42,8 @@ impl ExportGitHub {
                 let problem = format!("the day {} has not come yet", self.since);
                 Stopped::new(&problem, "give a day that has passed", 2)
             })?;
-        let log = export_github(&Gh, &self.repo, since).map_err(|e| {
+        let gh = Gh::default();
+        let log = export_github(&gh, &self.repo, since).map_err(|e| {
             let code = if matches!(e, GitHubError::Program { .. }) {
                 4
             } else {
@@ -50,7 +53,12 @@ impl ExportGitHub {
         })?;
         write_new(&self.out, &format!("{:#}\n", log.to_ocel()))?;
         let notes = log.notes();
-        let mut text = format!("{} written to {}\n", log.size(), self.out.display());
+        let mut text = format!(
+            "{} written to {}, after {} requests to GitHub\n",
+            log.size(),
+            self.out.display(),
+            gh.sent.get()
+        );
         for note in &notes {
             text.extend([note, "\n"]);
         }
@@ -68,18 +76,41 @@ fn day(text: &str) -> Result<Date, String> {
 /// How often a request is sent if GitHub fails to answer it.
 const TRIES: usize = 3;
 
+/// After how many requests the number of them is said. An account has 5000 for an hour.
+const SAID: usize = 50;
+
 /// GitHub, by way of the `gh` program and the account that it is signed in with.
-struct Gh;
+#[derive(Default)]
+struct Gh {
+    /// How many requests were sent.
+    sent: Cell<usize>,
+}
+
+impl Gh {
+    /// Sends one request, and says now and then how many there were.
+    fn ask(&self, path: &str) -> Result<Answer, GitHubError> {
+        self.sent.set(self.sent.get() + 1);
+        if self.sent.get().is_multiple_of(SAID) {
+            // Nobody may be there to read it
+            let _ = writeln!(
+                std::io::stderr(),
+                "{} requests sent to GitHub",
+                self.sent.get()
+            );
+        }
+        ask(path)
+    }
+}
 
 impl GitHub for Gh {
     fn get(&self, path: &str) -> Result<Answer, GitHubError> {
         for _ in 1..TRIES {
-            match ask(path) {
+            match self.ask(path) {
                 Err(error) if may_pass(&error) => std::thread::sleep(Duration::from_secs(1)),
                 answer => return answer,
             }
         }
-        ask(path)
+        self.ask(path)
     }
 }
 

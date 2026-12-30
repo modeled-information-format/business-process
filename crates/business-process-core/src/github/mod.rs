@@ -15,6 +15,9 @@ use log::{Kind, NewEvent};
 /// The most items that GitHub gives on one page.
 const PAGE: usize = 100;
 
+/// The most commits of a pull request that GitHub gives, on all pages together.
+const COMMITS: usize = 250;
+
 /// What GitHub answers.
 #[derive(Clone, Debug)]
 pub struct Answer {
@@ -87,6 +90,15 @@ pub fn export_github(
     Ok(log)
 }
 
+/// One page of a list.
+struct Page {
+    items: Vec<Value>,
+    /// Whether another page follows.
+    has_next: bool,
+    /// How many items GitHub counts on all pages, if it says so.
+    total: Option<u64>,
+}
+
 struct Reader<'a> {
     github: &'a dyn GitHub,
     repository: &'a str,
@@ -135,47 +147,63 @@ type Pulls = BTreeMap<String, BTreeSet<String>>;
 impl Reader<'_> {
     /// Every item of a list, up to the first one that `is_old` says is too old. GitHub gives the
     /// newest first. An item that moves to the next page while the list is read counts once.
-    fn list(
+    fn list(&self, path: &str, is_old: impl Fn(&Value) -> bool) -> Result<Vec<Value>, GitHubError> {
+        Ok(self.counted_list(path, None, is_old)?.0)
+    }
+
+    /// The same for a list that is a part of the answer, and how many items GitHub counts in it if
+    /// it gave fewer, although none was too old.
+    fn counted_list(
         &self,
         path: &str,
         part: Option<&str>,
         is_old: impl Fn(&Value) -> bool,
-    ) -> Result<Vec<Value>, GitHubError> {
+    ) -> Result<(Vec<Value>, Option<u64>), GitHubError> {
         let mut all = Vec::new();
         let mut seen = BTreeSet::new();
+        let mut counted = None;
         for page in 1.. {
-            let (items, has_next) = self.page(path, part, page)?;
+            let Page {
+                items,
+                has_next,
+                total,
+            } = self.page(path, part, page)?;
+            // Later pages can count items that came while the list is read
+            counted = counted.or(total);
             let new = items.iter().take_while(|item| !is_old(item));
-            let is_last = !has_next || new.clone().count() < items.len();
+            let is_cut = new.clone().count() < items.len();
+            let is_last = !has_next || is_cut;
             let mut is_first =
                 |item: &Value| seen.insert(["id", "sha"].map(|n| item[n].to_string()));
             all.extend(new.filter(|item| is_first(item)).cloned());
             if is_last {
+                counted = counted.filter(|_| !is_cut);
                 break;
             }
         }
-        Ok(all)
+        let given = u64::try_from(all.len()).unwrap_or(u64::MAX);
+        Ok((all, counted.filter(|counted| *counted > given)))
     }
 
-    /// The items of one page of a list, and whether another page follows.
-    fn page(
-        &self,
-        path: &str,
-        part: Option<&str>,
-        page: usize,
-    ) -> Result<(Vec<Value>, bool), GitHubError> {
+    /// One page of a list.
+    fn page(&self, path: &str, part: Option<&str>, page: usize) -> Result<Page, GitHubError> {
         let sign = if path.contains('?') { '&' } else { '?' };
         let path = format!(
             "repos/{}/{path}{sign}per_page={PAGE}&page={page}",
             self.repository
         );
         let mut answer = self.github.get(&path)?;
+        let total = answer.body["total_count"].as_u64();
         let items = match part {
             Some(part) => (answer.body.get_mut(part)).map_or(Value::Null, Value::take),
             None => answer.body,
         };
         match items {
-            Value::Array(items) => Ok((items, answer.has_next)),
+            Value::Array(items) => Ok(Page {
+                items,
+                has_next: answer.has_next,
+                total,
+            }),
             _ => Err(GitHubError::Form { path }),
         }
     }
@@ -187,7 +215,7 @@ impl Reader<'_> {
 
     fn releases(&self, log: &mut GitHubLog) -> Result<Releases, GitHubError> {
         let mut found = Releases::default();
-        let all = self.list("releases", None, |_| false)?;
+        let all = self.list("releases", |_| false)?;
         let (drafts, mut published): (Vec<_>, Vec<_>) =
             (all.iter()).partition(|r| r["draft"] == Value::Bool(true));
         log.left_out(drafts.len(), "draft release");
@@ -263,7 +291,9 @@ impl Reader<'_> {
         // Commits that the tag holds, but that no page has shown yet
         let mut awaited = Vec::new();
         for page in 1.. {
-            let (items, has_next) = self.page(&path, None, page)?;
+            let Page {
+                items, has_next, ..
+            } = self.page(&path, None, page)?;
             for item in &items {
                 let of_item = item["parents"].as_array().into_iter().flatten();
                 let of_item = of_item.map(|parent| text(parent, "sha").to_owned());
@@ -302,7 +332,7 @@ impl Reader<'_> {
         let mut found = Pulls::new();
         let mut in_doubt = BTreeSet::new();
         let path = "pulls?state=all&sort=updated&direction=desc";
-        for pull in self.list(path, None, |p| self.is_before(p, "updated_at"))? {
+        for pull in self.list(path, |p| self.is_before(p, "updated_at"))? {
             let object = format!("{}#{}", self.repository, pull["number"]);
             log.object(&object, Kind::PullRequest);
             let is_merged = !pull["merged_at"].is_null();
@@ -320,8 +350,10 @@ impl Reader<'_> {
                 in_doubt.extend(older.map(|(_, note)| note));
             }
             objects.extend(of_merge.cloned());
-            let commits = merged.into_iter().chain([text(&pull["head"], "sha")]);
-            for commit in commits.filter(|commit| !commit.is_empty()) {
+            let own = self.commits(&pull, &object, log)?;
+            let own = own.iter().map(|commit| text(commit, "sha"));
+            let ends = merged.into_iter().chain([text(&pull["head"], "sha")]);
+            for commit in ends.chain(own).filter(|commit| !commit.is_empty()) {
                 let pulls = found.entry(commit.to_owned()).or_default();
                 pulls.extend(objects.iter().cloned());
             }
@@ -332,6 +364,24 @@ impl Reader<'_> {
             log.note(note.clone());
         }
         Ok(found)
+    }
+
+    /// The commits of a pull request, also those before the last one: a check that failed first and
+    /// passed later ran on two of them.
+    fn commits(
+        &self,
+        pull: &Value,
+        object: &str,
+        log: &mut GitHubLog,
+    ) -> Result<Vec<Value>, GitHubError> {
+        let path = format!("pulls/{}/commits", pull["number"]);
+        let all = self.list(&path, |_| false)?;
+        if all.len() >= COMMITS {
+            log.note(format!(
+                "{object}: GitHub gives no more than {COMMITS} commits of a pull request, so runs on its other commits may lack their link to it"
+            ));
+        }
+        Ok(all)
     }
 
     fn pull_request(
@@ -375,7 +425,7 @@ impl Reader<'_> {
         log: &mut GitHubLog,
     ) -> Result<(), GitHubError> {
         let path = format!("pulls/{}/reviews", pull["number"]);
-        let all = self.list(&path, None, |_| false)?;
+        let all = self.list(&path, |_| false)?;
         let (open, sent): (Vec<_>, Vec<_>) =
             (all.iter()).partition(|review| text(review, "state") == "PENDING");
         log.left_out(open.len(), "review that is not submitted");
@@ -412,19 +462,26 @@ impl Reader<'_> {
         log: &mut GitHubLog,
     ) -> Result<(), GitHubError> {
         // Without GitHub's own filter by date, because with it GitHub gives the first 1000 only
-        let runs = self.list("actions/runs", Some("workflow_runs"), |run| {
-            self.is_before(run, "created_at")
-        })?;
-        let workflows = self.list("actions/workflows", Some("workflows"), |_| false)?;
+        let is_old = |run: &Value| self.is_before(run, "created_at");
+        let (runs, counted) = self.counted_list("actions/runs", Some("workflow_runs"), is_old)?;
+        if let Some(counted) = counted {
+            log.note(format!(
+                "{}: GitHub counts {counted} workflow runs, but gave only {} of them",
+                self.repository,
+                runs.len()
+            ));
+        }
+        let (workflows, _) =
+            self.counted_list("actions/workflows", Some("workflows"), |_| false)?;
         let names: BTreeMap<String, &str> = (workflows.iter())
             .map(|workflow| (workflow["id"].to_string(), text(workflow, "name")))
             .collect();
         for run in runs {
             // Not the name of the run, which can hold titles, branches and logins
             let of_file = text(&run, "path").split('@').next().unwrap_or_default();
-            // A workflow without a name has the path of its file as its name
+            // For a workflow without a name, GitHub gives the path of its file, or nothing
             let name = (names.get(&run["workflow_id"].to_string()).copied())
-                .filter(|name| *name != of_file)
+                .filter(|name| !name.trim().is_empty() && *name != of_file)
                 .unwrap_or_else(|| of_file.rsplit('/').next().unwrap_or_default());
             let activity = format!("Run the workflow {name}");
             let object = format!("{}/actions/runs/{}", self.repository, run["id"]);

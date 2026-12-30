@@ -100,6 +100,8 @@ mod github {
                 "03-04T10:00 #2/merged #2 @v1.0.1",
                 "03-05T12:00 @v1.0.1/published @v1.0.1",
                 "03-08T09:00 #3/opened #3 @v1.1.0",
+                // It ran on a commit before the last one of the pull request, and failed
+                "03-08T09:20 /actions/runs/89/attempts/1 #3 /actions/runs/89 @v1.1.0",
                 "03-08T10:10 /actions/runs/91/attempts/1 #3 /actions/runs/91 @v1.1.0",
                 "03-08T12:00 #3/review/31 #3 @v1.1.0",
                 "03-09T09:00 #3/review/32 #3 @v1.1.0",
@@ -112,7 +114,7 @@ mod github {
                 "03-12T11:10 /actions/runs/93/attempts/2 /actions/runs/93",
             ]
         );
-        assert_eq!(log.size(), "14 events of 9 objects");
+        assert_eq!(log.size(), "15 events of 10 objects");
     }
 
     #[test]
@@ -205,6 +207,76 @@ mod github {
         let log = export(&github).unwrap();
         assert_eq!(log.size(), "199 events of 199 objects");
         assert_eq!(github.asked.borrow().len(), 7);
+        assert_eq!(log.notes(), Vec::<String>::new());
+
+        // GitHub ends some lists too soon, and then counts more than it gives
+        let first = "repos/tidepool/tidepool/actions/runs?per_page=100&page=1";
+        for (total, notes) in [(199, 0), (200, 1)] {
+            github.answers.get_mut(first).unwrap()["total_count"] = json!(total);
+            let found = export(&github).unwrap().notes();
+            assert_eq!(found.len(), notes, "{found:?}");
+        }
+        assert_eq!(
+            export(&github).unwrap().notes(),
+            ["tidepool/tidepool: GitHub counts 200 workflow runs, but gave only 199 of them"]
+        );
+    }
+
+    const PULLS: &str =
+        "repos/tidepool/tidepool/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1";
+
+    /// Puts in the commits of a pull request.
+    fn set_pull_commits(github: &mut StandIn, number: u8, commits: impl Iterator<Item = String>) {
+        let commits: Vec<Value> = commits.map(|sha| json!({"sha": sha})).collect();
+        for (place, page) in commits.chunks(100).enumerate() {
+            let place = place + 1;
+            let path =
+                format!("repos/tidepool/tidepool/pulls/{number}/commits?per_page=100&page={place}");
+            github.answers.insert(path, json!(page));
+        }
+    }
+
+    #[test]
+    fn a_run_belongs_to_each_pull_request_that_has_its_commit() {
+        // The fourth pull request is stacked on the third one
+        let mut github = records();
+        let both = ["h3a", "h3", "h4"].map(str::to_owned);
+        set_pull_commits(&mut github, 4, both.into_iter());
+        let log = export(&github).unwrap();
+        assert!(has(
+            &log,
+            "03-08T09:20 /actions/runs/89/attempts/1 #3 #4 /actions/runs/89 @v1.1.0"
+        ));
+    }
+
+    #[test]
+    fn a_pull_request_with_more_commits_than_github_gives_is_named() {
+        for (number, is_named) in [(249, false), (250, true)] {
+            let mut github = records();
+            let commits = (0..number).map(|n| format!("x{n}"));
+            set_pull_commits(&mut github, 3, commits);
+            let notes = export(&github).unwrap().notes();
+            let note = "tidepool/tidepool#3: GitHub gives no more than 250 commits of a pull request, so runs on its other commits may lack their link to it";
+            let is_there = notes.iter().any(|found| found == note);
+            assert_eq!(is_there, is_named, "{notes:?}");
+            // The last commit is known without the list
+            let expected = "03-08T10:10 /actions/runs/91/attempts/1 #3 /actions/runs/91 @v1.1.0";
+            assert!(has(&export(&github).unwrap(), expected));
+        }
+    }
+
+    #[test]
+    fn numbers_in_the_ids_are_compared_as_numbers() {
+        let mut github = records();
+        let reviews = "repos/tidepool/tidepool/pulls/3/reviews?per_page=100&page=1";
+        let both = github.answers.get_mut(reviews).unwrap();
+        for (place, id) in [(0, 10), (1, 9)] {
+            both[place]["id"] = json!(id);
+            both[place]["submitted_at"] = json!("2026-03-09T09:00:00Z");
+        }
+        let found = events(&export(&github).unwrap().to_ocel());
+        let place = |id: &str| found.iter().position(|event| event.contains(id)).unwrap();
+        assert!(place("/review/9 ") < place("/review/10 "), "{found:?}");
     }
 
     const COMMITS: &str = "repos/tidepool/tidepool/commits?sha=refs%2Ftags%2F";
@@ -237,11 +309,10 @@ mod github {
 
         // An old release is named only if a release in the log may have its pull requests
         let old = format!("{COMMITS}v1.0.0&per_page=100&page=1");
-        let pulls = "repos/tidepool/tidepool/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1";
         let mut github = records();
         github.answers.remove(&old);
         assert_eq!(export(&github).unwrap().notes().len(), 5);
-        let pull = &mut github.answers.get_mut(pulls).unwrap()[2];
+        let pull = &mut github.answers.get_mut(PULLS).unwrap()[2];
         pull["merged_at"] = json!("2026-01-30T12:00:00Z");
         let notes = export(&github).unwrap().notes();
         assert!(notes[5].contains("@v1.0.0"), "{notes:?}");
@@ -278,12 +349,19 @@ mod github {
             fails: Some(part),
             ..records()
         };
-        let notes = export(&fails("/commits?")).unwrap().notes();
+        let notes = export(&fails("/tidepool/commits?")).unwrap().notes();
         let gaps = notes
             .iter()
             .filter(|note| note.contains("did not give the commits"));
         assert_eq!(gaps.count(), 2);
-        for part in ["/reviews", "/releases", "/runs", "/workflows", "/pulls"] {
+        for part in [
+            "/reviews",
+            "/3/commits",
+            "/releases",
+            "/runs",
+            "/workflows",
+            "/pulls",
+        ] {
             let failed = export(&fails(part));
             assert!(matches!(failed, Err(GitHubError::Failed { .. })), "{part}");
         }
@@ -401,14 +479,19 @@ mod github {
         github.answers.insert(workflows.to_owned(), unnamed);
         let log = export(&github).unwrap().to_ocel().to_string();
         assert!(log.contains("\"Run the workflow release.yml\""), "{log}");
+        for name in [Value::Null, json!(""), json!(" ")] {
+            let unnamed = json!({"workflows": [{"id": 2, "name": name}]});
+            github.answers.insert(workflows.to_owned(), unnamed);
+            let log = export(&github).unwrap().to_ocel().to_string();
+            assert!(log.contains("\"Run the workflow release.yml\""), "{log}");
+        }
     }
 
     #[test]
     fn events_of_one_second_keep_the_order_of_the_work() {
         let mut github = records();
-        let pulls = "repos/tidepool/tidepool/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1";
-        github.answers.get_mut(pulls).unwrap()[1]["merged_at"] = json!("2026-03-09T09:00:00Z");
-        github.answers.get_mut(pulls).unwrap()[1]["user"] = Value::Null;
+        github.answers.get_mut(PULLS).unwrap()[1]["merged_at"] = json!("2026-03-09T09:00:00Z");
+        github.answers.get_mut(PULLS).unwrap()[1]["user"] = Value::Null;
         let log = export(&github).unwrap().to_ocel();
         let of_second: Vec<String> = (events(&log).into_iter())
             .filter(|event| event.starts_with("03-09T09:00"))
@@ -425,7 +508,7 @@ mod github {
         assert_eq!(review["by_author"], "unknown");
         // GitHub shows many of these accounts as one, with the name ghost
         let ghost = json!({"id": 10137, "login": "ghost", "type": "User"});
-        github.answers.get_mut(pulls).unwrap()[1]["user"] = ghost.clone();
+        github.answers.get_mut(PULLS).unwrap()[1]["user"] = ghost.clone();
         let reviews = "repos/tidepool/tidepool/pulls/3/reviews?per_page=100&page=1";
         github.answers.get_mut(reviews).unwrap()[1]["user"] = ghost;
         let log = export(&github).unwrap().to_ocel();

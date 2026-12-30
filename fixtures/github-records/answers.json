@@ -194,6 +194,11 @@
   }
  ],
  "repos/tidepool/tidepool/pulls/4/reviews?per_page=100&page=1": [],
+ "repos/tidepool/tidepool/pulls/4/commits?per_page=100&page=1": [
+  {
+   "sha": "h4"
+  }
+ ],
  "repos/tidepool/tidepool/pulls/3/reviews?per_page=100&page=1": [
   {
    "id": 31,
@@ -218,6 +223,14 @@
    "submitted_at": "2026-03-09T09:00:00Z"
   }
  ],
+ "repos/tidepool/tidepool/pulls/3/commits?per_page=100&page=1": [
+  {
+   "sha": "h3a"
+  },
+  {
+   "sha": "h3"
+  }
+ ],
  "repos/tidepool/tidepool/pulls/2/reviews?per_page=100&page=1": [
   {
    "id": 21,
@@ -240,8 +253,13 @@
    "html_url": "https://github.com/tidepool/tidepool/pull/2#pullrequestreview-22"
   }
  ],
+ "repos/tidepool/tidepool/pulls/2/commits?per_page=100&page=1": [
+  {
+   "sha": "h2"
+  }
+ ],
  "repos/tidepool/tidepool/actions/runs?per_page=100&page=1": {
-  "total_count": 5,
+  "total_count": 6,
   "workflow_runs": [
    {
     "id": 92,
@@ -324,6 +342,27 @@
      "type": "User"
     },
     "html_url": "https://github.com/tidepool/tidepool/actions/runs/91",
+    "workflow_id": 1,
+    "path": ".github/workflows/ci.yml"
+   },
+   {
+    "id": 89,
+    "name": "CI",
+    "event": "pull_request",
+    "head_branch": "invented-person/branch",
+    "head_sha": "h3a",
+    "run_attempt": 1,
+    "status": "completed",
+    "conclusion": "failure",
+    "created_at": "2026-03-08T09:10:00Z",
+    "run_started_at": "2026-03-08T09:10:00Z",
+    "updated_at": "2026-03-08T09:20:00Z",
+    "actor": {
+     "id": 1,
+     "login": "invented-1",
+     "type": "User"
+    },
+    "html_url": "https://github.com/tidepool/tidepool/actions/runs/89",
     "workflow_id": 1,
     "path": ".github/workflows/ci.yml"
    },

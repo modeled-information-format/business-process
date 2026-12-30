@@ -44,11 +44,40 @@ pub(super) struct NewEvent<'a> {
 pub struct GitHubLog {
     objects: BTreeMap<String, Kind>,
     /// By time, rank and id, so that the same records give the same log.
-    events: BTreeMap<(Timestamp, u8, String), Value>,
+    events: BTreeMap<(Timestamp, u8, InOrder), Value>,
     /// The attributes of each activity.
     types: BTreeMap<String, BTreeSet<&'static str>>,
     left_out: BTreeMap<&'static str, usize>,
     notes: Vec<String>,
+}
+
+/// An id with its numbers in their order, so that review 9 comes before review 10.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct InOrder {
+    /// The id with zeros before each number, up to the length of the longest one that GitHub gives.
+    padded: String,
+    id: String,
+}
+
+impl InOrder {
+    fn new(id: String) -> Self {
+        let mut padded = String::new();
+        let mut rest = id.as_str();
+        while let Some(start) = rest.find(|c: char| c.is_ascii_digit()) {
+            let (before, number) = rest.split_at(start);
+            let end = number.find(|c: char| !c.is_ascii_digit());
+            let (number, after) = number.split_at(end.unwrap_or(number.len()));
+            padded.push_str(before);
+            padded.extend(std::iter::repeat_n(
+                '0',
+                20_usize.saturating_sub(number.len()),
+            ));
+            padded.push_str(number);
+            rest = after;
+        }
+        padded.push_str(rest);
+        Self { padded, id }
+    }
 }
 
 impl GitHubLog {
@@ -78,7 +107,8 @@ impl GitHubLog {
                 .map(|id| json!({"objectId": id, "qualifier": self.qualifier(id)}))
                 .collect::<Value>(),
         });
-        self.events.insert((time, event.rank, event.id), written);
+        self.events
+            .insert((time, event.rank, InOrder::new(event.id)), written);
     }
 
     fn qualifier(&self, object: &str) -> &'static str {
