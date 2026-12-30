@@ -1,0 +1,138 @@
+---
+id: 0c0de0a4-5a5b-4f0e-9d1c-7b8f2f6c1e35
+type: semantic
+created: '2026-12-30T12:00:00Z'
+title: "What compare finds, and how"
+---
+
+# What compare finds, and how
+
+**Not built yet.** The cases in `fixtures/comparison` follow this page, and the command follows them.
+
+`business-process compare` holds the records of one process, as one source states it, against other definitions of the same process and against the summaries of its runs. Each difference that is sure becomes a `source-disagreement` record, for a person to settle. What is not sure is only listed. The command decides nothing: it does not say which source is right.
+
+```text
+business-process compare <FOLDER> [--process <ID>] [--with <ID>]... [--same <ID> <ID>]... [--rest-differs] [--out <NEW FOLDER>]
+```
+
+| Option | Meaning |
+|---|---|
+| `<FOLDER>` | The folder with the records. Its subfolders are read too. The records have to pass `business-process check` |
+| `--process <ID>` | The `entity_id` of the definition that the others are held against. Needed only if the folder holds several definitions |
+| `--with <ID>` | Another definition to compare. Repeat it for more. Without it, these are all definitions with the same `process_key`, but not those with the `model_state` `to-be` or the status `retired` |
+| `--same <ID> <ID>` | A person says that these two records, one of each side, are the same step, decision, event, exception, rule, role or system. Repeat it for more |
+| `--rest-differs` | A person says that what is still left on both sides is not the same under other names |
+| `--out <NEW FOLDER>` | Also writes the new disagreements as records into this folder. It is made only if there are any |
+
+The runs are all `process-run` records with a `run-of` link to the first definition. Every definition and run other than the first definition is called an **other source** below.
+
+## The output
+
+The output is JSON with three lists:
+
+| List | What one entry is |
+|---|---|
+| `disagreements` | A sure difference that no record holds yet: its `kind`, `name`, `elements`, `suspected_cause` and `claims`, as in the record |
+| `not_sure` | Something that may be a difference: the `elements`, and `why` it is open |
+| `already_recorded` | A sure difference that a record of the folder holds already. See [the same difference again](#the-same-difference-again) |
+
+`elements` has the `entity_id` of each record that the entry is about, on all sides. The order of the files changes nothing.
+
+## Which records are the same
+
+Two definitions are compared record by record. These belong to a definition: what it names with `has-element`, and each `process-rule` that names one of these in `applies_to_ids`. Not compared are joins, and parallel and inclusive splits, because sources seldom state them as such. They count only for the order.
+
+Two records are the same if a person says so with `--same`, or if both have the same type and the same name. Capitals and the number of blanks do not count. If one side has a name twice, that name matches nothing. The command never guesses from names that are only alike.
+
+**What is left** is looked at in three groups: activities, decisions and exceptions together, then events, then rules.
+
+- If only one side has something left in a group, each of these is a disagreement.
+- If both sides do, all of it is one entry in `not_sure`, because it may be the same work under other names. Look at both lists. Name each pair with `--same`. If the rest is really different, add `--rest-differs`.
+
+## What is compared with another definition
+
+| `disagreement_kind` | What differs |
+|---|---|
+| `missing-element` | The other source does not have a record that the first definition has |
+| `extra-element` | The other source has one that the first definition does not have |
+| `order` | See [the order](#the-order) |
+| `performer` | Who does an activity (`activity-performed-by`) or takes a decision (`decided-by`) |
+| `condition` | The outcomes of a decision |
+
+**Performer.** The names are compared as above. A role or system is the same if it is one record, or has the same name. If one side names nobody, or its name is `Not stated in the sources`, there is no difference. A difference is sure if one side knows both names, for any of its work, or if one side names only roles and the other only systems. Otherwise it is not sure, because one role can have two names.
+
+**Condition.** Outcomes are the same if their labels are. Labels that only one side has are a disagreement. If both sides have labels left, that is not sure. For the same outcome:
+
+- It is a disagreement if it leads to different steps, and each of the two steps has a match on the other side.
+- It is a disagreement if both have a `test` with the same `input`, the tests do not mean the same, and all their values are numbers, dates, or true and false.
+- Other tests that do not mean the same are not sure. So are conditions in different words, unless the two tests mean the same. Whether two wordings mean the same is for a person to say.
+
+**Rules** with different `statements` are not sure, for the same reason.
+
+### The order
+
+It is compared if both definitions are ordered (`flow_style`), for each two records that both sides have, other than rules and exceptions. Only the `followed-by` links count, not the ways that an exception takes. Each side says one of these:
+
+- One comes before the other: it leads there, and no way leads back.
+- They run at the same time: they lie on two ways of a parallel or inclusive split, as [import-log](import-log.md#2-which-values-count) has it.
+- Neither: a loop has both, or no way leads from one to the other.
+
+If the two sides say different things, and neither says the last one, it is a disagreement. If one of them says the last one, it is not sure. Pairs that have a record in common are one entry. So a step that was moved past three others gives one disagreement, not three.
+
+## What is compared with runs
+
+A log shows neither who decides, nor why. So a run is only held to two things, from its `skipped_counts`:
+
+| `disagreement_kind` | When |
+|---|---|
+| `missing-element` | `without_count` is above 0 |
+| `order` | `late_count` is above 0 |
+
+What the import left open stays open. These are in `not_sure`:
+
+- an activity with an `unclear_count` above 0 in `skipped_counts`, or a decision with one in `decision_counts`;
+- an activity with a count of 0, because its events may have another name in the log;
+- each name in `unmatched_activities`, because it may be another name of a known activity. If it is, add it to the `log_names` of that activity, and import the log again;
+- a run without `skipped_counts`. Import the log again to get them;
+- every difference of a run that followed another version than the definition has now.
+
+## What a disagreement needs
+
+Each side needs evidence in the folder: for a definition, the `evidence-item` records that the element names with `evidenced-by`, and for a run, the run itself. If a source does not have the element, the evidence of its definition counts. If a side has none, the difference is not written, but is in `not_sure`.
+
+If several sources differ from the first definition in the same way, they are one disagreement with several claims.
+
+**The claims** are first those of the first definition, one for each source behind its evidence, then those of the others in the order of their `entity_id`. A claim about a record that a source has ends with the exact quote, if there is one. If the match comes from `--same` or `--rest-differs`, the claim says that a person stated it.
+
+**The suspected cause** comes only from the records:
+
+- `variant`, if all the other sources in it are definitions that a `variant-of` link joins with the first one, in either direction;
+- otherwise `workaround`, if a `process-exception` with that `exception_kind` is one of the elements, or is an `exception-of` one of them;
+- otherwise `unknown`.
+
+Every new record is `open`. Who settles it changes the state, and adds a `decided-by` link.
+
+## The same difference again
+
+A difference counts as recorded if a `source-disagreement` record of the same kind disputes all its elements of the first definition, or of the other source if the first one does not have it, and its evidence comes from one of the same runs or sources. It is not written again. The entry has
+
+- `record` and `state`, the `entity_id` and the `resolution_state` of that record;
+- `new_evidence`, the evidence that the record does not name yet;
+- `newer_runs`, the runs that still show the difference, although they ended after the day in `resolved_on`. If the record is settled without a day, these are the runs that it does not name. An open record has none.
+
+So a settled disagreement that comes back is visible, but gives no second record.
+
+## The new records
+
+The `id` and the `entity_id` of a record are made from its kind and the addresses of its elements. So the same difference always has the same ones. The `entity_id` is `DIS-` and eight digits.
+
+## Exit status
+
+| Status | Meaning |
+|---|---|
+| 0 | Nothing to look at: no new disagreement, nothing that is not sure, and no settled disagreement with newer runs |
+| 1 | There is something to look at |
+| 2 | Wrong use |
+| 3 | The folder for the records is already there. Nothing is written into it |
+| 4 | A record or an option could not be used. The message says why, and what to do |
+| 5 | Writing failed |
