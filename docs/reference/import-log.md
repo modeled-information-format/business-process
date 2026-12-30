@@ -40,9 +40,17 @@ The log is OCEL 2.0 (Object-Centric Event Log) in JSON, or XES (eXtensible Event
 
 An attribute or name of blanks only counts as missing. If a XES event or trace has a name, time or `lifecycle:transition` twice, the first one is read. Names of activities, cases and attributes are compared exactly, capitals included.
 
-**A time** is a date and time in the form of ISO 8601, such as `2026-01-05T09:00:00+01:00`. If it has no zone, it is read as UTC. The parts of the time may be missing: `2026-01-05` is midnight. A time with only the name of a zone, such as `[Europe/Berlin]`, and any other form cannot be read. Such an event counts as an event without a time.
+A value of an OCEL attribute that is no text, such as a number, is read as JSON writes it.
 
-**The activities of the process** are the `process-activity` records that the process names with `has-element`.
+**A time** has a form such as `2026-01-05T09:00:00+01:00`:
+
+- A space can stand for the `T`, and the marks between the parts of the date and of the time can be left out.
+- The time, or its minutes and seconds, can be missing: `2026-01-05` is midnight. A second can have up to nine decimals. Second 60 is read as 59.
+- The zone is `Z` or a difference from UTC. Without one, the time is read as UTC. The name of a zone can follow the difference, but not stand alone, as in `2026-01-05T09:00:00[Europe/Berlin]`.
+
+No other form is read, such as the number of a week or of a day in the year, or hour 24. The event then counts as one without a time.
+
+**The process** comes from the records, which the [ontology](../../ontologies/business-process.ontology.yaml) describes. Its activities are the `process-activity` records that it names with `has-element`, and the name of an activity is the `name` of its `entity`. The README says [how a link names its target](../../README.md#check-everything).
 
 An OCEL log is refused if an event or object has no `id` or `type`, or if two events or two objects have the same `id`. A log in which no event belongs to a case is refused too.
 
@@ -57,9 +65,9 @@ Two sets of events are used below:
 |---|---|
 | `cases` | The number of different cases that have an event, complete or not |
 | `started`, `ended` | The earliest and the latest time among the events of a case, complete or not, in UTC. `null` if none has a time |
-| `events_by_activity` | For each activity name, the number of counted events. An event of several cases counts once. The names come in the order in which the log first has them |
-| `unmatched_activities` | The names among the events of a case, complete or not, that are the name of no activity of the process |
-| `without` | One entry for each `--without`, from the counted events. `of` is the number of cases that have the activity, and `cases` lists those of them that have no event of the missing one, before or after, in the order in which the log first shows them. An event of several cases counts for each of them |
+| `events_by_activity` | For each activity name, the number of counted events. An event of several cases counts once. The names come in the order of their first counted event in the log |
+| `unmatched_activities` | The names among the events of a case, complete or not, that are the name of no activity of the process, in the order of their first event in the log |
+| `without` | One entry for each `--without`, from the counted events. `of` is the number of cases that have the activity, and `cases` lists those of them that have no event of the missing one, before or after. They come in the order of their first event of the named activity in the log. The cases of one event are sorted by their id. An event of several cases counts for each of them |
 | `outcome_shares` | See [the outcomes of a decision](#the-outcomes-of-a-decision) |
 | `log_digest` | `sha256:` and the SHA-256 digest of the file, byte for byte |
 | `notes` | See [the notes](#the-notes) |
@@ -77,9 +85,9 @@ The numbers are found in four steps, always from the counted events.
 - **If an outcome has a `test`**, the events of the activities that have the tested `input` as the `label` of one of their `work_outputs`. In an ordered process, only the activities from which the flow leads to the split, also by way of a loop.
 - **If none has a test**, the events of the activities with a `followed-by` link straight to the split.
 
-The value of an event is its attribute that `--decision` names. An event of these activities without a value is left out of the shares, and `notes` counts it. It never takes the place of a value.
+The value of an event is its attribute that `--decision` names. Only these events have a value: the same attribute of another activity, for example, is not read. An event of these activities without a value is left out of the shares, and `notes` counts it. It never takes the place of a value.
 
-**The flow** is made of the `followed-by` links. A step also leads to each activity that handles one of its exceptions (`exception-of` and `handled-by-activity`). A process is ordered if its `flow_style` is `ordered` or missing.
+**The flow** is made of the `followed-by` links of all records in the folder, also of those that the process does not name. A step also leads to each activity that handles one of its exceptions (`exception-of` and `handled-by-activity`). A process is ordered if its `flow_style` is `ordered` or missing.
 
 ### 2. Which values count
 
@@ -91,23 +99,23 @@ A value counts if the split was reached with it. If a case has several values, e
 2. Otherwise they are put in the order of their times. Events of the same moment stay in the order of the log.
 3. In the second case, an event without a time keeps its place if the events of the case that have one already stand in the order of time in the log, and it stands between two of them. Otherwise it is passed over: steps 2 and 3 do not see it.
 
-**What an event after a value shows.** "Leads to" means by way of the flow, without passing the split on the way. If several activities of the process share a name, a statement has to hold for each of them. If it holds only for some, the log leaves it open.
+**What an event after a value shows.** "Leads to" means by way of the flow, without passing the split on the way. If several activities of the process share a name, each statement in this list has to hold for all of them. If it holds for some only, it is open.
 
 - An event between the two values shows that the case **passed the split** if the split leads to its activity, and the activity of the first value does not.
-- Otherwise the activity of the next value decides. If the activity of the first value leads to it, or that is left open, the first value is replaced. If not, the first value counts, because only the split can have come between.
+- Otherwise the activity of the next value decides. If the activity of the first value leads to it, or if that is open, the first value is replaced. If not, the first value counts, because only the split can have come between.
 - An event whose name is no activity of the process shows nothing.
 
 For example, a check runs before the split, and the split leads to a repair, which leads back to the check. Then `check, repair, check` in one case gives two decisions, and so does `check, check`, because the way back goes only by the split. If an exception of the check also leads straight back to the check, `check, check` gives one decision and one replaced value that is not sure, and `check, repair, check` still gives two.
 
-**Where the log does not show it,** the rule above still decides, but `notes` counts the first of the two values as not sure. This is so if:
+**Where the log does not show it,** the rule above still decides, but `notes` counts the first of the two values as not sure. Here "the split leads to a name" means that it leads to at least one activity with that name. The first value is not sure if:
 
 - the process is not ordered. Then the flow says nothing, and every value but the last one of a case is replaced;
-- the first value counts without an event that shows the split, and the split does not lead to the activity of the next value;
-- the first value is replaced, although the split leads to the activity of the next value;
-- the first value is replaced, and an event between the two leaves open whether it shows the split;
-- the first value is replaced, and its time is missing or not before the time of the next value;
-- the first value is replaced, and an event of the case was passed over whose activity the split leads to;
-- several activities share the name of one of the two, so that it is left open whether the one leads to the other.
+- it counts, no event between the two shows the split, and the split does not lead to the name of the next value;
+- it is replaced, and the split leads to the name of the next value;
+- it is replaced, and it is open whether an event between the two shows the split;
+- it is replaced, and one of the two has no time, or the time of the first is not before that of the next;
+- it is replaced, and the split leads to the name of an event that was passed over anywhere in the case;
+- it is open whether the activity of the first value leads to that of the next.
 
 **An event of several cases** is judged in each case. It counts if it counts in one of them, and it counts once. It is replaced only if it is replaced in all of them. It is not sure if it is not sure in one of them.
 
@@ -119,11 +127,13 @@ A value that counts can still be followed by no decision. `notes` counts it if n
 - to which the split does not lead, and which does not lead to the split, and
 - which does not run beside the decision. It runs beside it if a parallel or inclusive split comes after the activity of the value, one of its ways leads to the decision, and the activity is on another of its ways.
 
+If several activities share the name of the event, this has to be so for each of them, and each activity with the name of the value has to lead there. For the last point it is enough that the parallel or inclusive split comes after one of those.
+
 If an event belongs to several cases, `notes` counts it only if this is so in every case where it counts. In a process that is not ordered, nothing is counted here. The shares never change by this step.
 
 ### 4. Which outcome the value stands for
 
-Each outcome of the split is held against the value:
+Each outcome of the split is held against the value. The default outcome is the one with `is_default: true`.
 
 - An outcome with a `test` is met if the test holds.
 - An outcome without a `test`, also the default one, is met if the value is its label. Blanks at the ends and capitals do not count.
@@ -138,11 +148,11 @@ If exactly one outcome is met, it was taken. If none is met, the default outcome
 | `less`, `greater` | The value is less or greater than the limit |
 | `between` | The value is from the first limit to the second, both included |
 
-How a logged value is compared depends on what the test holds:
+How a logged value is compared depends on what the test holds. Blanks at its ends count only for a text:
 
 | The test holds | The logged value |
 |---|---|
-| A number | Has to be a number. Whole numbers are compared exactly, others as decimal numbers |
+| A number | Has to be a number, such as `12`, `-3.5` or `1e3`. Two whole numbers are compared exactly, others as floating-point numbers of 64 bits |
 | `true` or `false` | Has to be one of the two words, whatever its capitals. `less`, `greater` and `between` cannot be used |
 | A date, such as `2026-12-29` | Has to be a date, or a date and time. Then the date that is written in it counts, whatever the zone |
 | Any other text | Has to be the same text, capitals and blanks included. `less`, `greater` and `between` cannot be used |
@@ -154,7 +164,7 @@ Otherwise the two cannot be compared, and the test does not hold.
 The command stops with status 4 if:
 
 - the process has no decision point with this `entity_id`, or `--decision` names it twice;
-- it is not a split, or not an exclusive one;
+- it is not a split (`direction`), or not an exclusive one (`gateway_kind`);
 - two outcomes have the same label. Capitals and blanks at the ends make them different only if both outcomes have a `test`;
 - its tests compare more than one input;
 - no activity shows the decision, or, in a process that is not ordered, several give the tested value;
