@@ -1,0 +1,84 @@
+//! How a text from a record becomes a part of a sentence.
+
+use serde_json::Value;
+
+use crate::records::Record;
+
+/// The text on one line.
+pub(super) fn line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The text as a sentence with its end.
+pub(super) fn sentence(text: &str) -> String {
+    let text = line(text);
+    if text.ends_with(['.', '?', '!']) {
+        text
+    } else {
+        format!("{text}.")
+    }
+}
+
+/// The text as the end of a question.
+pub(super) fn question(text: &str) -> String {
+    format!("{}?", line(text).trim_end_matches(['.', '?', '!']))
+}
+
+/// Several words or numbers in one row, with `last` before the last one.
+pub(super) fn row(words: &[String], last: &str) -> String {
+    match words {
+        [] => String::new(),
+        [one] => one.clone(),
+        [first @ .., end] => format!("{} {last} {end}", first.join(", ")),
+    }
+}
+
+/// The name of a record.
+pub(super) fn name(record: &Record) -> String {
+    line(record.text("name"))
+}
+
+/// What a decision asks, or else its name. Of another record, its name.
+pub(super) fn title(record: &Record) -> String {
+    let asked = record.text("question");
+    if record.kind() == "decision-point" && !asked.trim().is_empty() {
+        line(asked)
+    } else {
+        name(record)
+    }
+}
+
+/// Which record a line comes from.
+pub(super) fn mark(record: &Record) -> String {
+    format!("({})", record.name())
+}
+
+/// The texts of a list.
+pub(super) fn texts(list: &[Value]) -> Vec<String> {
+    let texts = list.iter().filter_map(Value::as_str);
+    texts.map(line).filter(|text| !text.is_empty()).collect()
+}
+
+/// One value as a person writes it.
+pub(super) fn value(value: &Value) -> String {
+    value.as_str().map_or_else(|| value.to_string(), line)
+}
+
+/// What an activity needs or gives, with where it comes from and what it can be.
+pub(super) fn item(item: &Value) -> String {
+    let label = value(&item["label"]);
+    let allowed = item["allowed_values"].as_array().into_iter().flatten();
+    let allowed: Vec<String> = allowed.map(value).collect();
+    let from = item["source_system"].as_str();
+    let mut more: Vec<String> = (from.map(|from| format!("from {}", line(from))))
+        .into_iter()
+        .collect();
+    if !allowed.is_empty() {
+        more.push(row(&allowed, "or"));
+    }
+    if more.is_empty() {
+        label
+    } else {
+        format!("{label} ({})", more.join(", "))
+    }
+}

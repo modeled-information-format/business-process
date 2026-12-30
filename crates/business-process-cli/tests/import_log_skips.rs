@@ -2,50 +2,21 @@
 //! `fixtures/event-logs/skips.json`.
 
 #[cfg(test)]
+mod sketch;
+
+#[cfg(test)]
 mod import_log_skips {
     use std::fmt::Write as _;
     use std::path::Path;
     use std::process::Command;
 
-    use serde_json::{Map, Value, json};
+    use serde_json::{Value, json};
+
+    use crate::sketch;
 
     const CASES: &str = include_str!("../../../fixtures/event-logs/skips.json");
 
     const ONTOLOGIES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.mif/ontologies");
-
-    const LINKS: [&str; 5] = [
-        "followed-by",
-        "has-element",
-        "exception-of",
-        "handled-by-activity",
-        "decomposed-as",
-    ];
-
-    /// The front matter of a record.
-    fn front(id: &str, record: &Value) -> Value {
-        let mut entity = json!({"entity_id": id, "name": id});
-        let mut links = Vec::new();
-        for (name, value) in record.as_object().unwrap() {
-            if LINKS.contains(&name.as_str()) {
-                let to = value.as_array().unwrap().iter();
-                let to = to.map(|to| format!("urn:mif:{}", to.as_str().unwrap()));
-                links.extend(to.map(|to| json!({"type": name, "target": to})));
-            } else if name == "type" {
-                let kind = value.as_str().unwrap();
-                let kind = kind.strip_prefix("decision-").map_or_else(
-                    || format!("process-{kind}"),
-                    |_| "decision-point".to_owned(),
-                );
-                entity["entity_type"] = json!(kind);
-            } else {
-                entity[name] = value.clone();
-            }
-        }
-        if record["type"] == "definition" {
-            entity["definition_version"] = json!("1");
-        }
-        json!({"id": id, "entity": entity, "relationships": links})
-    }
 
     /// The events as a XES log, those of no case first.
     fn log(events: &[Value]) -> String {
@@ -90,20 +61,18 @@ mod import_log_skips {
         let name = case["name"].as_str().unwrap();
         let folder =
             Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("skips-{name}-{is_turned}"));
-        let _ = std::fs::remove_dir_all(&folder);
-        // A bundle of its own. Else the records of all tests would count as one set
-        std::fs::create_dir_all(folder.join("records/.mif")).unwrap();
-        std::fs::write(
-            folder.join("records/.mif/config.yaml"),
-            "linked_bundles: []\n",
-        )
-        .unwrap();
-        let records: &Map<String, Value> = case["records"].as_object().unwrap();
-        for (place, (id, record)) in records.iter().enumerate() {
-            let place = if is_turned { 99 - place } else { place };
-            let file = folder.join(format!("records/{place:02}-{id}.md"));
-            std::fs::write(file, format!("---\n{}\n---\n", front(id, record))).unwrap();
+        let mut records = case["records"].as_object().unwrap().clone();
+        for record in records.values_mut() {
+            let kind = record["type"].as_str().unwrap().to_owned();
+            if kind == "definition" {
+                record["definition_version"] = json!("1");
+            }
+            record["type"] = match kind.as_str() {
+                "decision-point" => json!(kind),
+                kind => json!(format!("process-{kind}")),
+            };
         }
+        sketch::write(&folder.join("records"), &records, is_turned);
         std::fs::write(folder.join("log"), log(case["log"].as_array().unwrap())).unwrap();
         let run = |arguments: &[&str]| {
             let done = Command::new(env!("CARGO_BIN_EXE_business-process"))
