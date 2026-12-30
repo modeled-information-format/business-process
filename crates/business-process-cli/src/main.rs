@@ -1,7 +1,9 @@
 //! The `business-process` command.
 
+mod ask;
 mod compare;
 mod export_github;
+mod graph;
 mod import_desktop;
 mod import_log;
 mod read_back;
@@ -87,6 +89,27 @@ enum Command {
     /// Exit status: 0 done, 2 wrong use, 4 the process is not clear or a record could not be read,
     /// 5 writing the result failed.
     ReadBack(read_back::ReadBack),
+    /// Answers a question about the records of a process: what comes next and when, the paths between
+    /// two steps, who does which step, the processes inside a process, what a change affects, and which evidence
+    /// supports a record. Each answer says which records it comes from. It reads only.
+    ///
+    /// Exit status: 0 answered, 1 there is no answer, or a note or a problem in the records stands beside
+    /// it, 2 wrong use, 4 what was asked for is not there or a record could not be read, 5 writing
+    /// the result failed.
+    Ask(ask::Ask),
+    /// Writes the records of a folder as one RDF graph in N-Triples, through their JSON-LD. The records are checked
+    /// first, as `check` does, and if it finds a problem there is no graph. The same records give the same bytes.
+    /// A last line on the error output has the numbers.
+    ///
+    /// Exit status: 0 done, 1 the check found problems and there is no graph, or the graph lacks what the
+    /// error output names, 2 wrong use, 3 the file for the graph is already there, 4 a record, an ontology or
+    /// the mappings could not be used, 5 writing the result failed.
+    Graph(graph::Graph),
+    /// Prints the JSON-LD context of an ontology: the address in RDF of each attribute and link that its records can
+    /// have. It goes after the context of MIF, which knows none of them.
+    ///
+    /// Exit status: 0 done, 2 wrong use, 4 the ontologies could not be used, 5 writing the result failed.
+    Context(graph::Context),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -148,6 +171,9 @@ fn main() -> ExitCode {
             Err(stopped) => Err(stopped),
         },
         Command::ReadBack(read_back) => read_back.run(),
+        Command::Ask(ask) => ask.run(),
+        Command::Graph(graph) => return graph.run(),
+        Command::Context(context) => context.run(),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {

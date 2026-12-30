@@ -1,0 +1,72 @@
+{
+  "note": "Written by hand from the records in fixtures/tidepool-release/records, before the code.",
+  "questions": [
+    {
+      "question": "What happens when the release check fails?",
+      "ask": ["next", "--element", "REL-D1", "--outcome", "Fail", "--steps", "2"],
+      "answer": [
+        {"step": 1, "from": "REL-D1", "to": "REL-A3", "kind": "flow", "outcome": "Fail", "condition": "The check failed", "test": {"input": "Check result", "operator": "equal", "value": "fail"}},
+        {"step": 2, "from": "REL-A3", "to": "REL-A2", "kind": "flow"}
+      ]
+    },
+    {
+      "question": "Which two steps run at the same time?",
+      "ask": ["next", "--element", "REL-D3"],
+      "answer": [
+        {"step": 1, "from": "REL-D3", "to": "REL-A6", "kind": "flow", "outcome": "Package", "condition": "Always", "also": ["REL-A7"]},
+        {"step": 1, "from": "REL-D3", "to": "REL-A7", "kind": "flow", "outcome": "Downloads", "condition": "Always", "also": ["REL-A6"]}
+      ]
+    },
+    {
+      "question": "How does a pushed tag lead to a withdrawal? One path for each of the two jobs.",
+      "ask": ["paths", "--from", "REL-A5", "--to", "REL-A10"],
+      "answer": [
+        {
+          "steps": ["REL-A5", "REL-D3", "REL-A6", "REL-D4", "REL-A8", "REL-D5", "REL-A10"],
+          "ways": [
+            {"from": "REL-A5", "to": "REL-D3", "kind": "flow"},
+            {"from": "REL-D3", "to": "REL-A6", "kind": "flow", "outcome": "Package", "condition": "Always", "also": ["REL-A7"]},
+            {"from": "REL-A6", "to": "REL-D4", "kind": "flow"},
+            {"from": "REL-D4", "to": "REL-A8", "kind": "flow"},
+            {"from": "REL-A8", "to": "REL-D5", "kind": "flow"},
+            {"from": "REL-D5", "to": "REL-A10", "kind": "flow", "outcome": "Not verified", "condition": "A signature does not verify", "test": {"input": "Signature result", "operator": "equal", "value": "fail"}}
+          ]
+        },
+        {
+          "steps": ["REL-A5", "REL-D3", "REL-A7", "REL-D4", "REL-A8", "REL-D5", "REL-A10"],
+          "ways": [
+            {"from": "REL-A5", "to": "REL-D3", "kind": "flow"},
+            {"from": "REL-D3", "to": "REL-A7", "kind": "flow", "outcome": "Downloads", "condition": "Always", "also": ["REL-A6"]},
+            {"from": "REL-A7", "to": "REL-D4", "kind": "flow"},
+            {"from": "REL-D4", "to": "REL-A8", "kind": "flow"},
+            {"from": "REL-A8", "to": "REL-D5", "kind": "flow"},
+            {"from": "REL-D5", "to": "REL-A10", "kind": "flow", "outcome": "Not verified", "condition": "A signature does not verify", "test": {"input": "Signature result", "operator": "equal", "value": "fail"}}
+          ]
+        }
+      ]
+    },
+    {
+      "question": "How does the process come back to the release check?",
+      "ask": ["paths", "--from", "REL-A2", "--to", "REL-A2"],
+      "answer": [
+        {
+          "steps": ["REL-A2", "REL-D1", "REL-A3", "REL-A2"],
+          "ways": [
+            {"from": "REL-A2", "to": "REL-D1", "kind": "flow"},
+            {"from": "REL-D1", "to": "REL-A3", "kind": "flow", "outcome": "Fail", "condition": "The check failed", "test": {"input": "Check result", "operator": "equal", "value": "fail"}},
+            {"from": "REL-A3", "to": "REL-A2", "kind": "flow"}
+          ]
+        }
+      ]
+    },
+    {
+      "question": "Which steps does a maintainer do? The way of a failed check is told after the way of a passed one, as in read-back.",
+      "ask": ["steps", "--by", "ROLE-MT"],
+      "answer": [
+        {"element": "REL-A4", "process": "REL", "depth": 0, "by": ["ROLE-MT"]},
+        {"element": "REL-D2", "process": "REL", "depth": 0, "by": ["ROLE-MT"]},
+        {"element": "REL-A3", "process": "REL", "depth": 0, "by": ["ROLE-MT"]}
+      ]
+    }
+  ]
+}
