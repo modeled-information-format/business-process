@@ -178,6 +178,10 @@ struct Reader<'a, 'i> {
     of: HashMap<NodeId, usize>,
     /// The lane of each step.
     lanes: HashMap<NodeId, usize>,
+    /// The roles and systems with each name.
+    people: HashMap<String, Vec<usize>>,
+    /// The steps that name their own performer.
+    performed: HashSet<NodeId>,
     /// The pools, by the process that they show.
     pools: HashMap<&'a str, Node<'a, 'i>>,
     seen: HashSet<NodeId>,
@@ -351,6 +355,8 @@ pub(super) fn read(text: &str, digest: &str) -> Result<Found, ImportError> {
         nodes: HashMap::new(),
         of: HashMap::new(),
         lanes: HashMap::new(),
+        people: HashMap::new(),
+        performed: HashSet::new(),
         pools: HashMap::new(),
         seen: HashSet::from([root.id()]),
         copied: copied(root),
@@ -362,6 +368,9 @@ pub(super) fn read(text: &str, digest: &str) -> Result<Found, ImportError> {
     for node in root.descendants().filter(|node| is_bpmn(*node)) {
         if let Some(id) = stated(node, "id") {
             reader.nodes.entry(id).or_insert(node);
+        }
+        if work::is_performer(node) {
+            reader.performed.extend(node.parent().map(|of| of.id()));
         }
     }
     reader.find_borders(root);
@@ -626,9 +635,7 @@ impl<'a, 'i> Reader<'a, 'i> {
             self.seen.insert(node.id());
             return Ok(());
         }
-        let place = self.add_draft(node, work::who(node))?;
-        self.set_name(node, place, None);
-        self.add_texts(node, place);
+        let place = self.add_person(node)?;
         for part in named(node, "flowNodeRef") {
             let id = text_of(part);
             let member = self.nodes.get(self.target(id.trim())).copied();
@@ -906,11 +913,7 @@ impl<'a, 'i> Reader<'a, 'i> {
                 self.add_performers(node, place)?;
                 self.add_results(node, place);
             }
-            let has_performer = self.draft(node).is_some_and(|draft| {
-                let mut links = draft.links.iter();
-                links.any(|(link, _)| *link == "activity-performed-by")
-            });
-            if !self.lanes.contains_key(&node.id()) && !has_performer {
+            if !self.lanes.contains_key(&node.id()) {
                 self.inherit_lane(node, place);
             }
             if ends[1] > 1 && !node.tag_name().name().ends_with("Gateway") {

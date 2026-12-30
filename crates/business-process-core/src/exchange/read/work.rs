@@ -1,5 +1,7 @@
 //! Reads what a step itself says about who does it and what it gives.
 
+use std::collections::{HashMap, HashSet};
+
 use roxmltree::Node;
 use serde_json::{Map, Value, json};
 
@@ -14,13 +16,21 @@ const ROLES: [&str; 4] = [
     "potentialOwner",
     "resourceRole",
 ];
+const SAME: &str =
+    "A performer has the name of a lane or of another performer, so it is taken for the same one";
 /// The types of record that can do something.
 pub(in crate::exchange) const PEOPLE: [&str; 4] =
     ["role", "organization-unit", "component", "technology"];
 
+/// Whether the element names somebody who does the step around it.
+pub(super) fn is_performer(node: Node<'_, '_>) -> bool {
+    let name = node.tag_name().name();
+    ROLES.contains(&name) && name != "resourceRole"
+}
+
 /// The type of record for a lane or a resource: a role, if the file does not say that it is
 /// something else.
-pub(super) fn who(node: Node<'_, '_>) -> &'static str {
+fn who(node: Node<'_, '_>) -> &'static str {
     let given = node.attribute((MIF, "type"));
     let known = PEOPLE.into_iter().find(|kind| Some(*kind) == given);
     known.unwrap_or("role")
@@ -52,7 +62,7 @@ impl<'a, 'i> Reader<'a, 'i> {
             self.nodes.get(self.target(id.trim())).copied()
         });
         let by = match by {
-            Some(by) if kind != "resourceRole" => self.performer(by)?,
+            Some(by) if kind != "resourceRole" => self.performer(node, by)?,
             _ => None,
         };
         if let (Some(by), Some(refers)) = (by, refers) {
@@ -75,43 +85,75 @@ impl<'a, 'i> Reader<'a, 'i> {
         Ok(())
     }
 
+    /// Makes a draft of a lane or a resource.
+    pub(super) fn add_person(&mut self, node: Node<'a, 'i>) -> Result<usize, ImportError> {
+        let place = self.add_draft(node, who(node))?;
+        self.set_name(node, place, None);
+        self.add_texts(node, place);
+        let name = self.found.drafts.get(place).map_or("", Draft::name);
+        self.people.entry(name.to_owned()).or_default().push(place);
+        Ok(place)
+    }
+
     /// The place of the draft for a resource or a lane.
-    fn performer(&mut self, by: Node<'a, 'i>) -> Result<Option<usize>, ImportError> {
+    fn performer(
+        &mut self,
+        step: Node<'a, 'i>,
+        by: Node<'a, 'i>,
+    ) -> Result<Option<usize>, ImportError> {
         let name = by.tag_name().name();
+        // The lane of the step comes first, as other pools can have one with the same name
+        let lane = self.lanes.get(&step.id()).copied();
+        let lane = lane.filter(|lane| {
+            let lane = self.found.drafts.get(*lane).map(Draft::name);
+            name == "resource" && !is_own(by) && lane == stated(by, "name")
+        });
+        if lane.is_some() {
+            self.seen.insert(by.id());
+            self.otherwise(SAME, by);
+            return Ok(lane);
+        }
         let known = self.of.get(&by.id()).copied();
         if known.is_some() || name != "resource" {
             return Ok(known.filter(|_| matches!(name, "resource" | "lane")));
         }
-        let is_person = |one: &Draft| PEOPLE.contains(&one.kind);
-        let drafts = &self.found.drafts;
         let same = if is_own(by) {
             let same = address(by, "record").and_then(|record| self.urns.get(record));
-            let same = same.copied();
-            same.filter(|same| drafts.get(*same).is_some_and(is_person))
+            let drafts = &self.found.drafts;
+            let is_person = |place: &usize| {
+                drafts
+                    .get(*place)
+                    .is_some_and(|one| PEOPLE.contains(&one.kind))
+            };
+            same.copied().filter(is_person)
         } else {
-            let name = stated(by, "name");
-            let mut all = drafts.iter();
-            all.position(|one| is_person(one) && Some(one.name()) == name)
+            // If several have the name, nothing says which one is meant
+            let all = stated(by, "name").and_then(|name| self.people.get(name));
+            match all.map(Vec::as_slice) {
+                Some([one]) => Some(*one),
+                _ => None,
+            }
         };
         if let Some(same) = same {
             self.seen.insert(by.id());
             self.of.insert(by.id(), same);
             if !is_own(by) {
-                let what = "A performer has the name of a lane or of another performer, so it is taken for the same one";
-                self.otherwise(what, by);
+                self.otherwise(SAME, by);
             }
             return Ok(Some(same));
         }
-        let place = self.add_draft(by, who(by))?;
-        self.set_name(by, place, None);
-        self.add_texts(by, place);
+        let place = self.add_person(by)?;
         self.found.performers += 1;
         Ok(Some(place))
     }
 
-    /// Links a step without a lane to the lane of the subprocess around it.
+    /// Links a step without a lane to the lane of the subprocess around it. If the step, or a
+    /// subprocess that is nearer than that lane, names its own performer, the lane does not count.
     pub(super) fn inherit_lane(&mut self, node: Node<'a, 'i>, place: usize) {
-        let lane = node.ancestors().find_map(|one| self.lanes.get(&one.id()));
+        let lane = |one: &Node<'_, '_>| self.lanes.get(&one.id());
+        let mut around = node.ancestors();
+        let nearest = around.find(|one| lane(one).is_some() || self.performed.contains(&one.id()));
+        let lane = nearest.as_ref().and_then(lane);
         let Some((lane, by)) = lane.and_then(|lane| Some((*lane, self.found.drafts.get(*lane)?)))
         else {
             return;
@@ -135,9 +177,12 @@ impl<'a, 'i> Reader<'a, 'i> {
             .collect();
         self.seen.extend(inner.iter().map(Node::id));
         let mut results = Vec::new();
+        let mut known = HashSet::new();
         // Each output, with the names of the data objects that it goes to
         let mut goals: Vec<Vec<String>> = outputs.iter().map(|_| Vec::new()).collect();
         let mut others = Vec::new();
+        let places = outputs.iter().enumerate();
+        let places: HashMap<_, _> = places.map(|(of, one)| (one.id(), of)).collect();
         for way in named(node, "dataOutputAssociation") {
             self.seen.insert(way.id());
             let ends = children(way);
@@ -146,10 +191,10 @@ impl<'a, 'i> Reader<'a, 'i> {
             self.seen.extend(ends.map(|one| one.id()));
             let target = named(way, "targetRef").next().map(text_of);
             let object = target.and_then(|target| self.object(target.trim()));
-            let sources: Vec<_> = named(way, "sourceRef")
-                .filter_map(|one| Some(self.nodes.get(self.target(text_of(one).trim()))?.id()))
-                .collect();
-            let of = outputs.iter().position(|one| sources.contains(&one.id()));
+            let of = named(way, "sourceRef").find_map(|one| {
+                let source = self.nodes.get(self.target(text_of(one).trim()))?;
+                places.get(&source.id()).copied()
+            });
             match of.and_then(|of| goals.get_mut(of)) {
                 Some(goals) => goals.extend(object),
                 None => others.push(object),
@@ -162,8 +207,8 @@ impl<'a, 'i> Reader<'a, 'i> {
                 let what = "A result has one name in the step and another as a data object. That of the data object counts";
                 self.otherwise(what, node);
             }
-            let says = self.result_texts(node, output);
-            let labels = if goals.is_empty() {
+            let is_named_here = goals.is_empty();
+            let mut labels: Vec<String> = if is_named_here {
                 own.map(str::to_owned).into_iter().collect()
             } else {
                 goals
@@ -171,11 +216,19 @@ impl<'a, 'i> Reader<'a, 'i> {
             if labels.is_empty() {
                 others.push(None);
             }
-            results.extend(labels.into_iter().map(|label| {
-                let mut result = Map::from_iter([("label".to_owned(), json!(label))]);
-                result.extend(says.clone());
-                Value::Object(result)
-            }));
+            // Our own file can state two results of the same name, but a data object is one result
+            labels.retain(|label| known.insert(label.clone()) || (is_named_here && is_own(node)));
+            // The texts belong to the output, so only its first result has them
+            let mut says = if labels.is_empty() {
+                Map::new()
+            } else {
+                self.result_texts(node, output)
+            };
+            for label in labels {
+                let mut result = std::mem::take(&mut says);
+                result.insert("label".to_owned(), json!(label));
+                results.push(Value::Object(result));
+            }
         }
         for label in others {
             let Some(label) = label else {
@@ -184,7 +237,7 @@ impl<'a, 'i> Reader<'a, 'i> {
                 self.leave(what, node);
                 continue;
             };
-            if !results.iter().any(|one| one["label"] == label.as_str()) {
+            if known.insert(label.clone()) {
                 results.push(json!({"label": label}));
             }
         }

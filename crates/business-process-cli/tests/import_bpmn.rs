@@ -106,6 +106,53 @@ mod import_bpmn {
         }
     }
 
+    /// How often the record of an element has a link of this type.
+    fn performers(folder: &Path, name: &str) -> usize {
+        let text = std::fs::read_to_string(folder.join(format!("{name}.md"))).unwrap();
+        text.matches("type: \"activity-performed-by\"").count()
+    }
+
+    #[test]
+    fn a_performer_is_not_mixed_up_with_somebody_else() {
+        let (folder, report) = taken(
+            "performers",
+            r#"<laneSet id="LS"><lane id="First" name="Clerk"/><lane id="Second" name="Clerk"><flowNodeRef>A</flowNodeRef></lane>
+            <lane id="Store" name="Warehouse"><flowNodeRef>S</flowNodeRef></lane></laneSet>
+            <resource id="R" name="Clerk"/><resource id="Q" name="Auditor"/>
+            <task id="A" name="a"><performer id="PA"><resourceRef>R</resourceRef></performer></task>
+            <subProcess id="S" name="s">
+              <task id="Plain" name="p"/>
+              <task id="Lead" name="l"><humanPerformer id="PL"><resourceAssignmentExpression><formalExpression>lead</formalExpression></resourceAssignmentExpression></humanPerformer></task>
+              <subProcess id="Inner" name="i"><performer id="PI"><resourceRef>Q</resourceRef></performer><task id="Deep" name="d"/></subProcess>
+            </subProcess>"#,
+        );
+        let found = ["a", "plain", "lead", "inner", "deep"].map(|name| performers(&folder, name));
+        assert_eq!(found, [1, 1, 0, 1, 0]);
+        let what = "subprocess around it";
+        assert_eq!(elements(&report, "read_otherwise", what), json!(["Plain"]));
+        let what = "A performer that is no `resource`";
+        assert_eq!(elements(&report, "left_out", what), json!(["Lead"]));
+        assert_eq!(report["read"]["performers"], 1);
+    }
+
+    #[test]
+    fn a_data_object_is_one_result_however_often_it_is_written() {
+        let text = "sent ".repeat(1000);
+        let goal = "<dataOutputAssociation><sourceRef>O</sourceRef><targetRef>D</targetRef></dataOutputAssociation>";
+        let (folder, report) = taken(
+            "results",
+            &format!(
+                r#"<dataObject id="D" name="Invoice"/><task id="A" name="a" mif:record="urn:mif:a"><ioSpecification>
+                <dataOutput id="O"><documentation id="O_done_when">{text}</documentation></dataOutput><inputSet/><outputSet/></ioSpecification>{}</task>"#,
+                goal.repeat(500)
+            ),
+        );
+        assert_eq!(report["read"]["results"], 1);
+        let record = std::fs::read_to_string(folder.join("a.md")).unwrap();
+        assert_eq!(record.matches("Invoice").count(), 1);
+        assert_eq!(record.matches(text.trim()).count(), 1);
+    }
+
     #[test]
     fn without_ontologies_nothing_is_written() {
         let folder = place("no-ontologies");
@@ -460,16 +507,16 @@ mod import_bpmn {
     #[test]
     fn many_elements_with_one_name_take_no_time() {
         let tasks = (0..20_000).map(|n| {
-            format!("<task id=\"T{n}\" name=\"t\" mif:entity=\"x\"/><sequenceFlow id=\"F{n}\" sourceRef=\"T{n}\" targetRef=\"T0\"/>")
+            format!("<task id=\"T{n}\" name=\"t\" mif:entity=\"x\"><performer><resourceRef>R</resourceRef></performer></task><sequenceFlow id=\"F{n}\" sourceRef=\"T{n}\" targetRef=\"T0\"/>")
         });
         let text = format!(
-            "{START}<process id=\"P\">{}</process></definitions>",
+            "{START}<resource id=\"R\" name=\"r\"/><process id=\"P\">{}</process></definitions>",
             tasks.collect::<String>()
         );
         let start = std::time::Instant::now();
         let import = BpmnImport::parse(text.as_bytes()).unwrap();
         let records = import.to_records("FILE", "invented", jiff::Timestamp::UNIX_EPOCH);
-        assert_eq!(records.unwrap().len(), 20_002);
+        assert_eq!(records.unwrap().len(), 20_003);
         assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
     }
 
