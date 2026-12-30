@@ -222,6 +222,54 @@ mod github {
         );
     }
 
+    const RUNS: &str = "repos/tidepool/tidepool/actions/runs?per_page=100&page=1";
+    const ONLY_ATTEMPT: &str = "repos/tidepool/tidepool/actions/runs/91/attempts/1";
+
+    /// The records, but the list says that run 91 last changed at this time.
+    fn records_with_a_run_changed(updated: &str) -> StandIn {
+        let mut github = records();
+        let runs = github.answers.get_mut(RUNS).unwrap()["workflow_runs"].as_array_mut();
+        let run = (runs.unwrap().iter_mut()).find(|run| run["id"] == 91);
+        let run = run.unwrap();
+        run["created_at"] = json!("2026-05-02T21:02:10Z");
+        run["run_started_at"] = json!("2026-05-02T21:02:10Z");
+        run["updated_at"] = json!(updated);
+        let mut attempt = run.clone();
+        attempt["updated_at"] = json!("2026-05-02T21:02:56Z");
+        github.answers.insert(ONLY_ATTEMPT.to_owned(), attempt);
+        github
+    }
+
+    #[test]
+    fn a_run_that_github_changed_long_after_it_ended_keeps_its_time() {
+        let github = records_with_a_run_changed("2026-12-01T03:00:00Z");
+        let log = export(&github).unwrap();
+        let expected = "05-02T21:02 /actions/runs/91/attempts/1 #3 /actions/runs/91 @v1.1.0";
+        assert!(has(&log, expected), "{:?}", events(&log.to_ocel()));
+        let id = "tidepool/tidepool/actions/runs/91/attempts/1";
+        assert_eq!(attributes(&log.to_ocel(), id)["result"], "success");
+        // Without the attempt the time is not known, and the one of the list would be wrong
+        let mut github = records_with_a_run_changed("2026-12-01T03:00:00Z");
+        github.answers.remove(ONLY_ATTEMPT);
+        let log = export(&github).unwrap();
+        assert!(!log.to_ocel().to_string().contains("runs/91/attempts"));
+        // The records already hold one other event without a time
+        let note = "left out: 2 x event without a time".to_owned();
+        assert!(log.notes().contains(&note), "{:?}", log.notes());
+    }
+
+    #[test]
+    fn the_attempt_is_asked_for_only_if_the_run_changed_over_an_hour_after_its_start() {
+        let is_asked = |updated| {
+            let github = records_with_a_run_changed(updated);
+            export(&github).unwrap();
+            let asked = github.asked.borrow();
+            asked.iter().any(|path| path == ONLY_ATTEMPT)
+        };
+        assert!(!is_asked("2026-05-02T22:02:10Z"));
+        assert!(is_asked("2026-05-02T22:02:11Z"));
+    }
+
     const PULLS: &str =
         "repos/tidepool/tidepool/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1";
 
