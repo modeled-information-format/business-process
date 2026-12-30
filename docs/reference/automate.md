@@ -16,7 +16,7 @@ Four commands take an activity from its record to a controlled automation. No mo
 | 3 | `check-action` | Whether the automation may do one action now |
 | 4 | `replay`, then `compare` | What the automation did that was not approved, as records |
 
-**None of them carries out the work.** The program that does it is yours to choose. It reads `workflow.json`, asks `check-action` before each action, and keeps the log. Your program has to do nothing if it gets any other status than 0. Nothing here can stop a program that does not ask, so give it only the access that the control sheet permits.
+**None of them carries out the work.** A runner of this repository will do it, and it is not built yet. Until then, a program that does it reads `workflow.json`, asks `check-action` before each action, and keeps the log. Such a program has to do nothing if it gets any other status than 0. Nothing here can stop a program that does not ask. Give it only the access that the control sheet permits.
 
 Each command takes the folder with the records. `generate`, `check-action` and `replay` also take `--automation <ID>`, the `entity_id` of the control sheet, and `--ontologies <FOLDER>`, which is `.mif/ontologies` if you leave it out.
 

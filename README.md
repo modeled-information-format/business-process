@@ -246,7 +246,7 @@ cargo run --quiet -- check-action fixtures/tidepool-release/records --automation
 - **`check-action`** says before each action whether the automation may do it: permissions, order, approvals, stop rules, and repeated work.
 - **`replay`** finds what an automation did that was not approved. `compare` makes a disagreement record of each.
 
-None of them carries out the work, and which program does is still open. [How an activity is automated from its record](docs/reference/automate.md) has the control sheet, the form of the log, every reason for a refusal, and the statuses.
+None of them carries out the work. A runner that does is planned, and not built yet. [How an activity is automated from its record](docs/reference/automate.md) has the control sheet, the form of the log, every reason for a refusal, and the statuses.
 
 ## Make an event log from GitHub records
 
