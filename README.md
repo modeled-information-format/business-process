@@ -151,7 +151,7 @@ To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `proc
 
 **How the outcome of a decision is read.** `--decision REL-D2 decision` says that the attribute `decision` of an event holds the outcome of the split `REL-D2`.
 
-- If the outcomes have a `test`, the events are those of the activities that give the tested work output, and the logged value has to meet the test.
+- If the outcomes have a `test`, the events are those of the activities that give the tested work output, and the logged value has to meet the test. An activity does not count if another one always gives the output again before the split. A date and time counts as the date that is written in it.
 - If they have none, the events are those of the activities that lead straight to the split, and the logged value has to be the label of the outcome. Capitals do not count.
 - The default outcome is taken when every other outcome has a test and none is met.
 - Only exclusive splits are counted. Each such event counts as one decision, so a case that comes back to the split counts again.

@@ -97,8 +97,14 @@ impl Summary {
 
         let activities = tally(&counted);
         let mut shares = Vec::new();
-        for (id, attribute) in &question.decisions {
-            let decision = Decision::find(records, &parts, id)?;
+        for (place, (id, attribute)) in question.decisions.iter().enumerate() {
+            if question.decisions.iter().take(place).any(|d| d.0 == *id) {
+                return Err(LogError::Decision {
+                    id: id.clone(),
+                    reason: "it is named twice",
+                });
+            }
+            let decision = Decision::find(records, process, &parts, id)?;
             shares.extend(share(&decision, attribute, &counted, &mut notes));
         }
         let is_known = |name: &str| known.contains(name) || activities.iter().any(|a| a.0 == name);

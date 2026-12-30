@@ -93,7 +93,7 @@ fn whole(value: &Value) -> Option<String> {
 
 /// What the split can test, for each process that it is in.
 fn inputs<'a>(records: &'a Records, split: &Record) -> Vec<Inputs<'a>> {
-    let before = before(records, split);
+    let before = before(records, split, |_| false);
     let split = split.path.as_str();
     let has_split = |p: &&Record| {
         let parts = records.targets(p, "has-element");
@@ -130,8 +130,13 @@ fn inputs<'a>(records: &'a Records, split: &Record) -> Vec<Inputs<'a>> {
     found
 }
 
-/// The files of the steps from which the flow leads to `step`, also by way of a loop.
-fn before<'a>(records: &'a Records, step: &Record) -> BTreeSet<&'a str> {
+/// The files of the steps from which the flow leads to `step`, also by way of a loop. The steps
+/// that `ends` names are found too, but not those that lead there only by way of one of them.
+pub(crate) fn before<'a>(
+    records: &'a Records,
+    step: &Record,
+    ends: impl Fn(&str) -> bool,
+) -> BTreeSet<&'a str> {
     let handlers = handlers(records);
     let mut ways: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for from in records.iter() {
@@ -144,7 +149,7 @@ fn before<'a>(records: &'a Records, step: &Record) -> BTreeSet<&'a str> {
     let mut seen = BTreeSet::new();
     let mut todo = ways.get(step.path.as_str()).cloned().unwrap_or_default();
     while let Some(here) = todo.pop() {
-        if seen.insert(here) {
+        if seen.insert(here) && !ends(here) {
             todo.extend(ways.get(here).into_iter().flatten());
         }
     }

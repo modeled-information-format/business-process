@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::LogError;
 use crate::Records;
-use crate::outcomes::date;
+use crate::outcomes::{before, date};
 use crate::records::Record;
 
 /// A split whose outcomes are counted, and the steps whose events show them.
@@ -16,8 +16,12 @@ pub(super) struct Decision<'a> {
 
 impl<'a> Decision<'a> {
     /// The split with this `entity_id` among the parts of a process.
+    ///
+    /// Without tests, its outcome shows in the activities that lead straight to it. With tests,
+    /// it shows in those that give the tested value, if no other such one has to follow first.
     pub(super) fn find(
         records: &Records,
+        process: &Record,
         parts: &[&'a Record],
         id: &str,
     ) -> Result<Self, LogError> {
@@ -25,6 +29,7 @@ impl<'a> Decision<'a> {
             id: id.to_owned(),
             reason,
         };
+        let is_ordered = matches!(process.text("flow_style"), "" | "ordered");
         let split = (parts.iter().copied())
             .find(|p| p.kind() == "decision-point" && p.id() == id)
             .ok_or_else(|| stopped("the process has no such decision point"))?;
@@ -36,29 +41,39 @@ impl<'a> Decision<'a> {
             .collect();
         inputs.sort_unstable();
         inputs.dedup();
-        // A split without tests shows its outcome in the step that leads straight to it, and one
-        // with tests in the step that gives the value, wherever that is
-        let leads = |step: &Record| {
-            (records.targets(step, "followed-by").iter()).any(|to| to.path == split.path)
-        };
-        let gives = |step: &Record, input: &str| {
-            (step.list("work_outputs").iter()).any(|o| o["label"].as_str() == Some(input))
-        };
-        let shows = |step| {
-            inputs
-                .first()
-                .map_or_else(|| leads(step), |input| gives(step, input))
-        };
         if inputs.len() > 1 {
             return Err(stopped("its tests compare more than one input"));
         }
-        let activities: Vec<&str> = (parts.iter().copied())
-            .filter(|p| p.kind() == "process-activity" && shows(p))
-            .map(|p| p.text("name"))
-            .collect();
-        if activities.is_empty() {
+        let steps = (parts.iter().copied()).filter(|p| p.kind() == "process-activity");
+        let shows: Vec<&Record> = if let Some(input) = inputs.first() {
+            let gives = |step: &&Record| {
+                (step.list("work_outputs").iter()).any(|o| o["label"].as_str() == Some(input))
+            };
+            let sources: Vec<&Record> = steps.filter(gives).collect();
+            if is_ordered {
+                // The value given last counts, so not a step whose value another one replaces
+                let gives = |path: &str| sources.iter().any(|g| g.path == path);
+                let last = before(records, split, gives);
+                (sources.iter().copied())
+                    .filter(|g| last.contains(g.path.as_str()))
+                    .collect()
+            } else if sources.len() > 1 {
+                return Err(stopped(
+                    "several activities give the tested value, in no stated order",
+                ));
+            } else {
+                sources
+            }
+        } else {
+            let leads = |step: &&Record| {
+                (records.targets(step, "followed-by").iter()).any(|to| to.path == split.path)
+            };
+            steps.filter(leads).collect()
+        };
+        if shows.is_empty() {
             return Err(stopped("no activity of the process shows its outcome"));
         }
+        let activities = shows.iter().map(|p| p.text("name")).collect();
         Ok(Self { split, activities })
     }
 
@@ -120,7 +135,10 @@ fn holds(test: &Value, logged: &str) -> Option<bool> {
 
 fn same(value: &Value, logged: &str) -> Option<bool> {
     match value {
-        Value::String(text) => Some(text == logged),
+        Value::String(text) => {
+            let logged = date(value).and_then(|_| day(logged)).unwrap_or(logged);
+            Some(text == logged)
+        },
         Value::Bool(value) => logged.parse::<bool>().ok().map(|logged| logged == *value),
         Value::Number(_) => order(logged, value).map(std::cmp::Ordering::is_eq),
         _ => None,
@@ -132,6 +150,16 @@ fn order(logged: &str, limit: &Value) -> Option<std::cmp::Ordering> {
     if let Some(limit) = limit.as_f64() {
         return logged.trim().parse::<f64>().ok()?.partial_cmp(&limit);
     }
-    let logged = Value::from(logged);
-    Some(date(&logged)?.cmp(date(limit)?))
+    Some(day(logged)?.cmp(date(limit)?))
+}
+
+/// The date of a logged date, or of a logged date and time as it is on the clock there.
+fn day(logged: &str) -> Option<&str> {
+    let logged = logged.trim();
+    let has_time = || {
+        logged.parse::<jiff::Timestamp>().is_ok() || logged.parse::<jiff::civil::DateTime>().is_ok()
+    };
+    let day = logged.get(..10)?;
+    let is_date = date(&Value::from(day)).is_some() && (logged.len() == 10 || has_time());
+    is_date.then_some(day)
 }

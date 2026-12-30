@@ -204,6 +204,85 @@ mod import_log {
     }
 
     #[test]
+    fn a_decision_that_is_named_twice_is_refused() {
+        let case = Case::new("twice", TWO);
+        let options = ["--decision", "D", "w", "--decision", "D", "v"];
+        let err = case.refused(weighed(&["1"]), &options);
+        assert!(err.contains("it is named twice"), "{err}");
+    }
+
+    /// Weigh leads to the split, and `more` says what else the flow has. B gives the weight too.
+    fn two_weights(name: &str, process: &str, from_check: &str, from_repair: &str) -> Case {
+        let test = |label: &str, operator: &str| {
+            format!("{{label: {label}, test: {{input: Weight, operator: {operator}, value: 5}}}}")
+        };
+        let case = Case::new(
+            name,
+            &[test("Low", "less"), test("High", "greater")].join(", "),
+        );
+        let repair = "name: Repair it, work_outputs: [{label: Weight}]";
+        let links = format!("}}\nrelationships: [{from_repair}]\n");
+        let repair = REPAIR
+            .replace("name: Repair it", repair)
+            .replace("}\n", &links);
+        case.write("records/b.md", repair);
+        let check = CHECK.replace("{type: followed-by, target: urn:mif:d}", from_check);
+        case.write("records/a.md", check);
+        case.write("records/p.md", PROCESS.replace("name: Repair", process));
+        let log = weighed(&["1", "9"]).replacen(
+            "\"e1\",\"type\":\"Weigh\"",
+            "\"e1\",\"type\":\"Repair it\"",
+            1,
+        );
+        case.write("log", log);
+        case
+    }
+
+    #[test]
+    fn only_the_value_that_the_split_is_reached_with_counts() {
+        let to = |target| format!("{{type: followed-by, target: urn:mif:{target}}}");
+        let (split, repair) = (to("d"), to("b"));
+        for (name, from_check, from_repair, expected) in [
+            ("after", &split, "", "\"Low\": [1, 1], \"High\": [0, 1]"),
+            (
+                "replaced",
+                &repair,
+                &split[..],
+                "\"Low\": [0, 1], \"High\": [1, 1]",
+            ),
+            (
+                "either",
+                &split,
+                &split,
+                "\"Low\": [1, 2], \"High\": [1, 2]",
+            ),
+        ] {
+            let case = two_weights(name, "name: Repair", from_check, from_repair);
+            let (_, out, err) = case.run(&["--decision", "D", "w"]);
+            assert_eq!(err, "");
+            let out: String = out.split_whitespace().collect();
+            let expected: String = expected.split_whitespace().collect();
+            assert!(
+                out.contains(&format!("\"D\":{{{expected}}}")),
+                "{name}: {out}"
+            );
+        }
+        let case = two_weights("mixed", "name: Repair, flow_style: mixed", &split, &split);
+        let (code, _, err) = case.run(&["--decision", "D", "w"]);
+        assert_eq!(code, Some(4));
+        assert!(err.contains("in no stated order"), "{err}");
+    }
+
+    #[test]
+    fn a_trace_without_a_name_is_never_another_trace() {
+        let case = Case::new("names", TWO);
+        let event = "<event><string key='concept:name' value='T'/></event>";
+        case.write("log", format!("<log><trace>{event}</trace><trace><string key='concept:name' value='trace number 1'/>{event}</trace></log>"));
+        let (_, out, _) = case.run(&[]);
+        assert!(out.contains("\"cases\": 2"), "{out}");
+    }
+
+    #[test]
     fn an_outcome_without_a_test_is_taken_by_its_label() {
         let found = shares(
             "labels",
@@ -248,8 +327,27 @@ mod import_log {
                     test("New", "operator: greater, value: '2026-01-31'"),
                 ]
                 .join(", "),
-                &["\"2026-01-31\"", "\"2026-02-01\"", "\"2026-02-30\"", "3"],
-                r#"{"Old":[1,2],"New":[1,2]}"#,
+                // A date and time counts by its date, in the zone that it is written in
+                &[
+                    "\"2026-01-31\"",
+                    "\"2026-02-01\"",
+                    "\"2026-02-30\"",
+                    "3",
+                    "\"2026-01-31T23:30:00.000-05:00\"",
+                    "\"2026-02-01T00:00:00\"",
+                    "\"2026-02-01 at noon\"",
+                ],
+                r#"{"Old":[2,4],"New":[2,4]}"#,
+            ),
+            (
+                "day",
+                [
+                    test("Then", "operator: equal, value: '2026-02-01'"),
+                    rest.to_owned(),
+                ]
+                .join(", "),
+                &["\"2026-02-01T10:00:00Z\"", "\"2026-02-02T10:00:00Z\""],
+                r#"{"Then":[1,2],"Rest":[1,2]}"#,
             ),
             (
                 "one-of",

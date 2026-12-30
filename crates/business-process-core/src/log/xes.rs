@@ -30,12 +30,19 @@ pub(super) fn read(
     for event in children(log, "event") {
         found.add(event, None);
     }
+    let given: BTreeSet<String> = (children(log, "trace"))
+        .filter_map(|trace| attribute(trace, "concept:name"))
+        .collect();
     let mut names = BTreeSet::new();
     let (mut unnamed, mut again, mut empty) = (0, 0, 0);
     for (place, trace) in children(log, "trace").enumerate() {
         let case = attribute(trace, "concept:name").unwrap_or_else(|| {
             unnamed += 1;
-            format!("trace number {}", place + 1)
+            let mut name = format!("trace number {}", place + 1);
+            while given.contains(&name) {
+                name.push_str(" (no name)");
+            }
+            name
         });
         if children(trace, "event").next().is_none() {
             empty += 1;

@@ -104,7 +104,7 @@ impl LogError {
             Self::NoCases => "check that the export holds the links from events to their cases",
             Self::Process { .. } => "name the entity_id of one process with --process",
             Self::Decision { .. } => {
-                "name the entity_id of an exclusive split of the process, or leave the decision out"
+                "name the entity_id of an exclusive split of the process once, or leave it out"
             },
             Self::Activity { .. } => "write the name as it is in the log or in the records",
         }
