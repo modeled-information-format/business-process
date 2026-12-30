@@ -63,7 +63,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 3. **Closed splits** (merged)**:** every branch reaches a join or an end, and branches that run at the same time meet only at a join. No join can wait for a branch that never comes. The Rust command checks this; the Python checker does not.
 4. **Ontology 0.2.0** (merged)**:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside the text condition of each outcome that one comparison can decide.
 5. **Record check in Rust:** each record is held to its ontology in strict mode by the Rust command too. This waits for `mif-rs` 325.
-6. **Shared cases** (merged)**:** the Python checker runs the shared cases of `MIF`. Its rules for links to entities (`MIF` 433 and 434) brought 13 more, in a pull request of their own. With them, there are 119 cases, and the checker gives the expected result on 117. The other two follow links into another bundle. Here a process is one complete set of records, so such a target counts as missing. [The list](../../../tests/shared_cases.yaml) says so, and which rules the checker adds. One of them is about entities: a file in `.mif/entities/` can stand for a role or a system, but not for a step, evidence, or another part whose content the process rules read.
+6. **Shared cases** (merged)**:** the Python checker runs the shared cases of `MIF`. Its rules for links to entities (`MIF` 433 and 434) and for a second conflict on one field (`MIF` 435) brought 16 more, in a pull request of their own. With them, there are 122 cases, and the checker gives the expected result on 120. The other two follow links into another bundle. Here a process is one complete set of records, so such a target counts as missing. [The list](../../../tests/shared_cases.yaml) says so, and which rules the checker adds. One of them is about entities: a file in `.mif/entities/` can stand for a role or a system, but not for a step, evidence, or another part whose content the process rules read.
 
 **Tests**
 - One case or more for each inheritance rule above, each defect in the research's test table, and each problem code. Each has a matching case that must pass.
@@ -237,6 +237,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 - **A trait defined again:** it replaces the inherited one completely. 14 of the 30 published ontologies lose inherited trait fields by this, and you chose it knowing that.
 - **What a trait requires:** a trait takes over the `requires` of every trait that it extends. `MIF` 431 records this.
 - **Two unrelated parents that differ on a relationship:** a conflict, which the checker reports.
+- **A further conflict on a field that is already in conflict** in an ontology that this one extends directly (Owner, 2026-12-29)**:** it is not reported until the first one is settled. `MIF` 435 records this.
 - **Two unrelated parents that give a namespace different type hints** (Owner, 2026-12-29)**:** a conflict too. Where one extends the other, the nearest one holds.
 - **An empty `from` or `to` on a relationship** (Owner, 2026-12-29)**:** no limit.
 - **Obsidian plugin:** follows the shared cases with its epic in the other plan, not in Phase 1.

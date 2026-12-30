@@ -2,8 +2,8 @@
 # https://github.com/modeled-information-format/MIF: the folder cases and codes.yaml. Its README.md, which explains them,
 # and its own pending list stay there. To take a newer copy, replace both, then correct the commit and the checksum here.
 # test_shared_cases.py says how the checksum is made.
-commit: 4571f3ed20c280b1e4d178d8323aaca5193da087
-sha256: a0be2265bb1a291bca6191ee09db5f3d897ce4ebd27b3a81012d1c8aec3e0188
+commit: 91818596efa44ea381b3b300473fdf1fefef05e8
+sha256: 422e28e488438a040c87d8c2773e61968e378441dd9c9f5513e9a884cf50fed4
 
 # The Python checker has one mode, the strict one, and no warnings: each problem fails the check. So the severity of a
 # problem is not compared.
