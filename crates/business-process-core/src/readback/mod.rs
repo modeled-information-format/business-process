@@ -6,8 +6,6 @@ mod steps;
 mod told;
 mod words;
 
-use std::collections::BTreeSet;
-
 pub use error::ReadBackError;
 use steps::Steps;
 use told::Told;
@@ -15,6 +13,7 @@ use words::{line, mark, name, row, sentence, shown, texts, title, value};
 
 use crate::Records;
 use crate::compare::definition;
+use crate::parts::{Parts, governed};
 use crate::records::Record;
 
 const ASK: &str = "Please read it, and tell us what is wrong, what is missing, and what you do in another way. The letters and numbers in brackets say which record a line comes from.";
@@ -42,33 +41,14 @@ pub fn read_back(records: &Records, process: Option<&str>) -> Result<String, Rea
 
 impl<'a> ReadBack<'a> {
     fn new(records: &'a Records, definition: &'a Record) -> Self {
-        let mut read = Self {
+        let parts = Parts::new(records, definition);
+        Self {
             records,
             definition,
             steps: Steps::new(records, definition),
-            exceptions: Vec::new(),
-            rules: Vec::new(),
-        };
-        let named = records.targets(definition, "has-element");
-        let of = |one: &'a Record| -> Vec<&'a str> {
-            let of = records.targets(one, "exception-of").into_iter();
-            of.filter(|of| read.has(of))
-                .map(|of| of.path.as_str())
-                .collect()
-        };
-        let exceptions = records.iter();
-        let exceptions = exceptions.filter(|one| is_current(one, "process-exception"));
-        let exceptions = exceptions.map(|one| (one, of(one)));
-        let mut exceptions: Vec<_> = exceptions
-            .filter(|(one, of)| !of.is_empty() || named.iter().any(|part| part.path == one.path))
-            .collect();
-        exceptions.sort_by_key(|(one, _)| one.name());
-        read.exceptions = exceptions;
-        let rules = records.iter().filter(|one| is_current(one, "process-rule"));
-        let mut rules: Vec<&Record> = rules.filter(|one| !read.governed(one).is_empty()).collect();
-        rules.sort_by_key(|one| one.name());
-        read.rules = rules;
-        read
+            exceptions: parts.exceptions,
+            rules: parts.rules,
+        }
     }
 
     /// The process, its steps, its ends, its exceptions and its rules, as far as they are known.
@@ -90,12 +70,8 @@ impl<'a> ReadBack<'a> {
 
     /// What a rule is about, as far as it belongs to the process.
     fn governed(&self, rule: &Record) -> Vec<&'a Record> {
-        let ids = rule.list("applies_to_ids").iter();
-        let ids = ids.filter_map(|id| self.records.by_id(id.as_str()?));
-        let mut all = self.records.targets(rule, "governs-work");
-        all.extend(ids);
-        let mut seen = BTreeSet::new();
-        all.retain(|one| self.has(one) && seen.insert(one.path.as_str()));
+        let mut all = governed(self.records, rule);
+        all.retain(|one| self.has(one));
         all
     }
 
@@ -202,11 +178,6 @@ impl<'a> ReadBack<'a> {
             (!entries.is_empty()).then(|| Told::new(text))
         })
     }
-}
-
-/// Whether a record is of this kind and still holds.
-fn is_current(record: &Record, kind: &str) -> bool {
-    record.kind() == kind && !matches!(record.text("status"), "retired" | "superseded")
 }
 
 /// The lines of a part of the text.
