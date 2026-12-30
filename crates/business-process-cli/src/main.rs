@@ -2,6 +2,7 @@
 
 mod compare;
 mod export_github;
+mod import_desktop;
 mod import_log;
 mod read_back;
 
@@ -62,6 +63,15 @@ enum Command {
     /// 2 wrong use, 3 the file for the record is already there, 4 the log or a record could not be
     /// used, 5 writing the result failed. If that was the output only, the record is there.
     ImportLog(Box<import_log::ImportLog>),
+    /// Turns a short recording of work on a desktop into evidence: one `evidence-item` record for each
+    /// recording, with the known activities in the order seen. It only reads a file that someone
+    /// made on purpose, and refuses one that holds more than step names, times and applications, or
+    /// anything outside the marks for the start and the end. Prints as JSON which links to add.
+    ///
+    /// Exit status: 0 done, 1 done, but a step or an application is not known or not clear, 2 wrong use,
+    /// 3 the folder for the records is already there, 4 the recording, a record or an option could not be
+    /// used, 5 writing failed. If that was the output only, the records are there.
+    ImportDesktop(Box<import_desktop::ImportDesktop>),
     /// Compares the records of a process, as one source states it, with its other definitions and with
     /// the summaries of its runs. Prints the disagreements, what is not sure, what a record
     /// holds already, and what it did not compare, as JSON. A last line on the
@@ -127,6 +137,7 @@ fn main() -> ExitCode {
             records.map(|records| (format!("{}\n", records.to_json()), 0))
         },
         Command::ImportLog(import) => import.run(),
+        Command::ImportDesktop(import) => import.run(),
         Command::Compare(compare) => match compare.run() {
             Ok((text, summary, code)) => {
                 let code = written(&mut std::io::stdout(), &text, code);
