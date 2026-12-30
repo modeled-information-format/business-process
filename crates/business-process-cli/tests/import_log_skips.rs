@@ -11,6 +11,8 @@ mod import_log_skips {
 
     const CASES: &str = include_str!("../../../fixtures/event-logs/skips.json");
 
+    const ONTOLOGIES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.mif/ontologies");
+
     const LINKS: [&str; 5] = [
         "followed-by",
         "has-element",
@@ -89,7 +91,13 @@ mod import_log_skips {
         let folder =
             Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("skips-{name}-{is_turned}"));
         let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(folder.join("records")).unwrap();
+        // A bundle of its own. Else the records of all tests would count as one set
+        std::fs::create_dir_all(folder.join("records/.mif")).unwrap();
+        std::fs::write(
+            folder.join("records/.mif/config.yaml"),
+            "linked_bundles: []\n",
+        )
+        .unwrap();
         let records: &Map<String, Value> = case["records"].as_object().unwrap();
         for (place, (id, record)) in records.iter().enumerate() {
             let place = if is_turned { 99 - place } else { place };
@@ -115,8 +123,13 @@ mod import_log_skips {
             .collect();
         let found: Value = serde_json::from_str(&run(&arguments)).unwrap();
         // The counts of the record fit together, and fit the process
-        let checked = run(&["check", "records"]);
-        assert!(!checked.contains("run.md"), "{name}: {checked}");
+        let checked = run(&["check", "--ontologies", ONTOLOGIES, "records"]);
+        let of_run = checked.lines().filter(|line| line.contains("run.md"));
+        // The sketch names no ontology
+        let mut of_run = of_run.filter(|line| {
+            !line.contains(": ontology nothing") && !line.contains(": namespace nothing")
+        });
+        assert_eq!(of_run.next(), None, "{name}: {checked}");
         let record = std::fs::read_to_string(folder.join("records/run.md")).unwrap();
         (found["skipped_counts"].clone(), record)
     }
