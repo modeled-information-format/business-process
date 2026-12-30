@@ -1,0 +1,61 @@
+# What `mif-retrieval eval generate` may ask about the records that scripts/scale_records.py makes.
+# A question reads a link as "{source} {active} {target}" or "Which {noun} {passive} {source}?".
+
+[process-scale]
+max_per_template = 60
+default_scope = "local/_local"
+
+[process-scale.nouns]
+process-definition = "process"
+process-activity = "activity"
+decision-point = "decision"
+process-event = "event"
+process-exception = "exception"
+process-rule = "rule"
+evidence-item = "source"
+technology = "system"
+
+[[process-scale.edges]]
+type = "activity-performed-by"
+active = "is done by"
+passive = "does"
+
+[[process-scale.edges]]
+type = "decided-by"
+active = "is decided by"
+passive = "decides"
+
+[[process-scale.edges]]
+type = "process-owned-by"
+active = "is owned by"
+passive = "owns"
+
+[[process-scale.edges]]
+type = "governs-work"
+active = "governs"
+passive = "is governed by"
+
+[[process-scale.edges]]
+type = "decomposed-as"
+active = "is described in full by"
+passive = "describes in full"
+
+[[process-scale.edges]]
+type = "exception-of"
+active = "can happen at"
+passive = "can be met by"
+
+[[process-scale.edges]]
+type = "handled-by-activity"
+active = "is handled by"
+passive = "handles"
+
+[[process-scale.edges]]
+type = "followed-by"
+active = "is followed by"
+passive = "comes after"
+
+[[process-scale.edges]]
+type = "supported-by-system"
+active = "uses"
+passive = "is used by"

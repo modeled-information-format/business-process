@@ -244,6 +244,11 @@ impl Records {
         self.entities.claiming(urn, &self.all)
     }
 
+    /// The roles of the set that no MIF record describes.
+    pub(crate) fn roles(&self) -> impl Iterator<Item = &Record> {
+        self.entities.roles()
+    }
+
     /// What is wrong with the entities of the set.
     pub(crate) fn entity_problems(&self) -> &[String] {
         &self.entities.problems
@@ -332,6 +337,20 @@ impl Records {
             target
                 .and_then(|target| self.follow(from, target))
                 .is_none()
+        })
+    }
+
+    /// The links of `from` that lead to a record or an entity, each with its type. [`Records::missing`] names the others.
+    pub(crate) fn links<'a>(
+        &'a self,
+        from: &'a Record,
+    ) -> impl Iterator<Item = (&'a str, &'a Record)> {
+        let links = from.data["relationships"].as_array().into_iter().flatten();
+        links.filter_map(|link| {
+            Some((
+                link["type"].as_str()?,
+                self.follow(from, link["target"].as_str()?)?,
+            ))
         })
     }
 
