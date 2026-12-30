@@ -116,7 +116,7 @@ entity_types:
         evidence_level:
           type: string
           enum: [extracted, quote-verified, confirmed-by-one-person, confirmed-by-two-roles, observed-in-practice]
-          description: "How strong the evidence is: the last of these that holds. Extracted: taken from a source, and not yet compared with it. Quote verified: the exact quote was found at its place in the source. Confirmed by one person, or by two roles: people who know the work said that the record is right. Observed in practice: a log or an observation shows it. No tool can check the two confirmed levels yet, because no record says who confirmed it. How many separate sources there are is counted from the evidenced-by links, so it is not written here"
+          description: "How strong the evidence is: the last of these that holds. Extracted: taken from a source, and not yet compared with it. Quote verified: the exact quote was found at its place in the source. Confirmed by one person, or by two roles: people who know the work said that the record is right. Observed in practice: a log or an observation shows it. No tool can check the two confirmed levels yet: confirmed_by_role, which only a process definition has, holds one role, and nothing records each confirmation. How many separate sources there are is counted from the evidenced-by links, so it is not written here"
         purpose:
           type: string
           description: "Why the process exists"
