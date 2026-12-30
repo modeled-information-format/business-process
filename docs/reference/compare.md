@@ -37,6 +37,8 @@ The output is JSON with four lists:
 | `already_recorded` | A sure difference that a record of the folder holds already. See [the same difference again](#the-same-difference-again) |
 | `not_compared` | What the command passed over: `why`, the `count`, and the `elements`. See [what is not compared](#what-is-not-compared) |
 
+After the JSON, one line on the standard error output gives the number of entries in the first three lists, and the sum of the counts in the last one. So the number of what was not compared is on the screen even if there is no disagreement.
+
 `elements` has the `entity_id` of each record that the entry is about, on all sides. The order of the files changes nothing.
 
 ## Which records are the same

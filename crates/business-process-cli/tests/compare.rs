@@ -187,6 +187,15 @@ mod compare {
     }
 
     #[test]
+    fn the_last_line_says_how_much_was_not_compared_also_if_all_agree() {
+        let folder = folder("agree", "summary");
+        let (status, _, err) = run(&folder, &["--process", "P"]);
+        assert_eq!(status, Some(0));
+        let expected = "0 new disagreements, 0 not sure, 0 already recorded, 5 not compared. `not_compared` in the result says what and why\n";
+        assert_eq!(err, expected);
+    }
+
+    #[test]
     fn a_made_record_holds_only_its_own_question() {
         let folder = folder("two-conditions", "own-question");
         let out = folder.join("new");

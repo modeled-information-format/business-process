@@ -89,7 +89,7 @@ class SkillRecords(unittest.TestCase):
         self.make(draft, "HUT")
         done = subprocess.run([check.command(), "compare", self.folder / "records", "--process", "BOAT"],
                               capture_output=True, text=True, check=False)
-        self.assertEqual(done.stderr, "")
+        self.assertRegex(done.stderr, r"^\d+ new disagreements, .* \d+ not compared\. [^\n]*\n$")
         return done.returncode, json.loads(done.stdout)
 
     def test_two_equal_accounts_agree_in_all_that_they_say(self):
@@ -100,6 +100,15 @@ class SkillRecords(unittest.TestCase):
              "elements": ["BOAT-D1", "HUT-D1"]},
             {"why": "joins, and parallel and inclusive splits, count only for the order", "count": 4,
              "elements": ["BOAT-J1", "BOAT-S1", "HUT-J1", "HUT-S1"]}])
+
+    def test_a_performer_that_no_source_names_is_no_disagreement(self):
+        """The skill writes a role with a fixed name for it."""
+        draft = fresh()
+        element(draft, "A1")["performer"] = None
+        status, found = self.compare_with(draft)
+        self.assertEqual((status, found["disagreements"], found["not_sure"]), (0, [], []))
+        self.assertIn({"why": "only one side says who does it", "count": 1, "elements": ["BOAT-A1", "HUT-A1"]},
+                      found["not_compared"])
 
     def test_every_change_of_an_account_shows(self):
         same = json.dumps(self.compare_with(fresh())[1])

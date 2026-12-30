@@ -59,6 +59,11 @@ impl<'a> Left<'a> {
         }
     }
 
+    /// How many things were passed over.
+    pub(super) fn count(&self) -> usize {
+        self.groups.values().map(BTreeMap::len).sum()
+    }
+
     pub(super) fn to_json(&self) -> Value {
         let groups = self.groups.iter().map(|(why, things)| {
             let elements = by_name(things.values().flatten().copied());

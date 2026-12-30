@@ -32,7 +32,8 @@ pub struct Compare {
 }
 
 impl Compare {
-    pub fn run(self) -> Result<(String, u8), Stopped> {
+    /// The result, a line that sums it up, and the exit status.
+    pub fn run(self) -> Result<(String, String, u8), Stopped> {
         if let Some(out) = self.out.as_deref().filter(|out| out.exists()) {
             return Err(Stopped::exists(out));
         }
@@ -51,7 +52,7 @@ impl Compare {
             write(out, &found.to_records(&records, now).map_err(stopped)?)?;
         }
         let code = u8::from(!found.is_quiet());
-        Ok((format!("{:#}\n", found.to_json()), code))
+        Ok((format!("{:#}\n", found.to_json()), found.summary(), code))
     }
 }
 

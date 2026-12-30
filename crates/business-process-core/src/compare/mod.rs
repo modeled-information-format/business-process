@@ -242,6 +242,17 @@ impl<'a> Comparison<'a> {
         self.new.is_empty() && self.open.is_empty() && self.known.iter().all(Known::is_quiet)
     }
 
+    /// The result in one line for a person. It always says how much was not compared.
+    pub fn summary(&self) -> String {
+        format!(
+            "{} new disagreements, {} not sure, {} already recorded, {} not compared. `not_compared` in the result says what and why",
+            self.new.len(),
+            self.open.len(),
+            self.known.len(),
+            self.left.count()
+        )
+    }
+
     /// The result as JSON.
     pub fn to_json(&self) -> Value {
         let ids = |of: &[&Record]| of.iter().map(|one| one.name()).collect::<Value>();

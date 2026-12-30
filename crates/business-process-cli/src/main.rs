@@ -63,7 +63,8 @@ enum Command {
     ImportLog(Box<import_log::ImportLog>),
     /// Compares the records of a process, as one source states it, with its other definitions and with
     /// the summaries of its runs. Prints the disagreements, what is not sure, what a record
-    /// holds already, and what it did not compare, as JSON. With --out it also writes the new disagreements as records.
+    /// holds already, and what it did not compare, as JSON. A last line on the
+    /// error output has the numbers. With --out it also writes the new disagreements as records.
     ///
     /// Exit status: 0 nothing to look at, 1 something to look at, 2 wrong use, 3 the folder for the
     /// records is already there, 4 a record or an option could not be used, 5 writing failed. If that
@@ -119,7 +120,15 @@ fn main() -> ExitCode {
             records.map(|records| (format!("{}\n", records.to_json()), 0))
         },
         Command::ImportLog(import) => import.run(),
-        Command::Compare(compare) => compare.run(),
+        Command::Compare(compare) => match compare.run() {
+            Ok((text, summary, code)) => {
+                let code = written(&mut std::io::stdout(), &text, code);
+                // Beside the result, so that a program can still read that
+                let _ = writeln!(std::io::stderr(), "{summary}");
+                return code;
+            },
+            Err(stopped) => Err(stopped),
+        },
         Command::ExportGitHub(export) => export.run(),
     };
     match result {
