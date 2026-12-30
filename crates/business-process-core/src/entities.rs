@@ -47,13 +47,13 @@ impl Entities {
         }
         for (root, file) in files {
             let path = shown(&file);
-            let Some((kind, id)) = read_entity(&file) else {
+            let Some((kind, id, name)) = read_entity(&file) else {
                 found.problems.push(format!("{path}: is not used, because the record of an entity is YAML with an id and a type, both text"));
                 continue;
             };
             let urn = format!("{ENTITY}{kind}:{id}");
             let end = End::Other(found.others.len());
-            let data = json!({"entity": {"entity_type": kind}});
+            let data = json!({"entity": {"entity_type": kind, "name": name}});
             let entity = Record::of_entity(path.clone(), urn.clone(), data, &root);
             found.others.push(entity);
             claims.entry((root, urn)).or_default().push((path, end));
@@ -137,15 +137,18 @@ fn described(record: &Record) -> Option<String> {
     (!id.is_empty() && !kind.is_empty()).then(|| format!("{ENTITY}{}:{id}", token(kind)))
 }
 
-/// The type, as an identifier writes it, and the id in the file of an entity.
-fn read_entity(file: &Path) -> Option<(String, String)> {
+/// The type, as an identifier writes it, the id, and the name in the file of an entity. Without a
+/// name, its id is the name.
+fn read_entity(file: &Path) -> Option<(String, String, String)> {
     let text = std::fs::read_to_string(file).ok()?;
     let data: Value = serde_norway::from_str(text.trim_start_matches('\u{feff}')).ok()?;
     let part = |name| {
         let text = without_blanks(data.get(name)?.as_str()?);
         (!text.is_empty()).then(|| text.to_owned())
     };
-    Some((token(&part("type")?), part("id")?))
+    let id = part("id")?;
+    let name = part("name").unwrap_or_else(|| id.clone());
+    Some((token(&part("type")?), id, name))
 }
 
 /// An entity type in lowercase with hyphens: `BoardGame` is `board-game` (section 7.1 of the MIF

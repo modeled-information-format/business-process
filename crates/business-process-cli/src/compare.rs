@@ -65,9 +65,34 @@ fn write(folder: &Path, records: &[(String, String)]) -> Result<(), Stopped> {
         let fix = "check that the folder above it is there and that you may write to it";
         Stopped::new(&problem, fix, 5)
     })?;
-    for (id, text) in records {
-        let name = format!("{}.md", id.to_lowercase());
-        write_new(&folder.join(name), text)?;
+    let files = records.iter().map(|(id, text)| {
+        let file = folder.join(format!("{}.md", id.to_lowercase()));
+        (file, text)
+    });
+    let mut made = Vec::new();
+    for (file, text) in files {
+        if let Err(stopped) = write_new(&file, text) {
+            // Some of the records without the others would stop the next try
+            for file in made {
+                let _ = std::fs::remove_file(file);
+            }
+            let _ = std::fs::remove_dir(folder);
+            return Err(stopped);
+        }
+        made.push(file);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::write;
+
+    #[test]
+    fn if_one_record_cannot_be_written_none_is_left() {
+        let folder = std::env::temp_dir().join(format!("compare-write-{}", std::process::id()));
+        let record = |id: &str| (id.to_owned(), "text".to_owned());
+        assert!(write(&folder, &[record("DIS-1"), record("no/folder")]).is_err());
+        assert!(!folder.exists());
+    }
 }

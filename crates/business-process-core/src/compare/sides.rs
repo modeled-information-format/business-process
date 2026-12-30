@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Claim, CompareError, Comparing, Said, by_name, named, plain};
+use super::{Claim, CompareError, Comparing, Said, by_name, named, plain, quoted};
 use crate::Records;
 use crate::log::flow::Order;
 use crate::records::{Record, without_blanks};
@@ -41,7 +41,7 @@ impl<'a> Side<'a> {
                 && applies.any(|id| id.as_str().is_some_and(|id| ids.contains(id)))
         });
         let parts = elements.iter().copied().chain(rules);
-        let parts = by_name(parts.filter(|one| is_compared(one)));
+        let parts = by_name(parts.filter(|one| one.is_current() && is_compared(one)));
         let is_ordered = matches!(definition.text("flow_style"), "" | "ordered");
         let work = ["activity-performed-by", "decided-by"];
         let known = (parts.iter())
@@ -179,13 +179,20 @@ fn wrong_pair<'a>(
     } else {
         (other, one)
     };
-    let side = theirs.iter().find(|side| side.has(other));
-    let Some(side) = side.filter(|_| ours.has(one)) else {
+    let sides: Vec<&Side<'_>> = theirs.iter().filter(|side| side.has(other)).collect();
+    if sides.is_empty() || !ours.has(one) {
         return Some("they do not belong to two of the compared definitions");
-    };
-    let side = side.definition.path.as_str();
-    let is_new = seen.insert((side, &one.path)) && seen.insert((side, &other.path));
-    (!is_new).then_some("one of them is in another pair")
+    }
+    if ours.has(other) || sides.iter().any(|side| side.has(one)) {
+        return Some("one of them belongs to both definitions");
+    }
+    for side in sides {
+        let side = side.definition.path.as_str();
+        if !(seen.insert((side, &one.path)) && seen.insert((side, &other.path))) {
+            return Some("one of them is in another pair");
+        }
+    }
+    None
 }
 
 /// Two records that are the same.
@@ -203,8 +210,8 @@ pub(super) struct Matches<'a> {
     pub(super) ours: Vec<&'a Record>,
     pub(super) theirs: Vec<&'a Record>,
     pub(super) rest_differs: bool,
-    /// The names of roles and systems that a person says are the same.
-    aliases: Vec<(String, String)>,
+    /// The names of roles and systems that a person says are the same, two by two.
+    aliases: Vec<[&'a str; 2]>,
 }
 
 /// The records of a definition that have no match yet.
@@ -233,7 +240,14 @@ fn by_key<'a>(parts: &[&'a Record]) -> BTreeMap<(&'a str, String), &'a Record> {
 
 impl<'a> Matches<'a> {
     pub(super) fn new(ours: &Side<'a>, theirs: &Side<'a>, asked: &Comparing) -> Self {
-        let mut both = Vec::new();
+        // A record that both have is the same, whatever its name
+        let shared = ours.parts.iter().filter(|part| theirs.has(part));
+        let shared = shared.map(|part| Match {
+            ours: part,
+            theirs: part,
+            is_stated: false,
+        });
+        let mut both: Vec<Match<'a>> = shared.collect();
         for (one, other) in &asked.same {
             let of = |side: &Side<'a>| {
                 let mut parts = side.parts.iter().copied();
@@ -266,14 +280,14 @@ impl<'a> Matches<'a> {
     }
 
     /// Adds the roles and systems that a person says are the same.
-    pub(super) fn with_aliases(mut self, records: &Records, pairs: &[(String, String)]) -> Self {
+    pub(super) fn with_aliases(mut self, records: &'a Records, pairs: &[(String, String)]) -> Self {
         let name = |id: &str| {
             let record = records.by_id(id)?;
             let is_one = PERFORMERS.contains(&record.kind());
-            is_one.then(|| plain(record.text("name")))
+            is_one.then(|| record.text("name"))
         };
         self.aliases = (pairs.iter())
-            .filter_map(|(one, other)| Some((name(one)?, name(other)?)))
+            .filter_map(|(one, other)| Some([name(one)?, name(other)?]))
             .collect();
         self
     }
@@ -299,10 +313,26 @@ impl<'a> Matches<'a> {
         }
     }
 
+    /// What a claim adds about the roles and systems with these names that a person called the same.
+    pub(super) fn called_same(&self, names: &[String]) -> String {
+        let is_named = |one: &str| names.iter().any(|name| plain(name) == plain(one));
+        let all = self.aliases.iter();
+        let all = all.filter(|pair| {
+            plain(pair[0]) != plain(pair[1]) && pair.iter().any(|one| is_named(one))
+        });
+        let all: Vec<String> = all
+            .map(|[one, other]| format!("{} and {}", quoted(one), quoted(other)))
+            .collect();
+        if all.is_empty() {
+            return String::new();
+        }
+        format!(" (a person said that {} are the same)", all.join(", and "))
+    }
+
     /// Whether two names stand for one role or system.
     fn is_same(&self, one: &str, other: &str) -> bool {
-        let mut aliases = self.aliases.iter();
-        one == other || aliases.any(|(a, b)| (a == one && b == other) || (a == other && b == one))
+        let mut aliases = self.aliases.iter().map(|pair| pair.map(plain));
+        one == other || aliases.any(|[a, b]| (a == one && b == other) || (a == other && b == one))
     }
 
     /// Whether two sides name other people or systems, and whether that is sure. `None` if they do not
@@ -334,7 +364,7 @@ impl<'a> Matches<'a> {
         let are_unlike = (are_all(ours) && is_none(theirs)) || (is_none(ours) && are_all(theirs));
         let knows_all = |side: &Side<'_>| {
             let mut all = one.iter().chain(&other);
-            all.all(|name| side.known.contains(name))
+            all.all(|name| side.known.iter().any(|known| self.is_same(known, name)))
         };
         Some(are_unlike || sides.into_iter().any(knows_all))
     }

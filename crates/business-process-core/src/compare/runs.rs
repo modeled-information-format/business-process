@@ -4,7 +4,9 @@ use serde_json::Value;
 
 use super::against::has;
 use super::sides::{Side, with_quotes};
-use super::{Claim, Difference, Found, MISSING, ORDER, Said, by_name, is_run, named, quoted};
+use super::{
+    Claim, Difference, Found, MISSING, ORDER, Said, by_name, is_run, named, plain, quoted,
+};
 use crate::Records;
 use crate::records::Record;
 use crate::rules::shown;
@@ -145,7 +147,16 @@ impl<'a> Run<'a, '_> {
                 found.unsure([decision, self.record], why);
             }
         }
-        for name in self.record.list("unmatched_activities") {
+        let of_process = self.records.targets(self.first.definition, "has-element");
+        let is_step = |name: &&Value| {
+            let mut steps = of_process
+                .iter()
+                .filter(|one| one.kind() != "process-activity");
+            let name = name.as_str().map(plain);
+            steps.any(|one| Some(plain(one.text("name"))) == name)
+        };
+        let names = self.record.list("unmatched_activities").iter();
+        for name in names.filter(|name| !is_step(name)) {
             let name = quoted(&shown(name));
             let why =
                 format!("{run} has events with the name {name}, which belongs to no activity");

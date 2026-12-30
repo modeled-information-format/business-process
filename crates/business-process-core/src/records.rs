@@ -64,6 +64,17 @@ impl Record {
         &self.data["ontology"]
     }
 
+    /// The program or model that made the record, or an empty text.
+    pub(crate) fn agent(&self) -> &str {
+        let agent = &self.data["provenance"]["agent"];
+        agent.as_str().unwrap_or_default()
+    }
+
+    /// Whether what the record says still holds: it is not retired, nor replaced.
+    pub(crate) fn is_current(&self) -> bool {
+        !matches!(self.text("status"), "retired" | "superseded")
+    }
+
     /// A text attribute of the entity, or an empty text.
     pub(crate) fn text(&self, name: &str) -> &str {
         self.entity()[name].as_str().unwrap_or_default()

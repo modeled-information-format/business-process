@@ -16,6 +16,7 @@ use known::Known;
 use sides::{Matches, Side};
 
 use crate::Records;
+use crate::log::record::uuid;
 use crate::records::Record;
 
 /// What to compare, and what a person says about it.
@@ -76,15 +77,6 @@ impl<'a> Difference<'a> {
         by_name(self.ours.iter().chain(&self.theirs).copied())
     }
 
-    /// The elements that tell it apart: those of the first definition, or else those of the others.
-    fn about(&self) -> &[&'a Record] {
-        if self.ours.is_empty() {
-            &self.theirs
-        } else {
-            &self.ours
-        }
-    }
-
     /// What decides whether two differences are the same one.
     fn key(&self) -> (&'static str, String, Vec<&'a str>) {
         let ours = self.ours.iter().map(|one| one.path.as_str()).collect();
@@ -124,7 +116,15 @@ impl<'a> Difference<'a> {
         }
         self.we_say.evidence.extend(other.we_say.evidence);
         self.theirs.extend(other.theirs);
-        self.they_say.extend(other.they_say);
+        for (source, said) in other.they_say {
+            let mut own = self.they_say.iter_mut();
+            if let Some((_, own)) = own.find(|(own, _)| own.path == source.path) {
+                own.claims.extend(said.claims);
+                own.evidence.extend(said.evidence);
+            } else {
+                self.they_say.push((source, said));
+            }
+        }
     }
 }
 
@@ -200,16 +200,18 @@ impl<'a> Comparison<'a> {
             against::compare(records, [&ours, other], &matches, &mut found);
         }
         runs::compare(records, &ours, &mut found);
-        let ids = |of: &[&'a Record]| of.iter().map(|one| one.name()).collect::<Vec<_>>();
-        let mut open = found.open;
-        open.sort_by_key(|one| (ids(&one.elements), one.why.clone()));
         let (mut new, mut known) = (Vec::new(), Vec::new());
         for one in joined(found.sure) {
-            match known::find(records, &one) {
+            let address = format!("urn:mif:{}", uuid(&record::digest_of(first, &one)));
+            match known::find(records, &one, &address) {
                 Some(record) => known.push(record),
                 None => new.push(one),
             }
         }
+        let ids = |of: &[&'a Record]| of.iter().map(|one| one.name()).collect::<Vec<_>>();
+        let mut open = found.open;
+        open.extend(known::unclear(&known));
+        open.sort_by_key(|one| (ids(&one.elements), one.why.clone()));
         let causes = new.iter().map(|one| record::cause(records, first, one));
         Ok(Self {
             first,

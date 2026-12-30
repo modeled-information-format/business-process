@@ -36,6 +36,12 @@ pub(super) fn cause(records: &Records, first: &Record, one: &Difference<'_>) -> 
     }
 }
 
+/// What tells a difference apart from every other one, and does not change while it is there.
+pub(super) fn digest_of(first: &Record, one: &Difference<'_>) -> Value {
+    let ours: Vec<&str> = one.ours.iter().map(|one| one.urn.as_str()).collect();
+    json!([one.kind, one.topic, first.urn, ours])
+}
+
 impl Comparison<'_> {
     /// The new disagreements as `source-disagreement` records, each with its `entity_id`. The same
     /// difference always gives the same `id`.
@@ -51,8 +57,7 @@ impl Comparison<'_> {
         let created = created.to_string();
         let all = self.new.iter().zip(&self.causes);
         all.map(|(one, cause)| {
-            let urns: Vec<&str> = one.about().iter().map(|one| one.urn.as_str()).collect();
-            let source = json!([one.kind, one.topic, self.first.urn, urns]);
+            let source = digest_of(self.first, one);
             let digits = hex(&Sha256::digest(source.to_string()));
             let id = format!("DIS-{}", digits.get(..8).unwrap_or_default());
             if records.by_id(&id).is_some() {

@@ -139,9 +139,11 @@ impl<'a> Pair<'a, '_> {
     fn extra(&self, element: &'a Record, more: &str) -> Difference<'a> {
         let [first, other] = self.sides;
         let theirs = with_quotes(self.records, element, &has(element), "");
+        let name = Some(element.text("name")).filter(|name| !name.trim().is_empty());
+        let name = name.unwrap_or(&element.urn);
         Difference {
             kind: EXTRA,
-            topic: format!("{} {}", element.kind(), plain(element.text("name"))),
+            topic: format!("{} {}", element.kind(), plain(name)),
             name: is_part(element),
             ours: Vec::new(),
             theirs: vec![element],
@@ -186,24 +188,26 @@ impl<'a> Pair<'a, '_> {
         let name = format!("Who {one} {}?", named(both.ours));
         let ours = says(our_names, both.ours);
         let theirs = says(their_names, both.theirs);
-        self.differ(found, both, [PERFORMER, ""], name, [&ours, &theirs]);
+        let same = self.matches.called_same(&names.concat());
+        let more = format!("{}{same}", self.matches.stated(&[both.theirs]));
+        let kind = (PERFORMER, String::new());
+        self.differ(found, both, kind, name, [&ours, &theirs, &more]);
     }
 
-    /// Adds a difference in what both say about one record.
+    /// Adds a difference in what both say about one record. `more` ends the claim of the other one.
     fn differ(
         &self,
         found: &mut Found<'a>,
         both: &Match<'a>,
-        [kind, topic]: [&'static str; 2],
+        (kind, topic): (&'static str, String),
         name: String,
-        [ours, theirs]: [&str; 2],
+        [ours, theirs, more]: [&str; 3],
     ) {
         let [_, other] = self.sides;
-        let more = self.matches.stated(&[both.theirs]);
-        let theirs = with_quotes(self.records, both.theirs, theirs, &more);
+        let theirs = with_quotes(self.records, both.theirs, theirs, more);
         let difference = Difference {
             kind,
-            topic: format!("{topic} {}", plain(&name)),
+            topic,
             name,
             ours: vec![both.ours],
             theirs: vec![both.theirs],
@@ -316,20 +320,24 @@ impl<'a> Pair<'a, '_> {
             format!("{label} of {} leads to {}", named(decision), named(to))
         };
         let says = [says(both.ours, ours), says(both.theirs, theirs)];
-        self.when(both, found, "way", &label, &says);
+        let matched: Vec<&Record> = [both.theirs, theirs].into_iter().chain(same).collect();
+        self.when(both, found, ["way", &label], &says, &matched);
     }
 
-    /// Adds a difference about when an outcome applies, or where it leads.
+    /// Adds a difference about when an outcome applies, or where it leads. It rests on what is the
+    /// same as the `matched` records.
     fn when(
         &self,
         both: &Match<'a>,
         found: &mut Found<'a>,
-        what: &'static str,
-        label: &str,
+        [what, label]: [&str; 2],
         [ours, theirs]: &[String; 2],
+        matched: &[&Record],
     ) {
         let name = format!("When does {} lead to {label}?", named(both.ours));
-        self.differ(found, both, [CONDITION, what], name, [ours, theirs]);
+        let kind = (CONDITION, format!("{what} {}", plain(label)));
+        let more = self.matches.stated(matched);
+        self.differ(found, both, kind, name, [ours, theirs, &more]);
     }
 
     /// When one outcome applies.
@@ -353,7 +361,7 @@ impl<'a> Pair<'a, '_> {
                 format!("{label} of {} applies if {}", named(decision), words(test))
             };
             let says = [says(both.ours, our_test), says(both.theirs, their_test)];
-            self.when(both, found, "test", &label, &says);
+            self.when(both, found, ["test", &label], &says, &[both.theirs]);
         } else {
             let what = format!("The test of {label} in {decision} is not the same");
             let says = [words(our_test), words(their_test)];

@@ -38,9 +38,9 @@ The output is JSON with three lists:
 
 ## Which records are the same
 
-Two definitions are compared record by record. These belong to a definition: what it names with `has-element`, and each `process-rule` that names one of these in `applies_to_ids`. Not compared are joins, and parallel and inclusive splits, because sources seldom state them as such. They count only for the order.
+Two definitions are compared record by record. These belong to a definition: what it names with `has-element`, and each `process-rule` that names one of these in `applies_to_ids`. What no longer holds, so has the status `retired` or `superseded`, is not compared. Neither are joins, nor parallel and inclusive splits, because sources seldom state them as such. They count only for the order.
 
-Two records are the same if a person says so with `--same`, or if both have the same type and the same name. Capitals and the number of blanks do not count. If one side has a name twice, that name matches nothing. The command never guesses from names that are only alike.
+A record that both definitions name is the same on both sides. Two records are the same if a person says so with `--same`, or if both have the same type and the same name. Capitals and the number of blanks do not count. If one side has a name twice, that name matches nothing. The command never guesses from names that are only alike.
 
 **What is left** is looked at in three groups: activities, decisions and exceptions together, then events, then rules.
 
@@ -57,7 +57,7 @@ Two records are the same if a person says so with `--same`, or if both have the 
 | `performer` | Who does an activity (`activity-performed-by`) or takes a decision (`decided-by`) |
 | `condition` | The outcomes of a decision |
 
-**Performer.** The names are compared as above. A role or system is the same if it is one record, or has the same name. If one side names nobody, or its name is `Not stated in the sources`, there is no difference. A difference is sure if one side knows both names, for any of its work, or if one side names only roles and the other only systems. Otherwise it is not sure, because one role can have two names.
+**Performer.** The names are compared as above. A role or system is the same if it is one record, has the same name, or was named with `--same`. If one side names nobody, or its name is `Not stated in the sources`, there is no difference. A difference is sure if one side knows both names, for any of its work, or if one side names only roles and the other only systems. Otherwise it is not sure, because one role can have two names.
 
 **Condition.** Outcomes are the same if their labels are. Labels that only one side has are a disagreement. If both sides have labels left, that is not sure. For the same outcome:
 
@@ -90,7 +90,7 @@ What the import left open stays open. These are in `not_sure`:
 
 - an activity with an `unclear_count` above 0 in `skipped_counts`, or a decision with one in `decision_counts`;
 - an activity with a count of 0, because its events may have another name in the log;
-- each name in `unmatched_activities`, because it may be another name of a known activity. If it is, add it to the `log_names` of that activity, and import the log again;
+- each name in `unmatched_activities` that is not the name of an event or a decision of the process, because it may be another name of a known activity. If it is, add it to the `log_names` of that activity, and import the log again;
 - a run without `skipped_counts`. Import the log again to get them;
 - every difference of a run that followed another version than the definition has now.
 
@@ -100,7 +100,7 @@ Each side needs evidence in the folder: for a definition, the `evidence-item` re
 
 If several sources differ from the first definition in the same way, they are one disagreement with several claims.
 
-**The claims** are first those of the first definition, one for each source behind its evidence, then those of the others in the order of their `entity_id`. A claim about a record that a source has ends with the exact quote, if there is one. If the match comes from `--same` or `--rest-differs`, the claim says that a person stated it.
+**The claims** are first those of the first definition, one for each source behind its evidence, then those of the others in the order of their `entity_id`. A claim about a record that a source has ends with the exact quote, if there is one. If it rests on `--same` or `--rest-differs`, it says what a person stated.
 
 **The suspected cause** comes only from the records:
 
@@ -112,25 +112,30 @@ Every new record is `open`. Who settles it changes the state, and adds a `decide
 
 ## The same difference again
 
-A difference counts as recorded if a `source-disagreement` record of the same kind disputes all its elements of the first definition, or of the other source if the first one does not have it, and its evidence comes from one of the same runs or sources. It is not written again. The entry has
+A difference that a `source-disagreement` record of the folder holds is not written again. Such a record is
+
+- one that this command made for the same question. If the first definition was another one then, a missing element is an extra one now, and is written again. So always name the same first definition.
+- one that a person made, of the same kind. It disputes all the elements of the first definition, or at least one of another source if the first one does not have it, and its evidence comes from one of the same runs or sources. If several differences fit one such record, an entry in `not_sure` says so, because it may hold only one of them.
+
+If several records hold it, the one that this command made for the question counts, or else an open one, or else the one that was settled last. The entry has
 
 - `record` and `state`, the `entity_id` and the `resolution_state` of that record;
 - `new_evidence`, the evidence that the record does not name yet;
 - `newer_runs`, the runs that still show the difference, although they ended after the day in `resolved_on`. If the record is settled without a day, these are the runs that it does not name. An open record has none.
 
-So a settled disagreement that comes back is visible, but gives no second record.
+So a settled disagreement that comes back is visible, but gives no second record. If another definition shows the difference too, and the record does not name that source, its evidence is in `new_evidence`, and the exit status is 1. Add it to the record.
 
 ## The new records
 
-The `id` and the `entity_id` of a record are made from its kind and the addresses of its elements. So the same difference always has the same ones. The `entity_id` is `DIS-` and eight digits.
+The `id` and the `entity_id` of a record are made from its kind, what it asks, and the addresses of the first definition and of the elements that this one has. So the same difference always has the same ones. The `entity_id` is `DIS-` and eight hexadecimal characters.
 
 ## Exit status
 
 | Status | Meaning |
 |---|---|
-| 0 | Nothing to look at: no new disagreement, nothing that is not sure, and no settled disagreement with newer runs |
+| 0 | Nothing to look at: no new disagreement, nothing that is not sure, no settled disagreement with newer runs, and no other source that shows a recorded one |
 | 1 | There is something to look at |
 | 2 | Wrong use |
 | 3 | The folder for the records is already there. Nothing is written into it |
 | 4 | A record or an option could not be used. The message says why, and what to do |
-| 5 | Writing failed |
+| 5 | Writing failed. No new record is left |

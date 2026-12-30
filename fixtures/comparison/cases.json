@@ -1262,6 +1262,516 @@
    "disagreements": [],
    "not_sure": [],
    "already_recorded": []
+  },
+  {
+   "name": "two-conditions",
+   "why": "Two differences about one decision",
+   "change": {
+    "P-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The order is approved",
+       "test": {"input": "Amount", "operator": "greater", "value": 100},
+       "target_id": "P-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "P-N"}
+     ]
+    },
+    "Q-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The order is approved",
+       "test": {"input": "Amount", "operator": "greater", "value": 500},
+       "target_id": "Q-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "Q-N"},
+      {"label": "Later", "target_id": "Q-N"}
+     ]
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "condition",
+     "name": "Does \"Is it approved?\" have the outcome \"Later\"?",
+     "elements": ["P-D", "Q-D"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Is it approved?\" has no outcome \"Later\"", "evidence_id": "EP-D"},
+      {"claim": "\"Is it approved?\" has the outcome \"Later\": \"Q on D\"", "evidence_id": "EQ-D"}
+     ]
+    },
+    {
+     "kind": "condition",
+     "name": "When does \"Is it approved?\" lead to \"Yes\"?",
+     "elements": ["P-D", "Q-D"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Yes\" of \"Is it approved?\" applies if Amount is greater than 100: \"P on D\"", "evidence_id": "EP-D"},
+      {"claim": "\"Yes\" of \"Is it approved?\" applies if Amount is greater than 500: \"Q on D\"", "evidence_id": "EQ-D"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "one-record-for-two",
+   "why": "A record that a person wrote may hold only one of two differences",
+   "change": {
+    "P-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The order is approved",
+       "test": {"input": "Amount", "operator": "greater", "value": 100},
+       "target_id": "P-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "P-N"}
+     ]
+    },
+    "Q-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The order is approved",
+       "test": {"input": "Amount", "operator": "greater", "value": 500},
+       "target_id": "Q-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "Q-N"},
+      {"label": "Later", "target_id": "Q-N"}
+     ]
+    },
+    "DIS-1": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "condition",
+     "resolution_state": "resolved",
+     "claims": [{"claim": "a", "evidence_id": "EP-D"}, {"claim": "a", "evidence_id": "EQ-D"}],
+     "links": {"disputes": ["P-D", "Q-D"], "evidenced-by": ["EP-D", "EQ-D"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-D", "Q-D"],
+     "why": "DIS-1 may hold only one of these: Does \"Is it approved?\" have the outcome \"Later\"? When does \"Is it approved?\" lead to \"Yes\"?"
+    }
+   ],
+   "already_recorded": [
+    {
+     "kind": "condition",
+     "elements": ["P-D", "Q-D"],
+     "record": "DIS-1",
+     "state": "resolved",
+     "new_evidence": [],
+     "newer_runs": []
+    },
+    {
+     "kind": "condition",
+     "elements": ["P-D", "Q-D"],
+     "record": "DIS-1",
+     "state": "resolved",
+     "new_evidence": [],
+     "newer_runs": []
+    }
+   ]
+  },
+  {
+   "name": "recorded-other-source",
+   "why": "A source that the record does not name says the same as the one that it names",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-D", "Q-C", "Q-E", "Q-N"]}},
+    "Q-B": null,
+    "Q-A": {"links": {"followed-by": ["Q-D"]}},
+    "DIS-1": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "missing-element",
+     "resolution_state": "open",
+     "claims": [{"claim": "a", "evidence_id": "EP-B"}, {"claim": "a", "evidence_id": "RUN"}],
+     "links": {"disputes": ["P-B"], "evidenced-by": ["EP-B", "RUN"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [
+    {"kind": "missing-element", "elements": ["P-B"], "record": "DIS-1", "state": "open", "new_evidence": ["EQ"], "newer_runs": []}
+   ]
+  },
+  {
+   "name": "settled-other-source",
+   "why": "The same after it was settled",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-D", "Q-C", "Q-E", "Q-N"]}},
+    "Q-B": null,
+    "Q-A": {"links": {"followed-by": ["Q-D"]}},
+    "DIS-1": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "missing-element",
+     "resolution_state": "resolved",
+     "claims": [{"claim": "a", "evidence_id": "EP-B"}, {"claim": "a", "evidence_id": "RUN"}],
+     "links": {"disputes": ["P-B"], "evidenced-by": ["EP-B", "RUN"]},
+     "resolved_on": "2026-07-01"
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [
+    {
+     "kind": "missing-element",
+     "elements": ["P-B"],
+     "record": "DIS-1",
+     "state": "resolved",
+     "new_evidence": ["EQ"],
+     "newer_runs": []
+    }
+   ]
+  },
+  {
+   "name": "recorded-twice",
+   "why": "An open record counts before a settled one",
+   "change": {
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 2, "late_count": 0, "unclear_count": 0}
+     ]
+    },
+    "DIS-1": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "missing-element",
+     "resolution_state": "resolved",
+     "claims": [{"claim": "a", "evidence_id": "EP-B"}, {"claim": "a", "evidence_id": "RUN"}],
+     "links": {"disputes": ["P-B"], "evidenced-by": ["EP-B", "RUN"]},
+     "resolved_on": "2026-05-01"
+    },
+    "DIS-2": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "missing-element",
+     "resolution_state": "open",
+     "claims": [{"claim": "a", "evidence_id": "EP-B"}, {"claim": "a", "evidence_id": "RUN"}],
+     "links": {"disputes": ["P-B"], "evidenced-by": ["EP-B", "RUN"]}
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [{"kind": "missing-element", "elements": ["P-B"], "record": "DIS-2", "state": "open", "new_evidence": [], "newer_runs": []}]
+  },
+  {
+   "name": "settled-twice",
+   "why": "Of two settled records, the one that was settled last counts",
+   "change": {
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 2, "late_count": 0, "unclear_count": 0}
+     ]
+    },
+    "DIS-1": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "missing-element",
+     "resolution_state": "resolved",
+     "claims": [{"claim": "a", "evidence_id": "EP-B"}, {"claim": "a", "evidence_id": "RUN"}],
+     "links": {"disputes": ["P-B"], "evidenced-by": ["EP-B", "RUN"]},
+     "resolved_on": "2026-05-01"
+    },
+    "DIS-2": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "missing-element",
+     "resolution_state": "resolved",
+     "claims": [{"claim": "a", "evidence_id": "EP-B"}, {"claim": "a", "evidence_id": "RUN"}],
+     "links": {"disputes": ["P-B"], "evidenced-by": ["EP-B", "RUN"]},
+     "resolved_on": "2026-07-01"
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [
+    {"kind": "missing-element", "elements": ["P-B"], "record": "DIS-2", "state": "resolved", "new_evidence": [], "newer_runs": []}
+   ]
+  },
+  {
+   "name": "recorded-one-side",
+   "why": "A record that names only the run knows the other side too",
+   "change": {
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 2, "late_count": 0, "unclear_count": 0}
+     ]
+    },
+    "DIS-1": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "missing-element",
+     "resolution_state": "open",
+     "claims": [{"claim": "a", "evidence_id": "RUN"}],
+     "links": {"disputes": ["P-B"], "evidenced-by": ["RUN"]}
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [
+    {
+     "kind": "missing-element",
+     "elements": ["P-B"],
+     "record": "DIS-1",
+     "state": "open",
+     "new_evidence": ["EP-B"],
+     "newer_runs": []
+    }
+   ]
+  },
+  {
+   "name": "recorded-extra",
+   "why": "One more source has a step that a record holds for another one",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-X", "Q-B", "Q-D", "Q-C", "Q-E", "Q-N"]}},
+    "Q-A": {"links": {"followed-by": ["Q-X"]}},
+    "Q-X": {
+     "entity_type": "process-activity",
+     "name": "Phone the customer",
+     "links": {"followed-by": ["Q-B"], "activity-performed-by": ["CLERK"], "evidenced-by": ["EQ-X"]}
+    },
+    "EQ-X": {"entity_type": "evidence-item", "source_ref": "Q.md", "exact_quote": "Q on X"},
+    "R": {
+     "entity_type": "process-definition",
+     "name": "Handle an order",
+     "process_key": "order",
+     "definition_version": "2",
+     "links": {"has-element": ["P-S", "P-A", "P-B", "P-D", "P-C", "P-E", "P-N", "R-X"], "evidenced-by": ["ER"]}
+    },
+    "R-X": {
+     "entity_type": "process-activity",
+     "name": "Phone the customer",
+     "links": {"followed-by": ["P-B"], "activity-performed-by": ["CLERK"], "evidenced-by": ["ER-X"]}
+    },
+    "ER": {"entity_type": "evidence-item", "source_ref": "R.md", "exact_quote": "R on the process"},
+    "ER-X": {"entity_type": "evidence-item", "source_ref": "R.md", "exact_quote": "R on X"},
+    "DIS-1": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "extra-element",
+     "resolution_state": "open",
+     "claims": [{"claim": "a", "evidence_id": "EP"}, {"claim": "a", "evidence_id": "EQ-X"}],
+     "links": {"disputes": ["Q-X"], "evidenced-by": ["EP", "EQ-X"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [
+    {
+     "kind": "extra-element",
+     "elements": ["Q-X", "R-X"],
+     "record": "DIS-1",
+     "state": "open",
+     "new_evidence": ["ER-X"],
+     "newer_runs": []
+    }
+   ]
+  },
+  {
+   "name": "shared-records",
+   "why": "Two sources that share a record agree on it, also if another one has its name",
+   "change": {
+    "X": {
+     "entity_type": "process-activity",
+     "name": "Look again",
+     "links": {"followed-by": ["P-B"], "activity-performed-by": ["CLERK"]}
+    },
+    "Y": {
+     "entity_type": "process-activity",
+     "name": "Look again",
+     "links": {"followed-by": ["P-B"], "activity-performed-by": ["CLERK"]}
+    },
+    "P": {"links": {"has-element": ["P-S", "P-A", "P-B", "P-D", "P-C", "P-E", "P-N", "X", "Y"]}},
+    "Q": {"links": {"has-element": ["P-S", "P-A", "P-B", "P-D", "P-C", "P-E", "P-N", "Y", "X"]}}
+   },
+   "options": ["--rest-differs"],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "role-same-differs",
+   "why": "A person says that two roles are the same, so a third one is another one",
+   "change": {
+    "BOSS": {"entity_type": "role", "name": "Boss"},
+    "P-B": {"links": {"activity-performed-by": ["CLERK"]}},
+    "Q-B": {"links": {"activity-performed-by": ["BOSS"]}},
+    "Q-D": {"links": {"decided-by": ["BOSS"]}},
+    "Q-A": {"links": {"activity-performed-by": []}},
+    "Q-C": {"links": {"activity-performed-by": []}}
+   },
+   "options": ["--same", "MANAGER", "BOSS"],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "performer",
+     "name": "Who does \"Approve the order\"?",
+     "elements": ["P-B", "Q-B"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "Clerk does \"Approve the order\": \"P on B\"", "evidence_id": "EP-B"},
+      {
+       "claim": "Boss does \"Approve the order\": \"Q on B\" (a person said that \"Manager\" and \"Boss\" are the same)",
+       "evidence_id": "EQ-B"
+      }
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "retired",
+   "why": "What no longer holds is not compared",
+   "change": {
+    "P-R": {
+     "entity_type": "process-rule",
+     "name": "Two people",
+     "statements": ["Two people shall look at it"],
+     "applies_to_ids": ["P-B"],
+     "links": {"evidenced-by": ["EP-B"]},
+     "status": "superseded"
+    },
+    "P-X": {
+     "entity_type": "process-activity",
+     "name": "Stamp the order",
+     "links": {"followed-by": ["P-B"], "activity-performed-by": ["CLERK"], "evidenced-by": ["EP-B"]},
+     "status": "retired"
+    },
+    "P": {"links": {"has-element": ["P-S", "P-A", "P-X", "P-B", "P-D", "P-C", "P-E", "P-N"]}}
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "extra-twice",
+   "why": "One source has two steps with the name of an extra one",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-X", "Q-Y", "Q-B", "Q-D", "Q-C", "Q-E", "Q-N"]}},
+    "Q-A": {"links": {"followed-by": ["Q-X"]}},
+    "Q-X": {
+     "entity_type": "process-activity",
+     "name": "Phone the customer",
+     "links": {"followed-by": ["Q-Y"], "activity-performed-by": ["CLERK"], "evidenced-by": ["EQ-X"]}
+    },
+    "Q-Y": {
+     "entity_type": "process-activity",
+     "name": "Phone the customer",
+     "links": {"followed-by": ["Q-B"], "activity-performed-by": ["CLERK"], "evidenced-by": ["EQ-Y"]}
+    },
+    "EQ-X": {"entity_type": "evidence-item", "source_ref": "Q.md", "exact_quote": "Q on X"},
+    "EQ-Y": {"entity_type": "evidence-item", "source_ref": "Q.md", "exact_quote": "Q on Y"}
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "extra-element",
+     "name": "Is \"Phone the customer\" part of the process?",
+     "elements": ["Q-X", "Q-Y"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "Handle an order (P) does not have \"Phone the customer\"", "evidence_id": "EP"},
+      {"claim": "\"Phone the customer\" is an activity: \"Q on X\"", "evidence_id": "EQ-X"},
+      {"claim": "\"Phone the customer\" is an activity: \"Q on Y\"", "evidence_id": "EQ-Y"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "way-same",
+   "why": "A claim about a way says that a person matched the step where it leads",
+   "change": {
+    "Q-C": {"name": "Send it"},
+    "Q-D": {
+     "outcomes": [
+      {"label": "Yes", "condition": "The order is approved", "target_id": "Q-N"},
+      {"label": "No", "condition": "The order is refused", "target_id": "Q-C"}
+     ]
+    }
+   },
+   "options": ["--same", "P-C", "Q-C"],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "condition",
+     "name": "When does \"Is it approved?\" lead to \"No\"?",
+     "elements": ["P-D", "Q-D"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"No\" of \"Is it approved?\" leads to \"The order is refused\": \"P on D\"", "evidence_id": "EP-D"},
+      {
+       "claim": "\"No\" of \"Is it approved?\" leads to \"Send it\": \"Q on D\" (a person matched \"Send it\" with \"Ship the order\")",
+       "evidence_id": "EQ-D"
+      }
+     ]
+    },
+    {
+     "kind": "condition",
+     "name": "When does \"Is it approved?\" lead to \"Yes\"?",
+     "elements": ["P-D", "Q-D"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Yes\" of \"Is it approved?\" leads to \"Ship the order\": \"P on D\"", "evidence_id": "EP-D"},
+      {
+       "claim": "\"Yes\" of \"Is it approved?\" leads to \"The order is refused\": \"Q on D\" (a person matched \"Send it\" with \"Ship the order\")",
+       "evidence_id": "EQ-D"
+      }
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "event-in-log",
+   "why": "The log names an event of the process, which is no unknown name",
+   "change": {
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 0, "late_count": 0, "unclear_count": 0}
+     ],
+     "unmatched_activities": ["the order  ARRIVES"]
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": []
   }
  ]
 }

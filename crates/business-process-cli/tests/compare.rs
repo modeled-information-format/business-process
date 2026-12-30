@@ -180,6 +180,78 @@ mod compare {
     }
 
     #[test]
+    fn a_made_record_holds_only_its_own_question() {
+        let folder = folder("two-conditions", "own-question");
+        let out = folder.join("new");
+        let (_, _, err) = run(&folder, &["--process", "P", "--out", out.to_str().unwrap()]);
+        let files = || std::fs::read_dir(&out).unwrap().map(|one| one.unwrap());
+        assert_eq!(files().count(), 2, "{err}");
+        // Whichever definition is the first one
+        for first in ["P", "Q"] {
+            let (status, answer, err) = run(&folder, &["--process", first]);
+            assert_eq!(status, Some(0), "{answer}{err}");
+        }
+        // Its own record counts before an open one that a person made
+        for file in files() {
+            let text = std::fs::read_to_string(file.path()).unwrap();
+            let text = text.replace("state: \"open\"", "state: \"resolved\"");
+            std::fs::write(file.path(), text).unwrap();
+        }
+        let open = json!({"id": "HAND", "entity": {"entity_type": "source-disagreement", "entity_id": "HAND", "name": "Known", "disagreement_kind": "condition", "resolution_state": "open"}, "relationships": [
+            {"type": "disputes", "target": "urn:mif:P-D"}, {"type": "evidenced-by", "target": "urn:mif:EP-D"},
+        ]});
+        let hand = folder.join("hand.md");
+        std::fs::write(&hand, format!("---\n{open}\n---\n")).unwrap();
+        let (_, answer, err) = run(&folder, &["--process", "P"]);
+        assert!(answer.contains("\"state\": \"resolved\""), "{answer}{err}");
+        assert!(!answer.contains("HAND"), "{answer}");
+        std::fs::remove_file(hand).unwrap();
+        std::fs::remove_file(files().next().unwrap().path()).unwrap();
+        let (_, answer, _) = run(&folder, &["--process", "P"]);
+        let answer: Value = serde_json::from_str(&answer).unwrap();
+        for list in ["disagreements", "already_recorded"] {
+            assert_eq!(answer[list].as_array().unwrap().len(), 1, "{answer}");
+        }
+    }
+
+    #[test]
+    fn roles_that_only_an_entity_file_describes_are_compared_by_their_names() {
+        let folder = folder("performer", "entities");
+        let entities = folder.join(".mif/entities");
+        std::fs::create_dir_all(&entities).unwrap();
+        for (id, name) in [("CLERK", "Clerk"), ("MANAGER", "Manager")] {
+            std::fs::remove_file(folder.join(format!("{id}.md"))).unwrap();
+            let role = format!("id: {id}\ntype: role\nname: {name}\n");
+            std::fs::write(entities.join(format!("{id}.yaml")), role).unwrap();
+        }
+        for file in std::fs::read_dir(&folder).unwrap() {
+            let file = file.unwrap().path();
+            if file.is_file() {
+                let text = std::fs::read_to_string(&file).unwrap();
+                let text = text.replace("urn:mif:CLERK", "urn:mif:entity:role:CLERK");
+                let text = text.replace("urn:mif:MANAGER", "urn:mif:entity:role:MANAGER");
+                std::fs::write(&file, text).unwrap();
+            }
+        }
+        let (status, answer, err) = run(&folder, &["--process", "P"]);
+        assert_eq!(status, Some(1), "{err}");
+        for claim in ["Manager does", "Clerk does"] {
+            assert!(answer.contains(claim), "{answer}");
+        }
+    }
+
+    #[test]
+    fn a_source_that_shows_a_difference_twice_counts_once() {
+        let folder = folder("extra-twice", "counts-once");
+        let out = folder.join("new");
+        let (status, _, err) = run(&folder, &["--process", "P", "--out", out.to_str().unwrap()]);
+        assert_eq!(status, Some(1), "{err}");
+        let file = std::fs::read_dir(&out).unwrap().next().unwrap().unwrap();
+        let text = std::fs::read_to_string(file.path()).unwrap();
+        assert!(text.contains("2 sources of the process"), "{text}");
+    }
+
+    #[test]
     fn without_a_new_disagreement_no_folder_is_made() {
         let folder = folder("agree", "no-out");
         let out = folder.join("new");
@@ -246,6 +318,11 @@ mod compare {
             assert!(err.contains(reason), "{options:?}: {err}");
             assert!(err.contains("Fix: name "), "{err}");
         }
+        let shared = self::folder("shared-records", "refused-shared");
+        let options = ["--process", "P", "--same", "P-A", "P-B"];
+        let (status, _, err) = run(&shared, &options);
+        assert_eq!(status, Some(4), "{err}");
+        assert!(err.contains("belongs to both definitions"), "{err}");
         std::fs::remove_file(folder.join("P.md")).unwrap();
         std::fs::remove_file(folder.join("Q.md")).unwrap();
         let (status, _, err) = run(&folder, &[]);
