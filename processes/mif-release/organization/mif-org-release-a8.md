@@ -9,7 +9,7 @@ namespace: "_procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.2.0"
+  version: "0.3.0"
 entity:
   name: "Group findings into epics"
   entity_type: "process-activity"

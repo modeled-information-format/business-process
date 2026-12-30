@@ -1,8 +1,8 @@
 # Changes to the draft business process ontology
 
-The ontology is a draft and is not published. It keeps the version 0.2.0 until its next release, because the skill in `skills/extract-process` writes that version into its records.
+The ontology is a draft and is not published. The skill in `skills/extract-process` writes its version into each record, so both change together.
 
-## Unreleased, still 0.2.0
+## 0.3.0
 
 ### Changes that break
 

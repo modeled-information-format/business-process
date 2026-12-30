@@ -20,7 +20,7 @@ Written by `scripts/score_extraction.py --write` from the recorded runs. Do not 
 
 ## Reported result
 
-Made by Claude Code 2.1.358, claude-opus-5-6 on 2026-12-30, runs of each text: 5. **Target reached.**
+Made by Claude Code 2.1.358, claude-opus-5-6 on 2026-12-30, runs of each text: 5. **No proof of the target: the skill has changed since these runs.**
 
 | Texts as written | Found | Correct | Optional, not counted | Quotes exact | Changes kept | Pairs in order | Drafts without problems |
 |---|---|---|---|---|---|---|---|

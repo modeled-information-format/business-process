@@ -747,7 +747,7 @@ class Records:
         front: dict[str, object] = {
             "id": self.urn(entity["entity_id"]).removeprefix("urn:mif:"), "type": kind, "created": stamp, "modified": stamp,
             "title": title, "summary": summary, "namespace": space,
-            "ontology": {"'@type'": "OntologyReference", "id": "business-process", "version": "0.2.0"}, "entity": entity}
+            "ontology": {"'@type'": "OntologyReference", "id": "business-process", "version": "0.3.0"}, "entity": entity}
         if links:
             front["relationships"] = [{"type": link, "target": self.urn(to)} for link, to in links]
         front["temporal"] = {"validFrom": stamp, "recordedAt": stamp}

@@ -35,7 +35,7 @@
 # the ontology schema has no field for them.
 ontology:
   id: business-process
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Business process domain ontology: versioned process definitions with their activities, decision points, events, rules, and exceptions; planned and observed work; the evidence behind each element and the disagreements between sources; and the assessment and control of automation"
   schema_url: >-
     https://mif-spec.dev/schema/ontology/ontology.schema.json
