@@ -43,6 +43,9 @@
     {"case": "Stopped by a person: another case only", "log": ["started", {"at": "2026-12-30T09:30:00Z", "case": "I-2", "event": "stopped"}], "action": "read", "why": null},
     {"case": "Stopped by a person, and started again", "log": ["started", {"at": "2026-12-30T09:30:00Z", "event": "stopped"}, {"at": "2026-12-30T09:40:00Z", "event": "resumed"}], "action": "read", "why": null},
     {"case": "Stopped by a person as a whole: only the case was started again", "log": ["started", {"at": "2026-12-30T09:30:00Z", "event": "stopped"}, {"at": "2026-12-30T09:40:00Z", "case": "I-1", "event": "resumed"}], "action": "read", "why": "stopped"},
+    {"case": "A permitted change that is no step of the workflow", "sheet": {"workflow_steps": [{"tool": "Mailbox", "operation": "Read invoice", "inputs": ["Invoice number"]}]}, "log": ["started", "read"], "action": "write", "why": "out-of-order"},
+    {"case": "A permitted reading that is no step of the workflow", "sheet": {"workflow_steps": [{"tool": "Mailbox", "operation": "Read invoice", "inputs": ["Invoice number"]}]}, "log": ["started", "read"], "action": "order", "why": null},
+    {"case": "A stop rule that counts an event that does not exist", "sheet": {"stop_rules": [{"label": "Too often", "count_of": "falied", "at_least": 3, "then": "stop"}]}, "log": ["started"], "action": "read", "why": "faulty-records"},
     {"case": "The case was given to a person", "log": ["started", {"at": "2026-12-30T09:30:00Z", "case": "I-1", "event": "handed-over"}], "action": "read", "why": "case-ended"},
     {"case": "The case is finished", "log": ["started", {"at": "2026-12-30T09:30:00Z", "case": "I-1", "event": "finished"}], "action": "read", "why": "case-ended"},
 

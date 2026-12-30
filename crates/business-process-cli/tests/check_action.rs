@@ -2,11 +2,16 @@
 //! answers were written by hand.
 
 #[cfg(test)]
+mod example;
+
+#[cfg(test)]
 mod check_action {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
 
     use serde_json::{Map, Value, json};
+
+    use crate::example::{copy, ontologies, root};
 
     const CASES: &str = include_str!("../../../fixtures/automation/control-cases.json");
 
@@ -15,30 +20,6 @@ mod check_action {
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         folder
-    }
-
-    /// The front matter of a record without some fields of its entity, and with these instead, written
-    /// as JSON, which YAML can hold.
-    fn changed(text: &str, changes: &Map<String, Value>) -> String {
-        let (_, front) = text.split_once("---\n").unwrap();
-        let (front, _) = front.split_once("\n---\n").unwrap();
-        let mut lines: Vec<String> = Vec::new();
-        let mut is_dropped = false;
-        for line in front.lines() {
-            let is_deeper = line.starts_with("   ") || line.starts_with("  -");
-            if !is_deeper {
-                let name = line.trim().split(':').next().unwrap();
-                is_dropped = line.starts_with(' ') && changes.contains_key(name);
-            }
-            if !is_dropped {
-                lines.push(line.to_owned());
-            }
-            if line == "entity:" {
-                let new = changes.iter();
-                lines.extend(new.map(|(name, value)| format!("  {name}: {value}")));
-            }
-        }
-        format!("---\n{}\n---\n", lines.join("\n"))
     }
 
     /// The fields of the control sheet that a case changes.
@@ -55,22 +36,14 @@ mod check_action {
 
     /// The records of the example with the changes of a case.
     fn records(place: &Path, whole: &Value, case: &Value) -> PathBuf {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/supplier-invoice");
         let folder = place.join("records");
-        std::fs::create_dir_all(&folder).unwrap();
-        for file in std::fs::read_dir(&root).unwrap() {
-            let file = file.unwrap();
-            let changes = match file.file_name().to_str().unwrap() {
-                "auto-1.md" => sheet(whole, case),
-                "pay.md" => case["definition"].as_object().cloned().unwrap_or_default(),
-                _ => Map::new(),
-            };
-            let text = std::fs::read_to_string(file.path()).unwrap();
-            let text = changed(&text, &changes);
-            std::fs::write(folder.join(file.file_name()), text).unwrap();
-        }
+        let definition = case["definition"].as_object().cloned().unwrap_or_default();
+        copy(
+            &folder,
+            &[("auto-1", &sheet(whole, case)), ("pay", &definition)],
+        );
         if let Some(work) = case["automates"].as_str() {
-            automate(&root, &folder.join("auto-1.md"), work);
+            automate(&root(), &folder.join("auto-1.md"), work);
         }
         folder
     }
@@ -95,6 +68,7 @@ mod check_action {
         std::fs::write(place.join("action.json"), action.to_string()).unwrap();
         let mut command = Command::new(env!("CARGO_BIN_EXE_business-process"));
         let command = command.arg("check-action").arg(records);
+        let command = command.arg("--ontologies").arg(ontologies());
         let command = command.args(["--automation", "AUTO-1", "--log"]);
         let command = command.arg(place.join("log.jsonl")).arg("--action");
         command.arg(place.join("action.json")).output().unwrap()

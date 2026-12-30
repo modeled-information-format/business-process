@@ -78,11 +78,12 @@ impl<'a> Sheet<'a> {
         (!now.is_null() && shown(now) == shown(from)).then_some(now)
     }
 
-    /// The digest of the content of every record that the automation rests on: the sheet, the
-    /// definition with its elements, exceptions and rules. When and how a record was written does not
+    /// The digest of the content of every record that the automation rests on: the sheet, its
+    /// assessment, and the definition with its elements, exceptions and rules. When and how a record was written does not
     /// count, nor does the order of the files.
     pub fn made_from(&self) -> String {
         let mut all = vec![self.record];
+        all.extend(self.records.targets(self.record, "based-on-assessment"));
         if let Some(definition) = self.definition {
             let parts = Parts::new(self.records, definition);
             all.push(definition);

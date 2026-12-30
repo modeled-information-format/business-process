@@ -75,12 +75,14 @@ impl Verdict {
 type Refusal = (&'static str, String, Then);
 
 /// Says whether the automation may do `action` after what `log` holds, the oldest event first.
+/// With `problems` in the records, which `check_records` finds, nothing is allowed.
 ///
 /// # Errors
 ///
 /// Fails if the action or an event cannot be read. The action is not allowed then.
 pub fn check_action(
     sheet: &Sheet<'_>,
+    problems: &[String],
     log: &[Value],
     action: &Value,
 ) -> Result<Verdict, SheetError> {
@@ -104,6 +106,7 @@ pub fn check_action(
     let made_from = sheet.made_from();
     let check = Check {
         sheet,
+        problems,
         log,
         action,
         now,
@@ -147,6 +150,7 @@ fn title(one: &Value) -> String {
 
 struct Check<'a> {
     sheet: &'a Sheet<'a>,
+    problems: &'a [String],
     log: &'a [Value],
     action: &'a Value,
     now: Timestamp,
@@ -161,14 +165,18 @@ impl<'a> Check<'a> {
         self.not_stopped()?;
         self.case()?;
         self.not_half_finished()?;
-        self.order()?;
+        self.order(effect)?;
         self.values()?;
         self.stop_rules()?;
         if effect == "commit" {
             self.not_twice()?;
             self.approval()?;
         }
-        Ok(())
+        // Last, so that a refusal names the reason that is nearest to the action
+        self.problems.first().map_or(Ok(()), |problem| {
+            let says = format!("the check finds a problem in the records: {problem}");
+            Err(("faulty-records", says, Then::Stop))
+        })
     }
 
     fn rules(&self, name: &str) -> &'a [Value] {
@@ -301,11 +309,15 @@ impl<'a> Check<'a> {
         Ok(())
     }
 
-    /// The step that the action is, if it is one, and only if it is the next one.
-    fn order(&self) -> Result<(), Refusal> {
+    /// A step only if it is the next one. What is no step may only read.
+    fn order(&self, effect: &str) -> Result<(), Refusal> {
         let steps = self.rules("workflow_steps");
         if !steps.iter().any(|step| is_operation(step, self.action)) {
-            return Ok(());
+            if effect == "read" {
+                return Ok(());
+            }
+            let says = format!("{} is no step of the workflow", title(self.action));
+            return Err(("out-of-order", says, Then::LeaveOut));
         }
         let mut next = steps.iter().peekable();
         for done in self.of_case().filter(|one| is(one, &["done"])) {

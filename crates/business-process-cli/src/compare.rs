@@ -6,7 +6,7 @@ use business_process_core::{CompareError, Comparing, Comparison, Records};
 use clap::Args;
 use jiff::Timestamp;
 
-use crate::{Stopped, pairs, write_new};
+use crate::{Stopped, new_folder, pairs};
 
 #[derive(Debug, Args)]
 pub struct Compare {
@@ -58,42 +58,10 @@ impl Compare {
 
 /// Writes the records into a new folder, if there are any.
 pub fn write(folder: &Path, records: &[(String, String)]) -> Result<(), Stopped> {
-    if records.is_empty() {
+    let name = |(id, text): &(String, String)| (format!("{}.md", id.to_lowercase()), text.clone());
+    let files: Vec<(String, String)> = records.iter().map(name).collect();
+    if files.is_empty() {
         return Ok(());
     }
-    std::fs::create_dir(folder).map_err(|error| {
-        let problem = format!("cannot make '{}': {error}", folder.display());
-        let fix = "check that the folder above it is there and that you may write to it";
-        Stopped::new(&problem, fix, 5)
-    })?;
-    let files = records.iter().map(|(id, text)| {
-        let file = folder.join(format!("{}.md", id.to_lowercase()));
-        (file, text)
-    });
-    let mut made = Vec::new();
-    for (file, text) in files {
-        if let Err(stopped) = write_new(&file, text) {
-            // Some of the records without the others would stop the next try
-            for file in made {
-                let _ = std::fs::remove_file(file);
-            }
-            let _ = std::fs::remove_dir(folder);
-            return Err(stopped);
-        }
-        made.push(file);
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::write;
-
-    #[test]
-    fn if_one_record_cannot_be_written_none_is_left() {
-        let folder = std::env::temp_dir().join(format!("compare-write-{}", std::process::id()));
-        let record = |id: &str| (id.to_owned(), "text".to_owned());
-        assert!(write(&folder, &[record("DIS-1"), record("no/folder")]).is_err());
-        assert!(!folder.exists());
-    }
+    new_folder(folder, &files)
 }

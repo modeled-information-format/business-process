@@ -22,7 +22,8 @@ mod runs;
 mod splits;
 
 pub use automation::{
-    Assessment, AssessmentError, Sheet, SheetError, Verdict, assess, check_action,
+    Assessment, AssessmentError, GenerateError, Sheet, SheetError, Verdict, assess, check_action,
+    generate,
 };
 pub use compare::{CompareError, Comparing, Comparison};
 pub use desktop::{DesktopError, DesktopImport, DesktopSample, Statement};

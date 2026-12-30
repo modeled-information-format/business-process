@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use business_process_core::{Records, Sheet, SheetError, check_action};
+use business_process_core::{Records, Sheet, SheetError, check_action, check_records};
 use clap::Args;
 use serde_json::Value;
 
@@ -15,6 +15,9 @@ pub struct CheckAction {
     /// The `entity_id` of the automation
     #[arg(long, value_name = "ID")]
     automation: String,
+    /// The folder with the ontologies that the records name, and all that these extend
+    #[arg(long, value_name = "FOLDER", default_value = ".mif/ontologies")]
+    ontologies: PathBuf,
     /// The file with what the automation did before: one JSON object in each line, the oldest first
     #[arg(long, value_name = "FILE")]
     log: PathBuf,
@@ -28,9 +31,10 @@ impl CheckAction {
         let records = Records::read(&self.folder)?;
         let stopped = |error: SheetError| Stopped::new(&error.to_string(), error.fix(), 4);
         let sheet = Sheet::find(&records, &self.automation).map_err(stopped)?;
+        let problems = check_records(&records, &self.ontologies)?;
         let log = events(&self.log)?;
         let action = json(&self.action, &text(&self.action)?, 1)?;
-        let verdict = check_action(&sheet, &log, &action).map_err(stopped)?;
+        let verdict = check_action(&sheet, &problems, &log, &action).map_err(stopped)?;
         let code = u8::from(!verdict.is_allowed());
         Ok((format!("{:#}\n", verdict.to_json()), code))
     }

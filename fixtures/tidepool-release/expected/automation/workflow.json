@@ -1,0 +1,90 @@
+{
+  "stamp": {
+    "automation_id": "AUTO-1",
+    "source_definition_id": "REL",
+    "source_definition_version": "1",
+    "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+  },
+  "name": "Run the release check in the build system",
+  "execution_type": "code",
+  "before_each_action": "business-process check-action",
+  "work": [
+    {
+      "id": "REL-A2",
+      "name": "Run the release check",
+      "outputs": [
+        {
+          "label": "Check result",
+          "done_when": "The result is recorded on the commit",
+          "allowed_values": [
+            "pass",
+            "fail"
+          ]
+        }
+      ]
+    }
+  ],
+  "begins_after": [
+    {
+      "after": "REL-A1"
+    },
+    {
+      "after": "REL-A3"
+    }
+  ],
+  "steps": [
+    {
+      "tool": "Repository",
+      "operation": "Read commit",
+      "inputs": [
+        "Commit"
+      ],
+      "gives": [
+        "Files"
+      ],
+      "effect": "read"
+    },
+    {
+      "tool": "Build system",
+      "operation": "Write check result",
+      "inputs": [
+        "Commit",
+        "Check result"
+      ],
+      "effect": "commit"
+    }
+  ],
+  "tool_rules": [
+    {
+      "action": "Read the commit",
+      "tool": "Repository",
+      "operation": "Read commit",
+      "rule": "permit",
+      "effect": "read"
+    },
+    {
+      "action": "Write the check result",
+      "tool": "Build system",
+      "operation": "Write check result",
+      "rule": "permit",
+      "effect": "commit"
+    },
+    {
+      "action": "Push a tag",
+      "tool": "Repository",
+      "operation": "Push tag",
+      "rule": "forbid"
+    },
+    {
+      "action": "Publish a package",
+      "tool": "Package index",
+      "operation": "Publish package",
+      "rule": "forbid"
+    }
+  ],
+  "approval": {
+    "needed": "none"
+  },
+  "stop_method": "The release manager turns off the check job",
+  "fallback": "A maintainer runs the check by hand"
+}
