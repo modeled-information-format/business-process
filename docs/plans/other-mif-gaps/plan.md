@@ -7,7 +7,7 @@ title: "Close the other MIF gaps the research found"
 
 # Close the other MIF gaps the research found
 
-**Status:** draft, still being worked on. Nothing in it has been started. Last changed 2026-12-29.
+**Status:** draft, still being worked on. One small part is done, and nothing else has been started. Last changed 2026-12-29.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
@@ -31,7 +31,7 @@ The rules under "What governs development" in the main plan apply here too: case
 ## Corpus (`ontologies`)
 
 1. **Link names:** 14 ontologies have names with underscores, which no document can use. Rename them with hyphens, as ADR-023 says. This needs ADR-023 to be accepted.
-2. **Example:** correct `resolved_by` in `docs/how-to/add-a-domain-ontology.md:171`.
+2. **Example** (done with `ontologies` 155)**:** `resolved_by` in `docs/how-to/add-a-domain-ontology.md` is now `resolved-by`.
 3. **Corpus check:** report trait conflicts, unknown keys, and link names that documents cannot use.
 
 **Tests:** one planted fault for each kind of problem, each with a correct twin that passes. These extend `scripts/tests/test_ontology_validation.py`.
@@ -44,9 +44,9 @@ The rules under "What governs development" in the main plan apply here too: case
 
 ## Search (`mif-rs`)
 
-1. **Claim checks** ([mif-retrieval 49](https://github.com/modeled-information-format/mif-retrieval/issues/49)): read figures in words, and never report an unchecked sentence as supported.
-2. **Short names** ([mif-retrieval 51](https://github.com/modeled-information-format/mif-retrieval/issues/51)): name the other candidates.
-3. **Index updates** ([mif-retrieval 52](https://github.com/modeled-information-format/mif-retrieval/issues/52)): the server watches the files and updates its index.
+1. **Claim checks** ([mif-rs 328](https://github.com/modeled-information-format/mif-rs/issues/328)): read figures in words, and never report an unchecked sentence as supported.
+2. **Short names** ([mif-rs 330](https://github.com/modeled-information-format/mif-rs/issues/330)): name the other candidates.
+3. **Index updates** ([mif-rs 331](https://github.com/modeled-information-format/mif-rs/issues/331)): the server watches the files and updates its index.
 
 **Tests:** the steps in these three issues become regression tests that fail on the code of today. File changes are fed in by the test, so that nothing depends on timing.
 
@@ -66,7 +66,7 @@ The rules under "What governs development" in the main plan apply here too: case
 
 ## Viewing (`obsidian-plugin`)
 
-This waits for the shared cases of [MIF 424](https://github.com/modeled-information-format/MIF/issues/424), in Phase 1 of the main plan.
+This builds on the shared cases of [MIF 424](https://github.com/modeled-information-format/MIF/issues/424), which are merged.
 
 1. **Attribute values:** check them, including trait fields. Today the plugin checks only that required ones are present.
 2. **Strict mode:** an optional setting that refuses to save a faulty record through the plugin's own commands. Warnings are only advice today.
