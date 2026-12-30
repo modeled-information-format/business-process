@@ -23,7 +23,7 @@ and checks:
   matched by a link, a test of an outcome that names one work output of an
   earlier step and a value it can have, no two outcomes with the same test where only one is taken, one performer or more for each activity, an owner, evidence
   and its level for each element past draft, a level that the evidence or the confirmations can bear, roles of the set behind each confirmation, a run whose version the process has or had, and whose counts fit together and name its
-  activities, splits and outcomes, a log name that belongs to one activity, an automation made from the current version, and an assessment and owner behind each approved automation.
+  activities, splits and outcomes, a log name that belongs to one activity, an automation made from the current version, an assessment and owner behind each approved automation, and actions that its tool rules make exact.
 
 The Rust command `business-process check` holds the records to the same rules. docs/reference/two-checkers.md lists where the two differ.
 
@@ -224,6 +224,79 @@ def rows(entity, name):
 def text_of(fields, name):
     value = fields.get(name)
     return value if isinstance(value, str) else ""
+
+
+def listed(entity, name):
+    """The entries of a list attribute, whatever they are."""
+    value = entity.get(name)
+    return value if isinstance(value, list) else []
+
+
+def results(work):
+    """What an automated element gives, with the values that the process allows. The result of a decision has its name."""
+    found = [(shown(one.get("label")), one.get("allowed_values")) for one in rows(work, "work_outputs")]
+    if text_of(work, "direction") == "split":
+        found.append((text_of(work, "name"), [one.get("label") for one in rows(work, "outcomes")]))
+    return found
+
+
+def unclear_results(work):
+    """The results that two automated elements give with other values, so that nobody can tell which ones a step may use."""
+    values, found = {}, set()
+    for label, allowed in [one for entity in work for one in results(entity)]:
+        allowed = {shown(one) for one in allowed} if isinstance(allowed, list) else None
+        if values.setdefault(label, allowed) != allowed:
+            found.add(f"automates work that gives {label} with different allowed values")
+    return sorted(found)
+
+
+def exact_actions(entity):
+    """Where the exact form of the actions of an automation contradicts itself or the text for people."""
+    limits = [("the threshold_test", (entity.get("approval") if isinstance(entity.get("approval"), dict) else {}).get("threshold_test"))]
+    limits += [(f"the stop rule {shown(rule.get('label'))}", rule.get("test")) for rule in rows(entity, "stop_rules")]
+    for name, test in limits:
+        for line in empty_range(test) if isinstance(test, dict) else []:
+            yield f"{name} tests {line}"
+    rules = rows(entity, "tool_rules")
+    for rule in rules:
+        of = {"permit": "permitted_actions", "forbid": "forbidden_actions"}.get(text_of(rule, "rule"))
+        if of and rule.get("action") not in listed(entity, of):
+            yield f"has a tool rule for {shown(rule.get('action'))}, which is not in {of}"
+    permits = [rule for rule in rules if rule.get("rule") == "permit"]
+    for number, rule in enumerate(permits):
+        if any((other.get("tool"), other.get("operation")) == (rule.get("tool"), rule.get("operation"))
+               and other.get("effect") != rule.get("effect") for other in permits[:number]):
+            yield f"has two rules for {shown(rule.get('operation'))} in {shown(rule.get('tool'))} with different effects"
+    for step in rows(entity, "workflow_steps"):
+        mine = [r for r in rules if (r.get("tool"), r.get("operation")) == (step.get("tool"), step.get("operation"))]
+        name = f"{shown(step.get('operation'))} in {shown(step.get('tool'))}"
+        said = {text_of(rule, "rule") for rule in mine}
+        if "forbid" in said or "permit" not in said:
+            yield f"has the step {name}, which its tool rules do not permit"
+        # A rule that does not say what the operation changes counts as one that commits
+        if any(rule.get("rule") == "permit" and text_of(rule, "effect") not in ("none", "read", "draft")
+               for rule in mine):
+            for key in listed(entity, "duplicate_key"):
+                if key not in listed(step, "inputs"):
+                    yield f"the step {name} commits, but {shown(key)} of the duplicate_key is none of its inputs"
+
+
+def unfinished(entity):
+    """What an automation still lacks before code can control it."""
+    rules = rows(entity, "tool_rules")
+    for of, kind in (("permitted_actions", "permit"), ("forbidden_actions", "forbid")):
+        for action in listed(entity, of):
+            if not any(rule.get("action") == action and rule.get("rule") == kind for rule in rules):
+                yield f"has no tool rule to {kind} {shown(action)}"
+    if any(rule.get("rule") == "permit" and rule.get("effect") is None for rule in rules):
+        yield "has a tool rule that permits without an effect"
+    if not listed(entity, "workflow_steps"):
+        yield "has no workflow_steps"
+    approval = entity.get("approval") if isinstance(entity.get("approval"), dict) else {}
+    if approval.get("needed") != "none" and approval.get("approver_role") is None:
+        yield "does not say which role approves"
+    if approval.get("needed") == "above-threshold" and approval.get("threshold_test") is None:
+        yield "has no threshold_test"
 
 
 def comparable(name):
@@ -789,6 +862,26 @@ def wrong_counts(entity, processes):
     return out
 
 
+def wrong_automation(entity, is_there):
+    """What is wrong with what a run says about an automation. `is_there` tells whether the set has that automation."""
+    ref, departures = entity.get("automation_id"), rows(entity, "departures")
+    if ref is None:
+        fields = (name for name in ("open_case_count", "other_records_count", "departures") if entity.get(name) is not None)
+        return [f"has {name}, but names no automation_id" for name in list(fields)[:1]]
+    out = [] if is_there else [f"is of the automation {shown(ref)}, which is not in the set"]
+    if not is_number(entity.get("case_count")):
+        return [*out, "is of an automation, but has no case_count"]
+    cases = float(entity["case_count"])
+    left, others = (float(entity[name]) if is_number(entity.get(name)) else 0.0 for name in ("open_case_count", "other_records_count"))
+    if left + others > cases:
+        out.append(f"open_case_count and other_records_count add up to {plain(left + others)}, more than its case_count {plain(cases)}")
+    names = [f"{shown(row.get('reason'))}: {shown(row.get('operation'))}" for row in departures]
+    known = cases - others
+    out += [f"the departure {name} has the case_count {plain(float(row['case_count']))}, more than the {plain(known)} cases that were held against the records"
+            for name, row in zip(names, departures, strict=True) if is_number(row.get("case_count")) and row["case_count"] > known]
+    return out + [f"has the departure {name} more than once" for name in repeated(names)]
+
+
 def is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
@@ -1032,6 +1125,9 @@ def check_processes(docs, entity_problems=(), roles=()):
         if k == "process-run":
             for line in wrong_counts(entity, followed(path)):
                 bad(line)
+            followed_sheet = (by_id.get(shown(entity.get("automation_id")), {}).get("entity") or {})
+            for line in wrong_automation(entity, followed_sheet.get("entity_type") == "automation-specification"):
+                bad(line)
         if k == "automation-specification":
             source = text_of(entity, "source_definition_id")
             made_from = shown(entity.get("source_definition_version"))
@@ -1042,12 +1138,27 @@ def check_processes(docs, entity_problems=(), roles=()):
             for ref in [ref for path in paths if isinstance(path, list) for ref in path]:
                 if shown(ref) not in by_id:
                     bad(f"a test case passes through {shown(ref)}, which is not in the set")
+            for line in exact_actions(entity):
+                bad(line)
+            of = next((p for p in docs if eid(p) == source), None)
+            for work in links[(path, "automates")] if of else []:
+                if work not in links[(of, "has-element")]:
+                    bad(f"automates {eid(work)}, which is no element of {source}")
+            for line in unclear_results([docs[work]["entity"] for work in links[(path, "automates")]]):
+                bad(line)
         if k == "automation-specification" and entity.get("status") in ("approved", "running"):
             for need in ("based-on-assessment", "process-owned-by", "automates"):
                 if not links[(path, need)]:
                     bad(f"is {entity['status']} but has no {need} link")
+            assessments = links[(path, "based-on-assessment")]
+            assessed = {work for one in assessments for work in links[(one, "assesses")]}
+            for work in links[(path, "automates")] if assessments else []:
+                if work not in assessed:
+                    bad(f"is {entity['status']} but no assessment that it is based on is of {eid(work)}")
             if not rows(entity, "test_cases"):
                 bad(f"is {entity['status']} but has no test cases")
+            for lack in unfinished(entity):
+                bad(f"is {entity['status']} but {lack}")
     return out
 
 

@@ -9,7 +9,7 @@ namespace: _procedural/automations
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.2.0
+  version: 0.3.0
 entity:
   name: Run the release check in the build system
   entity_type: automation-specification
@@ -26,6 +26,37 @@ entity:
   - Publish a package
   approval:
     needed: none
+  tool_rules:
+  - action: Read the commit
+    tool: Repository
+    operation: Read commit
+    rule: permit
+    effect: read
+  - action: Write the check result
+    tool: Build system
+    operation: Write check result
+    rule: permit
+    effect: commit
+  - action: Push a tag
+    tool: Repository
+    operation: Push tag
+    rule: forbid
+  - action: Publish a package
+    tool: Package index
+    operation: Publish package
+    rule: forbid
+  workflow_steps:
+  - tool: Repository
+    operation: Read commit
+    inputs:
+    - Commit
+    gives:
+    - Files
+  - tool: Build system
+    operation: Write check result
+    inputs:
+    - Commit
+    - Check result
   stop_method: The release manager turns off the check job
   fallback: A maintainer runs the check by hand
   test_cases:

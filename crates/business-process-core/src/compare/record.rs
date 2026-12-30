@@ -20,6 +20,10 @@ pub(super) fn cause(records: &Records, first: &Record, one: &Difference<'_>) -> 
     if others.all(|other| is_variant_of(other, first) || is_variant_of(first, other)) {
         return "variant";
     }
+    // An exception of the people who do the work says nothing about a program
+    if one.of_automation() {
+        return "unknown";
+    }
     let elements = one.elements();
     let is_element = |record: &Record| elements.iter().any(|one| one.path == record.path);
     let is_near = |exception: &Record| {

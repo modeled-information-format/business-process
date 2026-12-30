@@ -71,7 +71,7 @@ Several studies report gains when a rule engine or code controls the order and t
 
 `enterprise-architecture` already defines `business-process`, but only as a stub: a name, a trigger, a result and an owner. The corpus has **no type for a step, an order of steps, a decision in the flow, a run or an automation** ([MIF fit notes](../research_notes/Business%20process%20capture%20and%20modeling/mif_fit_and_tools.md)).
 
-The draft ontology `business-process` adds them. This report describes version 0.1.0. The file now holds 0.2.0, and the points below say what changed. **It is a draft for your review**, saved as [ontologies/business-process.ontology.yaml](../ontologies/business-process.ontology.yaml).
+The draft ontology `business-process` adds them. This report describes version 0.1.0. The file now holds 0.3.0, and the points below say what changed. **It is a draft for your review**, saved as [ontologies/business-process.ontology.yaml](../ontologies/business-process.ontology.yaml).
 
 Thirteen types is close to the limit the evidence supports. A review of 65 process meta-models found only 11 elements shared by at least a quarter of them ([Adamo and others, 2025](https://www.cambridge.org/core/product/CEF1E656083E50D7FC36C68DFB60D44B/core-reader)). Remove any type that the trial does not use.
 

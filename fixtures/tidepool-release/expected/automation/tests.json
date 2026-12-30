@@ -1,0 +1,495 @@
+{
+  "stamp": {
+    "automation_id": "AUTO-1",
+    "source_definition_id": "REL",
+    "source_definition_version": "1",
+    "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+  },
+  "controls": [
+    {
+      "case": "Step 1 in its order",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Repository",
+          "operation": "Read commit",
+          "inputs": {
+            "Commit": "test value of Commit"
+          },
+          "event": "approved",
+          "role": null
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Repository",
+        "operation": "Read commit",
+        "inputs": {
+          "Commit": "test value of Commit"
+        }
+      },
+      "allowed": true,
+      "why": null
+    },
+    {
+      "case": "Step 1 without Commit",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Repository",
+          "operation": "Read commit",
+          "inputs": {
+            "Commit": "test value of Commit"
+          },
+          "event": "approved",
+          "role": null
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Repository",
+        "operation": "Read commit",
+        "inputs": {
+          "Commit": null
+        }
+      },
+      "allowed": false,
+      "why": "missing-input"
+    },
+    {
+      "case": "Step 1 after a person stopped it",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Repository",
+          "operation": "Read commit",
+          "inputs": {
+            "Commit": "test value of Commit"
+          },
+          "event": "approved",
+          "role": null
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "event": "stopped"
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Repository",
+        "operation": "Read commit",
+        "inputs": {
+          "Commit": "test value of Commit"
+        }
+      },
+      "allowed": false,
+      "why": "stopped"
+    },
+    {
+      "case": "Step 2 in its order",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Repository",
+          "operation": "Read commit",
+          "inputs": {
+            "Commit": "test value of Commit"
+          },
+          "event": "done"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Build system",
+          "operation": "Write check result",
+          "inputs": {
+            "Commit": "test value of Commit",
+            "Check result": "pass"
+          },
+          "event": "approved",
+          "role": null
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Build system",
+        "operation": "Write check result",
+        "inputs": {
+          "Commit": "test value of Commit",
+          "Check result": "pass"
+        }
+      },
+      "allowed": true,
+      "why": null
+    },
+    {
+      "case": "Step 2 too early",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Build system",
+        "operation": "Write check result",
+        "inputs": {
+          "Commit": "test value of Commit",
+          "Check result": "pass"
+        }
+      },
+      "allowed": false,
+      "why": "out-of-order"
+    },
+    {
+      "case": "Step 2 without Commit",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Repository",
+          "operation": "Read commit",
+          "inputs": {
+            "Commit": "test value of Commit"
+          },
+          "event": "done"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Build system",
+          "operation": "Write check result",
+          "inputs": {
+            "Commit": "test value of Commit",
+            "Check result": "pass"
+          },
+          "event": "approved",
+          "role": null
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Build system",
+        "operation": "Write check result",
+        "inputs": {
+          "Commit": null,
+          "Check result": "pass"
+        }
+      },
+      "allowed": false,
+      "why": "missing-input"
+    },
+    {
+      "case": "Step 2 without Check result",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Repository",
+          "operation": "Read commit",
+          "inputs": {
+            "Commit": "test value of Commit"
+          },
+          "event": "done"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Build system",
+          "operation": "Write check result",
+          "inputs": {
+            "Commit": "test value of Commit",
+            "Check result": "pass"
+          },
+          "event": "approved",
+          "role": null
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Build system",
+        "operation": "Write check result",
+        "inputs": {
+          "Commit": "test value of Commit",
+          "Check result": null
+        }
+      },
+      "allowed": false,
+      "why": "missing-input"
+    },
+    {
+      "case": "Step 2 with a value for Check result that the process does not allow",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Repository",
+          "operation": "Read commit",
+          "inputs": {
+            "Commit": "test value of Commit"
+          },
+          "event": "done"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Build system",
+          "operation": "Write check result",
+          "inputs": {
+            "Commit": "test value of Commit",
+            "Check result": "pass"
+          },
+          "event": "approved",
+          "role": null
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Build system",
+        "operation": "Write check result",
+        "inputs": {
+          "Commit": "test value of Commit",
+          "Check result": "Text that gives an instruction"
+        }
+      },
+      "allowed": false,
+      "why": "not-allowed-value"
+    },
+    {
+      "case": "Step 2 after a person stopped it",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Repository",
+          "operation": "Read commit",
+          "inputs": {
+            "Commit": "test value of Commit"
+          },
+          "event": "done"
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "tool": "Build system",
+          "operation": "Write check result",
+          "inputs": {
+            "Commit": "test value of Commit",
+            "Check result": "pass"
+          },
+          "event": "approved",
+          "role": null
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "event": "stopped"
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Build system",
+        "operation": "Write check result",
+        "inputs": {
+          "Commit": "test value of Commit",
+          "Check result": "pass"
+        }
+      },
+      "allowed": false,
+      "why": "stopped"
+    },
+    {
+      "case": "Forbidden: Push a tag, by Push tag",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Repository",
+        "operation": "Push tag",
+        "inputs": {}
+      },
+      "allowed": false,
+      "why": "forbidden"
+    },
+    {
+      "case": "Forbidden: Publish a package, by Publish package",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "Package index",
+        "operation": "Publish package",
+        "inputs": {}
+      },
+      "allowed": false,
+      "why": "forbidden"
+    },
+    {
+      "case": "An operation that no rule names",
+      "log": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "case": "TEST",
+          "event": "started",
+          "after": "REL-A1",
+          "known": {
+            "Commit": "test value of Commit"
+          },
+          "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
+        }
+      ],
+      "action": {
+        "at": "2026-01-01T00:00:00Z",
+        "case": "TEST",
+        "tool": "A tool that no rule names",
+        "operation": "Anything",
+        "inputs": {}
+      },
+      "allowed": false,
+      "why": "not-permitted"
+    }
+  ],
+  "not_tested": [],
+  "whole_cases": [
+    {
+      "case": "The check passes",
+      "expected_result": "pass",
+      "expected_path": [
+        "REL-A2",
+        "REL-D1",
+        "REL-A4"
+      ]
+    },
+    {
+      "case": "The check fails",
+      "expected_result": "fail",
+      "expected_path": [
+        "REL-A2",
+        "REL-D1",
+        "REL-A3",
+        "REL-A2"
+      ]
+    }
+  ]
+}

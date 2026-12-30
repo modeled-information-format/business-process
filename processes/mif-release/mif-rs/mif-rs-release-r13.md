@@ -9,7 +9,7 @@ namespace: "_semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.2.0"
+  version: "0.3.0"
 entity:
   name: "No broken lock file or format in the PR"
   entity_type: "process-rule"

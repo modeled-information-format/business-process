@@ -1,5 +1,6 @@
 //! The tests of a split's outcomes: what a program compares to choose one.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
@@ -86,7 +87,7 @@ pub(crate) fn meaning(test: &Value) -> Option<(String, String, bool, Vec<String>
 
 /// A number such as 1.0 or 1e16 with the digits of the whole number that it is. Whole numbers stay
 /// as they are written, because a decimal number cannot tell two neighbours above 2^53 apart.
-fn whole(value: &Value) -> Option<String> {
+pub(crate) fn whole(value: &Value) -> Option<String> {
     let number = value.as_f64().filter(|_| value.is_f64())?;
     (number.fract() == 0.0).then(|| format!("{:.0}", number + 0.0)) // 0.0 makes -0.0 the same as 0
 }
@@ -249,7 +250,63 @@ pub(crate) fn date(value: &Value) -> Option<&str> {
     (form && year > 0 && (1..=days).contains(&day)).then_some(text)
 }
 
-fn empty_range(test: &Value) -> Option<String> {
+/// Whether two values are the same: numbers by their value, whether or not they are written with a
+/// point, and lists and objects by their parts.
+pub(crate) fn same(one: &Value, other: &Value) -> bool {
+    match (one, other) {
+        (Value::Number(a), Value::Number(b)) if a.is_f64() || b.is_f64() => {
+            let numbers = a.as_f64().zip(b.as_f64());
+            numbers.is_some_and(|(a, b)| a.partial_cmp(&b) == Some(Ordering::Equal))
+        },
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
+        },
+        (Value::Object(a), Value::Object(b)) => {
+            let has = |(name, a): (&String, &Value)| b.get(name).is_some_and(|b| same(a, b));
+            a.len() == b.len() && a.iter().all(has)
+        },
+        _ => one == other,
+    }
+}
+
+/// Whether a value meets a test. Nothing where the two cannot be compared.
+pub(crate) fn meets(test: &Value, value: &Value) -> Option<bool> {
+    let limit = &test["value"];
+    let order = |limit: &Value| match (value, limit) {
+        (Value::Number(one), Value::Number(other)) => one.as_f64()?.partial_cmp(&other.as_f64()?),
+        _ => Some(date(value)?.cmp(date(limit)?)),
+    };
+    let is_same = |one: &Value| {
+        let is_kind = std::mem::discriminant(one) == std::mem::discriminant(value);
+        let numbers = one.as_f64().zip(value.as_f64());
+        is_kind.then(|| {
+            numbers.map_or_else(
+                || one == value,
+                |(one, other)| one.total_cmp(&other).is_eq(),
+            )
+        })
+    };
+    match test["operator"].as_str()? {
+        "equal" => is_same(limit),
+        "not-equal" => is_same(limit).map(|same| !same),
+        "less" => order(limit).map(Ordering::is_lt),
+        "greater" => order(limit).map(Ordering::is_gt),
+        "between" => {
+            let [low, high] = limit.as_array()?.as_slice() else {
+                return None;
+            };
+            Some(order(low)?.is_ge() && order(high)?.is_le())
+        },
+        "one-of" => {
+            let all: Option<Vec<bool>> = limit.as_array()?.iter().map(is_same).collect();
+            Some(all?.contains(&true))
+        },
+        _ => None,
+    }
+}
+
+/// A range whose ends are the wrong way round.
+pub(crate) fn empty_range(test: &Value) -> Option<String> {
     let [low, high] = test["value"].as_array()?.as_slice() else {
         return None;
     };

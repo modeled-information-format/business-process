@@ -113,6 +113,18 @@ What the import left open stays open. These are in `not_sure`:
 - a run without `skipped_counts`. Import the log again to get them;
 - every difference of a run that followed another version than the definition has now.
 
+**A run of an automation** has an `automation_id`, and [`replay`](automate.md#hold-a-run-against-the-records) writes it. Each of its `departures` is a disagreement about the work that the automation does:
+
+| Reason of the departure | Kind |
+|---|---|
+| `forbidden`, `not-permitted` | `extra-element` |
+| `out-of-order` | `order` |
+| `unfinished` | `missing-element` |
+| `approval-needed` | `performer` |
+| Any other | `condition` |
+
+Cases without an end, and cases that began with other records, are named in `not_sure`. Such a run says nothing about the other steps of the process, so these are in `not_compared`.
+
 ## What is not compared
 
 Empty lists do not mean that the sources agree in everything. `not_compared` names what the command passed over. It does not change the exit status, because every process has some of it. So read it before you say that two sources agree.
