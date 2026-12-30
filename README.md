@@ -19,6 +19,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
 | `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element |
+| `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from splits, and hold it to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
 | `research_notes/` | The notes behind the report, with sources and gaps |
 | `.mif/ontologies/` | Copies of the parent ontologies, from commit `5577ad3` of [`ontologies`](https://github.com/modeled-information-format/ontologies/tree/5577ad3a174af9dc2fcefeb5d35a6f843c811972/ontologies), and a link to the draft |
@@ -98,3 +99,23 @@ type: role
 ```
 
 It has no evidence and no attributes, so it can stand for a role or a system, but not for a step, evidence, or another part whose content the process rules read. If several files claim one entity, the checks report it.
+
+## Take a process out of texts
+
+[`skills/extract-process`](skills/extract-process/SKILL.md) is a skill in the open [Agent Skills](https://agentskills.io) form. Give your assistant the folder and the texts, and ask it to follow `SKILL.md`. It reads the texts and writes a draft. A script that needs only Python 3.12 does what has to be exact:
+
+```bash
+python3 skills/extract-process/scripts/process_draft.py check draft.json
+python3 skills/extract-process/scripts/process_draft.py gaps draft.json
+python3 skills/extract-process/scripts/process_draft.py records draft.json records/my-process --made-by "assistant and model"
+```
+
+- **`check`** finds each quote that is not in its source, character for character, at the lines given. It also finds steps that no way leads to.
+- **`gaps`** lists the passages and the longer parts of sentences that no element quotes, and what the sources do not say.
+- **`records`** writes MIF records with the status `draft`, or `proposed` for rules. If the draft has a problem, it writes nothing.
+
+The script cannot tell whether a quote supports its element, or whether the text is true. A draft also has to say why the process exists. If no source says it, that sentence is the assistant's own, and no command points it out. So have someone who does the work read the draft and answer its open questions. Each source has to be a text file in UTF-8, so convert a Word or PDF file first.
+
+What the assistant sends to its provider is up to that assistant. Look at that before you give it texts that are not public.
+
+In a test with four new, short texts, the skill [reached its target](evals/extract-process/RESULTS.md): in every run it found at least 90% of the marked elements, and at least 90% of what it wrote down was correct. **The same model reached these shares without the skill too.** With it, the drafts had almost no elements beyond the marked and optional ones, were nearly the same in each run, and kept every changed step. The records, the list of gaps and the comparison of drafts were not measured. [How it is measured](evals/extract-process/README.md) says more.
