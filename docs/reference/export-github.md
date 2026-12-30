@@ -136,7 +136,9 @@ The command prints how many events and objects it wrote, and how many requests i
 The log also lacks the following, and the command does not say so:
 
 - Pull requests that last changed before the first day, also if a release in the log holds them. So a release can seem to have fewer pull requests and reviews than it had.
-- The link of a run to a pull request, if it ran on a commit that the pull request no longer has, because its branch was pushed again by force. GitHub does not list such commits. The run is in the log, but does not belong to the pull request. So a pull request without a failed check in the log may still have had one.
+- The link of a run to a pull request, if it ran on a commit that the pull request no longer has, because its branch was pushed again by force. GitHub does not list such commits. The run is in the log, but does not belong to the pull request. So a pull request without a failed check in the log may still have had one. This can be common: in the first nine real repositories, it held for 21 percent of the runs that a pull request started.
+- That a release failed before it was published. Without a release there is no object for it. Its run is in the log, and belongs to the release that later got the pull requests of its commit. For example, the run of the tag `v1.4.1` failed, the tag was deleted, and `v1.4.2` followed. Then the failed run belongs to `v1.4.2`, and nothing in the log names `v1.4.1`.
+- The version in which a pull request first came out, if old versions were published later and not in their order. The rule goes by the time of publication. For example, `v0.6.0` was published a few seconds after `v0.6.1`. Then the pull requests of both belong to `v0.6.1`.
 - Who merged or closed a pull request.
 - Comments, single commits, issues and labels.
 - That a pull request was closed and opened again, or that a review was dismissed later. Such a review has the result `dismissed`, at the time when it was submitted.
