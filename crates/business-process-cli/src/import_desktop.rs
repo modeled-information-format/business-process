@@ -1,13 +1,14 @@
 //! `business-process import-desktop`: turns short desktop samples into evidence.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use business_process_core::{DesktopError, DesktopImport, DesktopSample, Records, Statement};
 use clap::Args;
 use jiff::Timestamp;
 use jiff::civil::Date;
 
-use crate::{Stopped, write_new};
+use crate::Stopped;
+use crate::compare::write;
 
 #[derive(Debug, Args)]
 pub struct ImportDesktop {
@@ -77,40 +78,5 @@ impl ImportDesktop {
         write(&self.out, &import.to_records(now))?;
         let code = u8::from(!import.is_clear());
         Ok((format!("{:#}\n", import.to_json()), code))
-    }
-}
-
-/// Writes the records into a new folder: all of them, or none.
-fn write(folder: &Path, records: &[(String, String)]) -> Result<(), Stopped> {
-    std::fs::create_dir(folder).map_err(|error| {
-        let problem = format!("cannot make '{}': {error}", folder.display());
-        let fix = "check that the folder above it is there and that you may write to it";
-        Stopped::new(&problem, fix, 5)
-    })?;
-    let mut made = Vec::new();
-    for (id, text) in records {
-        let file = folder.join(format!("{}.md", id.to_lowercase()));
-        if let Err(stopped) = write_new(&file, text) {
-            for file in made {
-                let _ = std::fs::remove_file(file);
-            }
-            let _ = std::fs::remove_dir(folder);
-            return Err(stopped);
-        }
-        made.push(file);
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::write;
-
-    #[test]
-    fn if_one_record_cannot_be_written_none_is_left() {
-        let folder = std::env::temp_dir().join(format!("desktop-write-{}", std::process::id()));
-        let record = |id: &str| (id.to_owned(), "text".to_owned());
-        assert!(write(&folder, &[record("EV-1"), record("no/folder")]).is_err());
-        assert!(!folder.exists());
     }
 }

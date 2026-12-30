@@ -52,7 +52,7 @@ mod import_desktop {
         command.arg("--out").arg(out);
         let options: BTreeMap<&str, &str> = STATED.iter().chain(other).copied().collect();
         for (name, value) in options {
-            command.args([name, value]);
+            command.arg(name).arg(value);
         }
         let done = command.output().unwrap();
         let text = |bytes: Vec<u8>| String::from_utf8(bytes).unwrap();

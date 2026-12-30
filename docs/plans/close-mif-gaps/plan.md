@@ -7,7 +7,7 @@ title: "Capture business processes in MIF, and close the tool gaps that stand in
 
 # Capture business processes in MIF, and close the tool gaps that stand in the way
 
-**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7, ontology 0.2.0, the shared cases, and `mif-rs` 325 are merged, but not released. The record check in Rust is built, as the last part of `business-process` 7. Phase 2 started before Phase 1 is finished. Of its process system, the extraction, the log import, the comparison and the read-back are built. The first real process is recorded, as drafts that nobody has confirmed. The desktop samples and the next version of the extraction skill are left. Last changed 2026-12-30.
+**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7, ontology 0.2.0, the shared cases, and `mif-rs` 325 are merged, but not released. The record check in Rust is built, as the last part of `business-process` 7. Phase 2 started before Phase 1 is finished. Of its process system, the extraction, the log import, the import of desktop samples, the comparison and the read-back are built. The first real process is recorded, as drafts that nobody has confirmed. The next version of the extraction skill is left. Last changed 2026-12-30.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
