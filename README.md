@@ -17,6 +17,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `findings/` | The 15 main findings, one MIF document each |
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
+| `processes/mif-release/` | The first real process: [how MIF work gets released](processes/mif-release/README.md), taken from two sets of documents, with the counts of twelve releases. Drafts that nobody has confirmed |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
 | `fixtures/event-logs/` | Two small invented logs with gaps, and [their counts made by hand](fixtures/event-logs/expected.yaml) |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |

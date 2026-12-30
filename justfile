@@ -3,7 +3,7 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # The folders whose records must be right
-records := "findings examples/supplier-invoice fixtures/tidepool-release/records"
+records := "findings examples/supplier-invoice fixtures/tidepool-release/records processes/mif-release/mif-rs processes/mif-release/organization"
 
 # List the recipes
 default:

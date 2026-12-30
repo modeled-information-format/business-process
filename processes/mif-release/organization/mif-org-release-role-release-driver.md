@@ -1,0 +1,60 @@
+---
+id: "76e9a451-decb-5fd7-a132-ee1d4fed9305"
+type: "semantic"
+created: "2026-12-30T00:00:00Z"
+modified: "2026-12-30T00:00:00Z"
+title: "Release driver"
+summary: "Release driver. A draft taken from the sources."
+namespace: "_semantic/entities"
+ontology:
+  '@type': "OntologyReference"
+  id: "business-process"
+  version: "0.2.0"
+entity:
+  name: "Release driver"
+  entity_type: "role"
+  entity_id: "MIF-ORG-RELEASE-ROLE-release-driver"
+  responsibilities:
+  - "Inventory the surface"
+  - "Fan out parallel auditors over logical buckets"
+  - "Verify findings against ground truth"
+  - "Downgrade or drop unconfirmed findings"
+  - "Say which findings were corrected and why"
+  - "Produce the audit report"
+  - "Group findings into epics"
+  - "Create one GitHub issue per epic"
+  - "Create each subtask as a real GitHub sub-issue linked to its epic"
+  - "Create the epic/subtask labels"
+  - "Make maintainer decisions their own sub-issues"
+  - "Note the un-ticketed cleanup on the relevant epic"
+  - "Elicit answers with options and a recommendation"
+  - "Record each answer on its decision sub-issue and in the release workplan issue"
+  - "Create the release tracking epic"
+  - "Open one short-lived branch and one PR per epic"
+  - "Target the integration branch"
+  - "Drive the reviews"
+  - "Reject the known false positive with a written rationale"
+  - "Resolve the review thread"
+  - "Run the final un-ticketed sweep"
+  - "Apply the release-status decision"
+  - "Confirm VERSION.json"
+  - "Confirm the build emits the schema mirror and a clean llms.txt"
+  - "Merge the integration branch to main via PR with a merge commit"
+  - "Verify the live site, the served schema mirror, and a clean llms.txt"
+  - "Apply the status flip"
+  - "Tag the version"
+  - "Create the GitHub Release"
+  - "Verify independently from a clean checkout"
+  - "Delete the integration branch"
+temporal:
+  validFrom: "2026-12-30T00:00:00Z"
+  recordedAt: "2026-12-30T00:00:00Z"
+provenance:
+  sourceType: "agent_inferred"
+  agent: "Claude Code with Claude Opus 5.6: five separate readers, one model; differences settled with the source"
+  sourceRef: "modeled-information-format/.github/blob/b05e28bc3015b7649f9f3108c6071a26638dc511/docs/runbooks/release-runbook.md"
+---
+
+# Release driver
+
+Release driver. A draft taken from the sources.
