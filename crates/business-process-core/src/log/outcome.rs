@@ -14,10 +14,9 @@ pub(super) struct Decision<'a> {
     pub(super) split: &'a Record,
     /// The names of the activities whose events hold the value.
     pub(super) activities: Vec<&'a str>,
-    /// For each activity by name, where in the flow it comes. Empty for a process without an order.
-    places: BTreeMap<&'a str, Place<'a>>,
-    /// Names that several activities have, so that the log does not say which one it was.
-    shared_names: BTreeSet<&'a str>,
+    /// For each name, where in the flow the activities with it come. Empty for a process without an
+    /// order.
+    places: BTreeMap<&'a str, Vec<Place<'a>>>,
 }
 
 /// Where in the flow an activity comes.
@@ -26,8 +25,8 @@ struct Place<'a> {
     before: BTreeSet<&'a str>,
     /// Whether the split leads here.
     after_split: bool,
-    /// Whether this leads to the split.
-    before_split: bool,
+    /// Whether this leads to the split, or runs beside the way to it.
+    is_with_split: bool,
     /// The file of the activity itself.
     path: &'a str,
 }
@@ -112,31 +111,28 @@ impl<'a> Decision<'a> {
             ));
         }
         let to_split = before(records, split, |_| false);
-        let place = |step: &&'a Record| {
+        // Ways that part at such a split can all be taken
+        let forks: BTreeSet<&str> = (parts.iter())
+            .filter(|p| p.kind() == "decision-point" && p.text("direction") == "split")
+            .filter(|p| p.text("gateway_kind") != "exclusive" && to_split.contains(p.path.as_str()))
+            .map(|p| p.path.as_str())
+            .collect();
+        let mut places: BTreeMap<&str, Vec<Place<'_>>> = BTreeMap::new();
+        let steps = parts.iter().filter(|p| p.kind() == "process-activity");
+        for step in steps.filter(|_| is_ordered) {
             let before = before(records, step, |path| path == split.path);
-            let after_split = before.contains(split.path.as_str());
             let place = Place {
+                after_split: before.contains(split.path.as_str()),
+                is_with_split: to_split.contains(step.path.as_str()) || !before.is_disjoint(&forks),
                 before,
-                after_split,
-                before_split: to_split.contains(step.path.as_str()),
                 path: step.path.as_str(),
             };
-            (step.text("name"), place)
-        };
-        let steps = || parts.iter().filter(|p| p.kind() == "process-activity");
-        let mut names = BTreeSet::new();
-        let shared_names: BTreeSet<&str> = (steps().map(|p| p.text("name")))
-            .filter(|name| !names.insert(*name))
-            .collect();
-        let places = (steps().filter(|_| is_ordered))
-            .filter(|p| !shared_names.contains(p.text("name")))
-            .map(place)
-            .collect();
+            places.entry(step.text("name")).or_default().push(place);
+        }
         Ok(Self {
             split,
             activities,
             places,
-            shared_names,
         })
     }
 
@@ -161,20 +157,27 @@ impl<'a> Decision<'a> {
         // Whether the split was passed since the last value, and what speaks against being sure
         let (mut is_passed, mut is_unclear, mut is_elsewhere) = (false, false, false);
         for &(number, event) in case {
-            if !(self.is_shown_by(event) && has_value(event)) {
-                is_passed |= last.is_some_and(|(_, last)| self.passes(last, event));
-                is_elsewhere |= last.is_some_and(|(_, last)| self.goes_elsewhere(last, event));
-                is_unclear |= self.shared_names.contains(event.activity.as_str());
+            let is_value = self.is_shown_by(event) && has_value(event);
+            let Some((earlier, before)) = last else {
+                last = is_value.then_some((number, event));
+                continue;
+            };
+            if !is_value {
+                let passes = self.passes(before, event);
+                is_passed |= passes == Some(true);
+                is_unclear |= passes.is_none();
+                is_elsewhere |= self.goes_elsewhere(before, event);
                 continue;
             }
-            if let Some((earlier, before)) = last.replace((number, event)) {
-                let (is_replaced, is_sure) = self.replaces(before, event, is_passed);
-                shown.replaced.extend(is_replaced.then_some(earlier));
-                let moments = [before, event].map(|e| e.time.map(|time| time.moment));
-                let has_order = !moments.contains(&None) && moments[0] != moments[1];
-                let is_unsure = !is_sure || is_unclear || (is_replaced && !has_order);
-                shown.unsure.extend(is_unsure.then_some(earlier));
-            }
+            last = Some((number, event));
+            let (is_replaced, is_sure) = self.replaces(before, event, is_passed);
+            shown.replaced.extend(is_replaced.then_some(earlier));
+            let moments = [before, event].map(|e| e.time.map(|time| time.moment));
+            let has_order = !moments.contains(&None) && moments[0] != moments[1];
+            let is_unsure = !is_sure || (is_replaced && (is_unclear || !has_order));
+            shown.unsure.extend(is_unsure.then_some(earlier));
+            let is_left = is_elsewhere && !is_passed && !is_replaced;
+            shown.elsewhere.extend(is_left.then_some(earlier));
             (is_passed, is_unclear, is_elsewhere) = (false, false, false);
         }
         if let Some((last, _)) = last.filter(|_| is_elsewhere && !is_passed) {
@@ -183,35 +186,51 @@ impl<'a> Decision<'a> {
         shown
     }
 
-    /// Whether the split lies between two events, whatever way the case took.
-    fn passes(&self, from: &Event, to: &Event) -> bool {
-        self.places
-            .get(to.activity.as_str())
-            .is_some_and(|to| to.after_split && !self.leads(from, to))
+    /// The places in the flow that an event can stand for: several if activities share its name.
+    fn places(&self, event: &Event) -> &[Place<'a>] {
+        let places = self.places.get(event.activity.as_str());
+        places.map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether each place of one event leads to each place of another without passing the split,
+    /// or `None` if only some do.
+    fn leads(&self, from: &Event, to: &Event) -> Option<bool> {
+        let from = self.places(from);
+        let leads = (self.places(to).iter())
+            .flat_map(|to| from.iter().map(|from| to.before.contains(from.path)));
+        all_or_none(leads)
+    }
+
+    /// Whether the split lies between two events, whatever way the case took. `None` if the names
+    /// of the activities leave it open.
+    fn passes(&self, from: &Event, to: &Event) -> Option<bool> {
+        let after = all_or_none(self.places(to).iter().map(|to| to.after_split));
+        match (after, self.leads(from, to)) {
+            (Some(false), _) | (_, Some(true)) => Some(false),
+            (Some(true), Some(false)) => Some(true),
+            _ => None,
+        }
     }
 
     /// Whether the case went on where neither the split leads, nor a way to the split.
     fn goes_elsewhere(&self, from: &Event, to: &Event) -> bool {
-        let to = self.places.get(to.activity.as_str());
-        to.is_some_and(|to| !to.after_split && !to.before_split && self.leads(from, to))
-    }
-
-    /// Whether an event leads to a place without passing the split.
-    fn leads(&self, from: &Event, to: &Place<'_>) -> bool {
-        let from = self.places.get(from.activity.as_str());
-        from.is_some_and(|from| to.before.contains(from.path))
+        let mut places = self.places(to).iter();
+        self.leads(from, to) == Some(true) && places.all(|to| !to.after_split && !to.is_with_split)
     }
 
     /// Whether `next` gives the value again before the split, and whether that is sure.
     fn replaces(&self, event: &Event, next: &Event, is_passed: bool) -> (bool, bool) {
-        let Some(place) = self.places.get(next.activity.as_str()) else {
-            return (true, false);
-        };
-        match (is_passed, self.leads(event, place)) {
-            (true, _) => (false, true),
+        if is_passed {
+            return (false, true);
+        }
+        let places = self.places(next);
+        let is_after = places.iter().any(|place| place.after_split);
+        match self.leads(event, next) {
+            _ if places.is_empty() => (true, false),
             // Only by way of the split, or in a way that the records do not have
-            (false, false) => (false, place.after_split),
-            (false, true) => (true, !place.after_split),
+            Some(false) => (false, is_after),
+            Some(true) => (true, !is_after),
+            None => (true, false),
         }
     }
 
@@ -251,6 +270,12 @@ impl<'a> Decision<'a> {
             _ => None,
         }
     }
+}
+
+/// What all of these say, or `None` if they differ. Nothing says no.
+fn all_or_none(mut all: impl Iterator<Item = bool>) -> Option<bool> {
+    let first = all.next().unwrap_or(false);
+    all.all(|one| one == first).then_some(first)
 }
 
 /// Whether two outcomes have one label. A logged value is compared with the label of an outcome

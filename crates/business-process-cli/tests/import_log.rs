@@ -403,7 +403,7 @@ mod import_log {
         let (is_last, out) = run("other-time", &|_, log| {
             log.replace("2026-01-02T00:00:00Z", "")
         });
-        assert!(is_last && !out.contains(UNSURE), "{out}");
+        assert!(is_last && out.contains(UNSURE), "{out}");
         let (_, out) = run("same-time", &|_, log| {
             log.replace("2026-01-03", "2026-01-01")
         });
@@ -414,6 +414,9 @@ mod import_log {
                     .replace("id: b", &format!("id: {id}"))
                     .replace(" B,", &format!(" {id},"))
             };
+            // One of the two comes after the split
+            let after = format!("}}\nrelationships: [{}]\n---\n", to("b"));
+            case.change("records/d.md", "}\n---\n", &after);
             case.write("records/e.md", other("e"));
             case.change(
                 "records/p.md",
@@ -438,6 +441,96 @@ mod import_log {
             out.contains("1 event after which the case went on another way"),
             "{out}"
         );
+
+        // Also if the case comes back by a way that the records do not have
+        let steps = [("Weigh", "1"), ("Repair it", ""), ("Weigh", "9")];
+        case.write("log", in_one_case(&steps));
+        let (_, out, _) = case.run(&["--decision", "D", "w"]);
+        assert!(
+            out.contains("1 event after which the case went on another way"),
+            "{out}"
+        );
+
+        // Another case of the same event does not leave the way
+        let log = in_one_case(&steps[..2]);
+        let log = log.replace(
+            "{\"id\":\"x\",\"type\":\"item\"}",
+            "{\"id\":\"x\",\"type\":\"item\"},{\"id\":\"y\",\"type\":\"item\"}",
+        );
+        let (rest, weigh) = log.split_at(log.find("{\"id\":\"e0\"").unwrap());
+        let weigh = weigh.replace(
+            "[{\"objectId\":\"x\"}]",
+            "[{\"objectId\":\"x\"},{\"objectId\":\"y\"}]",
+        );
+        case.write("log", format!("{rest}{weigh}"));
+        let (_, out, _) = case.run(&["--decision", "D", "w"]);
+        assert!(
+            out.contains("1 event of several cases") && !out.contains("another way"),
+            "{out}"
+        );
+    }
+
+    /// The flow from Weigh by way of the split to Repair it, and back to Weigh.
+    fn round(name: &str, from_weigh: &str, steps: &[(&str, &str)]) -> Case {
+        let to = |target: &str| format!("{{type: followed-by, target: urn:mif:{target}}}");
+        let links: Vec<String> = from_weigh.split_whitespace().map(to).collect();
+        let case = two_weights(name, "name: Repair", &links.join(", "), &to("a"));
+        case.change("records/b.md", "label: Weight", "label: Other");
+        let after = format!("}}\nrelationships: [{}]\n---\n", to("b"));
+        case.change("records/d.md", "}\n---\n", &after);
+        case.write("log", in_one_case(steps));
+        case
+    }
+
+    #[test]
+    fn a_decision_that_the_log_shows_is_not_doubted() {
+        let steps = [("Weigh", "1"), ("Repair it", ""), ("Weigh", "9")];
+        let both = "\"Low\":[1,2],\"High\":[1,2]";
+        let run = |case: &Case| {
+            let (_, out, err) = case.run(&["--decision", "D", "w"]);
+            assert_eq!(err, "");
+            let shares: String = out.split_whitespace().collect();
+            (shares.contains(both), out)
+        };
+        // Two activities that show the decision have one name
+        let case = round("same-weigh", "d", &steps);
+        let weigh = std::fs::read_to_string(case.0.join("records/a.md")).unwrap();
+        case.write(
+            "records/e.md",
+            weigh
+                .replace("id: a", "id: e")
+                .replace("entity_id: A", "entity_id: E"),
+        );
+        case.change(
+            "records/p.md",
+            "- {type: has-element, target: urn:mif:j}",
+            "- {type: has-element, target: urn:mif:e}",
+        );
+        let (has_both, out) = run(&case);
+        assert!(has_both && !out.contains(UNSURE), "{out}");
+
+        // An event without a time counts where the log is in order
+        let case = round("in-order", "a d", &steps);
+        let log = std::fs::read_to_string(case.0.join("log")).unwrap();
+        let mut log: serde_json::Value = serde_json::from_str(&log).unwrap();
+        log["events"].as_array_mut().unwrap().reverse();
+        log["events"][1]["time"] = "".into();
+        case.write("log", log.to_string());
+        let (has_both, out) = run(&case);
+        assert!(has_both && !out.contains(UNSURE), "{out}");
+    }
+
+    #[test]
+    fn a_step_that_runs_beside_the_split_is_no_other_way() {
+        let to = |target| format!("{{type: followed-by, target: urn:mif:{target}}}");
+        let case = two_weights("beside", "name: Repair", &to("j"), "");
+        case.change("records/b.md", "label: Weight", "label: Other");
+        let both = format!("}}\nrelationships: [{}, {}]\n---\n", to("b"), to("d"));
+        let fork = JOIN.replace("exclusive, direction: join", "parallel, direction: split");
+        case.write("records/j.md", fork.replace("}\n---\n", &both));
+        case.write("log", in_one_case(&[("Weigh", "1"), ("Repair it", "")]));
+        let (code, out, err) = case.run(&["--decision", "D", "w"]);
+        assert_eq!((code, err.as_str()), (Some(0), ""), "{out}");
     }
 
     #[test]

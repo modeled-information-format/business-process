@@ -336,18 +336,31 @@ fn standing<'a>(
             cases.entry(case).or_default().push((number, event));
         }
     }
-    let [mut stands, mut unsure, mut elsewhere] = [(); 3].map(|()| BTreeSet::new());
+    let [mut stands, mut unsure, mut elsewhere, mut on_the_way] = [(); 4].map(|()| BTreeSet::new());
     for case in cases.values_mut() {
-        // Without the time of a value the order of the log is all there is. Another event without
-        // a time has no place between the values, so it shows nothing
-        if (case.iter()).all(|(_, event)| event.time.is_some() || !is_shown(event)) {
+        let all = case.len();
+        let is_in_order = (case.iter())
+            .filter_map(|(_, event)| event.time.map(|time| time.moment))
+            .is_sorted();
+        // Without the time of a value the order of the log is all there is. In a log in another
+        // order, an event without a time has no place between the values
+        let has_times = (case.iter()).all(|(_, event)| event.time.is_some() || !is_shown(event));
+        if has_times && !is_in_order {
             case.retain(|(_, event)| event.time.is_some());
             case.sort_by_key(|(_, event)| event.time.map(|time| time.moment));
         }
-        let shown = decision.shown(case, &has_value);
+        let mut shown = decision.shown(case, &has_value);
+        if case.len() < all {
+            // What was passed over may have shown that the split came in between
+            shown.unsure.extend(&shown.replaced);
+        }
         let of_decision = case.iter().filter(|(_, event)| is_shown(event));
-        let numbers = of_decision.map(|(number, _)| *number);
-        stands.extend(numbers.filter(|number| !shown.replaced.contains(number)));
+        for (number, _) in of_decision.filter(|(number, _)| !shown.replaced.contains(number)) {
+            stands.insert(*number);
+            if !shown.elsewhere.contains(number) {
+                on_the_way.insert(*number);
+            }
+        }
         unsure.extend(shown.unsure);
         elsewhere.extend(shown.elsewhere);
     }
@@ -357,7 +370,8 @@ fn standing<'a>(
         replaced: all - stands.len(),
         events: standing.map(|(_, event)| *event).collect(),
         unsure: unsure.len(),
-        elsewhere: elsewhere.len(),
+        // Of the cases of an event, one that did not leave the way is enough
+        elsewhere: elsewhere.difference(&on_the_way).count(),
     }
 }
 

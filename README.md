@@ -153,7 +153,7 @@ To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `proc
 
 - If the outcomes have a `test`, the events are those of the activities that give the tested work output, and the logged value has to meet the test. A date and time counts as the date that is written in it.
 - If they have none, the events are those of the activities that lead straight to the split, and the logged value has to be the label of the outcome. Capitals do not count.
-- The default outcome is taken when every other outcome has a test and none is met. A value that cannot be compared with a test, such as a text with a number, stands for no outcome.
+- The default outcome is taken when every other outcome has a test and none is met. So a value that cannot be compared with one of the tests, such as a text with a number, never leads to the default.
 - Only exclusive splits are counted.
 - A value counts if the split was reached with it. If a case has several values, the order of the flow and the times of the events show whether the split came in between. If it did, each counts. If not, only the last one does, and `notes` says how many were replaced. Where the log does not show it, `notes` says that too. A value after which the case went on where the split does not lead still counts, but `notes` names it.
 - A decision is refused if another activity of the process has the same name as one that shows it, or if two outcomes have the same label. Capitals make labels different only if both outcomes have a `test`.
