@@ -82,6 +82,27 @@ def contents(data):
     return found
 
 
+def unexplained(missing, losses, before):
+    """The problems that do not follow from a loss that the export names: such a one is a fault of the import."""
+    lost = {}
+    for entry in losses["lost"]:
+        lost.setdefault(entry["what"].split(" of a ")[0], set()).update(entry["elements"])
+    gives = {output["label"] for one in lost.get("`work_outputs`", ()) for output in before[one]["entity"]["work_outputs"]}
+    stand_in = set().union(*(found for what, found in lost.items() if what.startswith("A link to a stand-in")))
+    follows = {
+        r"has no process-owned-by link": lambda one, _: one in lost.get("The links `process-owned-by`", ()),
+        r"has no activity-performed-by link": lambda one, _: one in stand_in,
+        r"missing-attribute at entity\.(\w+): .*": lambda one, field: one in lost.get(f"`{field}`", ()),
+        r"outcome .* tests (.*), which no earlier step of the process gives": lambda _, label: label in gives,
+    }
+    def is_explained(entry):
+        for text, is_so in follows.items():
+            if found := re.fullmatch(text, entry["what"]):
+                return is_so(entry["elements"][0], (*found.groups(), None)[0])
+        return False
+    return [entry for entry in missing if not is_explained(entry)]
+
+
 class ImportBpmn(unittest.TestCase):
     maxDiff = None
 
@@ -91,14 +112,25 @@ class ImportBpmn(unittest.TestCase):
         self.folder = Path(tmp.name)
         self.command = check.command()
 
-    def run_command(self, *arguments):
+    def run_command(self, *arguments, says=lambda report: ""):
         done = subprocess.run([self.command, *map(str, arguments)], capture_output=True, text=True, check=False)
-        self.assertEqual((done.returncode, done.stderr), (0, ""))
-        return json.loads(done.stdout)
+        report = json.loads(done.stdout or "null")
+        self.assertEqual((done.returncode, done.stderr), (0, says(report)))
+        return report
 
     def take_in(self, file, name):
-        report = self.run_command("import-bpmn", file, "--out", self.folder / name, "--id", "SOURCE", "--source-ref", "invented")
+        report = self.run_command(
+            "import-bpmn", file, "--out", self.folder / name, "--id", "SOURCE", "--source-ref", "invented",
+            "--ontologies", ROOT / ".mif/ontologies", says=lambda report: "The records are drafts. Problems that the check still finds: "
+            f"{len(report['still_missing'])}. See `still_missing`\n")
         return self.folder / name, report
+
+    def problems(self, folder):
+        """What `check` finds, in the form of `still_missing`."""
+        done = subprocess.run([self.command, "check", folder, "--ontologies", ROOT / ".mif/ontologies"], capture_output=True, text=True, check=False)
+        ids = {one["path"]: one["data"]["entity"]["entity_id"] for one in check.read_folder(folder)["records"] if one["data"].get("entity")}
+        lines = [line.split(": ", 1) for line in done.stdout.splitlines()[:-1]]
+        return [{"what": what, "elements": [ids[path]]} for path, what in lines]
 
     def out_and_back(self, records, process, name):
         file = self.folder / f"{name}.bpmn"
@@ -203,23 +235,47 @@ class ImportBpmn(unittest.TestCase):
                 records = sketched(self.folder / f"seed-{seed}", invented(random.Random(seed)))
                 self.assert_unchanged(records, None, f"back-{seed}")
 
-    def test_the_checks_find_only_what_a_bpmn_file_cannot_say(self):
-        nobody = "has no activity-performed-by link"
-        no_owner = "has no process-owned-by link"
-        invoice = self.out_and_back(ROOT / "examples/supplier-invoice", "PAY", "invoice")[1]
-        folders = {
-            self.take_in(ROOT / "fixtures/bpmn/other-tool.bpmn", "other")[0]: [
-                f"process_returns.md: {no_owner}", f"sub_restock_process.md: {no_owner}",
-                f"sub_shelve.md: {nobody}", f"task_remind.md: {nobody}"],
-            invoice: [
-                "pay-d1.md: outcome Agree tests Match result, which no earlier step of the process gives",
-                "pay-d1.md: outcome Differ tests Match result, which no earlier step of the process gives",
-                f"pay.md: {no_owner}"]}
-        for folder, expected in folders.items():
-            with self.subTest(folder.name):
-                done = subprocess.run([self.command, "check", str(folder), "--ontologies", str(ROOT / ".mif/ontologies")],
-                                      capture_output=True, text=True, check=False)
-                self.assertEqual([line.removeprefix(f"{folder}/") for line in done.stdout.splitlines()[:-1]], expected)
+    def test_the_import_lists_every_problem_that_the_check_finds(self):
+        _, invoice, report = self.out_and_back(ROOT / "examples/supplier-invoice", "PAY", "invoice")
+        self.assertEqual(report["still_missing"], [
+            {"what": "outcome Agree tests Match result, which no earlier step of the process gives", "elements": ["PAY-D1"]},
+            {"what": "outcome Differ tests Match result, which no earlier step of the process gives", "elements": ["PAY-D1"]},
+            {"what": "has no process-owned-by link", "elements": ["PAY"]}])
+        self.assertEqual(report["still_missing"], self.problems(invoice))
+
+    def test_what_is_missing_after_the_way_back_follows_from_a_loss_that_is_listed(self):
+        for name, (path, process) in PROCESSES.items():
+            with self.subTest(name):
+                already = self.problems(ROOT / path)
+                # The roles of that account are in the folder of the first one
+                self.assertEqual(bool(already), name == "second-account")
+                losses, folder, report = self.out_and_back(ROOT / path, process, name)
+                before = {one["entity"]["entity_id"]: one for one in front(ROOT / path)}
+                self.assertEqual(report["still_missing"], self.problems(folder))
+                new = [one for one in report["still_missing"] if one not in already]
+                self.assertEqual(unexplained(new, losses, before), [])
+
+    def test_a_fault_of_the_import_is_not_taken_for_something_that_is_missing(self):
+        records = ROOT / "examples/supplier-invoice"
+        losses, folder, report = self.out_and_back(records, "PAY", "good")
+        before = {one["entity"]["entity_id"]: one for one in front(records)}
+        step = next(one for one in front(folder) if one["entity"]["entity_id"] == "PAY-A3")
+        faults = {
+            "another version": lambda text: text.replace('version: "0.3.0"', 'version: "0.2.0"'),
+            "a link to nowhere": lambda text: text.replace(step["id"], "00000000-0000-8000-8000-000000000000") if f'id: "{step["id"]}"' not in text else text,
+            "a flow that is gone": lambda text: text.replace('type: "followed-by"', 'type: "has-element"') if 'entity_id: "PAY-A2"' in text else text,
+            "a type that is unknown": lambda text: text.replace('entity_type: "process-event"', 'entity_type: "process-evnt"'),
+            "a performer that is gone": lambda text: text.replace('type: "activity-performed-by"', 'type: "governed-by-rule"'),
+        }
+        for name, damage in faults.items():
+            with self.subTest(name):
+                damaged = self.folder / name.replace(" ", "-")
+                damaged.mkdir()
+                for file in folder.iterdir():
+                    (damaged / file.name).write_text(damage(file.read_text()))
+                found = self.problems(damaged)
+                self.assertNotEqual(found, report["still_missing"], "the damage changed nothing")
+                self.assertNotEqual(unexplained(found, losses, before), [])
 
 
 if __name__ == "__main__":

@@ -1,12 +1,12 @@
 //! The check of each record against the ontology that it names. The rules are those of MIF, in the
 //! crates `mif-ontology` and `mif-resolve`. Here is only what a process asks beyond them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use mif_ontology::{OntologyCheck, ProblemCode};
 use mif_resolve::{CheckFinding, Identifier, RecordSetCheck, is_path};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::entities::token;
 use crate::records::Record;
@@ -22,12 +22,7 @@ use crate::{CheckError, Records, check_processes};
 ///
 /// Fails if an ontology, or the configuration of a bundle, cannot be used.
 pub fn check_records(records: &Records, ontologies: &Path) -> Result<Vec<String>, CheckError> {
-    let check = OntologyCheck::load(ontologies)?;
-    if check.is_empty() {
-        return Err(CheckError::NoOntologies {
-            folder: ontologies.display().to_string(),
-        });
-    }
+    let check = load(ontologies)?;
     let mut set = RecordSetCheck::new(check, true, |file| Ok(jsonld(file)?.ok()));
     // Each file too: one that is new to the set makes it read the whole folder again
     let files = records.iter().map(|record| PathBuf::from(&record.path));
@@ -75,6 +70,48 @@ pub fn check_records(records: &Records, ontologies: &Path) -> Result<Vec<String>
     found.extend(notes.map(|note| format!("the check is not complete: {note}")));
     found.extend(in_process);
     Ok(found)
+}
+
+/// Every problem in the records as JSON: `what` it is, and in `elements` the `entity_id` of the record that it is in.
+/// It is the answer of [`check_records`], with nothing left out.
+///
+/// # Errors
+///
+/// Fails as [`check_records`] does.
+pub fn still_missing(records: &Records, ontologies: &Path) -> Result<Value, CheckError> {
+    let problems = check_records(records, ontologies)?.into_iter();
+    let ids: BTreeMap<&str, &Value> = (records.iter())
+        .map(|record| (record.path.as_str(), &record.entity()["entity_id"]))
+        .collect();
+    let entry = |line: String| {
+        // A path can hold a colon and a space itself, so the name of a file decides
+        let mut ends = line.match_indices(": ").map(|(at, _)| line.split_at(at));
+        let place = ends.find_map(|(path, rest)| ids.get(path).map(|id| (*id, rest)));
+        place.map_or_else(
+            || json!({"what": line, "elements": []}),
+            |(id, rest)| json!({"what": rest.trim_start_matches(": "), "elements": [id]}),
+        )
+    };
+    Ok(problems.map(entry).collect())
+}
+
+/// Whether the folder has ontologies that a check can use.
+///
+/// # Errors
+///
+/// Fails if it has none, or if one of them cannot be used.
+pub fn can_check(ontologies: &Path) -> Result<(), CheckError> {
+    load(ontologies).map(drop)
+}
+
+fn load(ontologies: &Path) -> Result<OntologyCheck, CheckError> {
+    let check = OntologyCheck::load(ontologies)?;
+    if check.is_empty() {
+        return Err(CheckError::NoOntologies {
+            folder: ontologies.display().to_string(),
+        });
+    }
+    Ok(check)
 }
 
 /// A document in the form that the check reads, or what is wrong with it.

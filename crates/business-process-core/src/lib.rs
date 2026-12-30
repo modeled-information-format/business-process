@@ -38,7 +38,7 @@ pub use flow::{Flow, Gateway, Step};
 pub use github::{Answer, GitHub, GitHubError, GitHubLog, Repository, export_github};
 pub use graph::{Graph, GraphError, graph, ontology_context};
 pub use log::{EventLog, LogError, Question, RunRecord, Summary};
-pub use ontology::check_records;
+pub use ontology::{can_check, check_records, still_missing};
 pub use query::{Found, Query, QueryError, Who, ask};
 pub use readback::{Form, ReadBackError, read_back};
 pub use records::Records;

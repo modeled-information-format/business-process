@@ -291,7 +291,7 @@ Open the file in a tool that reads BPMN. The result on the screen lists what BPM
 cargo run -- import-bpmn fixtures/bpmn/other-tool.bpmn --out /tmp/returns --id FILE-1 --source-ref "fixtures/bpmn/other-tool.bpmn"
 ```
 
-This makes draft records from a BPMN file of any tool, and reports what it left out. The records name the file as their evidence. [What import-bpmn reads](docs/reference/import-bpmn.md) says what becomes what.
+This makes draft records from a BPMN file of any tool, and reports what it left out and what a person still has to add. The records name the file as their evidence. [What import-bpmn reads](docs/reference/import-bpmn.md) says what becomes what.
 
 ## Make an event log from GitHub records
 

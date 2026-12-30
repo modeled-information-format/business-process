@@ -43,6 +43,11 @@
    {"what": "The attribute `messageRef` of a messageEventDefinition", "elements": ["Def_1"]},
    {"what": "The lane of an event. Only work and decisions have somebody who does them", "elements": ["Start_1"]},
    {"what": "The name of a pool, which is not the name of its process", "elements": ["Pool_shop"]}
-  ]
+  ],
+  "still_missing": [
+   {"what": "has no process-owned-by link", "elements": ["Process_returns"]},
+   {"what": "has no process-owned-by link", "elements": ["Sub_restock_process"]},
+   {"what": "has no activity-performed-by link", "elements": ["Sub_shelve"]},
+   {"what": "has no activity-performed-by link", "elements": ["Task_remind"]}]
  }
 }

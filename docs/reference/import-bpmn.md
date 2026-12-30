@@ -10,7 +10,7 @@ title: "What import-bpmn reads, and what the records have no place for"
 `business-process import-bpmn` takes the processes of a file in BPMN 2.0 (Business Process Model and Notation) into draft records. The file can come from any tool, or from [`export-bpmn`](export-bpmn.md). The command also reports what it read in another way than the file has it, and what it left out.
 
 ```text
-business-process import-bpmn <FILE> --out <NEW FOLDER> --id <ID> --source-ref <ADDRESS>
+business-process import-bpmn <FILE> --out <NEW FOLDER> --id <ID> --source-ref <ADDRESS> [--ontologies <FOLDER>]
 ```
 
 | Option | Meaning |
@@ -19,20 +19,28 @@ business-process import-bpmn <FILE> --out <NEW FOLDER> --id <ID> --source-ref <A
 | `--out <NEW FOLDER>` | The folder for the records. One that is already there is never touched |
 | `--id <ID>` | The `entity_id` of the new `evidence-item` that stands for the file |
 | `--source-ref <ADDRESS>` | Where the file is kept. A path can hold the name of a user, so there is no default |
+| `--ontologies <FOLDER>` | The ontologies for the check of the new records. Without it, `.mif/ontologies` |
 
 | Status | Meaning |
 |---|---|
-| 0 | The records were written. Look at the report: what was left out does not change the status |
+| 0 | The records were written. Look at the report: neither what was left out nor what is still missing changes the status |
 | 2 | Wrong use |
 | 3 | The folder is already there |
-| 4 | The file or an option cannot be used. No record was written |
+| 4 | The file, the ontologies or an option cannot be used. No record was written, unless the message says that the records are there |
 | 5 | Writing failed. If only the report could not be written, the records are there |
 
 ## They are drafts
 
 A BPMN file is a document about the work. Nobody has compared it with the work yet. So every process, step and exception has the `status` `draft`, the `evidence_level` `extracted`, and a link `evidenced-by` to the evidence item. That item has the address and the digest of the file. A definition has the `model_state` `as-documented`. Correct it if the file shows something else, such as a future process.
 
-Then run `business-process check`. It names what BPMN does not say, for example who owns the process.
+The import then runs [the same check](../../README.md#check-everything) as `business-process check`, and lists every problem in `still_missing`. A person has to add this before the records pass. It has several causes:
+
+- **BPMN has no place for it:** who owns the process, or the responsibility of a system.
+- **The file does not say it:** a step in no lane, or a subprocess without steps.
+- **The import does not read it:** a performer that a step names itself, the data that a step gives, or the lane of a subprocess for the steps in it. The report names the first two in `left_out`.
+- **The process itself has a gap:** a step that no start event leads to, or branches that meet without a join. Correct this together with those who do the work.
+
+After you have changed the records, run `business-process check` again.
 
 ## What becomes what
 
@@ -68,8 +76,9 @@ The drawing is not read. A new export makes a new one.
 | `read` | How many activities, decisions, events, exceptions, flows and lanes were read |
 | `read_otherwise` | What the records say in another way than the file, or what had to be assumed |
 | `left_out` | What is in the file and not in the records. Every element and every attribute that was not read is named |
+| `still_missing` | Every problem that `check` finds in the new records. The error output ends with their number |
 
-Each entry says `what` it is and names the `id` of the elements.
+Each entry says `what` it is and names the `id` of the elements. In `still_missing`, it is the `entity_id` of the record.
 
 ## Records on their way out and back
 

@@ -10,6 +10,10 @@ mod import_bpmn {
 
     const START: &str = r#"<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mif="urn:mif:business-process" targetNamespace="x">"#;
 
+    fn ontologies() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.mif/ontologies")
+    }
+
     fn place(name: &str) -> PathBuf {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("import-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
@@ -24,6 +28,7 @@ mod import_bpmn {
         command.arg("import-bpmn").arg(file);
         command.arg("--out").arg(folder.join("out"));
         command.args(["--id", id, "--source-ref", source_ref]);
+        command.arg("--ontologies").arg(ontologies());
         command.output().unwrap()
     }
 
@@ -99,6 +104,46 @@ mod import_bpmn {
             assert!(told.contains(problem) && told.contains("Fix: "), "{told}");
             assert!(done.stdout.is_empty() && !folder.join("out").exists());
         }
+    }
+
+    #[test]
+    fn without_ontologies_nothing_is_written() {
+        let folder = place("no-ontologies");
+        let file = folder.join("file.bpmn");
+        std::fs::write(&file, format!("{START}<process id=\"P\"/></definitions>")).unwrap();
+        for missing in ["nowhere", "."] {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_business-process"));
+            command.arg("import-bpmn").arg(&file);
+            command.arg("--out").arg(folder.join("out"));
+            command.args(["--id", "FILE", "--source-ref", "invented"]);
+            command.arg("--ontologies").arg(folder.join(missing));
+            let done = command.output().unwrap();
+            let said = String::from_utf8(done.stderr).unwrap();
+            assert_eq!(done.status.code(), Some(4), "{said}");
+            assert!(
+                said.contains("Fix: name the folder of the ontologies"),
+                "{said}"
+            );
+            assert!(!folder.join("out").exists());
+        }
+    }
+
+    #[test]
+    fn what_a_process_of_its_own_lacks_is_listed_and_does_not_stop_the_import() {
+        let (_, report) = taken("gaps", r#"<startEvent id="S"/><task id="T" name="Work"/>"#);
+        let found = report["still_missing"].as_array().unwrap();
+        let has = |what: &str, id: &str| {
+            let mut found = found.iter();
+            found.any(|one| {
+                one["what"].as_str().unwrap().contains(what) && one["elements"] == json!([id])
+            })
+        };
+        assert!(has("has no activity-performed-by link", "T"), "{report}");
+        assert!(
+            has("T cannot be reached from a start event", "P"),
+            "{report}"
+        );
+        assert!(has("has no end event", "P"), "{report}");
     }
 
     #[test]
