@@ -1,6 +1,7 @@
 //! What the records leave open, as questions to the people who do the work.
 
 use std::cmp::Reverse;
+use std::collections::BTreeSet;
 
 use super::ReadBack;
 use super::steps::after;
@@ -52,7 +53,7 @@ impl<'a> Open<'a> {
 }
 
 impl<'a> ReadBack<'a> {
-    /// The questions, that on which most depends first.
+    /// The questions, that about the most records first.
     pub(super) fn questions(&self) -> Vec<Told> {
         let steps = self.steps.all.iter().flat_map(|one| self.about_step(one));
         let ends = self.steps.ends.iter().filter_map(|one| self.about_end(one));
@@ -192,7 +193,8 @@ impl<'a> ReadBack<'a> {
     fn disagreements(&self) -> impl Iterator<Item = Asked<'a>> {
         let about = |one: &Record| {
             let mut about = self.records.targets(one, "disputes");
-            about.retain(|about| self.has(about));
+            let mut seen = BTreeSet::new();
+            about.retain(|about| self.has(about) && seen.insert(about.path.as_str()));
             about
         };
         let is_open = |one: &&Record| {

@@ -95,6 +95,40 @@ mod read_back {
     }
 
     #[test]
+    fn the_short_form_tells_who_is_not_known_and_which_record_is_retired() {
+        let expected = include_str!("../../../fixtures/readback/odd-cases.short.md");
+        let folder = odd("odd-short", false);
+        assert_text(&run(&folder, &["--process", "LEND", "--short"]), expected);
+    }
+
+    #[test]
+    fn the_short_form_says_how_many_steps_it_cuts_off_and_asks_only_open_questions() {
+        let step = |number: usize| {
+            json!({"type": "process-activity", "name": format!("Step {number}"), "activity_type": "manual",
+            "activity-performed-by": [if number % 4 < 2 { "A" } else { "B" }], "followed-by": [format!("S{:02}", number + 1)]})
+        };
+        let mut records = serde_json::Map::new();
+        let ids: Vec<String> = (0..=34).map(|number| format!("S{number:02}")).collect();
+        for (number, id) in ids.iter().enumerate() {
+            records.insert(id.clone(), step(number));
+        }
+        records["S34"] = json!({"type": "process-event", "name": "Done", "event_position": "end"});
+        records.insert(
+            "P".to_owned(),
+            json!({"type": "process-definition", "name": "Long", "has-element": ids}),
+        );
+        for name in ["A", "B"] {
+            records.insert(name.to_owned(), json!({"type": "role", "name": name}));
+        }
+        let whole = json!({"records": records}).to_string();
+        let done = run(&sketched("cut", &whole, false), &["--short"]);
+        let text = String::from_utf8(done.stdout).unwrap();
+        // 34 steps in 17 lines of two
+        assert!(text.ends_with("\n- And 4 more steps.\n"), "{text}");
+        assert!(!text.contains("question"), "{text}");
+    }
+
+    #[test]
     fn a_fixed_order_asks_for_what_the_links_leave_out() {
         let folder = odd("ordered", false);
         let file = file_of(&folder, "LEND");

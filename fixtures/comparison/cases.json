@@ -3292,7 +3292,44 @@
       {"of": "Handle an order (P)", "names": ["Orders above 100 dollars need a manager. (P-R)"]},
       {"of": "Handle an order (Q)", "names": ["A manager signs orders above 100 dollars. (Q-R)"]}
      ],
-     "suggestions": [{"same": ["P-R", "Q-R"], "why": "Words that are the same or begin alike: \"orders\", \"above\", \"100\", \"dollars\", \"a\"."}]
+     "suggestions": [
+      {
+       "same": ["P-R", "Q-R"],
+       "why": "Words that are the same or begin alike: \"orders\", \"above\", \"100\", \"dollars\", \"a\"."
+      }
+     ]
+    }
+   ],
+   "already_recorded": []
+  },
+  {
+   "name": "filler-words",
+   "why": "Two small words in common do not make a likely pair",
+   "change": {
+    "P-R": {
+     "entity_type": "process-rule",
+     "name": "Is it approved?",
+     "statements": ["x"],
+     "links": {"governs-work": ["P-C"], "evidenced-by": ["EP-C"]}
+    },
+    "Q-R": {
+     "entity_type": "process-rule",
+     "name": "Is it paid?",
+     "statements": ["x"],
+     "links": {"governs-work": ["Q-C"], "evidenced-by": ["EQ-C"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-R", "Q-R"],
+     "why": "These names are only on one side. Some may mean the same under other names",
+     "lists": [
+      {"of": "Handle an order (P)", "names": ["Is it approved? (P-R)"]},
+      {"of": "Handle an order (Q)", "names": ["Is it paid? (Q-R)"]}
+     ]
     }
    ],
    "already_recorded": []

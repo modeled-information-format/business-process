@@ -14,7 +14,7 @@ This is the short form of what our records say about this work. They follow what
 - Steps 6 and 7, by Baker: "Form the loaves" and "Heat the oven".
 - Step 8, by Oven control: "Bake the loaves".
 - Steps 9 and 10, by Baker: "Take the loaves out" and "Count the loaves".
-- Steps 11 to 13, by Shop assistant: from "Pack the orders" to "Write the price signs".
+- Steps 11 to 13, by Shop assistant: from "Pack the orders" to "Write the price signs". The record of step 13 is retired.
 - Steps 14 and 15, by Baker: "Clean the table" and "Switch the oven off".
 - Step 16, by Shop assistant: "Unlock the door".
 

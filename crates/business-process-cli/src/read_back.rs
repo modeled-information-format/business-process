@@ -14,7 +14,7 @@ pub struct ReadBack {
     /// The `entity_id` of the process definition. Needed only if the folder holds several
     #[arg(long, value_name = "ID")]
     process: Option<String>,
-    /// Tells only the way through the process and asks the ten questions on which most depends
+    /// Tells only the way through the process and asks the first ten questions
     #[arg(long)]
     short: bool,
 }

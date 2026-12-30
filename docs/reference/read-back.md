@@ -17,7 +17,7 @@ business-process read-back <FOLDER> [--process <ID>] [--short]
 |---|---|
 | `<FOLDER>` | The folder with the records. Its subfolders are read too. The records have to pass `business-process check` |
 | `--process <ID>` | The `entity_id` of the process definition. Needed only if the folder holds several |
-| `--short` | Tells only the way through the process, and asks the ten questions on which most depends. See [the short form](#the-short-form) |
+| `--short` | Tells only the way through the process, and asks the first ten questions. See [the short form](#the-short-form) |
 
 The text goes to the standard output. The same records give the same text, whatever the order of the files. Two texts to look at are [that of the Tidepool release](../../fixtures/tidepool-release/expected/readback.md) and [that of the supplier invoice](../../fixtures/readback/supplier-invoice.md). The command ends with status 0, with 2 if it was called wrongly, with 4 if the process is not clear or a record cannot be read, and with 5 if the text cannot be written.
 
@@ -65,10 +65,10 @@ The text cannot ask for a step that no source names. So ask the reader for that 
 `--short` is for a first talk about a process, or for somebody with little time. It is about one page: [the supplier invoice](../../fixtures/readback/supplier-invoice.short.md) and [an invented bakery with more steps](../../fixtures/readback/many-steps.short.md). It leaves out how each step is done, and says how much there is:
 
 - **The start** as in the full text, but without the lists of what shows that it went well and what has to be true before. Then the number of steps, exceptions and rules.
-- **The way through.** Up to 15 steps stand one by one, each with who does or decides it. If there are more, steps in a row that the same people or systems do are one line, with the numbers that the full text has. Events belong to the line where they stand, and so do decisions for which nobody is named. At most 15 lines are shown.
+- **The way through.** Up to 15 steps stand one by one, each with who does or decides it, or that nobody is known who does it. The ways of a decision and their conditions are left out. If there are more, steps in a row that the same people or systems do are one line, with the numbers that the full text has. Events belong to the line where they stand, and so do decisions for which nobody is named. At most 15 lines are shown.
 - **The first ten questions,** each with at most five lines below it.
 
-Where something is cut off, the text says how much. The records keep all of it, and so does the full text.
+If there are more questions, lines below a question, or steps than this, the text says how many. A step whose record is retired is marked. What the short form leaves out is in the full text.
 
 ## After the answers
 

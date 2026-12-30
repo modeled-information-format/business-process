@@ -63,7 +63,7 @@ A pair is suggested only if both have the same type. It counts
 - the words that both names have, up to 1000. A word that many of the names left have counts less. Words count as the same if their first five letters are. The figure is the middle of two: how much of all words are in common, and how much of the shorter name. For a rule without a name, its `statements` count;
 - 300 for a step that has a match and comes straight before both, and 300 for one that comes straight after both.
 
-From 500 on, the pair is likely. If both definitions are ordered, up to 200 more for a similar place in the process decide which of several pairs is the best. No record is in two suggestions.
+From 600 on, the pair is likely. So two names that share only small words, such as "Is it approved?" and "Is it paid?", are no pair by that alone. If both definitions are ordered, up to 200 more for a similar place in the process decide which of several pairs is the best. Within one entry, no record is in two suggestions. With several other definitions, there is an entry for each.
 
 ## What is compared with another definition
 

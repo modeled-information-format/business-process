@@ -15,7 +15,7 @@ const WORDS: usize = 1000;
 const NEIGHBOR: usize = 300;
 const PLACE: usize = 200;
 /// What the words and neighbors have to count together, so that a pair is suggested.
-const LEAST: usize = 500;
+const LEAST: usize = 600;
 /// Two words are the same if they begin with the same letters, so many of them.
 const LETTERS: usize = 5;
 /// How many common words the reason names.

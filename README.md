@@ -200,9 +200,9 @@ cargo run --quiet -- compare <folder> --process <entity_id> --out <new folder>
 To see it on two accounts of one process, put the invented supplier invoice and what the finance manager says about it into one folder:
 
 ```bash
-cp -R examples/supplier-invoice /tmp/two-accounts
-cp fixtures/comparison/second-account/*.md /tmp/two-accounts/
-cargo run --quiet -- compare /tmp/two-accounts --process PAY
+two=$(mktemp -d)
+cp examples/supplier-invoice/*.md fixtures/comparison/second-account/*.md "$two"
+cargo run --quiet -- compare "$two" --process PAY
 ```
 
 Without `--with`, the other definitions are those with the same `process_key`. The runs are the `process-run` records with a `run-of` link to the first definition. The result is JSON with four lists:
@@ -226,7 +226,7 @@ If two records are the same step, role or rule under different names, say so wit
 cargo run --quiet -- read-back <folder> --process <entity_id> --short
 ```
 
-`--short` gives about one page: the way through the process, and the ten questions on which most depends. Leave it out for the full text.
+`--short` gives about one page: the way through the process, and the first ten questions. Leave it out for the full text.
 
 `--process` is needed only if the folder holds several definitions. The text goes through the steps in order: who does each one, how, what comes next, and what can go wrong. It ends with questions about what the records leave open, and says who has confirmed what. No model writes any of it. Give it to the people who do the work, correct the records, and add an entry to `confirmations` for what they say is right. [What read-back writes, and what to do with the answers](docs/reference/read-back.md) has every part and question.
 

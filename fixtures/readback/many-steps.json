@@ -195,6 +195,7 @@
   "B12": {
    "type": "process-activity",
    "name": "Write the price signs",
+   "status": "retired",
    "activity_type": "not-stated",
    "known_ambiguities": [
     "Prices as always"

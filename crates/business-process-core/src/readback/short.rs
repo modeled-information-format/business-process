@@ -25,21 +25,17 @@ fn count(number: usize, one: &str) -> String {
     format!("{number} {one}{more}")
 }
 
-/// The first lines, and how many there are more.
-fn cut(all: &mut Vec<Told>, most: usize) {
-    if let Some(more) = all.len().checked_sub(most).filter(|more| *more > 0) {
-        all.truncate(most);
-        all.push(Told::new(format!("And {more} more.")));
-    }
-}
-
 impl<'a> ReadBack<'a> {
     pub(super) fn short(&self) -> String {
         let mut questions = self.questions();
         let left = questions.len().saturating_sub(QUESTIONS);
         questions.truncate(QUESTIONS);
         for question in &mut questions {
-            cut(&mut question.more, LINES);
+            let more = question.more.len().saturating_sub(LINES);
+            question.more.truncate(LINES);
+            if more > 0 {
+                question.add(format!("And {more} more."));
+            }
         }
         let mut about: Vec<Told> = self.about().filter(|one| one.more.is_empty()).collect();
         about.push(Told::new(format!(
@@ -50,8 +46,13 @@ impl<'a> ReadBack<'a> {
         )));
         let title = shown(&name(self.definition));
         let follow = self.follow();
+        let answer = if questions.is_empty() {
+            "what is wrong and what is missing"
+        } else {
+            "what is wrong and what is missing, and answer the questions"
+        };
         let mut text = format!(
-            "# {title}\n\nThis is the short form of what our records say about this work. {follow}Please tell us what is wrong and what is missing, and answer the questions. The letters and numbers in brackets say which record a line comes from.\n\n{}",
+            "# {title}\n\nThis is the short form of what our records say about this work. {follow}Please tell us {answer}. The letters and numbers in brackets say which record a line comes from.\n\n{}",
             list(about)
         );
         if !self.steps.all.is_empty() {
@@ -78,11 +79,13 @@ impl<'a> ReadBack<'a> {
                 text
             });
         }
-        let stretches = self.stretches().into_iter();
-        let mut lines = stretches
-            .map(|one| self.stretch(&one))
-            .collect::<Vec<Told>>();
-        cut(&mut lines, STEPS);
+        let stretches = self.stretches();
+        let (first, others) = stretches.split_at(STEPS.min(stretches.len()));
+        let mut lines: Vec<Told> = first.iter().map(|one| self.stretch(one)).collect();
+        let left: usize = others.iter().map(|one| one.steps.len()).sum();
+        if left > 0 {
+            lines.push(Told::new(format!("And {}.", count(left, "more step"))));
+        }
         list(lines)
     }
 
@@ -102,11 +105,17 @@ impl<'a> ReadBack<'a> {
             _ => ["does", "do"],
         };
         let by = match self.people(step).as_slice() {
+            [] if step.kind() == "process-activity" => " We do not know who does this.".to_owned(),
             [] => String::new(),
             [one] => format!(" {one} {} this.", words[0]),
             all => format!(" {} {} this.", row(all, "and"), words[1]),
         };
-        format!("{}{by}", Self::heading(step))
+        let retired = if is_retired(step) {
+            " The record of this step is retired."
+        } else {
+            ""
+        };
+        format!("{}{by}{retired}", Self::heading(step))
     }
 
     fn stretches(&self) -> Vec<Stretch<'a>> {
@@ -142,7 +151,14 @@ impl<'a> ReadBack<'a> {
             few => row(few, "and"),
         };
         let word = if word == "step" { "Step" } else { "Steps" };
-        Told::new(format!("{word} {numbers}{by}: {names}."))
+        let retired = all.steps.iter().filter(|step| is_retired(step));
+        let retired = spans(retired.filter_map(|step| self.steps.number(step)).collect());
+        let retired = match retired {
+            (_, numbers) if numbers.is_empty() => String::new(),
+            ("step", number) => format!(" The record of step {number} is retired."),
+            (_, numbers) => format!(" The records of steps {numbers} are retired."),
+        };
+        Told::new(format!("{word} {numbers}{by}: {names}.{retired}"))
     }
 
     /// The first line about a step.
@@ -154,6 +170,10 @@ impl<'a> ReadBack<'a> {
         };
         format!("{before}{} {}", sentence(&title(step)), mark(step))
     }
+}
+
+fn is_retired(step: &Record) -> bool {
+    step.text("status") == "retired"
 }
 
 fn quoted(step: &Record) -> String {

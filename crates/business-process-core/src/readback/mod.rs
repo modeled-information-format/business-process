@@ -35,7 +35,7 @@ pub enum Form {
     /// Everything that the records say about the process.
     #[default]
     Full,
-    /// About one page: the way through the process, and the questions on which most depends.
+    /// About one page: the way through the process, and the first ten questions.
     Short,
 }
 
