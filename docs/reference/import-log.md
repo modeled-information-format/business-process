@@ -234,6 +234,7 @@ Each case is in one of the last three at most. In all others the activity was do
 - **The first activity is never counted as skipped or late.** Line 6 below says why.
 - **The records have to pass the Rust command `business-process check` first.** Wrong links, or splits that do not close, can make an activity look required that is not.
 - **The list of `log_names` has to be complete.** The import trusts it: if a name is missing in it, cases with that name are counted as skipped. The only exception is the `name` of the activity itself.
+- **Give the activities `log_names` if the log names other things in its own way.** If it names the start event in another way than its record, for example, each case has an unknown name. Without `log_names`, line 5 below then makes every case unclear.
 - A process that is not ordered has no rows. An activity without an `entity_id` has none either.
 
 ### Which activities need another one
@@ -256,7 +257,7 @@ So an activity that is only on one way of an exclusive or inclusive split is nee
 
 A case did if it has a counted event whose name belongs to an activity that needs the one in question. If several activities share the name, each of them has to need it. The first of these events, by its time, is called the **later event** below. Of several at the same moment, it is the one that stands first in the log.
 
-**Shared names.** In this section, a name is shared if it belongs to several activities. The activities of a process that an activity is `decomposed-as` count here too, and so do those of a process inside that one. So if a step of a subprocess has the name of a later activity, its events do not show that the case reached the later activity.
+**Shared names.** In this section, a name is shared if it belongs to several activities. The activities of a process that an activity is `decomposed-as` count here too, and so do those of a process inside that one. So if a step of a subprocess has the name of a later activity, its events do not show that the case reached the later activity. The activities outside the process from which the flow leads into it count as well, because a case can have begun there.
 
 ### Where the case belongs
 
@@ -272,7 +273,9 @@ The first line that fits decides:
    - `--definition-version` names an older version than the records have;
    - the activity, or a step that the flow reaches without it, has an exception that no activity handles. This can also be a step that runs beside the activity;
    - the process itself has an exception, handled or not. In the last two cases, the records do not say how the case went on.
-4. **Unclear:** the log has an event of no case, complete or not, with a name of the activity or with its own `name`. It may belong to this case. It does not count if it is after the later event for certain, or before every event of the case for certain.
+4. **Unclear:** the log has an event of no case, complete or not, with a name of the activity or with its own `name`. It may belong to this case. It does not count if one of these is true:
+   - It is after the later event for certain.
+   - It is before every event of the case for certain, and the case has a counted event of an activity that this activity needs, before the later event for certain. If the name of that event is shared, this activity has to need each activity that has it. Without such an event, the case may have begun with the event of no case.
 5. **Unclear:** the case has an event, complete or not, with an unknown name, and the activity has no `log_names`. The event may be the activity under another name. With `log_names`, a person has said which names it has. A name is unknown if it is no name of an activity of the process in the log, and not the `name` of one of its events or decisions. So the own `name` of another activity is unknown too, if the `log_names` of that activity lack it.
 6. **Unclear:** the log may not show this activity for the time of the case. It does show it only if both of these are true. Here only events of the activity count whose name is not shared:
    - The log has a counted event of the activity in any case, and after it for certain, but before the later event for certain, this case has a counted event of an **earlier activity**. That is one which the flow reaches without the activity in question, and which leads to it. If the name is shared, each activity that has it has to be one.

@@ -1006,5 +1006,200 @@
    ["L", "2026-03-20T10:00:00Z", "c2"]
   ],
   "rows": {"In": [3, 0, 0, 0], "A": [3, 0, 0, 1]}
+ }, {
+  "name": "leading-process-has-the-name-of-a-later-step",
+  "why": "A process that leads in has a step with the name of the later one",
+  "records": {
+   "A": {"type": "activity", "log_names": ["A"], "followed-by": ["L"]},
+   "B1": {"type": "activity", "name": "In", "followed-by": ["B2"]},
+   "B2": {"type": "activity", "name": "Read", "followed-by": ["B3"]},
+   "B3": {"type": "activity", "name": "Approve", "followed-by": ["A"]},
+   "E": {"type": "event"},
+   "In": {"type": "activity", "followed-by": ["A"]},
+   "L": {"type": "activity", "name": "Approve", "followed-by": ["E"]},
+   "PROC": {"type": "definition", "has-element": ["S", "In", "A", "L", "E"]},
+   "PROC2": {"type": "definition", "has-element": ["S2", "B1", "B2", "B3", "L", "E", "A"]},
+   "S": {"type": "event", "event_position": "start", "followed-by": ["In"]},
+   "S2": {"type": "event", "event_position": "start", "followed-by": ["B1"]}
+  },
+  "log": [
+   ["In", "2026-03-01T08:00:00Z", "c0"],
+   ["A", "2026-03-01T09:00:00Z", "c0"],
+   ["Approve", "2026-03-01T10:00:00Z", "c0"],
+   ["In", "2026-03-05T08:00:00Z", "c1"],
+   ["Read", "2026-03-05T09:00:00Z", "c1"],
+   ["Approve", "2026-03-05T10:00:00Z", "c1"],
+   ["A", "2026-03-05T11:00:00Z", "c1"],
+   ["Approve", "2026-03-05T12:00:00Z", "c1"],
+   ["In", "2026-03-20T08:00:00Z", "c2"],
+   ["A", "2026-03-20T09:00:00Z", "c2"],
+   ["Approve", "2026-03-20T10:00:00Z", "c2"]
+  ],
+  "rows": {"A": [0, 0, 0, 0]}
+ }, {
+  "name": "leading-process-with-the-same-names",
+  "why": "A process that leads in has the names of two steps",
+  "records": {
+   "A": {"type": "activity", "followed-by": ["L"]},
+   "B1": {"type": "activity", "name": "In", "followed-by": ["B2"]},
+   "B2": {"type": "activity", "name": "L", "followed-by": ["K"]},
+   "E": {"type": "event"},
+   "In": {"type": "activity", "followed-by": ["A"]},
+   "K": {"type": "activity", "followed-by": ["E"]},
+   "L": {"type": "activity", "followed-by": ["K"]},
+   "PROC": {"type": "definition", "has-element": ["S", "In", "A", "L", "K", "E"]},
+   "PROC2": {"type": "definition", "has-element": ["S2", "B1", "B2", "K", "E"]},
+   "S": {"type": "event", "event_position": "start", "followed-by": ["In"]},
+   "S2": {"type": "event", "event_position": "start", "followed-by": ["B1"]}
+  },
+  "log": [
+   ["In", "2026-03-01T08:00:00Z", "c0"],
+   ["A", "2026-03-01T09:00:00Z", "c0"],
+   ["L", "2026-03-01T10:00:00Z", "c0"],
+   ["K", "2026-03-01T11:00:00Z", "c0"],
+   ["In", "2026-03-05T08:00:00Z", "c1"],
+   ["L", "2026-03-05T09:00:00Z", "c1"],
+   ["K", "2026-03-05T10:00:00Z", "c1"],
+   ["In", "2026-03-20T08:00:00Z", "c2"],
+   ["A", "2026-03-20T09:00:00Z", "c2"],
+   ["L", "2026-03-20T10:00:00Z", "c2"],
+   ["K", "2026-03-20T11:00:00Z", "c2"]
+  ],
+  "rows": {"In": [2, 0, 0, 2], "A": [0, 0, 0, 0]}
+ }, {
+  "name": "done-in-time-but-in-no-case",
+  "why": "The activity ran beside the first step of the case, but its event has no case",
+  "records": {
+   "A": {"type": "activity", "followed-by": ["J"]},
+   "D": {"type": "decision-point", "gateway_kind": "exclusive", "direction": "split", "followed-by": ["L", "G"]},
+   "E": {"type": "event"},
+   "F": {"type": "decision-point", "gateway_kind": "parallel", "direction": "split", "followed-by": ["A", "M"]},
+   "G": {"type": "activity", "followed-by": ["F"]},
+   "J": {"type": "decision-point", "gateway_kind": "parallel", "direction": "join", "followed-by": ["T"]},
+   "L": {"type": "activity", "followed-by": ["E"]},
+   "M": {"type": "activity", "followed-by": ["J"]},
+   "PROC": {"type": "definition", "has-element": ["S", "F", "A", "M", "J", "T", "D", "G", "L", "E"]},
+   "S": {"type": "event", "event_position": "start", "followed-by": ["F"]},
+   "T": {"type": "activity", "followed-by": ["D"]}
+  },
+  "log": [
+   ["A", "2026-03-01T08:00:00Z", "c0"],
+   ["M", "2026-03-01T09:00:00Z", "c0"],
+   ["T", "2026-03-01T10:00:00Z", "c0"],
+   ["L", "2026-03-01T11:00:00Z", "c0"],
+   ["M", "2026-03-05T09:00:00Z", "c1"],
+   ["T", "2026-03-05T10:00:00Z", "c1"],
+   ["L", "2026-03-05T11:00:00Z", "c1"],
+   ["M", "2026-03-20T08:00:00Z", "c2"],
+   ["A", "2026-03-20T09:00:00Z", "c2"],
+   ["T", "2026-03-20T10:00:00Z", "c2"],
+   ["L", "2026-03-20T11:00:00Z", "c2"],
+   ["A", "2026-03-05T08:00:00Z", null]
+  ],
+  "rows": {"A": [3, 0, 0, 1], "M": [3, 0, 0, 0], "T": [3, 0, 0, 0]}
+ }, {
+  "name": "no-case-event-and-an-event-without-a-time",
+  "why": "Without one of its times, nobody knows when the case began",
+  "records": {
+   "A": {"type": "activity", "followed-by": ["L"]},
+   "E": {"type": "event"},
+   "In": {"type": "activity", "followed-by": ["M"]},
+   "L": {"type": "activity", "followed-by": ["E"]},
+   "M": {"type": "activity", "followed-by": ["A"]},
+   "PROC": {"type": "definition", "has-element": ["S", "In", "M", "A", "L", "E"]},
+   "S": {"type": "event", "event_position": "start", "followed-by": ["In"]}
+  },
+  "log": [
+   ["In", "2026-03-01T08:00:00Z", "c0"],
+   ["M", "2026-03-01T09:00:00Z", "c0"],
+   ["A", "2026-03-01T10:00:00Z", "c0"],
+   ["L", "2026-03-01T11:00:00Z", "c0"],
+   ["In", null, "c1"],
+   ["M", "2026-03-05T09:00:00Z", "c1"],
+   ["L", "2026-03-05T10:00:00Z", "c1"],
+   ["In", "2026-03-20T08:00:00Z", "c2"],
+   ["M", "2026-03-20T09:00:00Z", "c2"],
+   ["A", "2026-03-20T10:00:00Z", "c2"],
+   ["L", "2026-03-20T11:00:00Z", "c2"],
+   ["A", "2026-03-05T08:00:00Z", null]
+  ],
+  "rows": {"In": [3, 0, 0, 0], "M": [3, 0, 0, 0], "A": [3, 0, 0, 1]}
+ }, {
+  "name": "second-way-needs-the-order",
+  "why": "The times do not stand in order, so the place in the log says nothing",
+  "records": {
+   "A": {"type": "activity", "followed-by": ["L"]},
+   "E": {"type": "event"},
+   "In": {"type": "activity", "followed-by": ["M"]},
+   "L": {"type": "activity", "followed-by": ["E"]},
+   "M": {"type": "activity", "followed-by": ["A"]},
+   "PROC": {"type": "definition", "has-element": ["S", "In", "M", "A", "L", "E"]},
+   "S": {"type": "event", "event_position": "start", "followed-by": ["In"]}
+  },
+  "log": [
+   ["In", "2026-03-01T08:00:00Z", "c0"],
+   ["M", "2026-03-01T09:00:00Z", "c0"],
+   ["A", "2026-03-01T10:00:00Z", "c0"],
+   ["L", "2026-03-01T11:00:00Z", "c0"],
+   ["M", "2026-03-05T09:00:00Z", "c1"],
+   ["A", null, "c1"],
+   ["L", "2026-03-05T10:00:00Z", "c1"],
+   ["In", "2026-03-05T08:00:00Z", "c1"],
+   ["In", "2026-03-20T08:00:00Z", "c2"],
+   ["M", "2026-03-20T09:00:00Z", "c2"],
+   ["A", "2026-03-20T10:00:00Z", "c2"],
+   ["L", "2026-03-20T11:00:00Z", "c2"]
+  ],
+  "rows": {"In": [3, 0, 0, 1], "M": [3, 0, 0, 1], "A": [3, 0, 0, 1]}
+ }, {
+  "name": "incomplete-earlier-activity",
+  "why": "An earlier activity that was only started does not show the activity before the case",
+  "records": {
+   "A": {"type": "activity", "followed-by": ["L"]},
+   "E": {"type": "event"},
+   "In": {"type": "activity", "followed-by": ["M"]},
+   "L": {"type": "activity", "followed-by": ["E"]},
+   "M": {"type": "activity", "followed-by": ["A"]},
+   "PROC": {"type": "definition", "has-element": ["S", "In", "M", "A", "L", "E"]},
+   "S": {"type": "event", "event_position": "start", "followed-by": ["In"]}
+  },
+  "log": [
+   ["In", "2026-03-01T08:00:00Z", "c0"],
+   ["M", "2026-03-01T09:00:00Z", "c0"],
+   ["A", "2026-03-01T10:00:00Z", "c0"],
+   ["L", "2026-03-01T11:00:00Z", "c0"],
+   ["In", "2026-03-05T08:00:00Z", "c1", "start"],
+   ["L", "2026-03-05T10:00:00Z", "c1"],
+   ["In", "2026-03-20T08:00:00Z", "c2"],
+   ["M", "2026-03-20T09:00:00Z", "c2"],
+   ["A", "2026-03-20T10:00:00Z", "c2"],
+   ["L", "2026-03-20T11:00:00Z", "c2"]
+  ],
+  "rows": {"In": [3, 0, 0, 1], "M": [3, 0, 0, 1], "A": [3, 0, 0, 1]}
+ }, {
+  "name": "no-case-before-and-a-shared-name",
+  "why": "The first step of the case has the name of one that the activity does not need",
+  "records": {
+   "A": {"type": "activity", "followed-by": ["L"]},
+   "E": {"type": "event"},
+   "In": {"type": "activity", "followed-by": ["D"], "name": "X"},
+   "L": {"type": "activity", "followed-by": ["E"]},
+   "PROC": {"type": "definition", "has-element": ["S", "In", "A", "L", "E", "D", "P"]},
+   "S": {"type": "event", "event_position": "start", "followed-by": ["In"]},
+   "P": {"type": "activity", "log_names": ["X"], "followed-by": ["A"]},
+   "D": {"type": "decision-point", "gateway_kind": "exclusive", "direction": "split", "followed-by": ["P", "A"]}
+  },
+  "log": [
+   ["X", "2026-03-01T08:00:00Z", "c0"],
+   ["A", "2026-03-01T09:00:00Z", "c0"],
+   ["L", "2026-03-01T10:00:00Z", "c0"],
+   ["X", "2026-03-05T08:00:00Z", "c1"],
+   ["L", "2026-03-05T09:00:00Z", "c1"],
+   ["X", "2026-03-20T08:00:00Z", "c2"],
+   ["A", "2026-03-20T09:00:00Z", "c2"],
+   ["L", "2026-03-20T10:00:00Z", "c2"],
+   ["A", "2026-03-04T08:30:00Z", null]
+  ],
+  "rows": {"In": [3, 0, 0, 3], "A": [3, 0, 0, 1]}
  }]
 }

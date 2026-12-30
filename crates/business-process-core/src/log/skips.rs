@@ -28,7 +28,8 @@ enum Shown {
     Skipped,
 }
 
-/// The activities with each name in the log, also those inside a subprocess.
+/// The activities with each name in the log, also those inside a subprocess, and those before the
+/// process.
 type Owners<'a> = BTreeMap<&'a str, Steps>;
 
 /// An activity that a later one needs.
@@ -39,6 +40,8 @@ struct Needed<'a> {
     later: BTreeSet<&'a str>,
     /// The names that stand only for activities that lead to this one, and are reached without it.
     earlier: BTreeSet<&'a str>,
+    /// The names that stand only for activities that this one needs.
+    before: BTreeSet<&'a str>,
     /// Whether the records leave open that a case needed it.
     is_open: bool,
 }
@@ -131,9 +134,17 @@ impl Skips {
     }
 }
 
-/// Which activities have each name. Those of a process that describes a subprocess count too.
-fn owners<'a>(records: &'a Records, graph: &Graph<'_>, parts: &[&'a Record]) -> Owners<'a> {
+/// Which activities have each name. Those of a process that describes a subprocess count too, and
+/// those outside the process that lead into it.
+fn owners<'a>(records: &'a Records, graph: &Graph<'a>, parts: &[&'a Record]) -> Owners<'a> {
     let mut owners = Owners::new();
+    let outside = graph.leading_in(parts).into_iter();
+    for step in outside.filter_map(|step| graph.record(step)) {
+        if step.kind() == "process-activity" {
+            let names = step.log_names().into_iter();
+            names.for_each(|name| owners.entry(name).or_default().extend(graph.number(step)));
+        }
+    }
     let mut seen = BTreeSet::new();
     let mut todo = parts.to_vec();
     while let Some(step) = todo.pop() {
@@ -200,9 +211,16 @@ fn needed<'a>(
         .flat_map(|one| records.targets(one, "exception-of"))
         .filter_map(|step| graph.number(step))
         .collect();
+    let without = steps.iter().map(|(number, _)| {
+        let reached = graph.reached_without(*number, &entries, &whole);
+        (*number, reached)
+    });
+    let without: BTreeMap<usize, Steps> = without.collect();
     let mut found = Vec::new();
     for (number, step) in &steps {
-        let reached = graph.reached_without(*number, &entries, &whole);
+        let Some(reached) = without.get(number) else {
+            continue;
+        };
         let needs = |one: &usize| one != number && whole.contains(one) && !reached.contains(one);
         let needing: Steps = (steps.iter().map(|(one, _)| *one)).filter(needs).collect();
         if needing.is_empty() {
@@ -215,11 +233,15 @@ fn needed<'a>(
         let is_earlier = |one: &usize| {
             one != number && reached.contains(one) && graph.after(*one).contains(number)
         };
+        let is_needed = |one: &usize| {
+            one != number && (without.get(one)).is_some_and(|reached| !reached.contains(number))
+        };
         found.push(Needed {
             step,
             names: step.log_names(),
             later: only(&|one| needing.contains(one)),
             earlier: only(&is_earlier),
+            before: only(&is_needed),
             is_open: is_open
                 || step.text("activity_type") == "subprocess"
                 || !records.targets(step, "decomposed-as").is_empty()
@@ -342,8 +364,13 @@ impl<'l, 'a, 'e> Look<'l, 'a, 'e> {
 
     /// Whether the activity may be in the log as an event of no case, or under another name.
     fn may_be_elsewhere(&self, case: &Case<'_>, first: &Event) -> bool {
+        // Otherwise the case may have begun with the event of no case
+        let has_begun = case.events.iter().any(|event| {
+            let name = event.activity.as_str();
+            event.complete && self.needed.before.contains(name) && certain(event, first)
+        });
         let is_outside = |event: &&Event| {
-            let time = event.time.zip(case.begins);
+            let time = event.time.zip(case.begins).filter(|_| has_begun);
             certain(first, event) || time.is_some_and(|(time, begins)| time.is_before(begins))
         };
         let has_list = !self.needed.step.list("log_names").is_empty();

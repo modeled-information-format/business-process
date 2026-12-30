@@ -111,6 +111,30 @@ impl<'a> Graph<'a> {
         entries.into_iter().collect()
     }
 
+    /// The steps outside the process with these parts from which the flow leads into it.
+    pub(super) fn leading_in(&self, parts: &[&Record]) -> Steps {
+        let steps = self.steps(parts);
+        let mut found = Steps::new();
+        loop {
+            let all = self.all.iter().zip(&self.next).enumerate();
+            let new = all.filter(|(from, (record, to))| {
+                is_step(record)
+                    && !steps.contains(from)
+                    && !found.contains(from)
+                    && to.iter().any(|to| steps.contains(to) || found.contains(to))
+            });
+            let mut new: Steps = new.map(|(from, _)| from).collect();
+            if new.is_empty() {
+                return found;
+            }
+            found.append(&mut new);
+        }
+    }
+
+    pub(super) fn record(&self, number: usize) -> Option<&'a Record> {
+        self.all.get(number).copied()
+    }
+
     /// These steps and all that they lead to.
     pub(super) fn from(&self, steps: &[usize]) -> Steps {
         reach(&self.next, steps, &[])
