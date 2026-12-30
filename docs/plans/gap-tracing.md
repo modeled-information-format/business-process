@@ -66,12 +66,13 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 | No BPMN or DMN import or export | [business-process 10](https://github.com/modeled-information-format/business-process/issues/10) |
 | No OCEL or XES import | [business-process 8](https://github.com/modeled-information-format/business-process/issues/8) |
 | Nothing turns an approved record into controlled automation | [business-process 11](https://github.com/modeled-information-format/business-process/issues/11) |
-| The whole chain was never tried on a real process | [business-process 2](https://github.com/modeled-information-format/business-process/issues/2), [business-process 8](https://github.com/modeled-information-format/business-process/issues/8) |
+| The whole chain was never tried on a real process, except automation: see below | [business-process 2](https://github.com/modeled-information-format/business-process/issues/2), [business-process 8](https://github.com/modeled-information-format/business-process/issues/8) |
 
 ## Only partly covered
 
 | Gap | What is covered | What is not |
 |---|---|---|
+| Automation was never tried on a real process | It runs on invented examples ([business-process 11](https://github.com/modeled-information-format/business-process/issues/11)) | An activity of the real process. You decided on 2026-12-30 that the invented examples are enough |
 | No tool runs or monitors a process | A workflow is generated, and runs are compared with the record ([business-process 11](https://github.com/modeled-information-format/business-process/issues/11)) | The runner that carries out the workflow. You chose one of our own (2026-12-30), and it is not built yet |
 
 ## Noted in the research, with no work planned
