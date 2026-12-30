@@ -157,7 +157,7 @@ fn node(xml: &mut Xml, model: &mut Model<'_>, place: usize) {
             (2.., 2..) => "Mixed",
             (2.., _) => "Converging",
             (_, 2..) => "Diverging",
-            _ => wanted,
+            _ => "Unspecified",
         };
         attributes.push(("gatewayDirection", direction));
         if direction != wanted {

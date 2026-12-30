@@ -66,9 +66,9 @@ def schema_file(folder: Path, path: str, checksum: str, load=download) -> Path:
     try:
         folder.mkdir(parents=True, exist_ok=True)
         # Two runs at once must not see half a file
-        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as new:
-            new.write(content)
-        os.replace(new.name, file)
+        with tempfile.TemporaryDirectory(dir=folder) as new:
+            (Path(new) / file.name).write_bytes(content)
+            os.replace(Path(new) / file.name, file)
     except OSError as error:
         raise Unreadable(f"cannot keep {file}: {error}\nFix: allow writing to {folder}") from error
     return file
@@ -93,14 +93,16 @@ def problems(file: Path, cache: Path = CACHE, load=download) -> list[str]:
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Hold BPMN 2.0.2 and DMN 1.6 files to the official schemas.")
     parser.add_argument("files", nargs="+", type=Path, metavar="FILE")
-    found = []
-    try:
-        for file in parser.parse_args(arguments).files:
+    found, unread = [], []
+    for file in parser.parse_args(arguments).files:
+        try:
             found += problems(file)
-    except Unreadable as error:
-        print(f"Error: {error}", file=sys.stderr)
-        return 4
+        except Unreadable as error:
+            unread.append(f"Error: {error}")
     print("\n".join([*found, f"{len(found)} problems"]))
+    if unread:
+        print("\n".join(unread), file=sys.stderr)
+        return 4
     return 1 if found else 0
 
 

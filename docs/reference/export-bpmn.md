@@ -34,21 +34,23 @@ The report goes to the standard output, as JSON. The same records give the same 
 | Records | BPMN |
 |---|---|
 | The process definition | A pool and its process. The `purpose` is its documentation |
-| A role or system that is the first `activity-performed-by` or `decided-by` of a step | A lane. Steps that name nobody, or `Not stated in the sources`, stand in a lane `Not stated` |
+| A role or system that is the first `activity-performed-by` or `decided-by` of a step | A lane. Steps that name nobody, or `Not stated in the sources`, stand in a lane `Not stated`. If no step names anybody, there are no lanes |
 | An activity: `user`, `manual`, `service`, `rule` | A user task, manual task, service task, business rule task |
 | An activity: `agent`, `model-call` | A service task, as BPMN 2.0.2 has none for AI |
 | An activity: `not-stated` | A task of no kind |
 | An activity: `subprocess`, or any that is `decomposed-as` a process | A call of that process. If no process is named, the call has none either |
-| A decision | A gateway of its `gateway_kind`. The `question` is its documentation. BPMN calls it `Mixed` if several flows lead to it and several leave it. If BPMN calls it otherwise than the record, `mif:direction` has the `direction` of the record |
+| A decision | A gateway of its `gateway_kind`. The `question` is its documentation. How BPMN calls its direction depends on the number of flows: `Mixed` if several lead to it and several leave it, and `Unspecified` if neither is so. If that is not what the record says, `mif:direction` has the `direction` of the record |
 | An event | A start event, an end event, or one in between, with its `event_kind` if BPMN allows that kind there |
 | An exception of an activity that a step of the process deals with | An event on the border of the activity, with a flow to the first such step |
 | Any other exception | Documentation of its step, or of the process |
 | `followed-by` | A flow |
 | An outcome | The name of the flow. Its `condition` is documentation, and its `test` is an expression in FEEL, the language of DMN |
 
-Only the steps that the definition names with `has-element`, or that belong to it through them, are drawn. An event or a decision for which nobody is named stands in the lane of a step next to it, and the report says so.
+Only the steps that the definition names with `has-element`, or that belong to it through them, are drawn. An event or a decision for which nobody is named stands in the lane of a step next to it, and the report says so. If no flow leads to it or from it, it stands in the lane `Not stated`.
 
 **To find the record of an element,** look at its `mif:record`, which holds the address of the record. The `id` of an element is the `entity_id`. If that is not made of plain letters, digits, `_`, `-` and `.`, or something else has it already, the `id` is another one. Then the element also has `mif:entity` with the `entity_id`. Lanes always have it. BPMN allows such attributes of other namespaces, but a tool that saves the file again may drop them.
+
+**An event with a condition** needs one in BPMN. If the records state none in `detected_when`, its name stands there, and the report says so.
 
 **A retired step** is drawn like any other. Its documentation and the report say that its record is retired.
 

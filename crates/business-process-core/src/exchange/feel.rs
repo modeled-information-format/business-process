@@ -29,14 +29,23 @@ const KEPT: [&str; 21] = [
     "true",
 ];
 
+/// Whether a name in FEEL can begin with this sign. These are the ranges of its grammar, without `?`.
+const fn is_first(sign: char) -> bool {
+    matches!(sign,
+        'A'..='Z' | '_' | 'a'..='z' | '\u{c0}'..='\u{d6}' | '\u{d8}'..='\u{f6}'
+        | '\u{f8}'..='\u{2ff}' | '\u{370}'..='\u{37d}' | '\u{37f}'..='\u{1fff}'
+        | '\u{200c}'..='\u{200d}' | '\u{2070}'..='\u{218f}' | '\u{2c00}'..='\u{2fef}'
+        | '\u{3001}'..='\u{d7ff}' | '\u{f900}'..='\u{fdcf}' | '\u{fdf0}'..='\u{fffd}'
+        | '\u{10000}'..='\u{effff}')
+}
+
 /// Whether FEEL can only read this text as a name.
 fn is_name(text: &str) -> bool {
     let is_word = |word: &str| {
         word.chars()
-            .all(|sign| sign.is_alphanumeric() || sign == '_')
+            .all(|sign| is_first(sign) || sign.is_ascii_digit())
             && !KEPT.contains(&word)
     };
-    let is_first = |sign: char| sign.is_alphabetic() || sign == '_';
     text.starts_with(is_first)
         && text
             .split(' ')

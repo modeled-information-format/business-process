@@ -95,6 +95,28 @@ mod export_bpmn {
     }
 
     #[test]
+    fn a_step_without_a_neighbor_is_not_given_to_anybody() {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("bpmn-alone");
+        let records = serde_json::json!({
+            "P": {"type": "process-definition", "flow_style": "mixed", "has-element": ["A", "Z"]},
+            "A": {"type": "process-activity", "activity_type": "manual", "activity-performed-by": ["R"]},
+            "Z": {"type": "process-event", "event_position": "intermediate", "event_kind": "none"},
+            "R": {"type": "role"},
+        });
+        sketch::write(&folder, records.as_object().unwrap(), false);
+        let out = new_file("alone");
+        let done = run(&folder, &out, &[]);
+        let report: Value = serde_json::from_slice(&done.stdout).unwrap();
+        assert_eq!(report["shown_otherwise"], serde_json::json!([]));
+        let text = std::fs::read_to_string(&out).unwrap();
+        let lane = text.split("name=\"Not stated\">").nth(1).unwrap();
+        assert!(
+            lane.trim_start().starts_with("<bpmn:flowNodeRef>Z<"),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn a_file_is_never_replaced_and_an_unclear_process_is_refused() {
         let invoice = root().join("examples/supplier-invoice");
         let out = new_file("kept");

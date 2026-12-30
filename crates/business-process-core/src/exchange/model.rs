@@ -146,6 +146,14 @@ fn event(event: &Record, is_led_to: bool, leads_on: bool) -> Shape {
     }
 }
 
+/// The targets of a link, each once.
+fn once<'a>(records: &'a Records, from: &Record, link: &str) -> Vec<&'a Record> {
+    let mut seen = BTreeSet::new();
+    let mut all = records.targets(from, link);
+    all.retain(|one| seen.insert(one.path.as_str()));
+    all
+}
+
 impl<'a> Model<'a> {
     pub(super) fn new(records: &'a Records, definition: &'a Record) -> Self {
         let mut ids = Ids::default();
@@ -165,6 +173,7 @@ impl<'a> Model<'a> {
         model.add_edges(records);
         model.add_lanes(records);
         model.note_awaited();
+        model.note_undrawn(records);
         model
     }
 
@@ -185,7 +194,7 @@ impl<'a> Model<'a> {
         let led_to: BTreeSet<&str> = next.chain(handlers).map(|to| to.path.as_str()).collect();
         for step in all.iter().copied() {
             let leads_on = after(records, step).into_iter().any(is_part);
-            let called = records.targets(step, "decomposed-as");
+            let called = once(records, step, "decomposed-as");
             if called.len() > 1 {
                 let what = "Every process but the first that an activity is `decomposed-as`";
                 self.notes.lost(what, step);
@@ -243,6 +252,7 @@ impl<'a> Model<'a> {
             self.told.push((exception, Some(host)));
             return;
         }
+        self.note_condition(exception);
         let id = self.ids.of(exception.name());
         let number = self.nodes.get(host).and_then(|host| host.number);
         self.nodes.push(Node {
@@ -255,6 +265,14 @@ impl<'a> Model<'a> {
         });
     }
 
+    fn note_condition(&mut self, step: &'a Record) {
+        if step.text("detected_when").trim().is_empty() {
+            let what =
+                "The records state no condition, and BPMN asks for one, so its name stands there";
+            self.notes.shown(what, step);
+        }
+    }
+
     fn note_shape(&mut self, step: &'a Record, shape: Shape) {
         if !step.is_current() {
             let what = "The record of this step is retired. It is drawn like any other, and its text says so";
@@ -265,6 +283,9 @@ impl<'a> Model<'a> {
             let what =
                 "BPMN 2.0.2 has no event of this `event_kind` at this place, so it has no kind";
             self.notes.shown(what, step);
+        }
+        if shape.event(step).1 == Some("condition") {
+            self.note_condition(step);
         }
         let position = step.text("event_position");
         let what = match shape {
@@ -299,6 +320,29 @@ impl<'a> Model<'a> {
         }
     }
 
+    /// Notes the links to what is not drawn, of the kinds that no other note is about.
+    fn note_undrawn(&mut self, records: &'a Records) {
+        let nodes = self.nodes.iter().map(|node| node.record);
+        let told = self.told.iter().map(|(one, _)| *one);
+        let drawn: Vec<&'a Record> = std::iter::once(self.definition)
+            .chain(nodes)
+            .chain(told)
+            .collect();
+        let paths: BTreeSet<&str> = drawn.iter().map(|one| one.path.as_str()).collect();
+        let is_lost = |one: &Record, link: &str| {
+            let targets = records.targets(one, link);
+            targets.iter().any(|to| !paths.contains(to.path.as_str()))
+        };
+        for (link, what) in UNDRAWN {
+            let found = drawn.iter().filter(|one| is_lost(one, link));
+            // An exception of two activities is drawn at both, but told once
+            let found: BTreeMap<&str, &'a Record> = found.map(|one| (one.name(), *one)).collect();
+            for one in found.into_values() {
+                self.notes.lost(what, one);
+            }
+        }
+    }
+
     /// Notes the decisions that BPMN does not allow, although its schema does.
     fn note_awaited(&mut self) {
         let is_awaited = |place: usize| {
@@ -324,7 +368,7 @@ impl<'a> Model<'a> {
 
     /// The flow from an exception to the step that deals with it.
     fn add_handler(&mut self, records: &'a Records, from: usize, exception: &'a Record) {
-        let by = records.targets(exception, "handled-by-activity");
+        let by = once(records, exception, "handled-by-activity");
         if by.len() > 1 {
             self.notes.lost(HANDLED, exception);
         }
@@ -389,24 +433,22 @@ impl<'a> Model<'a> {
                 continue;
             }
             let key = by.map(|by| by.path.as_str());
-            let lane = *known.entry(key).or_insert_with(|| {
-                let name = by.map_or("Not stated", |by| by.text("name"));
-                let id = by.map_or("not_stated", Record::name);
-                self.lanes.push(Lane {
-                    id: self.ids.of(&format!("lane_{id}")),
-                    name: name.to_owned(),
-                    record: by,
-                });
-                self.lanes.len() - 1
-            });
+            let lane = *known.entry(key).or_insert_with(|| self.add_lane(by));
             lanes.push(Some(lane));
         }
         if self.lanes.iter().all(|lane| lane.record.is_none()) {
             self.lanes.clear();
             return;
         }
-        let given = lanes.clone();
+        let mut given = lanes.clone();
         self.fill(&mut lanes);
+        // What no flow leads to has no neighbor, and nobody is named for it
+        for (lane, given) in lanes.iter_mut().zip(&mut given) {
+            if lane.is_none() {
+                *lane = Some(*known.entry(None).or_insert_with(|| self.add_lane(None)));
+                *given = *lane;
+            }
+        }
         for ((node, lane), given) in self.nodes.iter_mut().zip(lanes).zip(given) {
             node.lane = lane.unwrap_or_default();
             node.is_in_lane = given.is_some() || matches!(node.shape, Shape::Border(_));
@@ -414,6 +456,18 @@ impl<'a> Model<'a> {
         for node in self.nodes.iter().filter(|node| !node.is_in_lane) {
             self.notes.shown(NEIGHBOR, node.record);
         }
+    }
+
+    /// The place of a new lane, for a role or system, or for nobody.
+    fn add_lane(&mut self, by: Option<&'a Record>) -> usize {
+        let name = by.map_or("Not stated", |by| by.text("name"));
+        let id = by.map_or("not_stated", Record::name);
+        self.lanes.push(Lane {
+            id: self.ids.of(&format!("lane_{id}")),
+            name: name.to_owned(),
+            record: by,
+        });
+        self.lanes.len() - 1
     }
 
     /// Puts what nobody is named for into the lane of a neighbor, those before it first.
@@ -444,6 +498,16 @@ impl<'a> Model<'a> {
 }
 
 const TOLD: &str = "An exception that no step of the process deals with, or that is not one of an activity. It stands in the text of its step or of the process";
+const UNDRAWN: [(&str, &str); 2] = [
+    (
+        "exception-of",
+        "A link `exception-of` to something that is not drawn",
+    ),
+    (
+        "has-element",
+        "A link `has-element` to something that is not drawn",
+    ),
+];
 const HANDLED: &str = "A link `handled-by-activity`: only the first step of the process that deals with an exception has a flow, and only if the exception is drawn";
 const AWAITED: &str = "In BPMN 2.0.2, an event-based decision leads only to events that are awaited, and nothing else leads to them. Here that is not so, and a tool can refuse the file";
 const NEIGHBOR: &str = "The records do not say who is responsible, so it stands in the lane of a neighbor and belongs to no lane";

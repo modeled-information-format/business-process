@@ -131,7 +131,7 @@
     {
      "label": "Big",
      "test": {
-      "input": "Weight",
+      "input": "x²",
       "operator": "greater",
       "value": 5
      },
@@ -180,6 +180,7 @@
    "name": "Weigh it again",
    "activity_type": "not-stated",
    "decomposed-as": [
+    "1-SUB",
     "1-SUB",
     "SUB2"
    ],
@@ -335,7 +336,8 @@
    "detected_when": "The scanner beeps",
    "handling": "Type it in",
    "exception-of": [
-    "B"
+    "B",
+    "OUT"
    ],
    "handled-by-activity": [
     "C",

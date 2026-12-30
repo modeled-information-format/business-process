@@ -81,6 +81,12 @@ class Schemas(unittest.TestCase):
             status, text = self.result(other)
             self.assertEqual(status, 4)
             self.assertIn("\nFix: ", text)
+        files = [self.folder / "wrong.xml", self.folder / "missing.xml"]
+        files[0].write_text(start + "><step/></definitions>")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(official.main(list(map(str, files))), 4)
+        self.assertIn("wrong.xml:1: ", out.getvalue())
 
 
 if __name__ == "__main__":

@@ -171,7 +171,9 @@ def broken_rules(tree, report):
     told = {one for entry in report["shown_otherwise"] if "a tool can refuse" in entry["what"] for one in entry["elements"]}
     for name, node in nodes.items():
         direction = node.get("gatewayDirection")
-        if (direction == "Diverging" and ends(node, "incoming") > 1) or (direction == "Converging" and ends(node, "outgoing") > 1):
+        many = (ends(node, "incoming") > 1, ends(node, "outgoing") > 1)
+        right = {(False, False): "Unspecified", (True, False): "Converging", (False, True): "Diverging", (True, True): "Mixed"}
+        if direction and direction != right[many]:
             yield f"{name} is {direction}"
         if etree.QName(node).localname == "eventBasedGateway":
             targets = [nodes[flow.get("targetRef")] for flow in nodes.values() if flow.get("sourceRef") == name]

@@ -144,9 +144,7 @@ Use a lamp</bpmn:documentation>
     <bpmn:sequenceFlow id="X1_to_C" sourceRef="X1" targetRef="C"/>
     <bpmn:sequenceFlow id="X2_to__1-A" sourceRef="X2" targetRef="_1-A"/>
     <bpmn:sequenceFlow id="J_to_H" sourceRef="J" targetRef="H"/>
-    <bpmn:sequenceFlow id="H_to_K" name="Big" sourceRef="H" targetRef="K">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="https://www.omg.org/spec/DMN/20240513/FEEL/">Weight &gt; 5</bpmn:conditionExpression>
-    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="H_to_K" name="Big" sourceRef="H" targetRef="K"/>
     <bpmn:sequenceFlow id="H_to_K_2" name="Old" sourceRef="H" targetRef="K">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="https://www.omg.org/spec/DMN/20240513/FEEL/">Sent on &lt; date("2026-01-01")</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
