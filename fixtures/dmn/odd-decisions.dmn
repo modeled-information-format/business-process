@@ -1,0 +1,290 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20240513/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" xmlns:mif="urn:mif:business-process" id="P_decisions" name="Lend a &lt;book&gt;" namespace="urn:mif:business-process" exporter="business-process" exporterVersion="0.1.0" mif:record="urn:mif:P">
+  <inputData id="P_input_1" name="Age">
+    <variable id="P_input_1_variable" name="Age" typeRef="number"/>
+  </inputData>
+  <inputData id="P_input_2" name="Kind">
+    <variable id="P_input_2_variable" name="Kind" typeRef="string"/>
+  </inputData>
+  <inputData id="P_input_3" name="Paid">
+    <variable id="P_input_3_variable" name="Paid" typeRef="boolean"/>
+  </inputData>
+  <inputData id="P_input_4" name="Due on">
+    <variable id="P_input_4_variable" name="Due on" typeRef="date"/>
+  </inputData>
+  <inputData id="P_input_5" name="Fee__EUR_">
+    <description>Fee (EUR)</description>
+    <variable id="P_input_5_variable" name="Fee__EUR_" typeRef="number"/>
+  </inputData>
+  <decision id="D1" name="May it go out?" mif:record="urn:mif:D1">
+    <description>Else: if no other outcome applies. Everybody else</description>
+    <question>Who wants it?</question>
+    <allowedAnswers>Child, Teen, Else</allowedAnswers>
+    <variable id="D1_variable" name="May it go out?" typeRef="string"/>
+    <informationRequirement id="D1_needs_P_input_1">
+      <requiredInput href="#P_input_1"/>
+    </informationRequirement>
+    <authorityRequirement id="D1_needs_R1">
+      <requiredAuthority href="#R1"/>
+    </authorityRequirement>
+    <decisionMaker href="#DESK"/>
+    <decisionMaker href="#HEAD"/>
+    <decisionTable id="D1_table" hitPolicy="UNIQUE">
+      <input id="D1_tests_P_input_1" label="Age">
+        <inputExpression typeRef="number">
+          <text>Age</text>
+        </inputExpression>
+      </input>
+      <output id="D1_answer" typeRef="string">
+        <outputValues>
+          <text>"Child", "Teen", "Else"</text>
+        </outputValues>
+        <defaultOutputEntry>
+          <text>"Else"</text>
+        </defaultOutputEntry>
+      </output>
+      <annotation name="Next step"/>
+      <rule id="D1_answer_1">
+        <description>Younger than 12</description>
+        <inputEntry>
+          <text>&lt; 12</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Child"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Hand it out (A2)</text>
+        </annotationEntry>
+      </rule>
+      <rule id="D1_answer_2">
+        <inputEntry>
+          <text>[12..17.5]</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Teen"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Hand it out (A2)</text>
+        </annotationEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="D2" name="What does it need?" mif:record="urn:mif:D2">
+    <description>Note: The cover is torn</description>
+    <allowedAnswers>Bag, Stamp, Reminder, Note</allowedAnswers>
+    <variable id="D2_variable" name="What does it need?"/>
+    <informationRequirement id="D2_needs_P_input_2">
+      <requiredInput href="#P_input_2"/>
+    </informationRequirement>
+    <informationRequirement id="D2_needs_P_input_3">
+      <requiredInput href="#P_input_3"/>
+    </informationRequirement>
+    <informationRequirement id="D2_needs_P_input_4">
+      <requiredInput href="#P_input_4"/>
+    </informationRequirement>
+    <authorityRequirement id="D2_needs_R1">
+      <requiredAuthority href="#R1"/>
+    </authorityRequirement>
+    <decisionMaker href="#DESK"/>
+    <decisionTable id="D2_table" hitPolicy="COLLECT">
+      <input id="D2_tests_P_input_2" label="Kind">
+        <inputExpression typeRef="string">
+          <text>Kind</text>
+        </inputExpression>
+        <inputValues>
+          <text>"novel", "map", "\"rare\""</text>
+        </inputValues>
+      </input>
+      <input id="D2_tests_P_input_3" label="Paid">
+        <inputExpression typeRef="boolean">
+          <text>Paid</text>
+        </inputExpression>
+      </input>
+      <input id="D2_tests_P_input_4" label="Due on">
+        <inputExpression typeRef="date">
+          <text>Due on</text>
+        </inputExpression>
+      </input>
+      <output id="D2_answer" typeRef="string">
+        <outputValues>
+          <text>"Bag", "Stamp", "Reminder", "Note"</text>
+        </outputValues>
+      </output>
+      <annotation name="Next step"/>
+      <rule id="D2_answer_1">
+        <inputEntry>
+          <text>"map", "\"rare\""</text>
+        </inputEntry>
+        <inputEntry>
+          <text>-</text>
+        </inputEntry>
+        <inputEntry>
+          <text>-</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Bag"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Hand it out (A2)</text>
+        </annotationEntry>
+      </rule>
+      <rule id="D2_answer_2">
+        <inputEntry>
+          <text>-</text>
+        </inputEntry>
+        <inputEntry>
+          <text>true</text>
+        </inputEntry>
+        <inputEntry>
+          <text>-</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Stamp"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Write it down (A3)</text>
+        </annotationEntry>
+      </rule>
+      <rule id="D2_answer_3">
+        <inputEntry>
+          <text>-</text>
+        </inputEntry>
+        <inputEntry>
+          <text>-</text>
+        </inputEntry>
+        <inputEntry>
+          <text>&gt; date("2026-12-29")</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Reminder"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Write it down (A3)</text>
+        </annotationEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="D3" name="How much is it?" mif:record="urn:mif:D3">
+    <description>The record of this decision is retired.</description>
+    <allowedAnswers>Free, Not free</allowedAnswers>
+    <variable id="D3_variable" name="How much is it?" typeRef="string"/>
+    <informationRequirement id="D3_needs_P_input_5">
+      <requiredInput href="#P_input_5"/>
+    </informationRequirement>
+    <decisionTable id="D3_table" hitPolicy="UNIQUE">
+      <input id="D3_tests_P_input_5" label="Fee (EUR)">
+        <inputExpression typeRef="number">
+          <text>Fee__EUR_</text>
+        </inputExpression>
+      </input>
+      <output id="D3_answer" typeRef="string">
+        <outputValues>
+          <text>"Free", "Not free"</text>
+        </outputValues>
+      </output>
+      <annotation name="Next step"/>
+      <rule id="D3_answer_1">
+        <inputEntry>
+          <text>0</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Free"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Hand it out (A2)</text>
+        </annotationEntry>
+      </rule>
+      <rule id="D3_answer_2">
+        <inputEntry>
+          <text>not(0)</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Not free"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Write it down (A3)</text>
+        </annotationEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="D4" name="Is it worth it?" mif:record="urn:mif:D4">
+    <description>Yes: The reader is glad
+No: if no other outcome applies</description>
+    <allowedAnswers>Yes, No</allowedAnswers>
+    <variable id="D4_variable" name="Is it worth it?" typeRef="string"/>
+  </decision>
+  <knowledgeSource id="R1" name="Children first" mif:record="urn:mif:R1">
+    <description>Children shall wait less.
+Nobody shall wait long.</description>
+    <type>operational</type>
+  </knowledgeSource>
+  <organizationUnit id="DESK" name="Desk" mif:record="urn:mif:DESK">
+    <decisionMade href="#D1"/>
+    <decisionMade href="#D2"/>
+  </organizationUnit>
+  <organizationUnit id="HEAD" name="Head" mif:record="urn:mif:HEAD">
+    <decisionMade href="#D1"/>
+  </organizationUnit>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="P_diagram" name="Lend a &lt;book&gt;">
+      <dmndi:DMNShape id="R1_shape" dmnElementRef="R1">
+        <dc:Bounds x="188" y="80" width="124" height="63"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="D1_shape" dmnElementRef="D1">
+        <dc:Bounds x="160" y="223" width="180" height="80"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="D2_shape" dmnElementRef="D2">
+        <dc:Bounds x="380" y="223" width="180" height="80"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="D3_shape" dmnElementRef="D3">
+        <dc:Bounds x="600" y="223" width="180" height="80"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="D4_shape" dmnElementRef="D4">
+        <dc:Bounds x="820" y="223" width="180" height="80"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="P_input_1_shape" dmnElementRef="P_input_1">
+        <dc:Bounds x="188" y="383" width="124" height="45"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="P_input_2_shape" dmnElementRef="P_input_2">
+        <dc:Bounds x="408" y="383" width="124" height="45"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="P_input_3_shape" dmnElementRef="P_input_3">
+        <dc:Bounds x="628" y="383" width="124" height="45"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="P_input_4_shape" dmnElementRef="P_input_4">
+        <dc:Bounds x="848" y="383" width="124" height="45"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="P_input_5_shape" dmnElementRef="P_input_5">
+        <dc:Bounds x="1068" y="383" width="124" height="45"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="D1_needs_P_input_1_edge" dmnElementRef="D1_needs_P_input_1">
+        <di:waypoint x="250" y="383"/>
+        <di:waypoint x="250" y="303"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="D1_needs_R1_edge" dmnElementRef="D1_needs_R1">
+        <di:waypoint x="250" y="143"/>
+        <di:waypoint x="250" y="223"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="D2_needs_P_input_2_edge" dmnElementRef="D2_needs_P_input_2">
+        <di:waypoint x="470" y="383"/>
+        <di:waypoint x="470" y="303"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="D2_needs_P_input_3_edge" dmnElementRef="D2_needs_P_input_3">
+        <di:waypoint x="690" y="383"/>
+        <di:waypoint x="470" y="303"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="D2_needs_P_input_4_edge" dmnElementRef="D2_needs_P_input_4">
+        <di:waypoint x="910" y="383"/>
+        <di:waypoint x="470" y="303"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="D2_needs_R1_edge" dmnElementRef="D2_needs_R1">
+        <di:waypoint x="250" y="143"/>
+        <di:waypoint x="470" y="223"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="D3_needs_P_input_5_edge" dmnElementRef="D3_needs_P_input_5">
+        <di:waypoint x="1130" y="383"/>
+        <di:waypoint x="690" y="303"/>
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

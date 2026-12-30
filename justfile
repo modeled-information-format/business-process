@@ -1,5 +1,5 @@
 # `just check` runs every check. CI runs the same command.
-# It needs uv, Rust with cargo-llvm-cov and cargo-deny, mif-cli, actionlint and shellcheck. A missing tool fails.
+# It needs uv, Node.js 20 or newer, Rust with cargo-llvm-cov and cargo-deny, mif-cli, actionlint and shellcheck. A missing tool fails.
 # The first run fetches the official schemas of BPMN and DMN from omg.org.
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -11,12 +11,16 @@ default:
     @just --list
 
 # Every check
-check: lint test rust records format workflows
+check: lint other-tools test rust records format workflows
 
 # Python lint, and the lock file is up to date
 lint:
     uv lock --check
     uv run --locked ruff check scripts skills tests
+
+# Independent readers of BPMN and DMN, which the tests ask. The versions are fixed
+other-tools:
+    npm ci --prefix tests/other-tools --ignore-scripts --no-audit --no-fund
 
 # Every test. Fails under 90% coverage
 test:

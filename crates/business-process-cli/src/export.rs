@@ -1,19 +1,22 @@
-//! `business-process export-bpmn`: writes a process as BPMN, and says what is lost.
+//! `business-process export-bpmn` and `export-dmn`: write a process for other tools, and say what is lost.
 
 use std::fs::OpenOptions;
 use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
 
-use business_process_core::{Records, export_bpmn};
+use business_process_core::{Exported, ReadBackError, Records};
 use clap::Args;
 
 use crate::Stopped;
 
+/// What makes the file.
+type Format = fn(&Records, Option<&str>) -> Result<Exported, ReadBackError>;
+
 #[derive(Debug, Args)]
-pub struct ExportBpmn {
+pub struct Export {
     /// The folder with the records. Its subfolders are read too
     folder: PathBuf,
-    /// The new BPMN file
+    /// The new file
     #[arg(long, value_name = "FILE")]
     out: PathBuf,
     /// The `entity_id` of the process definition. Needed only if the folder holds several
@@ -21,10 +24,10 @@ pub struct ExportBpmn {
     process: Option<String>,
 }
 
-impl ExportBpmn {
-    pub fn run(self) -> Result<(String, u8), Stopped> {
+impl Export {
+    pub fn run(self, format: Format) -> Result<(String, u8), Stopped> {
         let records = Records::read(&self.folder)?;
-        let made = export_bpmn(&records, self.process.as_deref())
+        let made = format(&records, self.process.as_deref())
             .map_err(|error| Stopped::new(&error.to_string(), error.fix(), 4))?;
         let failed = |error: std::io::Error| {
             if error.kind() == ErrorKind::AlreadyExists {

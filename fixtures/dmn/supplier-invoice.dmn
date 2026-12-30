@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20240513/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" xmlns:mif="urn:mif:business-process" id="PAY_decisions" name="Pay a supplier invoice" namespace="urn:mif:business-process" exporter="business-process" exporterVersion="0.1.0" mif:record="urn:mif:16dcd319-d2f7-5d02-82be-dc4c76884cbe">
+  <inputData id="PAY_input_1" name="Match result">
+    <variable id="PAY_input_1_variable" name="Match result" typeRef="string"/>
+  </inputData>
+  <decision id="PAY-D1" name="Do the invoice and the purchase order agree?" mif:record="urn:mif:bd45a4e3-9155-57a5-b53a-72f624a51053">
+    <question>Do the supplier and the items match, and do the amounts agree within the limit?</question>
+    <allowedAnswers>Agree, Differ</allowedAnswers>
+    <variable id="PAY-D1_variable" name="Do the invoice and the purchase order agree?" typeRef="string"/>
+    <informationRequirement id="PAY-D1_needs_PAY_input_1">
+      <requiredInput href="#PAY_input_1"/>
+    </informationRequirement>
+    <decisionMaker href="#ROLE-AC"/>
+    <decisionTable id="PAY-D1_table" hitPolicy="UNIQUE">
+      <input id="PAY-D1_tests_PAY_input_1" label="Match result">
+        <inputExpression typeRef="string">
+          <text>Match result</text>
+        </inputExpression>
+        <inputValues>
+          <text>"agrees", "differs"</text>
+        </inputValues>
+      </input>
+      <output id="PAY-D1_answer" typeRef="string">
+        <outputValues>
+          <text>"Agree", "Differ"</text>
+        </outputValues>
+      </output>
+      <annotation name="Next step"/>
+      <rule id="PAY-D1_answer_1">
+        <description>The supplier and the items match, and the amounts differ by 2 percent or less</description>
+        <inputEntry>
+          <text>"agrees"</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Agree"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Approve payment (PAY-A2)</text>
+        </annotationEntry>
+      </rule>
+      <rule id="PAY-D1_answer_2">
+        <description>The supplier or an item does not match, or the amounts differ by more than 2 percent</description>
+        <inputEntry>
+          <text>"differs"</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Differ"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Invoice rejected (PAY-E3)</text>
+        </annotationEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <organizationUnit id="ROLE-AC" name="Accounts clerk" mif:record="urn:mif:9f373705-43af-5982-9d0a-0dfbb902451c">
+    <decisionMade href="#PAY-D1"/>
+  </organizationUnit>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="PAY_diagram" name="Pay a supplier invoice">
+      <dmndi:DMNShape id="PAY-D1_shape" dmnElementRef="PAY-D1">
+        <dc:Bounds x="160" y="80" width="180" height="80"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="PAY_input_1_shape" dmnElementRef="PAY_input_1">
+        <dc:Bounds x="188" y="240" width="124" height="45"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="PAY-D1_needs_PAY_input_1_edge" dmnElementRef="PAY-D1_needs_PAY_input_1">
+        <di:waypoint x="250" y="240"/>
+        <di:waypoint x="250" y="160"/>
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>
