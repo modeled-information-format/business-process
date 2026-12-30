@@ -137,6 +137,54 @@ mod check {
     }
 
     #[test]
+    fn entities_are_read_from_the_bundle_that_holds_the_folder() {
+        let folder = folder("entities");
+        let entities = folder.join(".mif/entities");
+        std::fs::create_dir_all(entities.join("game")).unwrap();
+        for (file, id, kind) in [
+            ("game/go.yaml", "go", "BoardGame"),
+            ("chess.yml", "chess", "HTTPServer v2_X"),
+            ("one.yaml", "twice", "a"),
+            ("two.yaml", "twice", "A"),
+            ("note.txt", "none", "a"),
+        ] {
+            std::fs::write(entities.join(file), format!("id: {id}\ntype: {kind}\n")).unwrap();
+        }
+        let links = [
+            "board-game:go",
+            "http-server-v2-x:chess",
+            "a:twice",
+            "BoardGame:go",
+            "a:none",
+            "role:tag:1",
+        ];
+        let links: String = links
+            .map(|to| format!("- target: urn:mif:entity:{to}\n"))
+            .concat();
+        let role = "entity: {entity_type: Role, entity_id: 'tag:1'}";
+        std::fs::write(
+            folder.join("below/a.md"),
+            format!("---\nid: a\n{role}\nrelationships:\n{links}---\n"),
+        )
+        .unwrap();
+        let (code, out, _) = run_as("read", &folder.join("below"));
+        let root = entities.canonicalize().unwrap();
+        let (go, chess) = (root.join("game/go.yaml"), root.join("chess.yml"));
+        let own = folder.join("below/a.md");
+        let (go, chess, own) = (go.display(), chess.display(), own.display());
+        assert_eq!(code, Some(0));
+        let twice = "urn:mif:entity:a:twice";
+        for text in [
+            format!(r#""targets":["{go}","{chess}","{twice}",null,null,"{own}"]"#),
+            format!(r#"{{"path":"{go}","id":"urn:mif:entity:board-game:go","type":"board-game"}}"#),
+            format!(r#"{{"path":"{twice}","id":"{twice}","type":null}}"#),
+            format!(r#""problems":["{twice}: several files claim this entity"#),
+        ] {
+            assert!(out.contains(&text), "{text} is not in {out}");
+        }
+    }
+
+    #[test]
     fn sources_are_counted_once_and_the_level_is_as_stated() {
         let folder = folder("evidence");
         let write = |name: &str, fields: &str, links: &[&str]| {

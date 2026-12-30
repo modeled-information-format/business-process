@@ -6,6 +6,24 @@ use std::path::{Component, Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::CheckError;
+use crate::entities::{ENTITY, Entities};
+
+/// The types whose content the rules for a process read. A record in `.mif/entities/` has none of it.
+const NEEDS_RECORD: [&str; 13] = [
+    "process-definition",
+    "process-activity",
+    "decision-point",
+    "process-event",
+    "process-exception",
+    "process-rule",
+    "process-run",
+    "process-measure",
+    "work-commitment",
+    "evidence-item",
+    "source-disagreement",
+    "automation-assessment",
+    "automation-specification",
+];
 
 /// One record: its file, its address, and its front matter.
 #[derive(Debug)]
@@ -16,10 +34,21 @@ pub struct Record {
     /// The place of the file, by which a path in a link is compared.
     place: PathBuf,
     /// The root of the bundle that holds the file.
-    root: PathBuf,
+    pub(crate) root: PathBuf,
 }
 
 impl Record {
+    /// An entity that no MIF record describes, in the form of a record.
+    pub(crate) fn of_entity(path: String, urn: String, data: Value, root: &Path) -> Self {
+        Self {
+            path,
+            urn,
+            data,
+            place: PathBuf::new(),
+            root: root.to_path_buf(),
+        }
+    }
+
     /// The `entity` part, or null.
     pub(crate) fn entity(&self) -> &Value {
         &self.data["entity"]
@@ -65,6 +94,7 @@ pub struct Records {
     by_urn: BTreeMap<String, usize>,
     by_id: BTreeMap<String, usize>,
     by_place: BTreeMap<PathBuf, usize>,
+    entities: Entities,
 }
 
 impl Records {
@@ -92,6 +122,11 @@ impl Records {
                 folder: folder.display().to_string(),
             });
         }
+        let shown = |file: &Path| {
+            let inside = file.strip_prefix(&here).map(|rest| folder.join(rest));
+            inside.map_or_else(|_| file.display().to_string(), |f| f.display().to_string())
+        };
+        let entities = Entities::read(&all, shown)?;
         let index = |key: fn(&Record) -> &str| {
             all.iter()
                 .enumerate()
@@ -106,6 +141,7 @@ impl Records {
             by_place: (all.iter().enumerate())
                 .map(|(i, r)| (r.place.clone(), i))
                 .collect(),
+            entities,
             all,
         })
     }
@@ -130,10 +166,13 @@ impl Records {
         found.and_then(|&i| self.all.get(i))
     }
 
-    /// The record that `target` names in a link of `from`: by address, or by a path from the
-    /// root of the bundle or from the folder of `from` (section 5.3 of the MIF specification).
+    /// The record that `target` names in a link of `from`: by address, by the identifier of the
+    /// entity that it describes, or by a path from the root of the bundle or from the folder of `from` (section 5.3 of the MIF specification).
     /// A path is compared as it is written: capitals count, and linked folders are not followed.
     fn follow(&self, from: &Record, target: &str) -> Option<&Record> {
+        if target.starts_with(ENTITY) {
+            return self.entities.find(&from.root, target, &self.all);
+        }
         let address = target.to_lowercase();
         let from_root = target.strip_prefix('/');
         let index = if address.starts_with("urn:mif:") {
@@ -146,7 +185,13 @@ impl Records {
         index.and_then(|&i| self.all.get(i))
     }
 
-    /// The links of `record` that lead nowhere: to no record of the set, or without a target.
+    /// What is wrong with the entities of the set.
+    pub(crate) fn entity_problems(&self) -> &[String] {
+        &self.entities.problems
+    }
+
+    /// The links of `record` that lead nowhere: to no record or entity of the set, or without a target.
+    /// A link to an entity without a record counts too, if a process needs the record.
     pub(crate) fn missing(&self, record: &Record) -> Vec<String> {
         let links = match &record.data["relationships"] {
             Value::Null => return Vec::new(),
@@ -163,11 +208,18 @@ impl Records {
         let fine: Vec<_> = links.iter().filter_map(ends).collect();
         let wrong = (fine.len() < links.len())
             .then(|| "has a relationship without a type and a target".to_owned());
-        let absent = fine
-            .iter()
-            .filter(|(_, target)| self.follow(record, target).is_none());
-        let reports =
-            absent.map(|(link, target)| format!("{link}: target {target} is not in the set"));
+        let reports = fine.iter().filter_map(|(link, target)| {
+            let Some(end) = self.follow(record, target) else {
+                return Some(format!("{link}: target {target} is not in the set"));
+            };
+            let kind = end.kind();
+            let bare = NEEDS_RECORD.contains(&kind) && self.entities.is_other(end);
+            bare.then(|| {
+                format!(
+                    "{link}: target {target} is only an entity, but a {kind} needs a MIF record"
+                )
+            })
+        });
         wrong.into_iter().chain(reports).collect()
     }
 
@@ -182,8 +234,11 @@ impl Records {
         if only { record.name() } else { &record.path }
     }
 
-    /// The records as JSON, for a program that checks more: for each one its `path`, its front
-    /// matter as `data`, and in `targets` the file that each link leads to, or null.
+    /// The records as JSON, for a program that checks more. In `records`, for each one its `path`,
+    /// its front matter as `data`, and in `targets` the file that each link leads to, or null. In
+    /// `entities`, those that no MIF record describes: the `path` that a target gives, the `id`
+    /// and the `type`. If several files claim one, its path is its id, and its type is null.
+    /// `problems` says what is wrong with the entities.
     pub fn to_json(&self) -> Value {
         let one = |record: &Record| {
             let links = record.data["relationships"].as_array();
@@ -198,7 +253,12 @@ impl Records {
                 "targets": targets.collect::<Vec<_>>(),
             })
         };
-        self.all.iter().map(one).collect()
+        let records: Value = self.all.iter().map(one).collect();
+        json!({
+            "records": records,
+            "entities": self.entities.to_json(),
+            "problems": self.entities.problems,
+        })
     }
 
     /// The records that `from` links to by `link`. [`Records::missing`] names the others.
@@ -275,6 +335,17 @@ fn read_record(file: &Path, place: PathBuf, folder: &Path) -> Result<Option<Reco
         place,
         root,
     }))
+}
+
+/// The text without blank characters around it: the ones that Python's `strip` takes off, so that
+/// both checkers see the same.
+pub(crate) fn without_blanks(text: &str) -> &str {
+    text.trim_matches(is_blank)
+}
+
+/// Whether Python too takes the character for a blank one.
+pub(crate) fn is_blank(letter: char) -> bool {
+    letter.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&letter)
 }
 
 /// Whether a part has the name `<<`. It is kept as a name, so what it stands for would go unchecked.

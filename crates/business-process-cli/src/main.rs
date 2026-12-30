@@ -34,8 +34,11 @@ enum Command {
         /// The folder with the records. Its subfolders are read too
         folder: PathBuf,
     },
-    /// Prints the records of a folder as JSON, for a program that checks more: for each one its
-    /// `path`, its front matter as `data`, and in `targets` the file each link leads to, or null.
+    /// Prints the records of a folder as JSON, for a program that checks more. In `records`, for each
+    /// one its `path`, its front matter as `data`, and in `targets` the file each link leads to, or null.
+    /// In `entities`, those that no MIF record describes: the `path` that a target gives, the `id` and the
+    /// `type`. If several files claim one, its path is its id, and its type is null. `problems` says what
+    /// is wrong with the entities.
     ///
     /// Exit status: 0 done, 2 wrong use, 4 a record could not be read, 5 writing the result failed.
     Read {

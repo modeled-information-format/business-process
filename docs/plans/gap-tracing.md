@@ -7,7 +7,7 @@ title: "Where each researched gap is closed"
 
 # Where each researched gap is closed
 
-**Status:** draft. Last changed 2026-12-29. Each gap closes when all of its epics do. `ontologies` 155 and `MIF` 424 are closed, so the gaps that name only these are closed in the source. No release holds the fixes yet. Three rows name only these two, and are marked as closed. Of `business-process` 7, only the record check in Rust is left once the shared cases are merged.
+**Status:** draft. Last changed 2026-12-29. Each gap closes when all of its epics do. `ontologies` 155 and `MIF` 424 are closed, so the gaps that name only these are closed in the source. No release holds the fixes yet. Three rows name only these two, and are marked as closed. Of `business-process` 7, only the record check in Rust is left, beside the new shared cases for links to entities.
 
 The gaps come from the [report](<../../reports/Business process capture and modeling.md>) and the [notes on the MIF tools](<../../research_notes/Business process capture and modeling/mif_fit_and_tools.md>). The epics follow the [main plan](close-mif-gaps/plan.md) and the [plan for the other gaps](other-mif-gaps/plan.md).
 

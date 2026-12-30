@@ -63,6 +63,64 @@ class PlantedErrors(unittest.TestCase):
     def test_example_is_clean(self):
         self.assertEqual(self.problems(), [])
 
+    def entity(self, name, text):
+        """A file in .mif/entities of the example."""
+        path = self.docs / ".mif" / "entities" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def relink(self, name, kind, target):
+        """Leads the links of this kind to another target."""
+        self.edit(name, lambda d: [link.update(target=target) for link in d["relationships"] if link["type"] == kind])
+
+    def test_performer_can_be_an_entity(self):
+        self.entity("role/clerk.yaml", "id: clerk\ntype: Role\n")
+        self.relink("pay-a1", "activity-performed-by", "urn:mif:entity:role:clerk")
+        self.assertEqual(self.problems(), [])
+        self.entity("role/clerk.yaml", "id: clerk\ntype: goal\n")
+        self.expect("activity-performed-by: target urn:mif:entity:role:clerk is not in the set")
+        self.relink("pay-a1", "activity-performed-by", "urn:mif:entity:goal:clerk")
+        self.expect("activity-performed-by: to may not be goal")
+
+    def test_link_by_the_entity_id_of_a_record(self):
+        for target in ("urn:mif:entity:process-activity:PAY-A1", "urn:mif:entity:process-activity:pay-a1"):
+            self.relink("pay-e1", "followed-by", target)
+            found = self.problems()
+            missing = [p for p in found if p.endswith(f"followed-by: target {target} is not in the set")]
+            self.assertEqual((bool(found), len(missing)), (target.endswith("pay-a1"), int(target.endswith("pay-a1"))))
+
+    def test_bare_entity_is_no_evidence_and_no_step(self):
+        ontology = yaml.safe_load((ROOT / ".mif" / "ontologies" / "business-process.ontology.yaml").read_text())
+        self.assertLessEqual({t["name"] for t in ontology["entity_types"]} - {"business-process"}, check.NEEDS_RECORD)
+        for kind in sorted(check.NEEDS_RECORD):
+            self.entity("one.yaml", f"id: one\ntype: {kind}\n")
+            self.relink("pay-a1", "evidenced-by", f"urn:mif:entity:{kind}:one")
+            with self.subTest(kind):
+                self.expect(f"evidenced-by: target urn:mif:entity:{kind}:one is only an entity, but a {kind} needs a MIF record")
+
+    def test_entity_that_several_files_claim(self):
+        first, second = (self.entity(f"role/{name}.yaml", "id: clerk\ntype: role\n") for name in ("a", "b"))
+        text = (f"urn:mif:entity:role:clerk: several files claim this entity, so no link to it is judged: {first}, {second}")
+        self.assertEqual(self.problems(), [text])
+        self.relink("pay-a1", "activity-performed-by", "urn:mif:entity:role:clerk")
+        self.assertEqual(self.problems(), [text])
+
+    def test_file_that_is_no_record_of_an_entity(self):
+        for text in ("", "a: [", "id: 5\ntype: role\n", "id: clerk\n", "id: ' '\ntype: role\n", "- clerk\n"):
+            path = self.entity("role/clerk.yml", text)
+            with self.subTest(text):
+                self.assertEqual(self.problems(), [
+                    f"{path}: is not used, because the record of an entity is YAML with an id and a type, both text"])
+
+    def test_second_way_to_an_entity_file_is_no_second_claim(self):
+        path = self.entity("role/clerk.yaml", "id: clerk\ntype: role\n")
+        path.with_name("same.yaml").symlink_to(path)
+        outside = self.tmp / "outside.yaml"
+        outside.write_text("id: clerk\ntype: role\n")
+        path.with_name("other.yaml").symlink_to(outside)
+        self.assertEqual(self.problems(), [])
+
     def test_wrong_value(self):
         self.edit("pay-a1", lambda d: d["entity"].update(activity_type="robot"))
         self.expect("activity_type: 'robot' is not one of")
@@ -997,6 +1055,10 @@ class HarborRecords(unittest.TestCase):
         self.assertEqual(self.problems(), ["bell.md: entity: \"owner's role\" is a required property",
                                            "bell.md: entity: 'depth' is a required property"])
 
+    def test_a_definition_never_differs_from_itself(self):
+        self.assertTrue(check.same(odd := {"enum": [float("nan")]}, odd))
+        self.assertFalse(check.same({"enum": [1]}, {"enum": [True]}))
+
     def test_true_is_not_the_number_one(self):
         self.ontology("harbor", ["coast"], entity_types=self.buoy("lit", "marked"), traits={
             "lit": {"fields": {"side": {"enum": [0, 1]}}}, "marked": {"fields": {"side": {"enum": [False, True]}}}})
@@ -1072,6 +1134,22 @@ class HarborRecords(unittest.TestCase):
         self.record("bell", "buoy")
         self.assertEqual(self.problems(), [
             "ontology harbor: type buoy: the traits lit and marked define side differently; define it in the type"])
+
+    def test_second_conflict_on_one_field(self):
+        def moors(to):
+            return {"moors-at": {"to": [to]}}
+
+        for name, to in (("east", "berth"), ("west", "light"), ("south", "ferry")):
+            self.ontology(name, ["coast"], relationships=moors(to))
+        self.ontology("harbor", ["east", "west"])
+        self.ontology("bay", ["harbor"], relationships=moors("berth"))
+        text = "ontology {}: relationship moors-at: to differs between {}; state it here"
+        first = text.format("harbor", "east and west")
+        for parent, found in (("harbor", [first]), ("bay", [first, text.format("pier", "bay and south")])):
+            self.ontology("pier", [parent, "south"])
+            self.record("quay", "berth", oid="pier")
+            with self.subTest(parent):
+                self.assertEqual(self.problems(), found)
 
     def test_type_hints_of_unrelated_parents_that_differ_are_a_conflict(self):
         for name, hint in (("east", "semantic"), ("west", "episodic")):
