@@ -1,0 +1,392 @@
+{
+ "about": "An invented process with everything that BPMN takes in another way, or not at all. A record is its type, its fields, and its links by entity_id. The answers were written by hand before the first run.",
+ "records": {
+  "P": {
+   "type": "process-definition",
+   "name": "Take in a \"fragile\" & heavy <parcel>",
+   "has-element": [
+    "S",
+    "S2",
+    "1-A",
+    "G",
+    "B",
+    "C",
+    "J",
+    "H",
+    "K",
+    "L",
+    "W",
+    "T1",
+    "T2",
+    "M",
+    "E1",
+    "E2",
+    "E3",
+    "E4",
+    "E9"
+   ]
+  },
+  "SUB": {
+   "type": "process-definition",
+   "name": "Weigh it"
+  },
+  "S": {
+   "type": "process-event",
+   "name": "The bell rings",
+   "event_position": "start",
+   "event_kind": "error",
+   "followed-by": [
+    "1-A"
+   ]
+  },
+  "S2": {
+   "type": "process-event",
+   "name": "It is Monday",
+   "event_position": "start",
+   "event_kind": "condition",
+   "followed-by": [
+    "1-A"
+   ]
+  },
+  "1-A": {
+   "type": "process-activity",
+   "name": "Carry it in",
+   "activity_type": "manual",
+   "instructions": [
+    "Lift with \"two\" hands\nand wait",
+    " ",
+    "Put it down"
+   ],
+   "activity-performed-by": [
+    "DRIVER",
+    "CLERK"
+   ],
+   "followed-by": [
+    "G"
+   ]
+  },
+  "G": {
+   "type": "decision-point",
+   "name": "Do both",
+   "gateway_kind": "parallel",
+   "direction": "split",
+   "outcomes": [
+    {
+     "label": "Scan",
+     "condition": "Always",
+     "test": {
+      "input": "Weight",
+      "operator": "greater",
+      "value": 5
+     },
+     "target_id": "B"
+    },
+    {
+     "label": "Photo",
+     "target_id": "C"
+    }
+   ],
+   "followed-by": [
+    "B",
+    "C"
+   ]
+  },
+  "B": {
+   "type": "process-activity",
+   "name": "Scan it",
+   "activity_type": "agent",
+   "activity-performed-by": [
+    "CLERK"
+   ],
+   "followed-by": [
+    "J"
+   ]
+  },
+  "C": {
+   "type": "process-activity",
+   "name": "Take a photo",
+   "activity_type": "model-call",
+   "activity-performed-by": [
+    "NOBODY"
+   ],
+   "followed-by": [
+    "J"
+   ]
+  },
+  "J": {
+   "type": "decision-point",
+   "name": "Both are done",
+   "gateway_kind": "parallel",
+   "direction": "join",
+   "followed-by": [
+    "H"
+   ]
+  },
+  "H": {
+   "type": "decision-point",
+   "name": "What is it?",
+   "gateway_kind": "inclusive",
+   "direction": "split",
+   "outcomes": [
+    {
+     "label": "Big",
+     "test": {
+      "input": "Weight",
+      "operator": "greater",
+      "value": 5
+     },
+     "target_id": "K"
+    },
+    {
+     "label": "Old",
+     "test": {
+      "input": "Sent on",
+      "operator": "less",
+      "value": "2026-01-01"
+     },
+     "target_id": "K"
+    },
+    {
+     "label": "Else",
+     "condition": "Nothing else fits",
+     "is_default": true,
+     "target_id": "L"
+    },
+    {
+     "label": "Nowhere",
+     "condition": "It is lost"
+    }
+   ],
+   "question": "What kind of parcel is it?",
+   "decided-by": [
+    "CLERK"
+   ],
+   "followed-by": [
+    "K",
+    "L"
+   ]
+  },
+  "K": {
+   "type": "process-activity",
+   "name": "Look up the shelf",
+   "activity_type": "rule",
+   "followed-by": [
+    "W"
+   ]
+  },
+  "L": {
+   "type": "process-activity",
+   "name": "Weigh it again",
+   "activity_type": "not-stated",
+   "decomposed-as": [
+    "SUB"
+   ],
+   "activity-performed-by": [
+    "DRIVER"
+   ],
+   "followed-by": [
+    "W"
+   ]
+  },
+  "W": {
+   "type": "decision-point",
+   "name": "What comes first?",
+   "gateway_kind": "event-based",
+   "direction": "split",
+   "outcomes": [
+    {
+     "label": "Call",
+     "target_id": "T1"
+    },
+    {
+     "label": "Time",
+     "target_id": "T2"
+    }
+   ],
+   "followed-by": [
+    "T1",
+    "T2"
+   ]
+  },
+  "T1": {
+   "type": "process-event",
+   "name": "The owner calls",
+   "event_position": "intermediate",
+   "event_kind": "message",
+   "followed-by": [
+    "M"
+   ]
+  },
+  "T2": {
+   "type": "process-event",
+   "name": "Two days are over",
+   "event_position": "intermediate",
+   "event_kind": "timer",
+   "timing": "Two days after the scan",
+   "followed-by": [
+    "E9"
+   ]
+  },
+  "M": {
+   "type": "decision-point",
+   "name": "How much is due?",
+   "gateway_kind": "exclusive",
+   "direction": "split",
+   "outcomes": [
+    {
+     "label": "Some",
+     "test": {
+      "input": "Fee",
+      "operator": "between",
+      "value": [
+       1,
+       2.5
+      ]
+     },
+     "target_id": "E1"
+    },
+    {
+     "label": "Quote",
+     "test": {
+      "input": "Word",
+      "operator": "one-of",
+      "value": [
+       "a\"b",
+       "c\\d"
+      ]
+     },
+     "target_id": "E2"
+    },
+    {
+     "label": "Unpaid",
+     "test": {
+      "input": "Paid",
+      "operator": "not-equal",
+      "value": true
+     },
+     "target_id": "E3"
+    },
+    {
+     "label": "Odd",
+     "condition": "The fee is 7",
+     "test": {
+      "input": "Fee (USD)",
+      "operator": "equal",
+      "value": 7
+     },
+     "target_id": "E4"
+    }
+   ],
+   "followed-by": [
+    "E1",
+    "E2",
+    "E3",
+    "E4"
+   ]
+  },
+  "E1": {
+   "type": "process-event",
+   "name": "Time is up",
+   "event_position": "end",
+   "event_kind": "timer"
+  },
+  "E2": {
+   "type": "process-event",
+   "name": "Owner told",
+   "event_position": "end",
+   "event_kind": "signal"
+  },
+  "E3": {
+   "type": "process-event",
+   "name": "Not paid",
+   "event_position": "end",
+   "event_kind": "error"
+  },
+  "E4": {
+   "type": "process-event",
+   "name": "Handed on",
+   "event_position": "end",
+   "event_kind": "none",
+   "followed-by": [
+    "OUT"
+   ]
+  },
+  "E9": {
+   "type": "process-event",
+   "name": "Back to the start",
+   "event_position": "end",
+   "event_kind": "timer",
+   "followed-by": [
+    "S"
+   ]
+  },
+  "OUT": {
+   "type": "process-activity",
+   "name": "Sell it",
+   "activity_type": "manual",
+   "followed-by": []
+  },
+  "X1": {
+   "type": "process-exception",
+   "name": "The code is torn",
+   "detected_when": "The scanner beeps",
+   "handling": "Type it in",
+   "exception-of": [
+    "B"
+   ],
+   "handled-by-activity": [
+    "C",
+    "K"
+   ]
+  },
+  "X2": {
+   "type": "process-exception",
+   "name": "The scanner is off",
+   "exception-of": [
+    "B"
+   ],
+   "handled-by-activity": [
+    "1-A"
+   ]
+  },
+  "X3": {
+   "type": "process-exception",
+   "name": "The light is out",
+   "handling": "Use a lamp",
+   "detected_when": "It is dark",
+   "exception-of": [
+    "B"
+   ]
+  },
+  "X4": {
+   "type": "process-exception",
+   "name": "The door is locked",
+   "handling": "Wait",
+   "exception-of": [
+    "P"
+   ]
+  },
+  "X5": {
+   "type": "process-exception",
+   "name": "The line is dead",
+   "exception-of": [
+    "T1"
+   ],
+   "handled-by-activity": [
+    "C"
+   ]
+  },
+  "DRIVER": {
+   "type": "role",
+   "name": "Driver"
+  },
+  "CLERK": {
+   "type": "role",
+   "name": "Clerk"
+  },
+  "NOBODY": {
+   "type": "role",
+   "name": "Not stated in the sources"
+  }
+ }
+}

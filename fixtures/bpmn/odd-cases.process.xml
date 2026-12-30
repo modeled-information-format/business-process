@@ -1,0 +1,176 @@
+  <bpmn:collaboration id="P_collaboration">
+    <bpmn:participant id="P_pool" name="Take in a &quot;fragile&quot; &amp; heavy &lt;parcel&gt;" processRef="P"/>
+  </bpmn:collaboration>
+  <bpmn:process id="P" name="Take in a &quot;fragile&quot; &amp; heavy &lt;parcel&gt;" isExecutable="false" mif:record="urn:mif:P">
+    <bpmn:documentation id="P_exception_X4">The door is locked
+Wait</bpmn:documentation>
+    <bpmn:laneSet id="P_lanes">
+      <bpmn:lane id="lane_DRIVER" name="Driver" mif:record="urn:mif:DRIVER">
+        <bpmn:flowNodeRef>_1-A</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>L</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="lane_CLERK" name="Clerk" mif:record="urn:mif:CLERK">
+        <bpmn:flowNodeRef>B</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>X1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>X2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>H</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="lane_not_stated" name="Not stated">
+        <bpmn:flowNodeRef>K</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>C</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="S2" name="It is Monday" mif:record="urn:mif:S2">
+      <bpmn:outgoing>S2_to__1-A</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="S2_condition">
+        <bpmn:condition>It is Monday</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:manualTask id="_1-A" name="Carry it in" mif:record="urn:mif:1-A" mif:entity="1-A">
+      <bpmn:documentation id="_1-A_instruction_1">Lift with "two" hands
+and wait</bpmn:documentation>
+      <bpmn:documentation id="_1-A_instruction_3">Put it down</bpmn:documentation>
+      <bpmn:incoming>S2_to__1-A</bpmn:incoming>
+      <bpmn:incoming>X2_to__1-A</bpmn:incoming>
+      <bpmn:incoming>S_to__1-A</bpmn:incoming>
+      <bpmn:outgoing>_1-A_to_G</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:parallelGateway id="G" name="Do both" gatewayDirection="Diverging" mif:record="urn:mif:G">
+      <bpmn:incoming>_1-A_to_G</bpmn:incoming>
+      <bpmn:outgoing>G_to_B</bpmn:outgoing>
+      <bpmn:outgoing>G_to_C</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="B" name="Scan it" mif:record="urn:mif:B">
+      <bpmn:documentation id="B_exception_X3">The light is out
+It is dark
+Use a lamp</bpmn:documentation>
+      <bpmn:incoming>G_to_B</bpmn:incoming>
+      <bpmn:outgoing>B_to_J</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="X1" name="The code is torn" attachedToRef="B" mif:record="urn:mif:X1">
+      <bpmn:documentation id="X1_handling">Type it in</bpmn:documentation>
+      <bpmn:outgoing>X1_to_C</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="X1_condition">
+        <bpmn:condition>The scanner beeps</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="X2" name="The scanner is off" attachedToRef="B" mif:record="urn:mif:X2">
+      <bpmn:outgoing>X2_to__1-A</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="X2_condition">
+        <bpmn:condition>The scanner is off</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:parallelGateway id="J" name="Both are done" gatewayDirection="Converging" mif:record="urn:mif:J">
+      <bpmn:incoming>B_to_J</bpmn:incoming>
+      <bpmn:incoming>C_to_J</bpmn:incoming>
+      <bpmn:outgoing>J_to_H</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:inclusiveGateway id="H" name="What is it?" gatewayDirection="Diverging" default="H_to_L" mif:record="urn:mif:H">
+      <bpmn:documentation id="H_question">What kind of parcel is it?</bpmn:documentation>
+      <bpmn:incoming>J_to_H</bpmn:incoming>
+      <bpmn:outgoing>H_to_K</bpmn:outgoing>
+      <bpmn:outgoing>H_to_K_2</bpmn:outgoing>
+      <bpmn:outgoing>H_to_L</bpmn:outgoing>
+    </bpmn:inclusiveGateway>
+    <bpmn:businessRuleTask id="K" name="Look up the shelf" mif:record="urn:mif:K">
+      <bpmn:incoming>H_to_K</bpmn:incoming>
+      <bpmn:incoming>H_to_K_2</bpmn:incoming>
+      <bpmn:outgoing>K_to_W</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:eventBasedGateway id="W" name="What comes first?" gatewayDirection="Diverging" mif:record="urn:mif:W">
+      <bpmn:incoming>K_to_W</bpmn:incoming>
+      <bpmn:incoming>L_to_W</bpmn:incoming>
+      <bpmn:outgoing>W_to_T1</bpmn:outgoing>
+      <bpmn:outgoing>W_to_T2</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="T2" name="Two days are over" mif:record="urn:mif:T2">
+      <bpmn:documentation id="T2_timing">Two days after the scan</bpmn:documentation>
+      <bpmn:incoming>W_to_T2</bpmn:incoming>
+      <bpmn:outgoing>T2_to_E9</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="T2_timer"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateThrowEvent id="E9" name="Back to the start" mif:record="urn:mif:E9">
+      <bpmn:incoming>T2_to_E9</bpmn:incoming>
+      <bpmn:outgoing>E9_to_S</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="S" name="The bell rings" mif:record="urn:mif:S">
+      <bpmn:incoming>E9_to_S</bpmn:incoming>
+      <bpmn:outgoing>S_to__1-A</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:callActivity id="L" name="Weigh it again" calledElement="SUB" mif:record="urn:mif:L">
+      <bpmn:incoming>H_to_L</bpmn:incoming>
+      <bpmn:outgoing>L_to_W</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:serviceTask id="C" name="Take a photo" mif:record="urn:mif:C">
+      <bpmn:incoming>G_to_C</bpmn:incoming>
+      <bpmn:incoming>X1_to_C</bpmn:incoming>
+      <bpmn:outgoing>C_to_J</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="T1" name="The owner calls" mif:record="urn:mif:T1">
+      <bpmn:documentation id="T1_exception_X5">The line is dead</bpmn:documentation>
+      <bpmn:incoming>W_to_T1</bpmn:incoming>
+      <bpmn:outgoing>T1_to_M</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="T1_message"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="M" name="How much is due?" gatewayDirection="Diverging" mif:record="urn:mif:M">
+      <bpmn:incoming>T1_to_M</bpmn:incoming>
+      <bpmn:outgoing>M_to_E1</bpmn:outgoing>
+      <bpmn:outgoing>M_to_E2</bpmn:outgoing>
+      <bpmn:outgoing>M_to_E3</bpmn:outgoing>
+      <bpmn:outgoing>M_to_E4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="E4" name="Handed on" mif:record="urn:mif:E4">
+      <bpmn:incoming>M_to_E4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="E1" name="Time is up" mif:record="urn:mif:E1">
+      <bpmn:incoming>M_to_E1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="E2" name="Owner told" mif:record="urn:mif:E2">
+      <bpmn:incoming>M_to_E2</bpmn:incoming>
+      <bpmn:signalEventDefinition id="E2_signal"/>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="E3" name="Not paid" mif:record="urn:mif:E3">
+      <bpmn:incoming>M_to_E3</bpmn:incoming>
+      <bpmn:errorEventDefinition id="E3_error"/>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="S2_to__1-A" sourceRef="S2" targetRef="_1-A"/>
+    <bpmn:sequenceFlow id="_1-A_to_G" sourceRef="_1-A" targetRef="G"/>
+    <bpmn:sequenceFlow id="G_to_B" name="Scan" sourceRef="G" targetRef="B">
+      <bpmn:documentation id="G_to_B_condition">Always</bpmn:documentation>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="G_to_C" name="Photo" sourceRef="G" targetRef="C"/>
+    <bpmn:sequenceFlow id="B_to_J" sourceRef="B" targetRef="J"/>
+    <bpmn:sequenceFlow id="X1_to_C" sourceRef="X1" targetRef="C"/>
+    <bpmn:sequenceFlow id="X2_to__1-A" sourceRef="X2" targetRef="_1-A"/>
+    <bpmn:sequenceFlow id="J_to_H" sourceRef="J" targetRef="H"/>
+    <bpmn:sequenceFlow id="H_to_K" name="Big" sourceRef="H" targetRef="K">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="https://www.omg.org/spec/DMN/20240513/FEEL/">Weight &gt; 5</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="H_to_K_2" name="Old" sourceRef="H" targetRef="K">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="https://www.omg.org/spec/DMN/20240513/FEEL/">Sent on &lt; date("2026-01-01")</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="H_to_L" name="Else" sourceRef="H" targetRef="L">
+      <bpmn:documentation id="H_to_L_condition">Nothing else fits</bpmn:documentation>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="K_to_W" sourceRef="K" targetRef="W"/>
+    <bpmn:sequenceFlow id="W_to_T1" name="Call" sourceRef="W" targetRef="T1"/>
+    <bpmn:sequenceFlow id="W_to_T2" name="Time" sourceRef="W" targetRef="T2"/>
+    <bpmn:sequenceFlow id="T2_to_E9" sourceRef="T2" targetRef="E9"/>
+    <bpmn:sequenceFlow id="E9_to_S" sourceRef="E9" targetRef="S"/>
+    <bpmn:sequenceFlow id="S_to__1-A" sourceRef="S" targetRef="_1-A"/>
+    <bpmn:sequenceFlow id="L_to_W" sourceRef="L" targetRef="W"/>
+    <bpmn:sequenceFlow id="C_to_J" sourceRef="C" targetRef="J"/>
+    <bpmn:sequenceFlow id="T1_to_M" sourceRef="T1" targetRef="M"/>
+    <bpmn:sequenceFlow id="M_to_E1" name="Some" sourceRef="M" targetRef="E1">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="https://www.omg.org/spec/DMN/20240513/FEEL/">Fee in [1..2.5]</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="M_to_E2" name="Quote" sourceRef="M" targetRef="E2">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="https://www.omg.org/spec/DMN/20240513/FEEL/">Word in ("a\"b", "c\\d")</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="M_to_E3" name="Unpaid" sourceRef="M" targetRef="E3">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="https://www.omg.org/spec/DMN/20240513/FEEL/">Paid != true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="M_to_E4" name="Odd" sourceRef="M" targetRef="E4">
+      <bpmn:documentation id="M_to_E4_condition">The fee is 7</bpmn:documentation>
+    </bpmn:sequenceFlow>
+  </bpmn:process>

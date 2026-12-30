@@ -1,0 +1,413 @@
+//! What a process is in every format: its steps in lanes, and the flows between them.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde_json::Value;
+
+use super::ids::Ids;
+use super::lost::Notes;
+use crate::Records;
+use crate::compare::names_nobody;
+use crate::parts::Parts;
+use crate::readback::steps::{Steps, after, leads_to};
+use crate::records::Record;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shape {
+    /// The BPMN element for this kind of work.
+    Task(&'static str),
+    Start,
+    /// An event between start and end. It is caught, or else thrown.
+    Between {
+        is_caught: bool,
+    },
+    End,
+    Gateway(&'static str),
+    /// An exception, at the border of the activity with this place in the list.
+    Border(usize),
+}
+
+impl Shape {
+    /// The BPMN element of a node, and the kind of event that it can have there.
+    pub(super) fn event(self, record: &Record) -> (&'static str, Option<&'static str>) {
+        let kind = match record.text("event_kind") {
+            "message" => Some("message"),
+            "timer" => Some("timer"),
+            "condition" => Some("condition"),
+            "signal" => Some("signal"),
+            "error" => Some("error"),
+            _ => None,
+        };
+        let without = |not: &[&str]| kind.filter(|kind| !not.contains(kind));
+        match self {
+            Self::Task(name) | Self::Gateway(name) => (name, None),
+            Self::Start => ("bpmn:startEvent", without(&["error"])),
+            Self::End => ("bpmn:endEvent", without(&["timer", "condition"])),
+            Self::Between { is_caught } => match without(&["error"]) {
+                Some(kind) if is_caught => ("bpmn:intermediateCatchEvent", Some(kind)),
+                kind => {
+                    let kind = kind.filter(|kind| matches!(*kind, "message" | "signal"));
+                    ("bpmn:intermediateThrowEvent", kind)
+                },
+            },
+            Self::Border(_) => ("bpmn:boundaryEvent", Some("condition")),
+        }
+    }
+}
+
+pub(super) struct Node<'a> {
+    pub(super) id: String,
+    pub(super) record: &'a Record,
+    pub(super) shape: Shape,
+    pub(super) lane: usize,
+    /// Whether the records say that whoever has the lane does it.
+    pub(super) is_in_lane: bool,
+    /// Its place in the order of the text that `read-back` writes. An end has none.
+    pub(super) number: Option<usize>,
+}
+
+pub(super) struct Edge<'a> {
+    pub(super) id: String,
+    pub(super) from: usize,
+    pub(super) to: usize,
+    pub(super) outcome: Option<&'a Value>,
+}
+
+impl Edge<'_> {
+    pub(super) fn label(&self) -> &str {
+        let label = self.outcome.and_then(|outcome| outcome["label"].as_str());
+        label.unwrap_or_default().trim()
+    }
+}
+
+pub(super) struct Lane<'a> {
+    pub(super) id: String,
+    pub(super) name: String,
+    /// Nobody, for work of which no source says who does it.
+    pub(super) record: Option<&'a Record>,
+}
+
+pub(super) struct Model<'a> {
+    pub(super) definition: &'a Record,
+    pub(super) id: String,
+    pub(super) nodes: Vec<Node<'a>>,
+    pub(super) edges: Vec<Edge<'a>>,
+    pub(super) lanes: Vec<Lane<'a>>,
+    /// Exceptions that are only told, each with the node where it can happen, if it has one.
+    pub(super) told: Vec<(&'a Record, Option<usize>)>,
+    pub(super) called: BTreeMap<usize, &'a Record>,
+    pub(super) ids: Ids,
+    pub(super) notes: Notes<'a>,
+}
+
+/// Who does or decides it, without a stand-in for nobody.
+fn people<'a>(records: &'a Records, step: &Record) -> Vec<&'a Record> {
+    let link = match step.kind() {
+        "process-activity" => "activity-performed-by",
+        "decision-point" => "decided-by",
+        _ => return Vec::new(),
+    };
+    let mut seen = BTreeSet::new();
+    let mut all = records.targets(step, link);
+    all.retain(|one| !names_nobody(one) && seen.insert(one.path.as_str()));
+    all
+}
+
+fn task(activity: &Record, is_called: bool) -> &'static str {
+    match activity.text("activity_type") {
+        _ if is_called => "bpmn:callActivity",
+        "manual" => "bpmn:manualTask",
+        "user" => "bpmn:userTask",
+        "service" | "model-call" | "agent" => "bpmn:serviceTask",
+        "rule" => "bpmn:businessRuleTask",
+        "subprocess" => "bpmn:callActivity",
+        _ => "bpmn:task",
+    }
+}
+
+fn gateway(decision: &Record) -> &'static str {
+    match decision.text("gateway_kind") {
+        "parallel" => "bpmn:parallelGateway",
+        "inclusive" => "bpmn:inclusiveGateway",
+        "event-based" => "bpmn:eventBasedGateway",
+        _ => "bpmn:exclusiveGateway",
+    }
+}
+
+fn event(event: &Record, is_led_to: bool, leads_on: bool) -> Shape {
+    match event.text("event_position") {
+        "start" if !is_led_to => Shape::Start,
+        "end" if !leads_on => Shape::End,
+        "end" => Shape::Between { is_caught: false },
+        "start" => Shape::Between { is_caught: true },
+        _ => Shape::Between {
+            is_caught: !matches!(event.text("event_kind"), "" | "none" | "error"),
+        },
+    }
+}
+
+impl<'a> Model<'a> {
+    pub(super) fn new(records: &'a Records, definition: &'a Record) -> Self {
+        let mut ids = Ids::default();
+        let id = ids.of(definition.name());
+        let mut model = Self {
+            definition,
+            id,
+            nodes: Vec::new(),
+            edges: Vec::new(),
+            lanes: Vec::new(),
+            told: Vec::new(),
+            called: BTreeMap::new(),
+            ids,
+            notes: Notes::default(),
+        };
+        model.add_nodes(records);
+        model.add_edges(records);
+        model.add_lanes(records);
+        model
+    }
+
+    /// The place of a record among the steps.
+    fn place(&self, record: &Record) -> Option<usize> {
+        let mut nodes = self.nodes.iter();
+        nodes.position(|node| node.record.path == record.path)
+    }
+
+    fn add_nodes(&mut self, records: &'a Records) {
+        let steps = Steps::new(records, self.definition);
+        let parts = Parts::new(records, self.definition);
+        let all: Vec<&Record> = steps.all.iter().chain(&steps.ends).copied().collect();
+        let is_part = |one: &Record| all.iter().any(|step| step.path == one.path);
+        let next = all.iter().flat_map(|step| after(records, step));
+        let handlers = parts.exceptions.iter();
+        let handlers = handlers.flat_map(|(one, _)| records.targets(one, "handled-by-activity"));
+        let led_to: BTreeSet<&str> = next.chain(handlers).map(|to| to.path.as_str()).collect();
+        for step in all.iter().copied() {
+            let leads_on = after(records, step).into_iter().any(is_part);
+            let called = records.targets(step, "decomposed-as").into_iter().next();
+            let shape = match step.kind() {
+                "process-activity" => Shape::Task(task(step, called.is_some())),
+                "decision-point" => Shape::Gateway(gateway(step)),
+                _ => event(step, led_to.contains(step.path.as_str()), leads_on),
+            };
+            self.note_shape(step, shape);
+            let host = self.nodes.len();
+            self.called.extend(called.map(|called| (host, called)));
+            let id = self.ids.of(step.name());
+            self.nodes.push(Node {
+                id,
+                record: step,
+                shape,
+                lane: 0,
+                is_in_lane: false,
+                number: steps.number(step),
+            });
+            let here = parts.exceptions.iter();
+            let here = here.filter(|(_, of)| of.contains(&step.path.as_str()));
+            for (exception, _) in here {
+                self.add_exception(records, exception, host, &is_part);
+            }
+        }
+        let of_all = parts.exceptions.iter();
+        let of_all =
+            of_all.filter(|(_, of)| !all.iter().any(|step| of.contains(&step.path.as_str())));
+        self.told.extend(of_all.map(|(one, _)| (*one, None)));
+        for (one, _) in &self.told {
+            self.notes.shown(TOLD, one);
+        }
+    }
+
+    /// An exception that a step of the process deals with is an event at the border of its activity.
+    /// BPMN asks that such an event leads somewhere, so any other exception is only told.
+    fn add_exception(
+        &mut self,
+        records: &'a Records,
+        exception: &'a Record,
+        host: usize,
+        is_part: &impl Fn(&Record) -> bool,
+    ) {
+        let by = records.targets(exception, "handled-by-activity");
+        let is_activity = |one: &&Node<'_>| matches!(one.shape, Shape::Task(_));
+        let is_drawn = self.nodes.get(host).as_ref().is_some_and(is_activity)
+            && by.iter().any(|by| is_part(by));
+        if !is_drawn {
+            self.told.push((exception, Some(host)));
+            return;
+        }
+        let id = self.ids.of(exception.name());
+        let number = self.nodes.get(host).and_then(|host| host.number);
+        self.nodes.push(Node {
+            id,
+            record: exception,
+            shape: Shape::Border(host),
+            lane: 0,
+            is_in_lane: false,
+            number,
+        });
+    }
+
+    fn note_shape(&mut self, step: &'a Record, shape: Shape) {
+        let kind = step.text("event_kind");
+        if !matches!(kind, "" | "none") && shape.event(step).1.is_none() {
+            let what =
+                "BPMN 2.0.2 has no event of this `event_kind` at this place, so it has no kind";
+            self.notes.shown(what, step);
+        }
+        let position = step.text("event_position");
+        let what = match shape {
+            Shape::Task("bpmn:serviceTask") if step.text("activity_type") != "service" => {
+                "An AI model or agent does it. BPMN 2.0.2 has no such task, so it is a service task"
+            },
+            Shape::Task("bpmn:callActivity") if step.text("activity_type") != "subprocess" => {
+                "It has steps of its own, so it is a call of that process, whatever its `activity_type`"
+            },
+            Shape::Between { .. } if position == "start" => {
+                "A step leads to this start event, so it is an event in between"
+            },
+            Shape::Between { .. } if position == "end" => {
+                "This end event leads to a step, so it is an event in between"
+            },
+            _ => return,
+        };
+        self.notes.shown(what, step);
+    }
+
+    fn add_edges(&mut self, records: &'a Records) {
+        for from in 0..self.nodes.len() {
+            let Some((record, shape)) = self.nodes.get(from).map(|one| (one.record, one.shape))
+            else {
+                continue;
+            };
+            if let Shape::Border(_) = shape {
+                self.add_handler(records, from, record);
+            } else {
+                self.add_flows(records, from, record);
+            }
+        }
+    }
+
+    /// The flow from an exception to the step that deals with it.
+    fn add_handler(&mut self, records: &'a Records, from: usize, exception: &'a Record) {
+        let by = records.targets(exception, "handled-by-activity");
+        let by: Vec<usize> = by.into_iter().filter_map(|by| self.place(by)).collect();
+        if let Some(first) = by.first() {
+            self.add_edge(from, *first, None);
+        }
+        if by.len() > 1 {
+            let what = "Every step but the first that deals with an exception";
+            self.notes.lost(what, exception);
+        }
+    }
+
+    fn add_flows(&mut self, records: &'a Records, from: usize, record: &'a Record) {
+        let mut next = after(records, record);
+        let known = next.len();
+        next.retain(|to| self.place(to).is_some());
+        if next.len() < known {
+            let what = "A link `followed-by` to a step that is not part of the process";
+            self.notes.lost(what, record);
+        }
+        let mut led: BTreeSet<&str> = BTreeSet::new();
+        for outcome in record.list("outcomes") {
+            let to = next.iter().find(|to| leads_to(outcome, to));
+            if let Some((place, to)) = to.and_then(|to| Some((self.place(to)?, to))) {
+                led.insert(to.path.as_str());
+                self.add_edge(from, place, Some(outcome));
+            } else {
+                let what = "An outcome that does not lead to a step of the process";
+                self.notes.lost(what, record);
+            }
+        }
+        for to in next {
+            if let Some(place) = self.place(to).filter(|_| !led.contains(to.path.as_str())) {
+                self.add_edge(from, place, None);
+            }
+        }
+    }
+
+    fn add_edge(&mut self, from: usize, to: usize, outcome: Option<&'a Value>) {
+        if let [Some(one), Some(other)] = [from, to].map(|place| self.nodes.get(place)) {
+            let id = self.ids.of(&format!("{}_to_{}", one.id, other.id));
+            self.edges.push(Edge {
+                id,
+                from,
+                to,
+                outcome,
+            });
+        }
+    }
+
+    fn add_lanes(&mut self, records: &'a Records) {
+        let mut known: BTreeMap<Option<&str>, usize> = BTreeMap::new();
+        let mut lanes: Vec<Option<usize>> = Vec::new();
+        for place in 0..self.nodes.len() {
+            let Some(record) = self.nodes.get(place).map(|node| node.record) else {
+                continue;
+            };
+            let people = people(records, record);
+            if people.len() > 1 {
+                let what = "Everybody but the first who does it or decides it";
+                self.notes.lost(what, record);
+            }
+            let by = people.first().copied();
+            if by.is_none() && record.kind() != "process-activity" {
+                lanes.push(None);
+                continue;
+            }
+            let key = by.map(|by| by.path.as_str());
+            let lane = *known.entry(key).or_insert_with(|| {
+                let name = by.map_or("Not stated", |by| by.text("name"));
+                let id = by.map_or("not_stated", Record::name);
+                self.lanes.push(Lane {
+                    id: self.ids.of(&format!("lane_{id}")),
+                    name: name.to_owned(),
+                    record: by,
+                });
+                self.lanes.len() - 1
+            });
+            lanes.push(Some(lane));
+        }
+        if self.lanes.iter().all(|lane| lane.record.is_none()) {
+            self.lanes.clear();
+            return;
+        }
+        let given = lanes.clone();
+        self.fill(&mut lanes);
+        for ((node, lane), given) in self.nodes.iter_mut().zip(lanes).zip(given) {
+            node.lane = lane.unwrap_or_default();
+            node.is_in_lane = given.is_some() || matches!(node.shape, Shape::Border(_));
+        }
+        for node in self.nodes.iter().filter(|node| !node.is_in_lane) {
+            self.notes.shown(NEIGHBOR, node.record);
+        }
+    }
+
+    /// Puts what nobody is named for into the lane of a neighbor, those before it first.
+    fn fill(&self, lanes: &mut [Option<usize>]) {
+        let hosts = self.nodes.iter().enumerate();
+        let hosts: Vec<(usize, usize)> = hosts
+            .filter_map(|(place, node)| match node.shape {
+                Shape::Border(host) => Some((host, place)),
+                _ => None,
+            })
+            .collect();
+        let forth = self.edges.iter().map(|edge| (edge.from, edge.to));
+        let back = self.edges.iter().map(|edge| (edge.to, edge.from));
+        let ways: Vec<(usize, usize)> = hosts.iter().copied().chain(forth).chain(back).collect();
+        loop {
+            let found = ways.iter().find_map(|(from, to)| {
+                let lane = lanes.get(*from).copied().flatten()?;
+                lanes.get(*to)?.is_none().then_some((*to, lane))
+            });
+            let Some((place, lane)) = found else {
+                return;
+            };
+            if let Some(empty) = lanes.get_mut(place) {
+                *empty = Some(lane);
+            }
+        }
+    }
+}
+
+const TOLD: &str = "An exception that no step of the process deals with, or that is not one of an activity. It stands in the text of its step or of the process";
+const NEIGHBOR: &str = "The records do not say who is responsible, so it stands in the lane of a neighbor and belongs to no lane";

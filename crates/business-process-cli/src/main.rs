@@ -1,6 +1,7 @@
 //! The `business-process` command.
 
 mod compare;
+mod export_bpmn;
 mod export_github;
 mod import_desktop;
 mod import_log;
@@ -87,6 +88,12 @@ enum Command {
     /// Exit status: 0 done, 2 wrong use, 4 the process is not clear or a record could not be read,
     /// 5 writing the result failed.
     ReadBack(read_back::ReadBack),
+    /// Writes a process as BPMN 2.0.2 with a drawing, for any tool that reads BPMN. Prints as JSON
+    /// what was drawn, what was drawn in another way than the records have it, and what was lost.
+    ///
+    /// Exit status: 0 done, 2 wrong use, 3 the file is already there, 4 the process is not clear or
+    /// a record could not be read, 5 writing failed. If that was the output only, the file is there.
+    ExportBpmn(export_bpmn::ExportBpmn),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -148,6 +155,7 @@ fn main() -> ExitCode {
             Err(stopped) => Err(stopped),
         },
         Command::ReadBack(read_back) => read_back.run(),
+        Command::ExportBpmn(export) => export.run(),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {
