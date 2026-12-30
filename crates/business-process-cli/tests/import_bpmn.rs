@@ -154,6 +154,40 @@ mod import_bpmn {
     }
 
     #[test]
+    fn what_is_merged_or_changed_is_named() {
+        let own = |id: &str| format!("mif:record=\"urn:mif:{id}\" mif:entity=\"{id}\"");
+        let by = |to: &str| format!("<performer><resourceRef>{to}</resourceRef></performer>");
+        let (driver, clerk) = (own("DRIVER"), own("CLERK"));
+        let text = format!(
+            r#"<laneSet id="LS"><lane id="lane_DRIVER" name="Driver" {driver}><flowNodeRef>A</flowNodeRef></lane>
+            <lane id="Copy" name="Driver" {driver}><flowNodeRef>B</flowNodeRef></lane><lane id="lane_CLERK" name="Clerk" {clerk}/>
+            <lane id="One" name="Cook"/><lane id="Two" name="Cook"><flowNodeRef>S</flowNodeRef></lane></laneSet>
+            <resource id="RD" name="Driver" {driver}/><resource id="RC" name="Senior clerk" {clerk}/><resource id="RK" name="Cook"/>
+            <task id="A" name="a">{0}{1}</task><task id="B" name="b">{0}{1}</task>
+            <subProcess id="S" name="s"><task id="T" name="t"><ioSpecification id="I"><dataOutput id="O1" name="Report"/>
+            <dataOutput id="O2" name="Report"/><inputSet/><outputSet name="Yes"><dataOutputRefs>O1</dataOutputRefs></outputSet>
+            <outputSet name="No"><dataOutputRefs>O2</dataOutputRefs></outputSet></ioSpecification>{2}</task></subProcess>"#,
+            by("RD"),
+            by("RC"),
+            by("RK"),
+        );
+        let (folder, report) = taken("merged", &text);
+        let found = ["a", "b", "t"].map(|name| performers(&folder, name));
+        assert_eq!(found, [2, 2, 1]);
+        assert_eq!(report["read"]["performers"], 0);
+        let otherwise = |what| elements(&report, "read_otherwise", what);
+        assert_eq!(otherwise("has another name than the lane"), json!(["RC"]));
+        assert_eq!(
+            otherwise("several results with the same name"),
+            json!(["T"])
+        );
+        assert_eq!(
+            elements(&report, "left_out", "Which results belong together"),
+            json!(["T"])
+        );
+    }
+
+    #[test]
     fn without_ontologies_nothing_is_written() {
         let folder = place("no-ontologies");
         let file = folder.join("file.bpmn");

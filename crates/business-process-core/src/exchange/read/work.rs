@@ -16,11 +16,23 @@ const ROLES: [&str; 4] = [
     "potentialOwner",
     "resourceRole",
 ];
+const TWICE: &str = "A step gives several results with the same name. They stand as one";
 const SAME: &str =
     "A performer has the name of a lane or of another performer, so it is taken for the same one";
 /// The types of record that can do something.
 pub(in crate::exchange) const PEOPLE: [&str; 4] =
     ["role", "organization-unit", "component", "technology"];
+
+/// Whether the sets of a specification say more than that everything in it is there.
+fn has_choice(inner: Node<'_, '_>) -> bool {
+    ["inputSet", "outputSet"].into_iter().any(|kind| {
+        let mut parts = named(inner, kind).flat_map(children);
+        named(inner, kind).count() > 1
+            || named(inner, kind).any(|set| stated(set, "name").is_some())
+            || parts
+                .any(|part| !matches!(part.tag_name().name(), "dataInputRefs" | "dataOutputRefs"))
+    })
+}
 
 /// Whether the element names somebody who does the step around it.
 pub(super) fn is_performer(node: Node<'_, '_>) -> bool {
@@ -92,7 +104,21 @@ impl<'a, 'i> Reader<'a, 'i> {
         self.add_texts(node, place);
         let name = self.found.drafts.get(place).map_or("", Draft::name);
         self.people.entry(name.to_owned()).or_default().push(place);
+        self.records
+            .extend(address(node, "record").map(|record| (place, record)));
         Ok(place)
+    }
+
+    /// Notes that a resource is somebody who has a draft already.
+    fn note_same(&mut self, by: Node<'a, 'i>, place: usize) {
+        self.seen.insert(by.id());
+        let known = self.found.drafts.get(place).map(Draft::name);
+        if !is_own(by) {
+            self.otherwise(SAME, by);
+        } else if known != stated(by, "name") {
+            let what = "A performer has another name than the lane of the same record. That of the lane counts";
+            self.otherwise(what, by);
+        }
     }
 
     /// The place of the draft for a resource or a lane.
@@ -102,16 +128,19 @@ impl<'a, 'i> Reader<'a, 'i> {
         by: Node<'a, 'i>,
     ) -> Result<Option<usize>, ImportError> {
         let name = by.tag_name().name();
-        // The lane of the step comes first, as other pools can have one with the same name
-        let lane = self.lanes.get(&step.id()).copied();
-        let lane = lane.filter(|lane| {
-            let lane = self.found.drafts.get(*lane).map(Draft::name);
-            name == "resource" && !is_own(by) && lane == stated(by, "name")
+        // The lane around the step comes first, as other pools can have one with the same name
+        let lane = step.ancestors().find_map(|one| self.lanes.get(&one.id()));
+        let lane = lane.copied().filter(|lane| {
+            let same = if is_own(by) {
+                self.records.get(lane).copied() == address(by, "record")
+            } else {
+                self.found.drafts.get(*lane).map(Draft::name) == stated(by, "name")
+            };
+            name == "resource" && same
         });
-        if lane.is_some() {
-            self.seen.insert(by.id());
-            self.otherwise(SAME, by);
-            return Ok(lane);
+        if let Some(lane) = lane {
+            self.note_same(by, lane);
+            return Ok(Some(lane));
         }
         let known = self.of.get(&by.id()).copied();
         if known.is_some() || name != "resource" {
@@ -135,11 +164,8 @@ impl<'a, 'i> Reader<'a, 'i> {
             }
         };
         if let Some(same) = same {
-            self.seen.insert(by.id());
             self.of.insert(by.id(), same);
-            if !is_own(by) {
-                self.otherwise(SAME, by);
-            }
+            self.note_same(by, same);
             return Ok(Some(same));
         }
         let place = self.add_person(by)?;
@@ -176,6 +202,10 @@ impl<'a, 'i> Reader<'a, 'i> {
             .flat_map(|one| named(*one, "dataOutput"))
             .collect();
         self.seen.extend(inner.iter().map(Node::id));
+        if inner.iter().any(|one| has_choice(*one)) {
+            let what = "Which results belong together, or are not always given";
+            self.leave(what, node);
+        }
         let mut results = Vec::new();
         let mut known = HashSet::new();
         // Each output, with the names of the data objects that it goes to
@@ -217,7 +247,11 @@ impl<'a, 'i> Reader<'a, 'i> {
                 others.push(None);
             }
             // Our own file can state two results of the same name, but a data object is one result
+            let given = labels.len();
             labels.retain(|label| known.insert(label.clone()) || (is_named_here && is_own(node)));
+            if labels.len() < given {
+                self.otherwise(TWICE, node);
+            }
             // The texts belong to the output, so only its first result has them
             let mut says = if labels.is_empty() {
                 Map::new()
@@ -239,6 +273,8 @@ impl<'a, 'i> Reader<'a, 'i> {
             };
             if known.insert(label.clone()) {
                 results.push(json!({"label": label}));
+            } else {
+                self.otherwise(TWICE, node);
             }
         }
         self.found.results += results.len();

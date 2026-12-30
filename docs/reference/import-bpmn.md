@@ -48,8 +48,8 @@ After you have changed the records, run `business-process check` again.
 |---|---|
 | A process | A process definition. Its documentation is the `purpose`. If it has no name, the name of its pool counts |
 | A lane | A role. In a file of ours, `mif:type` can say that it is a system or an organization unit. The lane `Not stated` is nobody, unless somebody gave it another name |
-| A `performer`, `humanPerformer` or `potentialOwner` of a task | A role that does the activity, beside the lane. It has to be a `resource` or a lane of the file. A `resource` with the name of the step's lane is the same role. So is one whose name only one other role or system of the file has |
-| A data output of a task, or a data object that it writes | One of the `work_outputs` of the activity. The name of the data object counts first. In a file of ours, the `done_when` and the `allowed_values` return too |
+| A `performer`, `humanPerformer` or `potentialOwner` of a task | A role that does the activity, beside the lane. It has to be a `resource` or a lane of the file. A `resource` with the name of the lane around the step is the same role. So is one whose name only one other role or system of the file has |
+| A data output of a task, or a data object that it writes | One of the `work_outputs` of the activity. The name of the data object counts first. Results of a step with the same name become one, and the report says so. In a file of ours, the `done_when` and the `allowed_values` return too |
 | User task, manual task, business rule task | An activity: `user`, `manual`, `rule` |
 | Service task, script task | An activity: `service` |
 | Any other task | An activity: `not-stated` |

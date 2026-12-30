@@ -180,6 +180,8 @@ struct Reader<'a, 'i> {
     lanes: HashMap<NodeId, usize>,
     /// The roles and systems with each name.
     people: HashMap<String, Vec<usize>>,
+    /// The record that the file names for each lane or resource, also if that is a copy.
+    records: HashMap<usize, &'a str>,
     /// The steps that name their own performer.
     performed: HashSet<NodeId>,
     /// The pools, by the process that they show.
@@ -356,6 +358,7 @@ pub(super) fn read(text: &str, digest: &str) -> Result<Found, ImportError> {
         of: HashMap::new(),
         lanes: HashMap::new(),
         people: HashMap::new(),
+        records: HashMap::new(),
         performed: HashSet::new(),
         pools: HashMap::new(),
         seen: HashSet::from([root.id()]),
