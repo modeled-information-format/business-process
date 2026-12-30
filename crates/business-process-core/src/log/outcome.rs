@@ -1,8 +1,10 @@
 //! Which outcome of a split a logged value stands for.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde_json::Value;
 
-use super::LogError;
+use super::{Event, LogError};
 use crate::Records;
 use crate::outcomes::{before, date};
 use crate::records::Record;
@@ -12,17 +14,36 @@ pub(super) struct Decision<'a> {
     pub(super) split: &'a Record,
     /// The names of the activities whose events hold the value.
     pub(super) activities: Vec<&'a str>,
-    /// Whether one of these can happen again before the split is reached.
-    pub(super) can_repeat: bool,
+    /// For each activity by name, where in the flow it comes. Empty for a process without an order.
+    places: BTreeMap<&'a str, Place<'a>>,
+}
+
+/// Where in the flow an activity comes.
+struct Place<'a> {
+    /// The files of the steps that lead here without passing the split.
+    before: BTreeSet<&'a str>,
+    /// Whether the split leads here.
+    after_split: bool,
+    /// The file of the activity itself.
+    path: &'a str,
+}
+
+/// Which events of a case show a decision.
+#[derive(Default)]
+pub(super) struct Shown {
+    /// Events whose value was given again before the split, so that the last one counts.
+    pub(super) replaced: BTreeSet<usize>,
+    /// Events where the log does not show whether the split was reached before the next one.
+    pub(super) unsure: BTreeSet<usize>,
 }
 
 impl<'a> Decision<'a> {
     /// The split with this `entity_id` among the parts of a process.
     ///
     /// Without tests, its outcome shows in the activities that lead straight to it. With tests,
-    /// it shows in those that give the tested value, if no other such one has to follow first.
+    /// it shows in those that give the tested value.
     pub(super) fn find(
-        records: &Records,
+        records: &'a Records,
         process: &Record,
         parts: &[&'a Record],
         id: &str,
@@ -38,9 +59,7 @@ impl<'a> Decision<'a> {
         if split.text("gateway_kind") != "exclusive" || split.text("direction") != "split" {
             return Err(stopped("it is not an exclusive split"));
         }
-        let label = |o: &Value| o["label"].as_str().map(plain);
-        let labels: Vec<Option<String>> = split.list("outcomes").iter().map(label).collect();
-        if (1..labels.len()).any(|n| labels[..n].contains(&labels[n])) {
+        if same_labels(split.list("outcomes")) {
             return Err(stopped("two of its outcomes have the same label"));
         }
         let mut inputs: Vec<&str> = (split.list("outcomes").iter())
@@ -58,11 +77,9 @@ impl<'a> Decision<'a> {
             };
             let sources: Vec<&Record> = steps.filter(gives).collect();
             if is_ordered {
-                // The value given last counts, so not a step whose value another one replaces
-                let gives = |path: &str| sources.iter().any(|g| g.path == path);
-                let last = before(records, split, gives);
-                (sources.iter().copied())
-                    .filter(|g| last.contains(g.path.as_str()))
+                let leads = before(records, split, |_| false);
+                (sources.into_iter())
+                    .filter(|g| leads.contains(g.path.as_str()))
                     .collect()
             } else if sources.len() > 1 {
                 return Err(stopped(
@@ -81,11 +98,6 @@ impl<'a> Decision<'a> {
             return Err(stopped("no activity of the process shows its outcome"));
         }
         let is_shown = |path: &str| shows.iter().any(|s| s.path == path);
-        // If one of them leads to another, or back to itself, without the split in between, two
-        // events of a case may belong to one decision
-        let ends = |path: &str| path == split.path || is_shown(path);
-        let earlier = |step: &&Record| before(records, step, ends);
-        let can_repeat = !is_ordered || shows.iter().flat_map(earlier).any(is_shown);
         let activities: Vec<&str> = shows.iter().map(|p| p.text("name")).collect();
         let is_another = |p: &&Record| p.kind() == "process-activity" && !is_shown(&p.path);
         if (parts.iter().filter(|p| is_another(p))).any(|p| activities.contains(&p.text("name"))) {
@@ -93,11 +105,79 @@ impl<'a> Decision<'a> {
                 "another activity of the process has the same name as one that shows it",
             ));
         }
+        let place = |step: &&'a Record| {
+            let before = before(records, step, |path| path == split.path);
+            let after_split = before.contains(split.path.as_str());
+            let place = Place {
+                before,
+                after_split,
+                path: step.path.as_str(),
+            };
+            (step.text("name"), place)
+        };
+        let steps = parts.iter().filter(|p| p.kind() == "process-activity");
         Ok(Self {
             split,
             activities,
-            can_repeat,
+            places: steps.filter(|_| is_ordered).map(place).collect(),
         })
+    }
+
+    /// Whether an event is one of those that hold the value.
+    pub(super) fn is_shown_by(&self, event: &Event) -> bool {
+        self.activities.contains(&event.activity.as_str())
+    }
+
+    /// Which events of one case show no decision of their own. `case` holds the events in the
+    /// order in which they happened, each with its number.
+    ///
+    /// A value counts if the split was reached with it. So of two values one after the other, the
+    /// first counts only if the split came in between.
+    pub(super) fn shown(&self, case: &[(usize, &Event)]) -> Shown {
+        let mut shown = Shown::default();
+        let mut last: Option<(usize, &Event)> = None;
+        let mut is_passed = false;
+        for &(number, event) in case {
+            if !self.is_shown_by(event) {
+                is_passed |= last.is_some_and(|(_, last)| self.passes(last, event));
+                continue;
+            }
+            if let Some((earlier, before)) = last.replace((number, event)) {
+                let (is_replaced, is_sure) = self.replaces(before, event, is_passed);
+                shown.replaced.extend(is_replaced.then_some(earlier));
+                let has_order = before.time.is_some() && event.time.is_some();
+                let is_unsure = !is_sure || (is_replaced && !has_order);
+                shown.unsure.extend(is_unsure.then_some(earlier));
+            }
+            is_passed = false;
+        }
+        shown
+    }
+
+    /// Whether the split lies between two events, whatever way the case took.
+    fn passes(&self, from: &Event, to: &Event) -> bool {
+        self.places
+            .get(to.activity.as_str())
+            .is_some_and(|to| to.after_split && !self.leads(from, to))
+    }
+
+    /// Whether an event leads to a place without passing the split.
+    fn leads(&self, from: &Event, to: &Place<'_>) -> bool {
+        let from = self.places.get(from.activity.as_str());
+        from.is_some_and(|from| to.before.contains(from.path))
+    }
+
+    /// Whether `next` gives the value again before the split, and whether that is sure.
+    fn replaces(&self, event: &Event, next: &Event, is_passed: bool) -> (bool, bool) {
+        let Some(place) = self.places.get(next.activity.as_str()) else {
+            return (true, false);
+        };
+        match (is_passed, self.leads(event, place)) {
+            (true, _) => (false, true),
+            // Only by way of the split, or in a way that the records do not have
+            (false, false) => (false, place.after_split),
+            (false, true) => (true, !place.after_split),
+        }
     }
 
     /// The labels of the outcomes, in the order of the record.
@@ -136,6 +216,21 @@ impl<'a> Decision<'a> {
             _ => None,
         }
     }
+}
+
+/// Whether two outcomes have one label. A logged value is compared with the label of an outcome
+/// without a test whatever its capitals, so there they do not make two labels different.
+fn same_labels(outcomes: &[Value]) -> bool {
+    let labels = || outcomes.iter().enumerate();
+    labels().any(|(place, one)| {
+        labels().take(place).any(|(_, other)| {
+            let (Some(a), Some(b)) = (one["label"].as_str(), other["label"].as_str()) else {
+                return false;
+            };
+            let have_tests = one["test"].is_object() && other["test"].is_object();
+            a == b || (!have_tests && plain(a) == plain(b))
+        })
+    })
 }
 
 /// A label in the form in which two are compared.

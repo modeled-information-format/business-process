@@ -151,11 +151,12 @@ To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `proc
 
 **How the outcome of a decision is read.** `--decision REL-D2 decision` says that the attribute `decision` of an event holds the outcome of the split `REL-D2`.
 
-- If the outcomes have a `test`, the events are those of the activities that give the tested work output, and the logged value has to meet the test. An activity does not count if another one always gives the output again before the split. A date and time counts as the date that is written in it.
+- If the outcomes have a `test`, the events are those of the activities that give the tested work output, and the logged value has to meet the test. A date and time counts as the date that is written in it.
 - If they have none, the events are those of the activities that lead straight to the split, and the logged value has to be the label of the outcome. Capitals do not count.
 - The default outcome is taken when every other outcome has a test and none is met.
-- Only exclusive splits are counted. Each such event counts as one decision, so a case that comes back to the split counts again. If one of these activities can happen again before the split is reached, `notes` says in how many cases that may have counted one decision twice.
-- A decision is refused if another activity of the process has the same name as one that shows it, or if two outcomes have the same label.
+- Only exclusive splits are counted.
+- A value counts if the split was reached with it. If a case has several values, the order of the flow and the times of the events show whether the split came in between. If it did, each counts. If not, only the last one does, and `notes` says how many were replaced. Where the log does not show it, `notes` says that too.
+- A decision is refused if another activity of the process has the same name as one that shows it, or if two outcomes have the same label. Capitals make labels different only if both outcomes have a `test`.
 
 **What the counts leave out.** `notes` has a line for each of these that the log has, and then the exit status is 1, otherwise 0:
 

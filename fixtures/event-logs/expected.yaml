@@ -10,7 +10,7 @@ invoices.ocel.json:                      # a case is an object of type invoice
     Send payment: 1                      # e05, which pays i1 and i3 at once
     Phone the buyer: 1                   # e07
   outcome_shares:                        # [times taken, times decided]
-    PAY-D1: {Agree: [3, 4], Differ: [1, 4]}  # e01, e03, e06 against e02; e10 has no value, e12 says perhaps
+    PAY-D1: {Agree: [3, 3], Differ: [0, 3]}  # e01, e03, e06
   unmatched_activities: [Phone the buyer]
   without:
   - {activity: Send payment, missing: Approve payment, cases: [i3], of: 2}
@@ -21,10 +21,9 @@ invoices.ocel.json:                      # a case is an object of type invoice
   - 1 event without a time that can be read, so not seen in started and ended  # e03
   - 1 event with a time without its zone, read as UTC                     # e10
   - 1 event of several cases, counted once                                # e05
-  - 'PAY-D1: 1 event where match has no value, left out of its shares'    # e10
   - 'PAY-D1: 1 event where match has a value that stands for no single outcome, left out of its shares'  # e12
-  # i2 was matched again: e02 and e06. An exception of that step can lead back to it before the decision
-  - 'PAY-D1: 1 case with several events that show its outcome, each counted, though some may belong to one decision'
+  # i2 and i4 were matched again before the decision, as an exception allows: e06 replaces e02, and e12 replaces e10
+  - 'PAY-D1: 2 events whose value was given again before the decision, so only the last one counts'
 invoices.xes:                            # a case is a trace
   cases: 3                               # inv-1 (twice), inv-2, and the third, which has no name
   started: '2026-02-02T07:00:00Z'        # the start of the first match, given as 08:00 in the zone +01:00

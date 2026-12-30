@@ -45,6 +45,13 @@ mod import_log {
             std::fs::write(self.0.join(name), content).unwrap();
         }
 
+        /// Puts another text in place of one in a file.
+        fn change(&self, name: &str, from: &str, to: &str) {
+            let text = std::fs::read_to_string(self.0.join(name)).unwrap();
+            assert!(text.contains(from), "{text}");
+            self.write(name, text.replace(from, to));
+        }
+
         fn run(&self, options: &[&str]) -> (Option<i32>, String, String) {
             let done = Command::new(env!("CARGO_BIN_EXE_business-process"))
                 .current_dir(&self.0)
@@ -69,18 +76,18 @@ mod import_log {
         }
     }
 
-    /// A log where item number n was weighed once, with each value in turn.
+    /// A log where one item after the other was weighed once, each with one of the values.
     fn weighed(values: &[&str]) -> String {
         let event = |(place, value): (usize, &&str)| {
             format!(
-                r#"{{"id":"e{place}","type":"Weigh","time":"2026-01-01T00:00:00Z","attributes":[{{"name":"w","value":{value}}}],"relationships":[{{"objectId":"x","qualifier":""}}]}}"#
+                r#"{{"id":"e{place}","type":"Weigh","time":"2026-01-01T00:00:00Z","attributes":[{{"name":"w","value":{value}}}],"relationships":[{{"objectId":"x{place}","qualifier":""}}]}}"#
             )
         };
         let events: Vec<String> = values.iter().enumerate().map(event).collect();
-        format!(
-            r#"{{"objects":[{{"id":"x","type":"item"}}],"events":[{}]}}"#,
-            events.join(",")
-        )
+        let object = |place| format!(r#"{{"id":"x{place}","type":"item"}}"#);
+        let objects: Vec<String> = (0..values.len()).map(object).collect();
+        let (objects, events) = (objects.join(","), events.join(","));
+        format!(r#"{{"objects":[{objects}],"events":[{events}]}}"#)
     }
 
     fn shares(name: &str, outcomes: &str, values: &[&str]) -> String {
@@ -249,101 +256,125 @@ mod import_log {
         case
     }
 
+    /// Weighs once with 1, then gives 9 in another way, with what happens in between.
+    fn in_one_case(steps: &[(&str, &str)]) -> String {
+        let event = |(place, (activity, value)): (usize, &(&str, &str))| {
+            format!(
+                r#"{{"id":"e{place}","type":"{activity}","time":"2026-01-0{}T00:00:00Z","attributes":[{{"name":"w","value":"{value}"}}],"relationships":[{{"objectId":"x"}}]}}"#,
+                place + 1
+            )
+        };
+        // The log is not in the order of time
+        let events: Vec<String> = steps.iter().enumerate().map(event).rev().collect();
+        format!(
+            r#"{{"objects":[{{"id":"x","type":"item"}}],"events":[{}]}}"#,
+            events.join(",")
+        )
+    }
+
+    /// An exception of Weigh that Repair it takes care of.
+    const REWORK: &str = "---\nid: x\nentity: {entity_type: process-exception, entity_id: X}\nrelationships: [{type: exception-of, target: urn:mif:a}, {type: handled-by-activity, target: urn:mif:b}]\n---\n";
+    const AGAIN: &str = "given again before the decision, so only the last one counts";
+    const UNSURE: &str = "does not show whether the decision was made";
+
+    /// A flow and the events of one case in it.
+    struct Way {
+        name: &'static str,
+        /// Where Weigh, Repair it and the split lead.
+        links: [&'static str; 3],
+        /// What there is besides: Repair it gives a weight, or takes care of an exception of Weigh.
+        has: &'static str,
+        /// The values of the events. Repair it has 9 or none.
+        steps: &'static [(&'static str, &'static str)],
+        /// How often the weight was low, and how often high.
+        taken: [usize; 2],
+        note: &'static str,
+    }
+
+    const TWO_STEPS: &[(&str, &str)] = &[("Weigh", "1"), ("Repair it", "9")];
+    const THREE_STEPS: &[(&str, &str)] = &[("Weigh", "1"), ("Repair it", ""), ("Weigh", "9")];
+    const STEPS_WITH_A_GAP: &[(&str, &str)] = &[("Weigh", "1"), ("Weigh", "9")];
+
+    #[rustfmt::skip]
+    const WAYS: [Way; 10] = [
+        Way { name: "replaced", links: ["b", "d", ""], has: "weight", steps: TWO_STEPS, taken: [0, 1], note: AGAIN },
+        Way { name: "one-of-two", links: ["b d", "d", ""], has: "weight", steps: TWO_STEPS, taken: [0, 1], note: AGAIN },
+        Way { name: "rework", links: ["d", "a", ""], has: "exception", steps: THREE_STEPS, taken: [0, 1], note: AGAIN },
+        Way { name: "loop", links: ["d", "a", "b"], has: "", steps: THREE_STEPS, taken: [1, 1], note: "" },
+        Way { name: "loop-of-two", links: ["d", "d", "b"], has: "weight", steps: TWO_STEPS, taken: [1, 1], note: "" },
+        Way { name: "gap", links: ["a d", "a", "b"], has: "", steps: STEPS_WITH_A_GAP, taken: [0, 1], note: UNSURE },
+        Way { name: "no-gap", links: ["a d", "a", "b"], has: "", steps: THREE_STEPS, taken: [1, 1], note: "" },
+        Way { name: "not-modeled", links: ["d", "d", ""], has: "weight", steps: TWO_STEPS, taken: [1, 1], note: UNSURE },
+        Way { name: "after", links: ["d", "", "b"], has: "weight", steps: TWO_STEPS, taken: [1, 0], note: "" },
+        Way { name: "exception", links: ["", "d", ""], has: "exception", steps: &[("Weigh", "1")], taken: [1, 0], note: "" },
+    ];
+
     #[test]
-    fn only_the_value_that_the_split_is_reached_with_counts() {
-        let to = |target| format!("{{type: followed-by, target: urn:mif:{target}}}");
-        let (split, repair) = (to("d"), to("b"));
-        for (name, from_check, from_repair, expected) in [
-            ("after", &split, "", "\"Low\": [1, 1], \"High\": [0, 1]"),
-            (
-                "replaced",
-                &repair,
-                &split[..],
-                "\"Low\": [0, 1], \"High\": [1, 1]",
-            ),
-            (
-                "either",
-                &split,
-                &split,
-                "\"Low\": [1, 2], \"High\": [1, 2]",
-            ),
-        ] {
-            let case = two_weights(name, "name: Repair", from_check, from_repair);
-            let (_, out, err) = case.run(&["--decision", "D", "w"]);
-            assert_eq!(err, "");
+    fn a_value_counts_if_the_split_was_reached_with_it() {
+        let to = |target: &str| format!("{{type: followed-by, target: urn:mif:{target}}}");
+        let all = |targets: &str| {
+            targets
+                .split_whitespace()
+                .map(to)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        for way in WAYS {
+            let [check, repair, split] = way.links.map(all);
+            let case = two_weights(way.name, "name: Repair", &check, &repair);
+            if way.has != "weight" {
+                case.change("records/b.md", "label: Weight", "label: Other");
+            }
+            if way.has == "exception" {
+                case.write("records/x.md", REWORK);
+            }
+            let links = format!("}}\nrelationships: [{split}]\n---\n");
+            case.change("records/d.md", "}\n---\n", &links);
+            case.write("log", in_one_case(way.steps));
+            let (code, out, err) = case.run(&["--decision", "D", "w"]);
+            let expected = Some(i32::from(!way.note.is_empty()));
+            assert_eq!((code, err.as_str()), (expected, ""), "{}: {out}", way.name);
+            assert!(out.contains(way.note), "{}: {out}", way.name);
             let out: String = out.split_whitespace().collect();
-            let expected: String = expected.split_whitespace().collect();
-            assert!(
-                out.contains(&format!("\"D\":{{{expected}}}")),
-                "{name}: {out}"
-            );
+            let [low, high] = way.taken;
+            let of = low + high;
+            let expected = format!("\"D\":{{\"Low\":[{low},{of}],\"High\":[{high},{of}]}}");
+            assert!(out.contains(&expected), "{}: {out}", way.name);
         }
-        let case = two_weights("mixed", "name: Repair, flow_style: mixed", &split, &split);
+    }
+
+    #[test]
+    fn without_an_order_or_a_time_the_last_value_counts_and_that_is_said() {
+        let to = |target| format!("{{type: followed-by, target: urn:mif:{target}}}");
+        let mixed = "name: Repair, flow_style: mixed";
+        let case = two_weights("mixed", mixed, &to("d"), &to("d"));
         let (code, _, err) = case.run(&["--decision", "D", "w"]);
         assert_eq!(code, Some(4));
         assert!(err.contains("in no stated order"), "{err}");
-    }
 
-    #[test]
-    fn a_value_that_may_be_given_again_before_the_split_is_named() {
-        let to = |target| format!("{{type: followed-by, target: urn:mif:{target}}}");
-        let split = to("d");
-        let both = format!("{split}, {}", to("b"));
-        for (name, from_check, from_split, expected) in [
-            ("again", &both, String::new(), true),
-            ("loop", &split, to("b"), false),
-        ] {
-            let case = two_weights(name, "name: Repair", from_check, &split);
-            let record = std::fs::read_to_string(case.0.join("records/d.md")).unwrap();
-            let links = format!("}}\nrelationships: [{from_split}]\n---\n");
-            case.write("records/d.md", record.replace("}\n---\n", &links));
-            let (code, out, err) = case.run(&["--decision", "D", "w"]);
-            assert_eq!(
-                (code, err.as_str()),
-                (Some(i32::from(expected)), ""),
-                "{name}"
-            );
-            assert_eq!(
-                out.contains("D: 1 case with several events"),
-                expected,
-                "{out}"
-            );
-        }
-    }
+        let twice = in_one_case(&[("Weigh", "9"), ("Weigh", "1")]);
+        let case = two_weights("mixed-one", mixed, "", "");
+        let record = std::fs::read_to_string(case.0.join("records/b.md")).unwrap();
+        case.write(
+            "records/b.md",
+            record.replace("label: Weight", "label: Other"),
+        );
+        case.write("log", &twice);
+        let (_, out, _) = case.run(&["--decision", "D", "w"]);
+        assert!(out.contains(UNSURE) && out.contains(AGAIN), "{out}");
 
-    /// An exception of Weigh that `handler` takes care of.
-    const REWORK: &str = "---\nid: x\nentity: {entity_type: process-exception, entity_id: X}\nrelationships: [{type: exception-of, target: urn:mif:a}, {type: handled-by-activity, target: urn:mif:b}]\n---\n";
-
-    #[test]
-    fn work_that_an_exception_repeats_is_named_and_one_that_it_leads_on_is_counted() {
-        let to = |target| format!("{{type: followed-by, target: urn:mif:{target}}}");
-        let without = "records/b.md";
-        for (name, from_check, from_repair, code) in [
-            ("rework", to("d"), to("a"), 1),
-            ("exception", String::new(), to("d"), 0),
-        ] {
-            let case = two_weights(name, "name: Repair", &from_check, &from_repair);
-            let repair = std::fs::read_to_string(case.0.join(without)).unwrap();
-            case.write(
-                without,
-                repair.replace(", work_outputs: [{label: Weight}]", ""),
-            );
-            case.write("records/x.md", REWORK);
-            case.write("log", weighed(if code == 1 { &["1", "9"] } else { &["1"] }));
-            let (found, out, err) = case.run(&["--decision", "D", "w"]);
-            assert_eq!((found, err.as_str()), (Some(code), ""), "{name}: {out}");
-            assert_eq!(
-                out.contains("1 case with several events"),
-                code == 1,
-                "{out}"
-            );
-        }
-        let mixed = two_weights("mixed-again", "name: Repair, flow_style: mixed", "", "");
-        let repair = std::fs::read_to_string(mixed.0.join(without)).unwrap();
-        mixed.write(without, repair.replace("label: Weight", "label: Other"));
-        mixed.write("log", weighed(&["1", "9"]));
-        let (_, out, _) = mixed.run(&["--decision", "D", "w"]);
-        assert!(out.contains("1 case with several events"), "{out}");
+        let case = two_weights(
+            "timeless",
+            "name: Repair",
+            &format!("{}, {}", to("a"), to("d")),
+            "",
+        );
+        case.write("log", twice.replace("2026-01-01T00:00:00Z", "in January"));
+        let (_, out, _) = case.run(&["--decision", "D", "w"]);
+        assert!(out.contains(UNSURE), "{out}");
+        // The order of the log is all there is
+        let out: String = out.split_whitespace().collect();
+        assert!(out.contains("\"Low\":[0,1],\"High\":[1,1]"), "{out}");
     }
 
     #[test]
@@ -367,6 +398,11 @@ mod import_log {
         let log = weighed(&["\"yes\""]);
         let err = case.refused(&log, &["--decision", "D", "w"]);
         assert!(err.contains("the same label"), "{err}");
+        let log_two = weighed(&["1"]);
+        let labels = "{label: m, test: {input: Weight, operator: less, value: 5}}, {label: M, test: {input: Weight, operator: greater, value: 5}}";
+        case.write("records/d.md", split(labels));
+        case.write("log", log_two);
+        assert_eq!(case.run(&["--decision", "D", "w"]).0, Some(0));
         case.write("records/d.md", split(TWO));
         case.write("records/b.md", REPAIR.replace("Repair it", "Weigh"));
         let err = case.refused(&log, &["--decision", "D", "w"]);
@@ -597,7 +633,7 @@ mod import_log {
     #[test]
     fn the_record_is_new_names_no_case_and_keeps_its_id() {
         let case = Case::new("record", TWO);
-        let log = weighed(&["\"yes\""]).replace("\"x\"", "\"Ana Invented\"");
+        let log = weighed(&["\"yes\""]).replace("\"x0\"", "\"Ana Invented\"");
         case.write(
             "log",
             log.replace("\"Weigh\"", "\"no\\u007f | <b> &lt;\\u2028\""),
