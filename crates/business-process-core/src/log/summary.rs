@@ -249,16 +249,22 @@ fn share(
     notes: &mut Vec<String>,
 ) -> Vec<Share> {
     let mut taken: BTreeMap<&str, usize> = BTreeMap::new();
-    let (mut absent, mut unclear) = (0, 0);
-    let (standing, replaced, unsure) = standing(decision, events);
-    for event in standing {
-        let mut values = (event.attributes.iter())
-            .filter(|(name, value)| name == attribute && !value.trim().is_empty());
-        match (values.next(), values.next()) {
-            (None, _) => absent += 1,
-            (Some((_, value)), None) => match decision.outcome(value) {
-                Some(label) => *taken.entry(label).or_default() += 1,
-                None => unclear += 1,
+    let mut unclear = 0;
+    let values = |event: &Event| -> Vec<String> {
+        let named = event
+            .attributes
+            .iter()
+            .filter(|(name, _)| name == attribute);
+        let all = named.map(|(_, value)| value.clone());
+        all.filter(|value| !value.trim().is_empty()).collect()
+    };
+    let of_decision = events.iter().filter(|event| decision.is_shown_by(event));
+    let absent = of_decision.filter(|event| values(event).is_empty()).count();
+    let standing = standing(decision, events, |event| !values(event).is_empty());
+    for event in &standing.events {
+        match values(event).as_slice() {
+            [value] if let Some(label) = decision.outcome(value) => {
+                *taken.entry(label).or_default() += 1;
             },
             _ => unclear += 1,
         }
@@ -275,17 +281,23 @@ fn share(
             ));
         }
     }
-    if replaced > 0 {
-        let events = count(replaced, "event");
-        notes.push(format!(
-            "{id}: {events} whose value was given again before the decision, so only the last one counts"
-        ));
-    }
-    if unsure > 0 {
-        let events = count(unsure, "event");
-        notes.push(format!(
-            "{id}: {events} where the log does not show whether the decision was made before the value was given again"
-        ));
+    for (number, how) in [
+        (
+            standing.replaced,
+            "whose value was given again before the decision, so only the last one counts",
+        ),
+        (
+            standing.unsure,
+            "where the log does not show whether the decision was made before the value was given again",
+        ),
+        (
+            standing.elsewhere,
+            "after which the case went on another way, so perhaps no decision was made",
+        ),
+    ] {
+        if number > 0 {
+            notes.push(format!("{id}: {} {how}", count(number, "event")));
+        }
     }
     let decided = taken.values().sum();
     if decided == 0 {
@@ -303,45 +315,50 @@ fn share(
     decision.labels().map(one).collect()
 }
 
-/// The events that show a decision, and how many others were replaced or are not sure. An event of
-/// several cases stands if it does in one of them.
-fn standing<'a>(decision: &Decision<'_>, events: &[&'a Event]) -> (Vec<&'a Event>, usize, usize) {
+/// The events that show a decision, and how many others there are.
+struct Standing<'a> {
+    events: Vec<&'a Event>,
+    replaced: usize,
+    unsure: usize,
+    elsewhere: usize,
+}
+
+/// Which events show a decision. An event of several cases does if it does in one of them.
+fn standing<'a>(
+    decision: &Decision<'_>,
+    events: &[&'a Event],
+    has_value: impl Fn(&Event) -> bool,
+) -> Standing<'a> {
+    let is_shown = |event: &Event| decision.is_shown_by(event) && has_value(event);
     let mut cases: BTreeMap<&str, Vec<(usize, &Event)>> = BTreeMap::new();
     for (number, event) in events.iter().enumerate() {
         for case in &event.cases {
             cases.entry(case).or_default().push((number, event));
         }
     }
-    let mut stands = BTreeSet::new();
-    let mut unsure = BTreeSet::new();
+    let [mut stands, mut unsure, mut elsewhere] = [(); 3].map(|()| BTreeSet::new());
     for case in cases.values_mut() {
-        // Events at the same time keep the order of the log, and so do all if a time is missing
-        if case.iter().all(|(_, event)| event.time.is_some()) {
+        // Without the time of a value the order of the log is all there is. Another event without
+        // a time has no place between the values, so it shows nothing
+        if (case.iter()).all(|(_, event)| event.time.is_some() || !is_shown(event)) {
+            case.retain(|(_, event)| event.time.is_some());
             case.sort_by_key(|(_, event)| event.time.map(|time| time.moment));
         }
-        let shown = decision.shown(case);
-        let of_decision = case.iter().filter(|(_, event)| decision.is_shown_by(event));
-        stands.extend(
-            of_decision
-                .map(|(n, _)| *n)
-                .filter(|n| !shown.replaced.contains(n)),
-        );
+        let shown = decision.shown(case, &has_value);
+        let of_decision = case.iter().filter(|(_, event)| is_shown(event));
+        let numbers = of_decision.map(|(number, _)| *number);
+        stands.extend(numbers.filter(|number| !shown.replaced.contains(number)));
         unsure.extend(shown.unsure);
+        elsewhere.extend(shown.elsewhere);
     }
-    let all = events
-        .iter()
-        .filter(|event| decision.is_shown_by(event))
-        .count();
-    let replaced = all - stands.len();
-    let standing = events
-        .iter()
-        .enumerate()
-        .filter(|(n, _)| stands.contains(n));
-    (
-        standing.map(|(_, event)| *event).collect(),
-        replaced,
-        unsure.len(),
-    )
+    let all = events.iter().filter(|event| is_shown(event)).count();
+    let standing = (events.iter().enumerate()).filter(|(number, _)| stands.contains(number));
+    Standing {
+        replaced: all - stands.len(),
+        events: standing.map(|(_, event)| *event).collect(),
+        unsure: unsure.len(),
+        elsewhere: elsewhere.len(),
+    }
 }
 
 /// The cases that have `activity` and not `missing`, in the order of the log.

@@ -378,6 +378,83 @@ mod import_log {
     }
 
     #[test]
+    fn a_value_is_not_lost_to_an_event_that_says_less() {
+        let to = |target| format!("{{type: followed-by, target: urn:mif:{target}}}");
+        let links = format!("{}, {}", to("a"), to("d"));
+        let steps = [("Weigh", "1"), ("Repair it", ""), ("Weigh", "9")];
+        let run = |name: &str, change: &dyn Fn(&Case, String) -> String| {
+            let case = two_weights(name, "name: Repair", &links, "");
+            case.change("records/b.md", "label: Weight", "label: Other");
+            let log = change(&case, in_one_case(&steps));
+            case.write("log", log);
+            let (_, out, err) = case.run(&["--decision", "D", "w"]);
+            assert_eq!(err, "");
+            let shares: String = out.split_whitespace().collect();
+            (shares.contains("\"Low\":[0,1],\"High\":[1,1]"), out)
+        };
+        let (_, out) = run("no-value", &|_, log| log.replace("\"9\"", "\" \""));
+        assert!(
+            !out.contains(AGAIN) && out.contains("w has no value"),
+            "{out}"
+        );
+        let shares: String = out.split_whitespace().collect();
+        assert!(shares.contains("\"Low\":[1,1]"), "{out}");
+        // The log is in the wrong order, and an event that shows nothing has no time
+        let (is_last, out) = run("other-time", &|_, log| {
+            log.replace("2026-01-02T00:00:00Z", "")
+        });
+        assert!(is_last && !out.contains(UNSURE), "{out}");
+        let (_, out) = run("same-time", &|_, log| {
+            log.replace("2026-01-03", "2026-01-01")
+        });
+        assert!(out.contains(UNSURE), "{out}");
+        let (_, out) = run("shared-name", &|case, log| {
+            let other = |id: &str| {
+                REPAIR
+                    .replace("id: b", &format!("id: {id}"))
+                    .replace(" B,", &format!(" {id},"))
+            };
+            case.write("records/e.md", other("e"));
+            case.change(
+                "records/p.md",
+                "- {type: has-element, target: urn:mif:j}",
+                "- {type: has-element, target: urn:mif:e}",
+            );
+            log
+        });
+        assert!(out.contains(UNSURE), "{out}");
+    }
+
+    #[test]
+    fn a_case_that_goes_another_way_than_to_the_split_is_named() {
+        let to = |target| format!("{{type: followed-by, target: urn:mif:{target}}}");
+        let links = format!("{}, {}", to("b"), to("d"));
+        let case = two_weights("elsewhere", "name: Repair", &links, "");
+        case.change("records/b.md", "label: Weight", "label: Other");
+        case.write("log", in_one_case(&[("Weigh", "1"), ("Repair it", "")]));
+        let (code, out, _) = case.run(&["--decision", "D", "w"]);
+        assert_eq!(code, Some(1));
+        assert!(
+            out.contains("1 event after which the case went on another way"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_zone_that_is_only_named_is_not_taken_for_utc() {
+        let case = Case::new("zone", TWO);
+        case.write(
+            "log",
+            weighed(&["1"]).replace("00:00:00Z", "00:00:00[Europe/Berlin]"),
+        );
+        let (_, out, _) = case.run(&[]);
+        assert!(
+            out.contains("1 event without a time that can be read"),
+            "{out}"
+        );
+    }
+
+    #[test]
     fn a_text_that_one_outcome_names_is_taken_though_another_tests_a_date() {
         let test = |label: &str, value: &str| {
             format!(

@@ -16,6 +16,8 @@ pub(super) struct Decision<'a> {
     pub(super) activities: Vec<&'a str>,
     /// For each activity by name, where in the flow it comes. Empty for a process without an order.
     places: BTreeMap<&'a str, Place<'a>>,
+    /// Names that several activities have, so that the log does not say which one it was.
+    shared_names: BTreeSet<&'a str>,
 }
 
 /// Where in the flow an activity comes.
@@ -24,6 +26,8 @@ struct Place<'a> {
     before: BTreeSet<&'a str>,
     /// Whether the split leads here.
     after_split: bool,
+    /// Whether this leads to the split.
+    before_split: bool,
     /// The file of the activity itself.
     path: &'a str,
 }
@@ -35,6 +39,8 @@ pub(super) struct Shown {
     pub(super) replaced: BTreeSet<usize>,
     /// Events where the log does not show whether the split was reached before the next one.
     pub(super) unsure: BTreeSet<usize>,
+    /// Events after which the case went on where the split does not lead.
+    pub(super) elsewhere: BTreeSet<usize>,
 }
 
 impl<'a> Decision<'a> {
@@ -105,21 +111,32 @@ impl<'a> Decision<'a> {
                 "another activity of the process has the same name as one that shows it",
             ));
         }
+        let to_split = before(records, split, |_| false);
         let place = |step: &&'a Record| {
             let before = before(records, step, |path| path == split.path);
             let after_split = before.contains(split.path.as_str());
             let place = Place {
                 before,
                 after_split,
+                before_split: to_split.contains(step.path.as_str()),
                 path: step.path.as_str(),
             };
             (step.text("name"), place)
         };
-        let steps = parts.iter().filter(|p| p.kind() == "process-activity");
+        let steps = || parts.iter().filter(|p| p.kind() == "process-activity");
+        let mut names = BTreeSet::new();
+        let shared_names: BTreeSet<&str> = (steps().map(|p| p.text("name")))
+            .filter(|name| !names.insert(*name))
+            .collect();
+        let places = (steps().filter(|_| is_ordered))
+            .filter(|p| !shared_names.contains(p.text("name")))
+            .map(place)
+            .collect();
         Ok(Self {
             split,
             activities,
-            places: steps.filter(|_| is_ordered).map(place).collect(),
+            places,
+            shared_names,
         })
     }
 
@@ -129,27 +146,39 @@ impl<'a> Decision<'a> {
     }
 
     /// Which events of one case show no decision of their own. `case` holds the events in the
-    /// order in which they happened, each with its number.
+    /// order in which they happened, each with its number. `has_value` says which of the events of
+    /// these activities hold a value.
     ///
     /// A value counts if the split was reached with it. So of two values one after the other, the
     /// first counts only if the split came in between.
-    pub(super) fn shown(&self, case: &[(usize, &Event)]) -> Shown {
+    pub(super) fn shown(
+        &self,
+        case: &[(usize, &Event)],
+        has_value: impl Fn(&Event) -> bool,
+    ) -> Shown {
         let mut shown = Shown::default();
         let mut last: Option<(usize, &Event)> = None;
-        let mut is_passed = false;
+        // Whether the split was passed since the last value, and what speaks against being sure
+        let (mut is_passed, mut is_unclear, mut is_elsewhere) = (false, false, false);
         for &(number, event) in case {
-            if !self.is_shown_by(event) {
+            if !(self.is_shown_by(event) && has_value(event)) {
                 is_passed |= last.is_some_and(|(_, last)| self.passes(last, event));
+                is_elsewhere |= last.is_some_and(|(_, last)| self.goes_elsewhere(last, event));
+                is_unclear |= self.shared_names.contains(event.activity.as_str());
                 continue;
             }
             if let Some((earlier, before)) = last.replace((number, event)) {
                 let (is_replaced, is_sure) = self.replaces(before, event, is_passed);
                 shown.replaced.extend(is_replaced.then_some(earlier));
-                let has_order = before.time.is_some() && event.time.is_some();
-                let is_unsure = !is_sure || (is_replaced && !has_order);
+                let moments = [before, event].map(|e| e.time.map(|time| time.moment));
+                let has_order = !moments.contains(&None) && moments[0] != moments[1];
+                let is_unsure = !is_sure || is_unclear || (is_replaced && !has_order);
                 shown.unsure.extend(is_unsure.then_some(earlier));
             }
-            is_passed = false;
+            (is_passed, is_unclear, is_elsewhere) = (false, false, false);
+        }
+        if let Some((last, _)) = last.filter(|_| is_elsewhere && !is_passed) {
+            shown.elsewhere.insert(last);
         }
         shown
     }
@@ -159,6 +188,12 @@ impl<'a> Decision<'a> {
         self.places
             .get(to.activity.as_str())
             .is_some_and(|to| to.after_split && !self.leads(from, to))
+    }
+
+    /// Whether the case went on where neither the split leads, nor a way to the split.
+    fn goes_elsewhere(&self, from: &Event, to: &Event) -> bool {
+        let to = self.places.get(to.activity.as_str());
+        to.is_some_and(|to| !to.after_split && !to.before_split && self.leads(from, to))
     }
 
     /// Whether an event leads to a place without passing the split.
@@ -246,8 +281,12 @@ fn holds(test: &Value, logged: &str) -> Option<bool> {
         "equal" => same(value, logged),
         "not-equal" => same(value, logged).map(|same| !same),
         "one-of" => {
-            let all: Option<Vec<bool>> = limits.iter().map(|one| same(one, logged)).collect();
-            Some(all?.contains(&true))
+            let all: Vec<Option<bool>> = limits.iter().map(|one| same(one, logged)).collect();
+            if all.contains(&Some(true)) {
+                Some(true)
+            } else {
+                (!all.contains(&None)).then_some(false)
+            }
         },
         "less" => order(logged, value).map(std::cmp::Ordering::is_lt),
         "greater" => order(logged, value).map(std::cmp::Ordering::is_gt),

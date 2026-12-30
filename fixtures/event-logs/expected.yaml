@@ -21,9 +21,10 @@ invoices.ocel.json:                      # a case is an object of type invoice
   - 1 event without a time that can be read, so not seen in started and ended  # e03
   - 1 event with a time without its zone, read as UTC                     # e10
   - 1 event of several cases, counted once                                # e05
+  - 'PAY-D1: 1 event where match has no value, left out of its shares'    # e10
   - 'PAY-D1: 1 event where match has a value that stands for no single outcome, left out of its shares'  # e12
-  # i2 and i4 were matched again before the decision, as an exception allows: e06 replaces e02, and e12 replaces e10
-  - 'PAY-D1: 2 events whose value was given again before the decision, so only the last one counts'
+  # i2 was matched again before the decision, as an exception allows: e06 replaces e02
+  - 'PAY-D1: 1 event whose value was given again before the decision, so only the last one counts'
 invoices.xes:                            # a case is a trace
   cases: 3                               # inv-1 (twice), inv-2, and the third, which has no name
   started: '2026-02-02T07:00:00Z'        # the start of the first match, given as 08:00 in the zone +01:00

@@ -116,7 +116,8 @@ fn time(text: &str) -> Option<Time> {
             has_zone: true,
         });
     }
-    let local: DateTime = text.parse().ok()?;
+    // A zone that is only named, as in [Europe/Berlin], would be passed over
+    let local: DateTime = (!text.contains('[')).then(|| text.parse().ok())??;
     let moment = TimeZone::UTC.to_timestamp(local).ok()?;
     Some(Time {
         moment,
