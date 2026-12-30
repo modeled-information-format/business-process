@@ -7,7 +7,7 @@ title: "Capture business processes in MIF, and close the tool gaps that stand in
 
 # Capture business processes in MIF, and close the tool gaps that stand in the way
 
-**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424 and the first parts of `business-process` 7 are merged, but not released. Ontology 0.2.0 is built. Last changed 2026-12-29.
+**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424 the first parts of `business-process` 7 and ontology 0.2.0 are merged, but not released. Last changed 2026-12-29.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
@@ -61,7 +61,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 1. **Base** (merged)**:** the research, draft ontology, 39 records, the [Tidepool fixture](../../../fixtures/tidepool-release/README.md) with its planted faults, and Python checker.
 2. **Process rules in Rust** (merged)**:** every element is reachable, every outcome has its link, and every activity has a performer, and evidence once it is past draft.
 3. **Closed splits** (merged)**:** every branch reaches a join or an end, and branches that run at the same time meet only at a join. No join can wait for a branch that never comes. The Rust command checks this; the Python checker does not.
-4. **Ontology 0.2.0** (built)**:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside the text condition of each outcome that one comparison can decide.
+4. **Ontology 0.2.0** (merged)**:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside the text condition of each outcome that one comparison can decide.
 5. **Record check in Rust:** each record is held to its ontology in strict mode by the Rust command too. This waits for `mif-rs` 325.
 6. **Shared cases:** the Python checker runs the shared cases of `MIF`, and each difference is corrected or listed with its reason. The differences known so far are the traits that extend others, conflicts between traits, some forbidden ends and conflicts between relationships, and records without an ontology, a version or an entity type. This waits for nothing.
 
@@ -97,7 +97,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 2. **Log import** from OCEL 2.0 and XES to run summaries, with counts and shares calculated by code. The log stays outside MIF.
 3. **Desktop samples:** import short recordings whose start and end the worker marks.
 4. **Comparison:** differences between what people say, documents state and logs show become `source-disagreement` records.
-5. **Read-back:** short plain sentences for the people who do the work to correct.
+5. **Read-back:** short plain sentences for the people who do the work to correct. Each record then says which roles confirmed it, so that a checker can hold the two "confirmed" levels of evidence to it. Today nothing records that.
 
 **Tests**
 - Quotes: each one must be found character for character at the place the record gives. One changed character fails.
@@ -229,6 +229,8 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - **A trait defined again:** it replaces the inherited one completely. 14 of the 30 published ontologies lose inherited trait fields by this, and you chose it knowing that.
 - **What a trait requires:** a trait takes over the `requires` of every trait that it extends. `MIF` 431 records this.
 - **Two unrelated parents that differ on a relationship:** a conflict, which the checker reports.
+- **Two unrelated parents that give a namespace different type hints** (Owner, 2026-12-29)**:** a conflict too. Where one extends the other, the nearest one holds.
+- **An empty `from` or `to` on a relationship** (Owner, 2026-12-29)**:** no limit.
 - **Obsidian plugin:** follows the shared cases with its epic in the other plan, not in Phase 1.
 - **`technology`:** taken from `mif-generic`, which `engineering-base` extends, and used for purchased applications too. This replaces the choice to define it in `engineering-base`, which rested on a wrong finding.
 - **Generated files in `ontologies`:** all 30 are made again, in a separate part, with the current generator. It changes their RDF form, so the next `ontologies` release waits for the `MIF` release that explains the change.
@@ -238,8 +240,8 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - **An ontology that cannot be found,** named by a record or extended by another: an error.
 - **`semantic/...` and `_semantic/...`** are the same namespace, as are the other two roots with and without the underscore.
 - **Another ontology version than the one loaded:** an error. `latest` always passes.
-- **Evidence strength** (Owner, 2026-12-29)**:** a named level and the number of separate sources. A person or a tool states the level. A tool counts the sources from the evidence links, and nobody types the number.
-- **Structured `test`** (Owner, 2026-12-29)**:** a small set of comparisons: equal, not equal, less, greater, between, and one of. They work on numbers, text, dates and yes or no, but less, greater and between only on numbers and dates. `input` names a work output of an earlier step of the process, or of any step where the process has no fixed order. A test converts directly to DMN. Several steps may give an output with that name, and the one given last counts. The checkers do not find steps that run at the same time and give the same one. Both points are my reading, not a decision of yours.
+- **Evidence strength** (Owner, 2026-12-29)**:** a named level and the number of separate sources. A person or a tool states the level. A tool counts the sources from the evidence links, and nobody types the number. Who confirmed an element is recorded later, with the read-back in Phase 2.
+- **Structured `test`** (Owner, 2026-12-29)**:** a small set of comparisons: equal, not equal, less, greater, between, and one of. They work on numbers, text, dates and yes or no, but less, greater and between only on numbers and dates. `input` names a work output of an earlier step of the process, or of any step where the process has no fixed order. A test converts directly to DMN. Several steps may give an output with that name, and the one given last counts. The checkers do not find steps that run at the same time and give the same one.
 - **Splits** (Owner, 2026-12-29)**:** all three rules stay. A branch may end at its own end event. Several followed-by links from one step start all of those branches at once. An exception ends the normal path.
 - **A new version of a process** (Owner, 2026-12-29)**:** the same record with a higher version. The check for automations made from an older version stays.
 - **Approval of automated actions** (Owner, 2026-12-29)**:** each automation record must have an `approval` entry, and it may say that none is needed.
@@ -251,7 +253,6 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 ## Still open
 
 - **How the plans are carried out:** the parts of [that page](../execution.md) that do not name you as their source are a proposal: "Your requirements" and "(Owner, 2026-12-29)" mark what you decided. Phase 1 follows it.
-- **Who agrees and closes a review:** the two review skills leave both to you. The orchestrating session does them now, and [that page](../execution.md) says how.
 - **Where BPMN, DMN and OCEL support lives:** the process system is proposed in Phase 4.
 - **When the work of the [other plan](../other-mif-gaps/plan.md) is done,** before, between or after these phases.
 - **What carries out an automated workflow** in Phase 5: which program starts each step, waits for approvals and records what happened. Settled with you before Phase 5 begins.
