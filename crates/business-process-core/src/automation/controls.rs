@@ -9,13 +9,14 @@ use crate::records::Record;
 use crate::rules::{changes, commits, shown};
 
 /// What an event in the log of an automation can be.
-const EVENTS: [&str; 12] = [
+const EVENTS: [&str; 13] = [
     "started",
     "begun",
     "done",
     "failed",
     "timed-out",
     "refused",
+    "asked",
     "approved",
     "denied",
     "stopped",
@@ -127,7 +128,15 @@ pub(super) fn usable_log(log: &[Value]) -> Result<(), SheetError> {
             let reason = format!("{} is no event", shown(&event["event"]));
             return Err(SheetError::Unusable { place, reason });
         }
-        let acts = ["begun", "done", "failed", "timed-out", "approved", "denied"];
+        let acts = [
+            "begun",
+            "done",
+            "failed",
+            "timed-out",
+            "asked",
+            "approved",
+            "denied",
+        ];
         if is(event, &acts) {
             let missing = ["tool", "operation"].into_iter();
             let mut missing =
@@ -213,8 +222,29 @@ fn parts(value: &Value) -> impl Iterator<Item = (&String, &Value)> {
     value.as_object().into_iter().flatten()
 }
 
-fn is_empty(value: &Value) -> bool {
+pub(super) fn is_empty(value: &Value) -> bool {
     value.is_null() || value.as_str().is_some_and(|text| text.trim().is_empty())
+}
+
+/// What the events of a case tell about it.
+pub(super) fn known<'a>(
+    sheet: &Sheet<'_>,
+    events: impl Iterator<Item = &'a Value>,
+) -> Map<String, Value> {
+    let mut known = Map::new();
+    for event in events {
+        let used = parts(&event["inputs"]).filter(|(name, value)| {
+            is(event, &["done"]) && !is_empty(value) && sheet.is_result(name)
+        });
+        known.extend(used.map(|(name, value)| (name.clone(), value.clone())));
+        let given = match event["event"].as_str() {
+            Some("started") => &event["known"],
+            Some("done") => &event["outputs"],
+            _ => &Value::Null,
+        };
+        known.extend(parts(given).map(|(name, value)| (name.clone(), value.clone())));
+    }
+    known
 }
 
 /// The name of an operation for a person.
@@ -322,7 +352,7 @@ impl<'a> Check<'a> {
             turns.next().is_some_and(|one| is(one, &["stopped"]))
         };
         if is_stopped(&Value::Null) || is_stopped(&self.action["case"]) {
-            let says = "a person stopped the automation".to_owned();
+            let says = "the automation is stopped".to_owned();
             return Err(("stopped", says, Then::Stop));
         }
         Ok(())
@@ -425,20 +455,7 @@ impl<'a> Check<'a> {
     /// What is known about the case: what it began with, what its steps gave, and each result of the
     /// work that a step used. The last one counts.
     fn known(&self) -> Map<String, Value> {
-        let mut known = Map::new();
-        for event in self.of_case() {
-            let used = parts(&event["inputs"]).filter(|(name, value)| {
-                is(event, &["done"]) && !is_empty(value) && self.sheet.is_result(name)
-            });
-            known.extend(used.map(|(name, value)| (name.clone(), value.clone())));
-            let given = match event["event"].as_str() {
-                Some("started") => &event["known"],
-                Some("done") => &event["outputs"],
-                _ => &Value::Null,
-            };
-            known.extend(parts(given).map(|(name, value)| (name.clone(), value.clone())));
-        }
-        known
+        known(self.sheet, self.of_case())
     }
 
     /// A value that the case has cannot become another one on the way, and a result of the work is one
@@ -644,7 +661,7 @@ fn missing_input(name: &str) -> Refusal {
     ("missing-input", says, Then::HandOver)
 }
 
-fn is(event: &Value, kinds: &[&str]) -> bool {
+pub(super) fn is(event: &Value, kinds: &[&str]) -> bool {
     event["event"]
         .as_str()
         .is_some_and(|event| kinds.contains(&event))

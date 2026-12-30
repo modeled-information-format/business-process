@@ -9,6 +9,7 @@ mod import_desktop;
 mod import_log;
 mod read_back;
 mod replay;
+mod runner;
 
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -121,6 +122,13 @@ enum Command {
     /// Exit status: 0 all as approved, 1 something was not, or it cannot be told, 2 wrong use, 3 the
     /// file for the record is already there, 4 a record or the log could not be used, 5 writing failed.
     Replay(replay::Replay),
+    /// Carries out the workflow of an approved automation. A worker proposes the results of the work, the
+    /// approved records decide on each action, and only the runner can use a tool. The tools are simulated: there is no
+    /// way to a real one. It prints where each case stands, as JSON.
+    ///
+    /// Exit status: 0 every case has finished, 1 a person is needed, 2 wrong use, 4 nothing was done,
+    /// because something could not be used or does not fit, 5 writing failed, and the runner stopped at once.
+    Runner(Box<runner::Run>),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -185,6 +193,7 @@ fn main() -> ExitCode {
         Command::Assess(assess) => assess.run(),
         Command::Generate(generate) => generate.run(),
         Command::Replay(replay) => replay.run(),
+        Command::Runner(runner) => runner.run(),
         Command::CheckAction(check) => check.run(),
         Command::ExportGitHub(export) => export.run(),
     };

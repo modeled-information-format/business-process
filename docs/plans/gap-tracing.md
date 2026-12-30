@@ -73,7 +73,7 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 | Gap | What is covered | What is not |
 |---|---|---|
 | Automation was never tried on a real process | It runs on invented examples ([business-process 11](https://github.com/modeled-information-format/business-process/issues/11)) | An activity of the real process. You decided on 2026-12-30 that the invented examples are enough |
-| No tool runs or monitors a process | A workflow is generated, and runs are compared with the record ([business-process 11](https://github.com/modeled-information-format/business-process/issues/11)) | The runner that carries out the workflow. You chose one of our own (2026-12-30), and it is not built yet |
+| No tool runs or monitors a process | A workflow is generated, and runs are compared with the record ([business-process 11](https://github.com/modeled-information-format/business-process/issues/11)) | The runner that carries out the workflow. You chose one of our own (2026-12-30). It works with simulated tools. A real tool, and a proof of who approves, are missing |
 
 ## Noted in the research, with no work planned
 
