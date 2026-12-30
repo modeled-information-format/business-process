@@ -1,13 +1,18 @@
-**What the result of 2026-12-30 shows about the first version of the skill:**
+**What the result of 2026-12-30 shows about the version of the skill that is here:**
 
-- The skill reached the target: in each of five runs, at least 90% of the marked elements were found, at least 90% of the extracted elements were correct, every quote was exact, and every change was kept.
-- The same model reached both 90% shares without the skill too, and every quote was exact. It missed the target only because 2 of 60 changes did not count as kept. The texts are short, 57 to 64 lines.
-- With the skill, the drafts had 1 element that is not marked, against 20 without it, and fewer optional ones. They were nearly the same in each run, and kept every change. They did not have more of the marked elements.
-- Two Claude models marked these texts. No person has confirmed the marks.
+- The skill reached the target: in each of five runs, at least 90% of the marked elements were found, at least 90% of the extracted elements were correct, every quote was exact, and every change was kept. Each single text also reached both shares in each run.
+- The same model reached both 90% shares without the skill too, and every quote was exact. It missed the target because 6 of 60 changes did not count as kept.
+- Over all 80 drafts, those with the skill missed 43 of 2,410 marked elements, against 122 without it. They had 51 elements that are not marked, against 146.
+- With the skill, every draft gave the purpose as the text does, or left it open if the text gives none. Without it, only 42 of 80 did, although `draft-form.md` allows an open purpose.
+- Two Claude models wrote and marked these texts. No person has confirmed the marks. The texts are short and in clear English.
 - Not measured: the records that the skill makes, its list of gaps, and its comparison of drafts.
 
-**Known misses with the skill, in every run:** the exception "If there is still ice on it, go back to step 8" in `cold-room-defrost`, and the rule "At least half of the households on the street have to agree" in `street-party`. The drafts have both passages, but only as a choice, because that version said to write a case down once.
+**Known misses with the skill:** work that is done only in a mishap. "The north truck finished its own round and then did the rest of the south one" in `night-gritting` was missed as an activity in all 20 drafts, and "the head of the department writes the corrected passage" in `press-corrections` in 16 of 20.
 
-**A fault of the marks:** some pairs in order name a step that only one of several ways reaches, so no correct draft can meet them. They were not corrected. Pairs have no target.
+**Known extra elements with the skill:** rules that say what is not done, such as "No flushing" in `tank-return--no-flush`, and small parts of a step, such as opening a valve a quarter turn at a time.
 
-**These texts are used up.** They were scored on 2026-12-30, so they can never prove a target again. The skill has changed since then, and the version that is here has not been measured yet.
+**A fault of the marks in `press-corrections--no-legal-reading`:** they count the change as kept also for a draft that lost it, because "legal" stands in the performer and not in the name of the activity. So the count of kept changes proves nothing for this one version, which is 5 of the 60 changes with the skill. A separate look at these 10 drafts found no reading by the legal adviser as a step in any of them. The fault was found after the runs, so the marks were not corrected, and the test `test_a_draft_of_the_unchanged_text_never_counts_as_a_kept_change` fails because of it. The two 90% shares do not depend on it.
+
+**A fault of the marks in the earlier set:** some of its pairs in order name a step that only one of several ways reaches, so no correct draft can meet them. They were not corrected. Pairs have no target.
+
+**These texts are used up.** They can never prove a target for a later version of the skill.

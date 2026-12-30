@@ -22,15 +22,24 @@ Each text is run five times, and the worst run counts. In that run with the skil
 - **Reported:** four texts, written and marked by others who had not seen the skill, with three changed versions each. They gave the result for the first version of the skill, and they are used up.
 - **Reported-2:** the texts for the version of the skill that is here, made in the same way. Only the last reported set can prove the target.
 
+## The result of the version that is here
+
+On 2026-12-30 this version reached the target in all five runs with the set `reported-2`. The runs without the skill reached both 90% shares too, but did not keep every change. [The scores](RESULTS.md) start with what this shows and what it does not. How it came about:
+
+- One Claude model wrote and marked the texts, and a second one marked them again and corrected the marks. Neither had seen the skill.
+- The texts and marks were frozen before the last two changes of the skill. Whoever made these changes had seen only the names of the texts and the numbers of their marks.
+- The skill, the texts, the marks and the scorer did not change after the first run. All 160 runs finished, and none was repeated.
+- Each run was made by a fresh agent. It saw the skill or `draft-form.md`, and the text, but also some messages of the owner about this project. One of them names the target. None holds a mark.
+
 ## The result of the first version
 
-On 2026-12-30 the skill reached the target in all five runs. The runs without it reached both 90% shares too, but did not keep every change. [The scores](RESULTS.md) start with what this shows and what it does not. How it came about:
+On 2026-12-30 the first version reached the target in all five runs too, with the set `reported`. How it came about:
 
 - Two readers marked the texts. Both were Claude models, and both had seen a note that an earlier test went almost perfectly.
 - The texts, the marks, the skill and the scorer were frozen before the first run. No text, mark or instruction changed afterwards, and no run was repeated. Later changes of the scorer's code left every score as it was.
 - The runs without the skill got the same task and `draft-form.md`. That page gives the form of a draft and its allowed values, but no guidance on what counts as an element.
 
-These four texts are used up: their scores are known, so they can never prove a target again. For a new proof, have new texts written and marked, and give them a new set: add its name at the end of `SETS` in `scripts/extraction_cases.py`. The earlier sets and their recordings stay, and `RESULTS.md` says that they are no proof for a later version. Then record the new runs, rewrite `what-it-shows.md`, and write `RESULTS.md` again.
+The texts of both reported sets are used up: their scores are known, so they can never prove a target again. For a new proof, have new texts written and marked, and give them a new set: add its name at the end of `SETS` in `scripts/extraction_cases.py`. The earlier sets and their recordings stay, and `RESULTS.md` says that they are no proof for a later version. Then record the new runs, rewrite `what-it-shows.md`, and write `RESULTS.md` again.
 
 ## A case
 

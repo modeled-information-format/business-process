@@ -1,0 +1,721 @@
+{
+  "process": {
+    "key": "press-corrections",
+    "process_key": "press-corrections",
+    "name": "Correcting errors in published articles",
+    "purpose": "Correct errors of fact in published articles openly, so that readers keep believing the newspaper.",
+    "owner": null,
+    "quotes": [
+      {
+        "source": "S1",
+        "lines": "1",
+        "text": "correcting errors in published articles"
+      },
+      {
+        "source": "S1",
+        "lines": "5-6",
+        "text": "This rule is about errors of fact in articles that have already appeared, on paper or on the\nwebsite."
+      },
+      {
+        "source": "S2",
+        "lines": "28-30",
+        "text": "Tell them that readers who\ncatch us hiding one mistake stop believing the other ninety-nine articles. That is what the\ncorrections are for."
+      }
+    ]
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "path": "sources/house-rule-6.md",
+      "kind": "document"
+    },
+    {
+      "id": "S2",
+      "path": "sources/note-for-ines.md",
+      "kind": "document"
+    }
+  ],
+  "elements": [
+    {
+      "id": "start",
+      "type": "start",
+      "name": "Error in a published article reported",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "8-9",
+          "text": "The procedure begins when somebody reports an error, be it a reader, a source or a\n   colleague."
+        }
+      ],
+      "next": "number-report"
+    },
+    {
+      "id": "number-report",
+      "type": "activity",
+      "name": "Give the report a number in the corrections list",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "9",
+          "text": "The corrections editor gives the report a number in the corrections list."
+        }
+      ],
+      "performer": "corrections editor",
+      "done_by": "person",
+      "next": "save-copy"
+    },
+    {
+      "id": "save-copy",
+      "type": "activity",
+      "name": "Save a copy of the article as it stands",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "8-9",
+          "text": "When a report has its number, save a copy of the article as it stands, before you do anything\nelse. The rule forgot that step."
+        }
+      ],
+      "performer": "corrections editor",
+      "done_by": "person",
+      "next": "ask-notes"
+    },
+    {
+      "id": "ask-notes",
+      "type": "activity",
+      "name": "Ask the author by phone for the notes behind the disputed passage",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "10",
+          "text": "The author of the article is asked for the notes behind the disputed passage."
+        },
+        {
+          "source": "S2",
+          "lines": "9-10",
+          "text": "Only then ask the author for the notes. You do that yourself,\nand always by phone, since mails to authors tend to sink."
+        }
+      ],
+      "performer": "corrections editor",
+      "done_by": "person",
+      "next": "wait-notes"
+    },
+    {
+      "id": "wait-notes",
+      "type": "wait",
+      "name": "Wait for the notes, for one working day at most",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "10-11",
+          "text": "Authors have\n   one working day to hand them over."
+        }
+      ],
+      "next": "notes-received"
+    },
+    {
+      "id": "notes-received",
+      "type": "choice",
+      "name": "Notes received in time?",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "11-12",
+          "text": "If nothing has come by then, the corrections editor\n   calls the source directly and does not wait any longer."
+        }
+      ],
+      "question": "Has the author handed over the notes within one working day?",
+      "outcomes": [
+        {
+          "label": "Yes",
+          "condition": "The notes have come within one working day",
+          "next": "merge-evidence"
+        },
+        {
+          "label": "No",
+          "condition": "Nothing has come within one working day",
+          "next": "call-source"
+        }
+      ]
+    },
+    {
+      "id": "call-source",
+      "type": "activity",
+      "name": "Call the source directly",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "11-12",
+          "text": "If nothing has come by then, the corrections editor\n   calls the source directly and does not wait any longer."
+        }
+      ],
+      "performer": "corrections editor",
+      "done_by": "person",
+      "next": "merge-evidence"
+    },
+    {
+      "id": "merge-evidence",
+      "type": "merge",
+      "name": "Notes or statement of the source available",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "13",
+          "text": "what the notes or the source say"
+        }
+      ],
+      "next": "compare"
+    },
+    {
+      "id": "compare",
+      "type": "activity",
+      "name": "Compare the passage with what the notes or the source say",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "13",
+          "text": "The corrections editor compares the passage with what the notes or the source say."
+        }
+      ],
+      "performer": "corrections editor",
+      "done_by": "person",
+      "next": "article-wrong"
+    },
+    {
+      "id": "article-wrong",
+      "type": "choice",
+      "name": "Was the article wrong?",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "13-15",
+          "text": "If the\n   article was right after all, the person who reported it gets a short explanation, and the\n   case ends there."
+        },
+        {
+          "source": "S1",
+          "lines": "16",
+          "text": "If the article was wrong, the author writes the corrected passage."
+        }
+      ],
+      "question": "Was the article wrong?",
+      "outcomes": [
+        {
+          "label": "No",
+          "condition": "The article was right after all",
+          "next": "explain"
+        },
+        {
+          "label": "Yes",
+          "condition": "The article was wrong",
+          "next": "write-passage"
+        }
+      ]
+    },
+    {
+      "id": "explain",
+      "type": "activity",
+      "name": "Give the person who reported the error a short explanation",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "14",
+          "text": "the person who reported it gets a short explanation"
+        }
+      ],
+      "performer": null,
+      "done_by": "person",
+      "next": "end-right"
+    },
+    {
+      "id": "end-right",
+      "type": "end",
+      "name": "Case ended: the article was right",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "14-15",
+          "text": "the\n   case ends there."
+        }
+      ]
+    },
+    {
+      "id": "write-passage",
+      "type": "activity",
+      "name": "Write the corrected passage",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "16",
+          "text": "the author writes the corrected passage."
+        }
+      ],
+      "performer": "author",
+      "done_by": "person",
+      "next": "person-named"
+    },
+    {
+      "id": "person-named",
+      "type": "choice",
+      "name": "Living person named in the passage?",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "16-17",
+          "text": "When a living person is\n   named in it, the legal adviser reads it before it goes any further."
+        }
+      ],
+      "question": "Is a living person named in the corrected passage?",
+      "outcomes": [
+        {
+          "label": "Yes",
+          "condition": "A living person is named in the passage",
+          "next": "legal-read"
+        },
+        {
+          "label": "No",
+          "condition": "No living person is named in the passage",
+          "next": "merge-passage"
+        }
+      ]
+    },
+    {
+      "id": "legal-read",
+      "type": "activity",
+      "name": "Read the corrected passage",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "16-17",
+          "text": "When a living person is\n   named in it, the legal adviser reads it before it goes any further."
+        }
+      ],
+      "performer": "legal adviser",
+      "done_by": "person",
+      "next": "merge-passage"
+    },
+    {
+      "id": "merge-passage",
+      "type": "merge",
+      "name": "Corrected passage ready for the desks",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "17",
+          "text": "before it goes any further"
+        }
+      ],
+      "next": "split-desks"
+    },
+    {
+      "id": "split-desks",
+      "type": "split",
+      "name": "Both desks work independently",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "18-19",
+          "text": "Two desks now work independently of each other: the web editor changes the article on the\n   website, and the print desk sets a notice for page 2."
+        }
+      ],
+      "outcomes": [
+        {
+          "label": "Website",
+          "next": "change-web"
+        },
+        {
+          "label": "Print",
+          "next": "notice-in-time"
+        }
+      ]
+    },
+    {
+      "id": "change-web",
+      "type": "activity",
+      "name": "Change the article on the website",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "18-19",
+          "text": "the web editor changes the article on the\n   website"
+        }
+      ],
+      "performer": "web editor",
+      "done_by": "person",
+      "next": "join-desks"
+    },
+    {
+      "id": "notice-in-time",
+      "type": "choice",
+      "name": "Notice with the print desk by 17:00?",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "12-13",
+          "text": "The print desk closes its pages at 17:00. If the notice is not with them by then, it runs a day\nlater, and you put a short line on the front page of the website for the meantime."
+        }
+      ],
+      "question": "Is the notice with the print desk by 17:00?",
+      "outcomes": [
+        {
+          "label": "Yes",
+          "condition": "The notice is with the print desk by 17:00",
+          "next": "merge-notice"
+        },
+        {
+          "label": "No",
+          "condition": "The notice is not with the print desk by 17:00, so it runs a day later",
+          "next": "front-page-line"
+        }
+      ]
+    },
+    {
+      "id": "front-page-line",
+      "type": "activity",
+      "name": "Put a short line on the front page of the website for the meantime",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "12-13",
+          "text": "If the notice is not with them by then, it runs a day\nlater, and you put a short line on the front page of the website for the meantime."
+        }
+      ],
+      "performer": "corrections editor",
+      "done_by": "person",
+      "next": "merge-notice"
+    },
+    {
+      "id": "merge-notice",
+      "type": "merge",
+      "name": "Notice goes to page 2, the same day or a day later",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "12-13",
+          "text": "it runs a day\nlater"
+        }
+      ],
+      "next": "set-notice"
+    },
+    {
+      "id": "set-notice",
+      "type": "activity",
+      "name": "Set a notice for page 2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "19",
+          "text": "the print desk sets a notice for page 2"
+        }
+      ],
+      "performer": "print desk",
+      "done_by": "person",
+      "next": "join-desks"
+    },
+    {
+      "id": "join-desks",
+      "type": "join",
+      "name": "Both desks have reported back",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "21",
+          "text": "As soon as both desks have reported back"
+        }
+      ],
+      "next": "write-reporter"
+    },
+    {
+      "id": "write-reporter",
+      "type": "activity",
+      "name": "Write to the person who reported the error",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "21-22",
+          "text": "As soon as both desks have reported back, the corrections editor writes to the person who\n   reported the error."
+        }
+      ],
+      "performer": "corrections editor",
+      "done_by": "person",
+      "next": "shred"
+    },
+    {
+      "id": "shred",
+      "type": "activity",
+      "name": "Shred all the papers of the case",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "22-23",
+          "text": "Then she shreds all the papers of the\n   case"
+        }
+      ],
+      "performer": "corrections editor",
+      "done_by": "person",
+      "next": "end-corrected"
+    },
+    {
+      "id": "end-corrected",
+      "type": "end",
+      "name": "Case closed: the error is corrected",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "23",
+          "text": "and it is closed"
+        }
+      ]
+    },
+    {
+      "id": "restore-article",
+      "type": "activity",
+      "name": "Restore the wrongly changed article from the saved copy",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "16",
+          "text": "He restored it from the saved copy and then began again with the right one."
+        }
+      ],
+      "performer": "web editor",
+      "done_by": "person",
+      "next": "change-web"
+    },
+    {
+      "id": "head-writes",
+      "type": "activity",
+      "name": "Write the corrected passage in place of the author",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "19-20",
+          "text": "Then the head of the department writes\nthe corrected passage."
+        }
+      ],
+      "performer": "head of the department",
+      "done_by": "person",
+      "next": "person-named"
+    },
+    {
+      "id": "read-by-phone",
+      "type": "activity",
+      "name": "Read the passage to the legal adviser over the phone",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "25-26",
+          "text": "When Ms. Achterberg from legal is in court all day, I have read the passage to her over the phone\nin a break."
+        }
+      ],
+      "performer": "corrections editor",
+      "done_by": "person",
+      "next": "merge-passage"
+    },
+    {
+      "id": "wrong-article",
+      "type": "exception",
+      "name": "Wrong article changed on the website",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "15-17",
+          "text": "In spring the web editor changed the wrong article, because there were two with almost the same\nheadline. He restored it from the saved copy and then began again with the right one. Should\nit ever happen to you, do it like that."
+        }
+      ],
+      "exception_kind": "rework",
+      "at": "change-web",
+      "handled_by": "restore-article",
+      "handling": "The web editor restores the article from the saved copy and then begins again with the right one."
+    },
+    {
+      "id": "author-left",
+      "type": "exception",
+      "name": "Author has left the paper",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "19-20",
+          "text": "It is rare, but sometimes the author has left the paper. Then the head of the department writes\nthe corrected passage."
+        }
+      ],
+      "exception_kind": "exception",
+      "at": "write-passage",
+      "handled_by": "head-writes",
+      "handling": "The head of the department writes the corrected passage."
+    },
+    {
+      "id": "legal-in-court",
+      "type": "exception",
+      "name": "Legal adviser in court all day",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "25-26",
+          "text": "When Ms. Achterberg from legal is in court all day, I have read the passage to her over the phone\nin a break. Not elegant, but it works."
+        }
+      ],
+      "exception_kind": "workaround",
+      "at": "legal-read",
+      "handled_by": "read-by-phone",
+      "handling": "The corrections editor reads the passage to the legal adviser over the phone in a break."
+    },
+    {
+      "id": "facts-only",
+      "type": "rule",
+      "name": "Only errors of fact in published articles",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "5-6",
+          "text": "This rule is about errors of fact in articles that have already appeared, on paper or on the\nwebsite. Complaints about opinions go to the publisher and are not dealt with here."
+        }
+      ],
+      "statement": "The procedure shall deal only with errors of fact in articles that have already appeared, on paper or on the website; complaints about opinions shall go to the publisher.",
+      "applies_to": [
+        "start"
+      ],
+      "rule_kind": "organizational",
+      "strength": "firm"
+    },
+    {
+      "id": "number-all",
+      "type": "rule",
+      "name": "Every report gets a number",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "22-23",
+          "text": "Reports also come by letter, and last year there was one in verse. They get a number like all\nthe others."
+        }
+      ],
+      "statement": "Every report shall get a number, in whatever form it comes, letters included.",
+      "applies_to": [
+        "number-report"
+      ],
+      "rule_kind": "organizational",
+      "strength": "firm"
+    },
+    {
+      "id": "phone-only",
+      "type": "rule",
+      "name": "Authors are asked by phone",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "9-10",
+          "text": "You do that yourself,\nand always by phone, since mails to authors tend to sink."
+        }
+      ],
+      "statement": "The corrections editor shall always ask the author for the notes by phone.",
+      "applies_to": [
+        "ask-notes"
+      ],
+      "rule_kind": "organizational",
+      "strength": "firm"
+    },
+    {
+      "id": "one-day",
+      "type": "rule",
+      "name": "One working day for the notes",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "10-11",
+          "text": "Authors have\n   one working day to hand them over."
+        }
+      ],
+      "statement": "The author shall hand over the notes within one working day.",
+      "applies_to": [
+        "wait-notes",
+        "notes-received"
+      ],
+      "rule_kind": "temporal",
+      "strength": "firm"
+    },
+    {
+      "id": "legal-first",
+      "type": "rule",
+      "name": "Legal reading before anything further",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "16-17",
+          "text": "When a living person is\n   named in it, the legal adviser reads it before it goes any further."
+        }
+      ],
+      "statement": "A corrected passage that names a living person shall be read by the legal adviser before it goes any further.",
+      "applies_to": [
+        "person-named",
+        "legal-read"
+      ],
+      "rule_kind": "organizational",
+      "strength": "firm"
+    },
+    {
+      "id": "never-remove",
+      "type": "rule",
+      "name": "No article is taken off the website",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "19-20",
+          "text": "An article is never taken off the\n   website because of an error."
+        }
+      ],
+      "statement": "An article shall never be taken off the website because of an error.",
+      "applies_to": [
+        "change-web"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "print-deadline",
+      "type": "rule",
+      "name": "Print desk closes at 17:00",
+      "quotes": [
+        {
+          "source": "S2",
+          "lines": "12-13",
+          "text": "The print desk closes its pages at 17:00. If the notice is not with them by then, it runs a day\nlater"
+        }
+      ],
+      "statement": "The notice shall be with the print desk by 17:00 to run without a delay of one day.",
+      "applies_to": [
+        "notice-in-time",
+        "set-notice"
+      ],
+      "rule_kind": "temporal",
+      "strength": "firm"
+    },
+    {
+      "id": "keep-list",
+      "type": "rule",
+      "name": "Corrections list kept for ten years",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "25",
+          "text": "The list is kept for ten years."
+        }
+      ],
+      "statement": "The corrections list shall be kept for ten years.",
+      "applies_to": [
+        "number-report"
+      ],
+      "rule_kind": "data",
+      "strength": "firm"
+    }
+  ],
+  "open_questions": [
+    "Who owns this process? The sources say only that the editors' meeting agreed the rule.",
+    "Who gives the explanation to the person who reported the error when the article was right? The rule does not name a role.",
+    "What happens to the papers of the case when the article was right? The rule orders shredding only at the end of a case in which the article was wrong.",
+    "Does the saved copy of the article belong to the papers that are shredded, and how long is it kept?",
+    "Who asks for or supplies the notes when the author has left the paper? The note covers only the writing of the corrected passage.",
+    "What happens when the source cannot be reached, or when neither the notes nor the source settle whether the article was wrong?",
+    "What happens when the legal adviser objects to the corrected passage?",
+    "Who writes the notice for page 2 and brings it to the print desk by 17:00?",
+    "Who takes the short line off the front page of the website, and when?",
+    "Is reading the passage to the legal adviser over the phone an agreed way of working, or only the habit of the usual corrections editor?"
+  ]
+}
