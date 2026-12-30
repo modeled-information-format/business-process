@@ -92,7 +92,8 @@ class SharedCases(unittest.TestCase):
         self.assertEqual((len(found), set(found.values())), (2 * len(before), {1}))
 
     def test_the_copy_is_unchanged(self):
-        files = sorted(path for path in SUITE.rglob("*") if path.is_file() and path.name != ".DS_Store")
+        own = SUITE / ".mif" / "config.yaml"  # of this repository, see shared_cases.yaml
+        files = sorted(path for path in SUITE.rglob("*") if path.is_file() and path.name != ".DS_Store" and path != own)
         lines = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(SUITE).as_posix()}\n" for p in files]
         self.assertEqual(hashlib.sha256("".join(lines).encode()).hexdigest(), LISTS["sha256"])
 

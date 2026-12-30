@@ -1,6 +1,6 @@
 //! The records of a folder, and the links between them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -54,6 +54,11 @@ impl Record {
         &self.data["entity"]
     }
 
+    /// The reference to the ontology that the record follows, or null.
+    pub(crate) fn ontology(&self) -> &Value {
+        &self.data["ontology"]
+    }
+
     /// A text attribute of the entity, or an empty text.
     pub(crate) fn text(&self, name: &str) -> &str {
         self.entity()[name].as_str().unwrap_or_default()
@@ -67,6 +72,21 @@ impl Record {
     /// The address in the form in which two addresses are compared: without capitals.
     pub(crate) fn address(&self) -> String {
         self.urn.to_lowercase()
+    }
+
+    /// The names that events of an activity have in a log: those of its list, each
+    /// one once, or else its own.
+    pub(crate) fn log_names(&self) -> Vec<&str> {
+        if self.entity()["log_names"].is_array() {
+            let listed = self.list("log_names").iter();
+            let mut seen = BTreeSet::new();
+            let names = listed.filter_map(Value::as_str);
+            return names.filter(|name| seen.insert(*name)).collect();
+        }
+        Some(self.text("name"))
+            .filter(|name| !name.is_empty())
+            .into_iter()
+            .collect()
     }
 
     pub(crate) fn kind(&self) -> &str {

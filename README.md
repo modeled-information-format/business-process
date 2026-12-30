@@ -13,12 +13,14 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
+| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, and how |
 | `findings/` | The 15 main findings, one MIF document each |
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
+| `fixtures/event-logs/` | Two small invented logs with gaps, and [their counts made by hand](fixtures/event-logs/expected.yaml) |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, and [counts an event log](#count-an-event-log) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from splits, and hold it to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
 | `research_notes/` | The notes behind the report, with sources and gaps |
@@ -119,3 +121,39 @@ The script cannot tell whether a quote supports its element, or whether the text
 What the assistant sends to its provider is up to that assistant. Look at that before you give it texts that are not public.
 
 In a test with four new, short texts, the skill [reached its target](evals/extract-process/RESULTS.md): in every run it found at least 90% of the marked elements, and at least 90% of what it wrote down was correct. **The same model reached these shares without the skill too.** With it, the drafts had almost no elements beyond the marked and optional ones, were nearly the same in each run, and kept every changed step. The records, the list of gaps and the comparison of drafts were not measured. [How it is measured](evals/extract-process/README.md) says more.
+
+## Count an event log
+
+`business-process import-log` counts what a log shows about a recorded process. The log stays outside MIF. For example:
+
+```bash
+cargo run --quiet -- import-log fixtures/tidepool-release/sources/release-log.ocel.json \
+  --records fixtures/tidepool-release/records \
+  --decision REL-D2 decision \
+  --without "Push the tag" "Approve or refuse the release"
+```
+
+It reads OCEL 2.0 in JSON, and XES. It does not read OCEL 2.0 as XML or SQLite, OCEL 1.0, or compressed files, and says so. The result is JSON:
+
+| Name | What it holds |
+|---|---|
+| `cases` | How many cases have an event |
+| `started`, `ended` | The first and last time of an event in a case |
+| `events_by_activity` | How many events have each name |
+| `activity_counts` | How often each activity of the process ran |
+| `decision_counts` | For each `--decision`: how often each outcome was taken, and how often the decision came up |
+| `unclear_counts` | How many of these times the log does not tell what was decided |
+| `unmatched_activities` | Names of events that belong to no activity of the process. Capitals count |
+| `without` | For each `--without`: the cases that have the first activity but not the second, in whatever order, and in `of` how many have the first |
+| `log_digest` | The digest of the log file |
+| `notes` | What was left out of the counts, or looks wrong in the log |
+
+To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `process-run` record, with the address and digest of the log. It names no case, because a case may identify a person; the JSON on the screen does. Give the address with `--log-ref` if the path that you typed is not the right one. Add a `run_outcome` yourself if you want one. If you know which version of the process the runs followed, state it with `--definition-version`.
+
+**What an activity is called in the log.** If the log has other names than the records, list them in `log_names` of the activity, exactly as the log writes them.
+
+**What a case is.** In XES, a trace. In OCEL, an object of one type: name it with `--case-type` if the events refer to several types.
+
+**How the outcome of a decision is read.** `--decision REL-D2 decision` says that the attribute `decision` of an event holds the value that shows the outcome of the split `REL-D2`. The tests of the outcomes choose which one was taken, or their labels if they have no tests. A value counts if the split was reached with it, so one that was given again before the split counts only once. Only logged values are counted, not decisions that nobody wrote down: in the example, `notes` says that two releases went on without one.
+
+The command ends with status 0, or with 1 if `notes` names something that was left out or looks wrong. [What import-log counts, and how](docs/reference/import-log.md) has the exact rule for each figure, every option, and the other statuses.

@@ -1,0 +1,276 @@
+{
+ "objectTypes": [
+  {
+   "name": "invoice",
+   "attributes": []
+  },
+  {
+   "name": "order",
+   "attributes": []
+  }
+ ],
+ "eventTypes": [
+  {
+   "name": "Match invoice to purchase order",
+   "attributes": [
+    {
+     "name": "match",
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "Approve payment",
+   "attributes": []
+  },
+  {
+   "name": "Send payment",
+   "attributes": []
+  },
+  {
+   "name": "Phone the buyer",
+   "attributes": []
+  },
+  {
+   "name": "Restart the finance system",
+   "attributes": []
+  },
+  {
+   "name": "Close the order",
+   "attributes": []
+  }
+ ],
+ "objects": [
+  {
+   "id": "i1",
+   "type": "invoice",
+   "attributes": [],
+   "relationships": []
+  },
+  {
+   "id": "i2",
+   "type": "invoice",
+   "attributes": [],
+   "relationships": []
+  },
+  {
+   "id": "i3",
+   "type": "invoice",
+   "attributes": [],
+   "relationships": []
+  },
+  {
+   "id": "i4",
+   "type": "invoice",
+   "attributes": [],
+   "relationships": []
+  },
+  {
+   "id": "i5",
+   "type": "invoice",
+   "attributes": [],
+   "relationships": []
+  },
+  {
+   "id": "o1",
+   "type": "order",
+   "attributes": [],
+   "relationships": []
+  },
+  {
+   "id": "o2",
+   "type": "order",
+   "attributes": [],
+   "relationships": []
+  }
+ ],
+ "events": [
+  {
+   "id": "e01",
+   "type": "Match invoice to purchase order",
+   "time": "2026-01-05T09:00:00+01:00",
+   "attributes": [
+    {
+     "name": "match",
+     "value": "agrees"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "i1",
+     "qualifier": "invoice"
+    },
+    {
+     "objectId": "o1",
+     "qualifier": "order"
+    }
+   ]
+  },
+  {
+   "id": "e02",
+   "type": "Match invoice to purchase order",
+   "time": "2026-01-05T09:30:00Z",
+   "attributes": [
+    {
+     "name": "match",
+     "value": "differs"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "i2",
+     "qualifier": "invoice"
+    },
+    {
+     "objectId": "o2",
+     "qualifier": "order"
+    }
+   ]
+  },
+  {
+   "id": "e03",
+   "type": "Match invoice to purchase order",
+   "attributes": [
+    {
+     "name": "match",
+     "value": "agrees"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "i3",
+     "qualifier": "invoice"
+    },
+    {
+     "objectId": "o1",
+     "qualifier": "order"
+    }
+   ]
+  },
+  {
+   "id": "e04",
+   "type": "Approve payment",
+   "time": "2026-01-06T10:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "i1",
+     "qualifier": "invoice"
+    }
+   ]
+  },
+  {
+   "id": "e05",
+   "type": "Send payment",
+   "time": "2026-01-09T12:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "i1",
+     "qualifier": "invoice"
+    },
+    {
+     "objectId": "i3",
+     "qualifier": "invoice"
+    }
+   ]
+  },
+  {
+   "id": "e06",
+   "type": "Match invoice to purchase order",
+   "time": "2026-01-07T09:00:00Z",
+   "attributes": [
+    {
+     "name": "match",
+     "value": "agrees"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "i2",
+     "qualifier": "invoice"
+    },
+    {
+     "objectId": "o2",
+     "qualifier": "order"
+    }
+   ]
+  },
+  {
+   "id": "e07",
+   "type": "Phone the buyer",
+   "time": "2026-01-06T09:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "i2",
+     "qualifier": "invoice"
+    }
+   ]
+  },
+  {
+   "id": "e08",
+   "type": "Restart the finance system",
+   "time": "2026-01-04T09:00:00Z",
+   "attributes": [],
+   "relationships": []
+  },
+  {
+   "id": "e09",
+   "type": "Close the order",
+   "time": "2026-01-31T09:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "o1",
+     "qualifier": "order"
+    }
+   ]
+  },
+  {
+   "id": "e10",
+   "type": "Match invoice to purchase order",
+   "time": "2026-01-10T08:00:00",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "i4",
+     "qualifier": "invoice"
+    }
+   ]
+  },
+  {
+   "id": "e11",
+   "type": "Approve payment",
+   "time": "2026-01-08T09:00:00Z",
+   "attributes": [],
+   "relationships": [
+    {
+     "objectId": "i2",
+     "qualifier": "invoice"
+    },
+    {
+     "objectId": "i9",
+     "qualifier": "invoice"
+    }
+   ]
+  },
+  {
+   "id": "e12",
+   "type": "Match invoice to purchase order",
+   "time": "2026-01-10T09:00:00Z",
+   "attributes": [
+    {
+     "name": "match",
+     "value": "perhaps"
+    }
+   ],
+   "relationships": [
+    {
+     "objectId": "i4",
+     "qualifier": "invoice"
+    }
+   ]
+  }
+ ]
+}
