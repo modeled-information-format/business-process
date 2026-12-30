@@ -446,7 +446,7 @@ class PlantedErrors(unittest.TestCase):
         for text in ("parent type no-such-parent is not defined",
                      "type process-rule: must require statements, as constraint does",
                      "type process-measure: schema is not valid",
-                     "meas-1.md: the schema of process-measure cannot be used, so its values are not checked: it is not valid"):
+                     "meas-1.md: the schema of process-measure cannot be used, so not every value is checked: it is not valid"):
             self.assertIn(text, found)
 
     def test_nothing_is_called_undefined_while_an_extended_ontology_is_missing(self):
@@ -815,7 +815,7 @@ class HarborRecords(unittest.TestCase):
 
     def expect_unusable(self, name, reason, others=()):
         self.assertEqual(self.problems(), [
-            *others, f"bell.md: the schema of {name} cannot be used, so its values are not checked: it {reason}"])
+            *others, f"bell.md: the schema of {name} cannot be used, so not every value is checked: it {reason}"])
 
     def test_files_of_the_wrong_shape_stop_the_check(self):
         self.record("quay", "berth")
@@ -851,13 +851,13 @@ class HarborRecords(unittest.TestCase):
         kind = {"name": "buoy", "base": "semantic", "schema": {"properties": {"name": {"$ref": "#/$defs/none"}}}}
         self.ontology("harbor", ["coast"], entity_types=[kind])
         self.record("bell", "buoy")
-        self.expect_unusable("buoy", "has a reference that does not lead to a schema")
+        self.expect_unusable("buoy", "has a reference that does not lead to a schema, or something is nested too deep")
 
     def test_schema_that_refers_to_itself(self):
         kind = {"name": "buoy", "base": "semantic", "schema": {"allOf": [{"$ref": "#"}]}}
         self.ontology("harbor", ["coast"], entity_types=[kind])
         self.record("bell", "buoy")
-        self.expect_unusable("buoy", "has a reference that does not lead to a schema")
+        self.expect_unusable("buoy", "has a reference that does not lead to a schema, or something is nested too deep")
 
     def test_core_links_need_no_declaration(self):
         self.ontology("harbor", ["coast"])
@@ -1022,12 +1022,12 @@ class HarborRecords(unittest.TestCase):
             self.assertEqual([problem[1:] for problem in check.against_ontologies(onts, docs)], found)
 
     def test_definition_that_cannot_be_used(self):
-        reference, pattern = "has a reference that does not lead to a schema", "has a pattern that Python does not know"
+        reference, pattern = "has a reference that does not lead to a schema, or something is nested too deep", "has a pattern that Python does not know"
         definitions = (({"type": "string", "pattern": r"^\p{L}+$"}, "left", pattern),
                        ({"pattern": "[\ud83d\ude00-\ud83d\ude4f]"}, "left", pattern),
                        ({"$ref": "#/$defs/a/minimum", "$defs": {"a": {"minimum": 1}}}, "left", reference))
         self.assertEqual(check.value_errors({"multipleOf": 0.5}, float("inf")),
-                         (None, "it has a limit that cannot be compared with the value"))
+                         (None, "it has a limit or a pattern that is too large to use"))
         for field, value, reason in definitions:
             self.ontology("harbor", ["coast"], traits={"lit": {"fields": {"side": field}}}, entity_types=self.buoy("lit"))
             self.record("bell", "buoy")
@@ -1036,6 +1036,14 @@ class HarborRecords(unittest.TestCase):
                 self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "side": value})
                 self.expect_unusable("side, from a trait of buoy,", reason)
 
+    def test_attribute_that_cannot_be_checked_does_not_hide_the_others(self):
+        schema = {"required": ["name", "depth"], "properties": {"mark": {"pattern": r"^\p{L}+$"}, "count": {"type": "integer"}}}
+        self.ontology("harbor", ["coast"], entity_types=[{"name": "buoy", "base": "semantic", "schema": schema}])
+        self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "mark": "k", "count": "many"})
+        unusable, *others = self.problems()
+        self.assertIn("cannot be used, so not every value is checked: it has a pattern that Python does not know", unusable)
+        self.assertEqual(others, ["bell.md: entity: 'depth' is a required property", "bell.md: count: 'many' is not of type 'integer'"])
+
     def test_nothing_is_fetched(self):
         self.addCleanup(socket.setdefaulttimeout, socket.getdefaulttimeout())
         socket.setdefaulttimeout(0.2)  # so that a request fails the test, and does not wait without end
@@ -1043,7 +1051,7 @@ class HarborRecords(unittest.TestCase):
             schema = {"$ref": f"http://127.0.0.1:{server.getsockname()[1]}/schema.json"}
             self.ontology("harbor", ["coast"], traits={"lit": {"fields": {"side": schema}}}, entity_types=self.buoy("lit"))
             self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "side": "left"})
-            self.expect_unusable("side, from a trait of buoy,", "has a reference that does not lead to a schema")
+            self.expect_unusable("side, from a trait of buoy,", "has a reference that does not lead to a schema, or something is nested too deep")
             self.assertRaises(TimeoutError, server.accept)
 
     def test_empty_text_is_a_value_too(self):

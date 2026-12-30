@@ -9,11 +9,11 @@ and checks:
 
 - ontology, for each one that a document names and all that it extends: every trait, parent type, and relationship
   end it names exists, each schema in it is valid (a pattern or a reference is tried only when a record needs it),
-  a subtype requires all that its parent requires, and nothing is in conflict: two traits of a type that define one
+  a subtype requires all that its parent requires, nothing extends itself, and nothing is in conflict: two traits of a type that define one
   attribute, or two unrelated parents that state one relationship or type hint.
 - document: known entity type, right base type, declared namespace, right ontology
   version (`latest` is always right), unique entity_id, no unknown attribute, and values that fit the type's schema
-  and its traits.
+  and its traits, and the MIF fields that these traits require.
 - link: a declared relationship, allowed ends (a subtype stands for its parent, and a
   symmetric relationship may run either way), and a target that is in the set. The nine
   core types of MIF, and types declared in the bundle's .mif/config.yaml, need no
@@ -61,8 +61,8 @@ NO_FORMATS = FormatChecker(formats=())
 REFERENCE_ERRORS = (Unresolvable, RecursionError, TypeError, AttributeError, LookupError, ValueError)
 # What jsonschema raises for a schema that it cannot use, and what to say of it. Its own texts are for programmers.
 UNUSABLE = {SchemaError: "it is not valid", re.error: "it has a pattern that Python does not know",
-            ArithmeticError: "it has a limit that cannot be compared with the value",
-            REFERENCE_ERRORS: "it has a reference that does not lead to a schema"}
+            ArithmeticError: "it has a limit or a pattern that is too large to use",
+            REFERENCE_ERRORS: "it has a reference that does not lead to a schema, or something is nested too deep"}
 # These namespace roots mean the same with and without the underscore.
 ROOTS = {"_semantic", "_episodic", "_procedural"}
 # What the checks read of an ontology and of .mif/config.yaml. A part that is empty is null in YAML.
@@ -503,14 +503,22 @@ def check_schema(schema):
     Draft202012Validator.check_schema(schema, format_checker=NO_FORMATS)
 
 
-def value_errors(schema, value):
+def value_errors(schema, value, part=None):
     """(what the schema does not allow, None), or (None, the reason) if it cannot be used. Nothing is fetched: a reference
-    to another place leads nowhere, because the registry has only the schemas of JSON Schema itself."""
+    to another place leads nowhere, because the registry has only the schemas of JSON Schema itself. `part` is the part of the
+    schema to hold the value to, if not all of it."""
     try:
         check_schema(schema)
-        return list(Draft202012Validator(schema, registry=REGISTRY, format_checker=FORMATS).iter_errors(value)), None
+        validator = Draft202012Validator(schema, registry=REGISTRY, format_checker=FORMATS)
+        return list(validator.iter_errors(value) if part is None else validator.descend(value, part)), None
     except (SchemaError, re.error, ArithmeticError, *REFERENCE_ERRORS) as error:
         return None, next(reason for kinds, reason in UNUSABLE.items() if isinstance(error, kinds))
+
+
+def apart(schema, entity):
+    """What can be said of an entity whose schema cannot be used as a whole: what is missing, and each value alone."""
+    parts = {"required": schema.get("required")}, *({"properties": {name: one}} for name, one in (schema.get("properties") or {}).items())
+    return [error for part in parts for error in value_errors(schema, entity, part)[0] or []]
 
 
 def check_values(entity, chain, kind):
@@ -527,8 +535,8 @@ def check_values(entity, chain, kind):
     for name, schema, value, start in schemas:
         errors, reason = value_errors(schema, value)
         if errors is None:
-            out.append((None, "", f"the schema of {name} cannot be used, so its values are not checked: {reason}"))
-            continue
+            out.append((None, "", f"the schema of {name} cannot be used, so not every value is checked: {reason}"))
+            errors = apart(schema, value) if name == kind else []
         for error in errors:
             path = [*start, *error.absolute_path]
             if error.validator == "required" and not path:
