@@ -56,10 +56,13 @@ def answer_of_command(case):
     try:
         lines = rust.problems(case / "records", case / "ontologies")
     except RuntimeError as error:  # it stops with status 4
-        if "no MIF documents in" in str(error):
-            return [("no-records", None, "records")]
+        for folder, text in (("ontologies", "no ontologies in"), ("records", "no MIF documents in")):
+            if text in str(error):
+                return [(f"no-{folder}", None, folder)]
         raise
-    _, docs, _ = check.read_set(case / "records")
+    others, docs, _ = check.read_set(case / "records")
+    if rust.uncoded(lines) != others:  # what a process has to name, or that something was not checked
+        raise AssertionError(f"{case.name}: {rust.uncoded(lines)} is not {others}")
     found = [(code, docs[where]["id"] if where in docs else where.removeprefix("ontology ") or None, place)
              for where, code, place in (match.groups(default="") for match in map(rust.CODED.fullmatch, lines) if match)]
     return found + by_process_rules(lines, docs)

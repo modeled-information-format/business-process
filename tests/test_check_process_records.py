@@ -33,7 +33,7 @@ class PlantedErrors(unittest.TestCase):
         self.docs = self.tmp / "docs"
         shutil.copytree(EXAMPLE, self.docs)
         # Where the two differ about the ontology, as README.md says: what only one of them reports, and why Rust stops
-        self.only_one_says, self.stops = set(), None
+        self.only_one_says, self.stops, self.left_out = set(), None, []
 
     def problems(self, ontologies=ROOT / ".mif" / "ontologies"):
         """What the Python checker finds. The Rust command must find the same in the process, and by the rules of MIF."""
@@ -46,7 +46,13 @@ class PlantedErrors(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, self.stops):
                 rust.problems(self.docs, ontologies)
         else:
-            differs = rust.coded(rust.problems(self.docs, ontologies)) ^ by_ontology
+            lines = rust.problems(self.docs, ontologies)
+            differs = rust.coded(lines) ^ by_ontology
+            texts = {f"{where}: {text}" for where, _, _, text in check.against_ontologies(*alone.call_args.args)}
+            others = [line for line in found if line not in texts and line not in in_process]
+            left_out = [line.removeprefix(rust.INCOMPLETE) for line in rust.uncoded(lines) if line.startswith(rust.INCOMPLETE)]
+            self.assertCountEqual([line for line in rust.uncoded(lines) if not line.startswith(rust.INCOMPLETE)], others)
+            self.assertEqual(left_out, self.left_out)
             self.assertEqual({(Path(where).name, code, place) for where, code, place in differs}, self.only_one_says)
         self.assertCountEqual(rust.without_splits(rust.process_problems(self.docs)), in_process)
         return found
@@ -634,6 +640,7 @@ class PlantedErrors(unittest.TestCase):
         data["entity_types"][0]["traits"].append("no-such-trait")
         data["relationships"]["run-of"]["to"].append("no-such-type")
         path.write_text(yaml.safe_dump(data, sort_keys=False))
+        self.left_out = ["no ontology of the chain of 'business-process' defines the trait 'no-such-trait'"]
         found = "\n".join(self.problems(folder))
         self.assertIn("trait no-such-trait is not defined", found)
         self.assertIn("to names no-such-type, which is not defined", found)
@@ -661,6 +668,27 @@ class PlantedErrors(unittest.TestCase):
         change(data)
         path.write_text(yaml.safe_dump(data, sort_keys=False))
         return folder
+
+    def test_what_is_no_text_or_spelled_otherwise(self):
+        """MIF passes over these, so the Rust command reports them itself."""
+        for change, text in ((lambda d: d["ontology"].update(version=2), "names ontology version 2, but"),
+                             (lambda d: d["ontology"].update(version=[1]), r"names ontology version \[1\], but"),
+                             (lambda d: d.pop("type"), "type is None, but role is semantic"),
+                             (lambda d: d.update(type=["x"]), r"type is \['x'\], but role"),
+                             (lambda d: d.update({"@id": "urn:mif:x", "type": "episodic"}), "type is episodic, but role")):
+            with self.subTest(text):
+                before = (self.docs / "role-ac.md").read_text()
+                self.edit("role-ac", change)
+                self.expect(text)
+                (self.docs / "role-ac.md").write_text(before)
+        path = self.docs / "pay-a1.md"
+        before = path.read_text()
+        for name, other in (("supported-by-system", "SupportedBySystem"), ("followed-by", "FollowedBy"),
+                            ("evidenced-by", "evidenced_by")):
+            with self.subTest(other):
+                self.assertIn(name, before)
+                path.write_text(before.replace(name, other))
+                self.expect(f"relationship {other} is not declared")
 
     def test_ontology_with_a_broken_type(self):
         def change(data):
@@ -865,8 +893,6 @@ class PlantedErrors(unittest.TestCase):
         (self.docs / "pay-a1.md").symlink_to(kept / "pay-a1.md")
         self.edit("pay-a1", lambda d: d["relationships"].append({"type": "uses", "target": "pay-d1.md"}))
         self.assertTrue((self.docs / "pay-a1.md").is_symlink())
-        # MIF follows no symbolic link out of the bundle, so it does not find the record there
-        self.only_one_says = {(f"{name}.md", "missing-target", "relationships[0]") for name in ("asm-1", "auto-1")}
         self.assertEqual(self.problems(), [])
         (self.docs / "linked").symlink_to(self.docs)
         for target in ("PAY-D1.md", "linked/pay-d1.md"):

@@ -161,7 +161,8 @@ fn fix(error: &CheckError) -> &'static str {
     match error {
         CheckError::NoRecords { .. } => "name a folder that holds MIF documents",
         CheckError::Read { source, .. } if is_not_text(source) => "save the file as UTF-8",
-        CheckError::Ontology(_) => {
+        CheckError::Bundle(_) => "correct the configuration of the bundle that the message names",
+        CheckError::NoOntologies { .. } | CheckError::Ontology(_) => {
             "name the folder of the ontologies with --ontologies, and correct what the message names"
         },
         CheckError::Id { .. } => "write the id as text, in quotes if it is a number",

@@ -23,7 +23,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub, and the log that they have to give |
 | `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), and [makes such a log from GitHub records](#make-an-event-log-from-github-records) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
-| `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from splits, and hold it to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
+| `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from [the differences below](#check-everything), and both to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
 | `research_notes/` | The notes behind the report, with sources and gaps |
 | `.mif/ontologies/` | Copies of the parent ontologies, from commit `5577ad3` of [`ontologies`](https://github.com/modeled-information-format/ontologies/tree/5577ad3a174af9dc2fcefeb5d35a6f843c811972/ontologies), and a link to the draft |
 
@@ -50,13 +50,20 @@ Both take the ontologies from `.mif/ontologies` in the folder where you start th
 
 Both check each `process-run`: the version it states, and its counts, which have to fit together and name activities and outcomes of the process. Both also check that a name from a log belongs to one activity only. For a run of an older version, they check less, because the set no longer holds that version. The rules are in the [ontology](ontologies/business-process.ontology.yaml): `definition_version`, `activity_counts` and `decision_counts` under `process-run`, and `log_names` under `process-activity`.
 
-The two agree on the [shared cases of MIF](tests/shared_cases.yaml), and on the faults that the tests plant. They were written separately, so each can show a mistake in the other. The Rust command uses the check of [`mif-rs`](https://github.com/modeled-information-format/mif-rs). **They differ here:**
+The two agree on the [shared cases of MIF](tests/shared_cases.yaml), and on the faults that the tests plant, apart from the differences below. They were written separately, so each can show a mistake in the other. The Rust command uses the check of [`mif-rs`](https://github.com/modeled-information-format/mif-rs). **They differ here:**
 
-| Only the Rust command | Only the Python checker |
-|---|---|
-| Finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end. A join must not wait for a branch that may never come | Names every fault in an ontology, such as a parent type that nothing defines, a subtype that does not require all that its parent requires, or a schema that is not valid. The Rust command stops at some of them with status 4, and does not see the others |
-| Looks in the whole bundle for two files that claim one entity, not only in the folder that you check. A bundle is the nearest folder above with a `.mif/config.yaml` | Accepts a link to a record whose `id` is no UUID, or whose file is a symbolic link out of the bundle |
-| | Refuses a date in the year 0 |
+| Subject | The Rust command | The Python checker |
+|---|---|---|
+| Splits | Finds those that do not close. After a process splits into branches, those that run at the same time have to meet again at a join, or end. A join must not wait for a branch that may never come | Does not look for them |
+| Faults in an ontology | Stops at some of them with status 4. Of others, such as a parent type that nothing defines, it says nothing | Names every fault |
+| Rules for a whole entity type, such as `minProperties` | Says that it does not check them, which counts as a problem | Checks them |
+| Wrong values inside a list or a set of fields | Names the attribute, and only its first wrong value | Names each wrong value and its place |
+| Files that it takes for ontologies | `*.yaml` and `*.yml` | `*.ontology.yaml` |
+| No ontology in the folder | Stops with status 4 | Stops with status 2 |
+| The rest of the bundle, which is the nearest folder above with a `.mif/config.yaml` | Looks for a second file that claims an entity of a record. A file that it cannot read, or a linked bundle that it cannot open, counts as a problem | Looks only at the folder that you check, and at `.mif/entities/` |
+| Links to a record that MIF tools do not find: its `id` is no UUID, its file is `index.md` or `log.md`, its `entity_id` has blanks around it, or a path in a link holds `%20` | Calls the target missing | Follows the link |
+| Links to an entity, in a bundle with a `.mif` folder but no `config.yaml` in it | Calls the target missing | Follows the link |
+| A date in the year 0 | Accepts it | Calls it a wrong value |
 
 A problem is one line with its file, or with the ontology that it is in, and the last line has the counts. One cause can give several lines:
 

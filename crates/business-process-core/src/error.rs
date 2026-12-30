@@ -1,6 +1,7 @@
 //! Why a check could not run.
 
 use mif_frontmatter::FrontmatterError;
+use mif_ontology::OntologyError;
 
 /// Why the records could not be checked.
 #[derive(Debug, thiserror::Error)]
@@ -48,13 +49,31 @@ pub enum CheckError {
         /// The file.
         path: String,
     },
-    /// The ontologies, or the configuration of a bundle, cannot be used.
+    /// The ontologies cannot be used.
     #[error("the records cannot be held to their ontology: {0}")]
-    Ontology(#[from] mif_ontology::OntologyError),
+    Ontology(#[source] OntologyError),
+    /// The configuration of a bundle cannot be used.
+    #[error("the records cannot be held to their ontology: {0}")]
+    Bundle(#[source] OntologyError),
+    /// The folder of the ontologies holds none, so no record can be held to one.
+    #[error("no ontologies in '{folder}'")]
+    NoOntologies {
+        /// The folder.
+        folder: String,
+    },
     /// The folder holds no record.
     #[error("no MIF documents in '{folder}'")]
     NoRecords {
         /// The folder.
         folder: String,
     },
+}
+
+impl From<OntologyError> for CheckError {
+    fn from(error: OntologyError) -> Self {
+        match error {
+            OntologyError::Bundle(_) => Self::Bundle(error),
+            _ => Self::Ontology(error),
+        }
+    }
 }

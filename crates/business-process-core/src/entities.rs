@@ -134,7 +134,7 @@ fn read_entity(file: &Path) -> Option<(String, String)> {
 
 /// An entity type in lowercase with hyphens: `BoardGame` is `board-game` (section 7.1 of the MIF
 /// specification).
-fn token(name: &str) -> String {
+pub(crate) fn token(name: &str) -> String {
     let letters: Vec<char> = name.chars().collect();
     let mut found = String::new();
     let mut before = None;

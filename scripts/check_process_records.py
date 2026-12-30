@@ -25,8 +25,7 @@ and checks:
   and its level for each element past draft, a level that the evidence can bear, a run whose version the process has or had, and whose counts fit together and name its
   activities, splits and outcomes, a log name that belongs to one activity, an automation made from the current version, and an assessment and owner behind each approved automation.
 
-The Rust command `business-process check` holds the records to the same rules. README.md says where the two differ: only that
-command finds splits that do not close.
+The Rust command `business-process check` holds the records to the same rules. README.md lists where the two differ.
 
 The Rust command `business-process read` reads the records, so this needs cargo, PyYAML and jsonschema. It changes no record. Exit status: 0 no problems, 1 problems,
 2 wrong use or the check could not run, 5 writing the result failed.
@@ -571,8 +570,8 @@ def check_document(doc, onts, declared=frozenset()):
     if oid not in onts.files:
         return [("ontology-not-found", "ontology.id", f"ontology {oid} is not loaded")]
     chain, have = onts.chain(oid), onts.files[oid]["ontology"]["version"]
-    if ref.get("version") is not None and str(ref["version"]) not in (str(have), "latest"):
-        out.append(("version-mismatch", "ontology.version", f"names ontology version {ref['version']}, but {have} is loaded"))
+    if ref.get("version") not in (None, have, "latest"):
+        out.append(("version-mismatch", "ontology.version", f"names ontology version {shown(ref['version'])}, but {have} is loaded"))
     space = doc.get("namespace")
     if space is not None and (not isinstance(space, str) or space_key(space) not in chain["spaces"]):
         out.append(("undeclared-namespace", "namespace", f"namespace {space} is not declared"))

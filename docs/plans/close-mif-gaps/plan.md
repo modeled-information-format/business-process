@@ -50,7 +50,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
   2. **Generated files:** all 30 JSON-LD files are made again with the current generator, in a part of their own. A test then notices an outdated file, and CI also checks the index.
   3. **Undefined names:** `validate-ontologies.py` reports a trait or link end that the chain does not define.
   4. **`mif-docs` traits:** it uses `documented` and `versioned` but does not extend `shared-traits`, which defines them. Without this, the new checker would report every document type that uses them.
-- **`mif-rs`:** the work builds on the crate `mif-resolve` (`mif-rs` 332, merged), which finds what an identifier names. The release of v0.22.0 waits for this work.
+- **`mif-rs`:** the work builds on the crate `mif-resolve` (`mif-rs` 332, merged), which finds what an identifier names. This work is merged. No release holds it yet.
   1. **Model:** load traits and namespaces, and combine relationships by the rules above.
   2. **Document check:** type, values, trait fields, base type, namespace and ontology version. An undefined attribute is a warning, or an error in strict mode.
   3. **Link check** over a set of documents: undeclared links, forbidden ends and missing targets. A subtype is allowed wherever its parent is.
@@ -225,7 +225,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 - **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`, which is merged. The check of each record against its ontology in Rust needs the `mif-rs` check, and that check needs the `MIF` rules and the crate from `mif-rs` 332. All of these are merged.
 - **Phase 1:** the shared cases in `MIF` come before `mif-rs` 325, which is tested against them. Both are merged.
-- **Phase 2:** the extraction waits for nothing. The log import merges after the fields for its figures. The records of both are held to the two checkers of Phase 1 that are merged. The comparison and the capture of the real process need both the import and the extraction. The skill in `mif-docs-plugin` and the diagram in `obsidian-plugin` start when `mif-rs` 325 is merged.
+- **Phase 2:** the extraction waits for nothing. The log import merges after the fields for its figures. The records of both are held to the two checkers of Phase 1 that are merged. The comparison and the capture of the real process need both the import and the extraction. The skill in `mif-docs-plugin` and the diagram in `obsidian-plugin` waited for `mif-rs` 325, which is merged, so they can start.
 - **Phase 3:** the process graph needs the `MIF` and `mif-rs` work.
 - **Phase 4:** the DMN export needs the structured conditions from Phase 1.
 - **Phase 5:** automation needs the structured conditions from Phase 1 and the index age from Phase 3.
@@ -261,7 +261,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 - **Log of the real process** (Owner, 2026-12-29)**:** the log import stack also exports GitHub records to OCEL 2.0. The export only reads, and is tested on invented records.
 - **Figures of a run summary** (Owner, 2026-12-30)**:** fields in the ontology for what the log import counts, and for the version of the process that the runs followed. Only counts are stored. A share is calculated from them, so `outcome_shares` is gone.
 - **Names in a log** (Owner, 2026-12-30)**:** an activity can list the names that its events have. They are compared exactly, and nothing is guessed. Without a list, the activity's own name counts.
-- **The other two stacks of Phase 2** (Owner, 2026-12-29)**:** `mif-docs-plugin` 321 and `obsidian-plugin` 41 start when `mif-rs` 325 is merged.
+- **The other two stacks of Phase 2** (Owner, 2026-12-29)**:** `mif-docs-plugin` 321 and `obsidian-plugin` 41 start when `mif-rs` 325 is merged. It is.
 - **Process diagram:** in Phase 2.
 - **`mif-release`:** experimental, so it is out of both plans, and nothing depends on it.
 

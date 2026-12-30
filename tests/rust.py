@@ -22,6 +22,9 @@ DEMANDS = re.compile(r".+: (ontology .* is not loaded|names no version of its on
                      r"entity type .* is not defined|.+ is not a set of fields)")
 
 
+INCOMPLETE = "the check is not complete: "
+
+
 def problems(folder, ontologies=ONTOLOGIES):
     """What `business-process check` reports for a folder."""
     done = subprocess.run([check.command(), "check", "--ontologies", str(ontologies), str(folder)], capture_output=True, text=True,
@@ -37,9 +40,15 @@ def coded(lines):
     return {match.groups(default="") for match in map(CODED.fullmatch, lines) if match}
 
 
+def uncoded(lines):
+    """What the records have to name, and what was left out of the check. Neither has a code."""
+    return [line for line in lines if DEMANDS.fullmatch(line) or line.startswith(INCOMPLETE)]
+
+
 def process_problems(folder):
     """What `business-process check` reports for a folder by the rules for a process."""
-    return [p for p in problems(folder) if not (CODED.fullmatch(p) or DEMANDS.fullmatch(p) or p.startswith("the check is not complete"))]
+    lines = problems(folder)
+    return [line for line in lines if not CODED.fullmatch(line) and line not in uncoded(lines)]
 
 
 def evidence_strength(folder):

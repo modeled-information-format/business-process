@@ -167,9 +167,9 @@ mod check {
         assert_eq!(code, Some(4));
         assert!(err.contains("--ontologies"), "{err}");
         std::fs::create_dir(&own).unwrap();
-        let (code, out, _) = run_with_ontologies(&folder, &own);
-        assert_eq!(code, Some(1));
-        assert!(out.contains("no-ontologies at ontologies: "), "{out}");
+        let (code, out, err) = run_with_ontologies(&folder, &own);
+        assert_eq!((code, out.as_str()), (Some(4), ""));
+        assert!(err.contains("no ontologies in '"), "{err}");
         let ontology = "ontology: {id: own, version: 1.0.0}\nnamespaces: {n: {}}\nentity_types:\n- {name: thing, base: semantic";
         assert_eq!(with(&format!("{ontology}}}\n")).0, Some(0));
         // What the check leaves out is a problem too, or it would pass without having looked
@@ -182,6 +182,43 @@ mod check {
         assert_eq!(code, Some(1));
         let line = "ontology own: ontology-not-found at ontology.extends[0]: ";
         assert!(out.contains(line), "{out}");
+    }
+
+    #[test]
+    fn the_rest_of_the_bundle_counts_too() {
+        let bundle = folder("bundle");
+        let file = |place: &str, text: &str| {
+            let file = bundle.join(place);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        let claims = |place: &str, id: &str| {
+            file(place, &ACTIVITY.replace("id: a\n", &format!("id: {id}\n")));
+        };
+        file(".mif/config.yaml", "linked_bundles: []\n");
+        file("docs/in/.mif/config.yaml", "linked_bundles: []\n");
+        claims("docs/a.md", "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b21");
+        claims("out/x.md", "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22");
+        claims("docs/in/x.md", "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b23");
+        claims("docs/in/y.md", "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b24");
+        // The line about the two inner files does not stand for the two others
+        let (code, out, _) = run(&bundle.join("docs"));
+        assert_eq!(code, Some(1));
+        let lines = |text: &str| out.lines().filter(|line| line.contains(text)).count();
+        assert_eq!(lines("several files claim this entity"), 1, "{out}");
+        assert_eq!(lines("repeated-entity at "), 1, "{out}");
+        assert!(out.contains("out/x.md"), "{out}");
+
+        file("docs/in/.mif/entities/bad.yaml", "type: x\n");
+        let (_, out, _) = run(&bundle.join("docs/in"));
+        assert_eq!(out.matches("bad.yaml").count(), 1, "{out}");
+        file("other/n.md", "---\nid: [\n---\n");
+        let (_, out, _) = run(&bundle.join("docs"));
+        assert!(out.contains("the check is not complete: "), "{out}");
+        file(".mif/config.yaml", "relationship_types: 5\n");
+        let (code, _, err) = run(&bundle.join("docs"));
+        assert_eq!(code, Some(4));
+        assert!(err.contains("correct the configuration"), "{err}");
     }
 
     #[test]

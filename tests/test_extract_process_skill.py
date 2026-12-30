@@ -135,7 +135,7 @@ class TheRecordedRuns(Folder):
             problems, count = records_check.run(ROOT / ".mif" / "ontologies", place / "records")
             self.assertEqual(problems, [], path)
             self.assertGreater(count, 10)
-            done = subprocess.run([records_check.command(), "check", place / "records"], capture_output=True, text=True,
+            done = subprocess.run([records_check.command(), "check", "--ontologies", ROOT / ".mif" / "ontologies", place / "records"], capture_output=True, text=True,
                                   check=False)
             self.assertEqual((done.returncode, done.stdout), (0, f"{count} documents checked, 0 problems\n"), path)
             for record in (place / "records").iterdir():
