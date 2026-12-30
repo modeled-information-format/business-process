@@ -161,7 +161,7 @@ To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `proc
 - An event of no case is left out.
 - An event with a `lifecycle:transition` other than `complete`, such as a start, is left out of the counts.
 - An event of several cases counts once, and belongs to each of them.
-- An event without a time, or with a time that has no zone, is counted, but not for `started` and `ended`.
+- An event without a time that can be read is counted, but not for `started` and `ended`. A time without its zone is read as UTC.
 - An event whose value is missing or stands for no single outcome is left out of the shares of that decision.
 
 An OCEL log where an event has no id or type, or where an id is used twice, is refused, because its counts would be wrong. In a XES log, an event without a `concept:name` is left out, a trace without one is a case of its own, and traces with the same one are one case. `notes` names all three, and also links to objects that the log does not hold, and cases without an event.

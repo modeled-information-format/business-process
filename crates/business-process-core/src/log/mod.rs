@@ -11,18 +11,27 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use jiff::Timestamp;
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
 use sha2::{Digest, Sha256};
 
 pub use error::LogError;
 pub use record::RunRecord;
 pub use summary::{Question, Summary};
 
+/// When an event happened.
+#[derive(Clone, Copy, Debug)]
+struct Time {
+    moment: Timestamp,
+    /// Whether the log names the zone. Without one the time is read as UTC.
+    has_zone: bool,
+}
+
 /// One event, in the form that both log formats are brought into.
 #[derive(Debug)]
 struct Event {
     activity: String,
-    /// The moment, if the log gives a date and a time with their zone.
-    time: Option<Timestamp>,
+    time: Option<Time>,
     attributes: Vec<(String, String)>,
     /// The cases that the event belongs to, each one once.
     cases: BTreeSet<String>,
@@ -94,9 +103,21 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// A time that can be compared with others: one with a zone.
-fn time(text: &str) -> Option<Timestamp> {
-    text.trim().parse().ok()
+/// The moment that a date and time stand for.
+fn time(text: &str) -> Option<Time> {
+    let text = text.trim();
+    if let Ok(moment) = text.parse() {
+        return Some(Time {
+            moment,
+            has_zone: true,
+        });
+    }
+    let local: DateTime = text.parse().ok()?;
+    let moment = TimeZone::UTC.to_timestamp(local).ok()?;
+    Some(Time {
+        moment,
+        has_zone: false,
+    })
 }
 
 /// A number and what it counts, such as "1 event" and "2 events".

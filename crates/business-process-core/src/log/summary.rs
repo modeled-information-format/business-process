@@ -118,7 +118,7 @@ impl Summary {
             }
             lacks.push(lack(activity, missing, &counted));
         }
-        let times = || in_case.iter().filter_map(|e| e.time);
+        let times = || in_case.iter().filter_map(|e| Some(e.time?.moment));
         let cases: BTreeSet<&String> = in_case.iter().flat_map(|e| &e.cases).collect();
         let unmatched = activities.iter().filter(|a| !known.contains(a.0.as_str()));
         Ok(Self {
@@ -202,7 +202,13 @@ fn left_out(log: &EventLog, in_case: &[&Event], counted: &[&Event]) -> Vec<Strin
         ),
         (
             in_case.iter().filter(|e| e.time.is_none()).count(),
-            "without a time and its zone, counted all the same",
+            "without a time, counted all the same",
+        ),
+        (
+            (in_case.iter())
+                .filter(|e| e.time.is_some_and(|time| !time.has_zone))
+                .count(),
+            "with a time without its zone, read as UTC",
         ),
         (
             counted.iter().filter(|e| e.cases.len() > 1).count(),
