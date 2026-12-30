@@ -25,6 +25,7 @@
    "what": "A link `handled-by-activity`: only the first step of the process that deals with an exception has a flow, and only if the exception is drawn",
    "elements": ["X1", "X2", "X5"]
   },
+  {"what": "A link to a stand-in for somebody whom the sources do not name", "elements": ["C"]},
   {"what": "An outcome that does not lead to a step of the process", "elements": ["H"]},
   {"what": "Every process but the first that an activity is `decomposed-as`", "elements": ["L"]},
   {"what": "Everybody but the first who does it or decides it", "elements": ["1-A"]},

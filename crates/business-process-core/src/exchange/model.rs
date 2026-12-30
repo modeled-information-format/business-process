@@ -100,8 +100,22 @@ pub(super) struct Model<'a> {
     pub(super) notes: Notes<'a>,
 }
 
+/// Notes a link to a record that only says that nobody is known.
+fn note_stand_in<'a>(notes: &mut Notes<'a>, records: &'a Records, step: &'a Record) {
+    if everybody(records, step).into_iter().any(names_nobody) {
+        let what = "A link to a stand-in for somebody whom the sources do not name";
+        notes.lost(what, step);
+    }
+}
+
 /// Who does or decides it, without a stand-in for nobody.
 fn people<'a>(records: &'a Records, step: &Record) -> Vec<&'a Record> {
+    let mut all = everybody(records, step);
+    all.retain(|one| !names_nobody(one));
+    all
+}
+
+fn everybody<'a>(records: &'a Records, step: &Record) -> Vec<&'a Record> {
     let link = match step.kind() {
         "process-activity" => "activity-performed-by",
         "decision-point" => "decided-by",
@@ -109,7 +123,7 @@ fn people<'a>(records: &'a Records, step: &Record) -> Vec<&'a Record> {
     };
     let mut seen = BTreeSet::new();
     let mut all = records.targets(step, link);
-    all.retain(|one| !names_nobody(one) && seen.insert(one.path.as_str()));
+    all.retain(|one| seen.insert(one.path.as_str()));
     all
 }
 
@@ -422,6 +436,7 @@ impl<'a> Model<'a> {
             let Some(record) = self.nodes.get(place).map(|node| node.record) else {
                 continue;
             };
+            note_stand_in(&mut self.notes, records, record);
             let people = people(records, record);
             if people.len() > 1 {
                 let what = "Everybody but the first who does it or decides it";
