@@ -144,6 +144,16 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-a1", lambda d: d["entity"].update(activity_type="robot"))
         self.expect("activity_type: 'robot' is not one of")
 
+    def test_activity_whose_sources_do_not_say_how_it_is_done(self):
+        self.edit("pay-a1", lambda d: d["entity"].update(activity_type="not-stated"))
+        self.assertEqual(self.problems(), [])
+
+    def test_removed_fields_of_a_confirmation(self):
+        for name, value in (("confirmed_by_role", "Clerk"), ("last_confirmed", "2026-12-30")):
+            with self.subTest(name):
+                self.edit("pay", lambda d, name=name, value=value: d["entity"].update({name: value}))
+                self.expect(f"attribute {name} is not defined")
+
     def test_missing_attribute(self):
         self.edit("ev-01", lambda d: d["entity"].pop("source_ref"))
         self.expect("'source_ref' is a required property")

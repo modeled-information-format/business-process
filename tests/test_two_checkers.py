@@ -238,8 +238,8 @@ ROWS = {
          (1, [r"/docs/pay-a2\.md: wrong-value at entity\.instructions: 1 .+"]),
          (1, [rf"/docs/pay-a2\.md: instructions\.{at}: {at + 1} is not .+" for at in (0, 1)]))],
     "A date in the year 0": [
-        (lambda f: f.edit("pay", lambda d: d["entity"].update(last_confirmed="0000-01-01")),
-         NOTHING, (1, [r"/docs/pay\.md: last_confirmed: '0000-01-01' is not a 'date'"]))],
+        (lambda f: f.edit("pay", lambda d: d["entity"].update(next_review="0000-01-01")),
+         NOTHING, (1, [r"/docs/pay\.md: next_review: '0000-01-01' is not a 'date'"]))],
     r"A `pattern` with `$`, `\d`, `\w` or `.`, and a value with a line end or a letter or digit of another script": [
         (value({"type": "string", "pattern": "^[a-z]+$"}, "abc\n"), WRONG, NOTHING),
         (value({"type": "string", "pattern": r"^\d$"}, "\u0663"), WRONG, NOTHING),
