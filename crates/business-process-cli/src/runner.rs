@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use business_process_core::{Answers, Person, RunError, Runner, Simulated, Source};
+use business_process_core::{Answers, Asked, Person, RunError, Runner, Simulated, Source, Worker};
 use clap::{Args, Subcommand};
 use serde_json::Value;
 
@@ -60,7 +60,7 @@ enum What {
         /// The file with the answers of the simulated tools
         #[arg(long, value_name = "FILE")]
         tools: PathBuf,
-        /// The file with the answers of the worker, which proposes the results of the work
+        /// The file with the answers of the worker, or with the program to ask. It proposes the results of the work
         #[arg(long, value_name = "FILE")]
         worker: PathBuf,
         /// The file with the cases to begin: one JSON object in each line, with `case`, `after`, `outcome` and `known`
@@ -172,7 +172,7 @@ impl Run {
                 let mut uses = place.log.clone().into_os_string();
                 uses.push(".uses");
                 let tools = Simulated::new(&json(&tools)?, Path::new(&uses))?;
-                let worker = Answers::new(&json(&worker)?)?;
+                let worker = worker_of(&json(&worker)?)?;
                 let starts = start.map(|file| events(&file, &text(&file)?)).transpose()?;
                 let workflow = text(&workflow)?;
                 let mut runner =
@@ -201,6 +201,14 @@ impl Run {
 fn shown(found: &Value) -> (String, u8) {
     let code = u8::from(found["all_finished"] != true);
     (format!("{found:#}\n"), code)
+}
+
+/// The worker that the file names: answers that stand in it, or a program to ask.
+fn worker_of(from: &Value) -> Result<Box<dyn Worker>, RunError> {
+    if from["kind"] == "command" {
+        return Ok(Box::new(Asked::new(from)?));
+    }
+    Ok(Box::new(Answers::new(from)?))
 }
 
 /// A file that holds one JSON value.
