@@ -7,7 +7,7 @@ title: "Capture business processes in MIF, and close the tool gaps that stand in
 
 # Capture business processes in MIF, and close the tool gaps that stand in the way
 
-**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424 the first parts of `business-process` 7 and ontology 0.2.0 are merged, but not released. The shared cases are built. Last changed 2026-12-29.
+**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7 and ontology 0.2.0 are merged, but not released. The shared cases are built. Last changed 2026-12-29.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
