@@ -45,7 +45,7 @@ impl ReadBack<'_> {
             all.push(format!("When is \"{label}\" the answer to this: {title}"));
         }
         let next = after(self.records, step);
-        if next.is_empty() {
+        if next.is_empty() && self.is_ordered() {
             all.push(format!("What comes after this: {title}"));
         }
         if next.len() > 1 && step.kind() != "decision-point" {
@@ -60,11 +60,11 @@ impl ReadBack<'_> {
         all
     }
 
-    /// An end that no step leads to.
+    /// An end that no step leads to, although the steps have an order.
     fn about_end(&self, end: &Record) -> Vec<String> {
         let next = self.steps.all.iter();
         let mut next = next.flat_map(|step| after(self.records, step));
-        if next.any(|next| next.path == end.path) {
+        if !self.is_ordered() || next.any(|next| next.path == end.path) {
             return Vec::new();
         }
         let title = question(&name(end));

@@ -2,7 +2,26 @@
 
 use serde_json::Value;
 
+use crate::log::record::plain;
 use crate::records::Record;
+
+/// A whole line of the text as Markdown shows it, so that no sign in it starts a list or a style.
+pub(super) fn shown(text: &str) -> String {
+    let mut text = plain(text).replace('~', "\\~");
+    // A number with a dot, a plus or a minus would start a list within the line
+    let digits = text.chars().take_while(char::is_ascii_digit).count();
+    if text.get(digits..).is_some_and(|rest| {
+        let signs: &[char] = if digits == 0 {
+            &['-', '+']
+        } else {
+            &['.', ')']
+        };
+        rest.starts_with(signs)
+    }) {
+        text.insert(digits, '\\');
+    }
+    text
+}
 
 /// The text on one line.
 pub(super) fn line(text: &str) -> String {

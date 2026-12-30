@@ -22,7 +22,7 @@ The text goes to the standard output. The same records give the same text, whate
 
 ## The parts of the text
 
-A part without content is left out. The `entity_id` in brackets, such as (REL-A1), says which record a line comes from.
+A part without content is left out. A sign in a record that Markdown would read as a style or a list has a `\` before it, so the reader sees the text as it is in the record. The `entity_id` in brackets, such as (REL-A1), says which record a line comes from.
 
 | Part | What it says |
 |---|---|
@@ -46,8 +46,8 @@ A part without content is left out. The `entity_id` in brackets, such as (REL-A1
 | An entry in `known_ambiguities` | What does it mean? |
 | `judgment_needed`, without `decided-by` | Who decides it? |
 | An outcome without a condition, unless somebody has to judge, all ways are taken, or it is the default | When is this the answer? |
-| A step that nothing follows, and that is no end | What comes after it? |
-| An end that nothing leads to | What leads to it? |
+| A step that nothing follows, and that is no end, if the process has a fixed order | What comes after it? |
+| An end that nothing leads to, if the process has a fixed order | What leads to it? |
 | A step other than a decision with several next steps | Do all of them come, or only one? |
 | An exception with neither `handling` nor `handled-by-activity` | What do you do then? |
 | An exception whose `sanctioned` is `unknown` | Does the owner of the process accept it? |

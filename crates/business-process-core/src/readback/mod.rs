@@ -6,10 +6,12 @@ mod steps;
 mod told;
 mod words;
 
+use std::collections::BTreeSet;
+
 pub use error::ReadBackError;
 use steps::Steps;
 use told::Told;
-use words::{line, mark, name, row, sentence, texts, title, value};
+use words::{line, mark, name, row, sentence, shown, texts, title, value};
 
 use crate::Records;
 use crate::compare::definition;
@@ -77,6 +79,11 @@ impl<'a> ReadBack<'a> {
         std::iter::once(self.definition).chain(all)
     }
 
+    /// Whether the steps have one fixed order.
+    fn is_ordered(&self) -> bool {
+        matches!(self.definition.text("flow_style"), "" | "ordered")
+    }
+
     fn has(&self, record: &Record) -> bool {
         self.all().any(|one| one.path == record.path)
     }
@@ -87,7 +94,8 @@ impl<'a> ReadBack<'a> {
         let ids = ids.filter_map(|id| self.records.by_id(id.as_str()?));
         let mut all = self.records.targets(rule, "governs-work");
         all.extend(ids);
-        all.retain(|one| self.has(one));
+        let mut seen = BTreeSet::new();
+        all.retain(|one| self.has(one) && seen.insert(one.path.as_str()));
         all
     }
 
@@ -100,7 +108,7 @@ impl<'a> ReadBack<'a> {
             "to-be" => "They say how the work is to be done later. ",
             _ => "",
         };
-        let title = name(self.definition);
+        let title = shown(&name(self.definition));
         let first =
             format!("# {title}\n\nThis is what our records say about this work. {follow}{ASK}\n");
         let told: String =
@@ -163,8 +171,8 @@ impl<'a> ReadBack<'a> {
             [one] => Some(Told::new(format!("{one} answers for it."))),
             all => Some(Told::new(format!("{} answer for it.", row(all, "and")))),
         };
-        let is_ordered = matches!(self.definition.text("flow_style"), "" | "ordered");
-        let free = (!is_ordered).then(|| Told::new("The steps do not have one fixed order."));
+        let free =
+            (!self.is_ordered()).then(|| Told::new("The steps do not have one fixed order."));
         let all = [
             field("This is what it is for:", "purpose"),
             several("This shows that it went well:", "outcomes"),
@@ -183,7 +191,8 @@ impl<'a> ReadBack<'a> {
         let entry = |entry: &serde_json::Value| {
             let id = entry["role_id"].as_str().unwrap_or_default();
             let role = self.records.by_id_or_role(id);
-            let role = role.map_or_else(|| line(id), name);
+            let role = role.map(name).filter(|name| !name.is_empty());
+            let role = role.unwrap_or_else(|| line(id));
             format!("{role} on {}", value(&entry["confirmed_on"]))
         };
         self.all().filter_map(move |one| {

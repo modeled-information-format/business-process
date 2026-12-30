@@ -8,7 +8,7 @@ mod read_back {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
 
-    use serde_json::Value;
+    use serde_json::{Value, json};
 
     use crate::sketch;
 
@@ -31,6 +31,14 @@ mod read_back {
         let whole: Value = serde_json::from_str(ODD).unwrap();
         sketch::write(&folder, whole["records"].as_object().unwrap(), is_turned);
         folder
+    }
+
+    /// The file of the record with this `entity_id`.
+    fn file_of(folder: &Path, id: &str) -> PathBuf {
+        let end = format!("-{id}.md");
+        let mut files = std::fs::read_dir(folder).unwrap().map(|one| one.unwrap());
+        let file = files.find(|one| one.file_name().to_str().unwrap().get(2..) == Some(&end));
+        file.unwrap().path()
     }
 
     #[test]
@@ -58,6 +66,54 @@ mod read_back {
                 &run(&odd(name, is_turned), &["--process", "LEND"]),
                 ODD_TEXT,
             );
+        }
+    }
+
+    #[test]
+    fn a_fixed_order_asks_for_what_the_links_leave_out() {
+        let folder = odd("ordered", false);
+        let file = file_of(&folder, "LEND");
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, text.replace("\"mixed\"", "\"ordered\"")).unwrap();
+        let more = "- What comes after this: The week is over? (W1)\n- What leads to this end: The tool is lost? (E9)\n";
+        let before = "- What do you do when this happens: The power is out? (X1)";
+        let expected = ODD_TEXT
+            .replace("- The steps do not have one fixed order.\n", "")
+            .replace(before, &format!("{more}{before}"));
+        assert_text(&run(&folder, &["--process", "LEND"]), &expected);
+    }
+
+    #[test]
+    fn a_role_from_an_entity_file_and_an_address_as_a_target_are_told() {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("read-back-entities");
+        let records = json!({
+            "P": {"type": "process-definition", "name": "Lend", "has-element": ["D", "A"], "confirmations": [{"role_id": "desk", "confirmed_on": "2026-12-28"}]},
+            "D": {"type": "decision-point", "name": "Ready?", "gateway_kind": "exclusive", "direction": "split", "outcomes": [{"label": "Yes", "condition": "It is", "target_id": "URN:MIF:a"}], "followed-by": ["A"]},
+            "A": {"type": "process-activity", "name": "Hand it out"},
+        });
+        sketch::write(&folder, records.as_object().unwrap(), false);
+        // A record without an entity_id is named by its address
+        let file = file_of(&folder, "A");
+        let text = std::fs::read_to_string(&file).unwrap();
+        let text = text.replace("\"entity_id\":\"A\",", "");
+        let link = json!({"type": "activity-performed-by", "target": "urn:mif:entity:role:desk"});
+        let text = text.replace(
+            "\"relationships\":[]",
+            &format!("\"relationships\":[{link}]"),
+        );
+        std::fs::write(&file, text).unwrap();
+        let entities = folder.join(".mif/entities");
+        std::fs::create_dir_all(&entities).unwrap();
+        let role = "type: role\nid: desk\nname: Front desk\n";
+        std::fs::write(entities.join("desk.yaml"), role).unwrap();
+        let told = run(&folder, &[]);
+        let told = String::from_utf8_lossy(&told.stdout).into_owned();
+        for expected in [
+            "Yes: It is. Then comes step 2.",
+            "Front desk does this.",
+            "Lend. (P) Front desk on 2026-12-28.",
+        ] {
+            assert!(told.contains(expected), "{expected}: {told}");
         }
     }
 

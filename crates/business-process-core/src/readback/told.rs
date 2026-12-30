@@ -1,10 +1,12 @@
 //! What the text says about one step, exception or rule.
 
+use std::collections::BTreeSet;
+
 use serde_json::Value;
 
 use super::ReadBack;
-use super::steps::after;
-use super::words::{item, line, mark, name, row, sentence, texts, title};
+use super::steps::{after, leads_to};
+use super::words::{item, line, mark, name, row, sentence, shown, texts, title};
 use crate::compare::names_nobody;
 use crate::records::Record;
 
@@ -45,7 +47,7 @@ impl Told {
     pub(super) fn write(&self, sign: &str, depth: usize, to: &mut String) {
         to.push_str(&" ".repeat(depth));
         to.push_str(sign);
-        to.push_str(&self.text);
+        to.push_str(&shown(&self.text));
         to.push('\n');
         for more in &self.more {
             more.write("- ", depth + sign.len(), to);
@@ -72,7 +74,9 @@ impl<'a> ReadBack<'a> {
     pub(super) fn names(&self, from: &Record, link: &str) -> Vec<String> {
         let all = self.records.targets(from, link).into_iter();
         let all = all.filter(|one| !names_nobody(one)).map(name);
-        all.filter(|name| !name.is_empty()).collect()
+        let mut seen = BTreeSet::new();
+        all.filter(|name| !name.is_empty() && seen.insert(name.clone()))
+            .collect()
     }
 
     pub(super) fn step(&self, step: &'a Record) -> Told {
@@ -163,6 +167,8 @@ impl<'a> ReadBack<'a> {
         if step.entity()["judgment_needed"] == true {
             told.add("It takes judgment.");
         }
+        let needs = self.names(step, "consumes-information");
+        told.add_row("It needs this:", &needs);
         let is_join = step.text("direction") == "join";
         told.add(match (is_join, step.text("gateway_kind")) {
             (true, "parallel") => "This waits until every way that leads here is done.",
@@ -177,9 +183,10 @@ impl<'a> ReadBack<'a> {
         for outcome in step.list("outcomes") {
             let label = line(outcome["label"].as_str().unwrap_or_default());
             let mut to = to.iter();
-            let next = to.find(|to| outcome["target_id"].as_str() == Some(to.id()));
+            let next = to.find(|to| leads_to(outcome, to));
             let next = next.map(|next| self.next(step, next)).unwrap_or_default();
-            let text = match outcome["condition"].as_str() {
+            let condition = outcome["condition"].as_str();
+            let text = match condition.filter(|text| !text.trim().is_empty()) {
                 Some(condition) => format!("{label}: {}", sentence(condition)),
                 None if outcome["is_default"] == true => format!("{label}: In every other case."),
                 None => sentence(&label),
@@ -215,7 +222,13 @@ impl<'a> ReadBack<'a> {
         told.add_field("You see it by this:", exception.text("detected_when"));
         told.add_field("This is done then:", exception.text("handling"));
         let by = self.records.targets(exception, "handled-by-activity");
-        for by in by.into_iter().filter(|by| by.path != at.path) {
+        let (here, by): (Vec<&Record>, Vec<&Record>) =
+            by.into_iter().partition(|by| by.path == at.path);
+        // What is done then says it already, if it is known
+        if !here.is_empty() && exception.text("handling").trim().is_empty() {
+            told.add("This step deals with it.");
+        }
+        for by in by {
             let other = || format!("This deals with it: {} {}", sentence(&name(by)), mark(by));
             let step = |number| format!("Step {number} deals with it.");
             told.add(self.steps.number(by).map_or_else(other, step));
@@ -250,6 +263,12 @@ impl<'a> ReadBack<'a> {
             [] => {},
             [one] => told.add(format!("It is about step {one}.")),
             all => told.add(format!("It is about steps {}.", row(all, "and"))),
+        }
+        for one in about {
+            if one.path != self.definition.path && self.steps.number(one).is_none() {
+                let title = sentence(&title(one));
+                told.add(format!("It is about this: {title} {}", mark(one)));
+            }
         }
         told.add_field("It comes from this:", rule.text("authority"));
         match rule.text("hardness") {

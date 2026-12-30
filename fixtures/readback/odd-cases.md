@@ -4,6 +4,7 @@ This is what our records say about this work. They follow what logs or observati
 
 - This shows that it went well:
   - The member could do the work.
+  - 1\. No tool \<is\> lost.
 - This has to be true before:
   - The member has a card.
 - Librarian and Helper answer for it.
@@ -18,6 +19,7 @@ This is what our records say about this work. They follow what logs or observati
    - Then comes step 3.
 3. May this member borrow it? (D3)
    - It takes judgment.
+   - It needs this: List of tools.
    - One of these ways is taken.
    - Yes. Then comes step 4.
    - No. Then the process ends with this: Refused. (E2)
@@ -30,6 +32,9 @@ This is what our records say about this work. They follow what logs or observati
    - Librarian and Helper do this.
    - A decision table gives the answer.
    - It needs this: List of tools.
+   - This is how:
+     - \- Count it.
+     - \+ Write it\_down.
    - It can be undone like this: Give it back.
    - Then comes step 7.
 6. Show how it works. (A3)
@@ -55,6 +60,8 @@ This is what our records say about this work. They follow what logs or observati
     - Librarian does this.
     - It is done by hand, without a system.
     - It gives this: List of tools.
+    - Something else can happen here: The tool is dirty. (X6)
+      - This step deals with it.
     - Then comes step 11.
     - Then the process ends with this: The tool is back. (E1)
 11. Repair the tool. (A6)
@@ -78,6 +85,8 @@ This is what our records say about this work. They follow what logs or observati
 - The library shall lend one tool at a time. The library shall keep a list. (R1)
   - It is only proposed so far.
   - It is about the whole process.
+  - It is about this: Refused. (E2)
+  - It is about this: The power is out. (X1)
   - It is a preference.
   - This is the way to an exception: Ask the librarian.
 
@@ -85,13 +94,11 @@ This is what our records say about this work. They follow what logs or observati
 
 - Who does this: Check the card? (A1)
 - How is this done: Check the card? (A1)
-- What does this mean: A valid card? (A1)
+- What does this mean: A \*valid\* card? (A1)
 - Who decides this: May this member borrow it? (D3)
 - When is "Lesson" the answer to this: What is needed first? (D1)
 - Do all of these come, or only one: "Repair the tool" and "The tool is back"? They follow this: Look at the tool. (A5)
 - Do all of these come, or only one: "Repair the tool" and "Buy a new tool"? They follow this: Repair the tool. (A6)
-- What comes after this: The week is over? (W1)
-- What leads to this end: The tool is lost? (E9)
 - What do you do when this happens: The power is out? (X1)
 - Is one tool the limit? (S1) Our sources do not agree:
   - One tool. (EV-1)

@@ -2,9 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde_json::Value;
+
 use crate::Records;
 use crate::log::flow::{Order, Relation, is_step};
 use crate::records::Record;
+use crate::rules::comparable;
 
 /// The steps of a process with their numbers, and its ends, which have none.
 pub(super) struct Steps<'a> {
@@ -58,13 +61,21 @@ fn is_end(records: &Records, step: &Record) -> bool {
         && records.targets(step, "followed-by").is_empty()
 }
 
+/// Whether an outcome names this record as its next step.
+pub(super) fn leads_to(outcome: &Value, to: &Record) -> bool {
+    let target = outcome["target_id"].as_str();
+    target.is_some_and(|target| comparable(target) == comparable(to.name()))
+}
+
 /// What comes after a step: that of its outcomes first, in their order.
 pub(super) fn after<'a>(records: &'a Records, step: &Record) -> Vec<&'a Record> {
     let mut to = records.targets(step, "followed-by");
+    let mut seen = BTreeSet::new();
+    to.retain(|to| seen.insert(to.path.as_str()));
     let outcomes = step.list("outcomes");
     to.sort_by_key(|to| {
         let mut all = outcomes.iter();
-        let place = all.position(|outcome| outcome["target_id"].as_str() == Some(to.id()));
+        let place = all.position(|outcome| leads_to(outcome, to));
         place.unwrap_or(outcomes.len())
     });
     to
