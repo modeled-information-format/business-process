@@ -209,6 +209,14 @@ entity_types:
           type: string
           enum: [extracted, quote-verified, confirmed-by-one-person, confirmed-by-two-roles, observed-in-practice]
           description: "As on process-definition"
+        log_names:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+          description: "The names that events of this activity have in a log. They are compared exactly. Without this list, the name of the activity counts. With it, only the names in it count. In one process, a name can belong to one activity only"
         display_order:
           type: integer
           minimum: 1
@@ -378,7 +386,7 @@ entity_types:
                 description: "entity_id of the element that follows; a followed-by link must point to the same element"
               is_default:
                 type: boolean
-          description: "The outcomes of a split, two or more. How often each one happens is an observation, so it belongs in outcome_shares on a process run"
+          description: "The outcomes of a split, two or more. How often each one happens is an observation, so it belongs in decision_counts on a process run"
         judgment_needed:
           type: boolean
           description: "True where the outcome cannot be reduced to stated conditions"
@@ -598,22 +606,57 @@ entity_types:
               type: number
               minimum: 0
               maximum: 1
-        outcome_shares:
+        definition_version:
+          type: string
+          minLength: 1
+          description: "definition_version of the process definition that the runs followed. A log cannot show it, so a person states it. The check compares it with the record: the same version or an older one is right. The record of an older version is no longer there, so its activities and outcomes are not checked"
+        activity_counts:
           type: array
           items:
             type: object
-            required: [decision_id, outcome_label, share]
+            required: [activity_id, count]
+            additionalProperties: false
+            properties:
+              activity_id:
+                type: string
+                description: "entity_id of an activity of the process"
+              count:
+                type: integer
+                minimum: 0
+                description: "Number of events that show the activity as done, not the number of cases. An event of several cases counts once"
+          description: "How often each activity ran, as far as the log shows. 0 means that no event has one of the activity's log names, not that the activity did not run: unmatched_activities shows what other names there are. An activity that is not listed was not counted"
+        decision_counts:
+          type: array
+          items:
+            type: object
+            required: [decision_id, count, outcome_counts]
+            additionalProperties: false
             properties:
               decision_id:
                 type: string
-                description: "entity_id of the decision point"
-              outcome_label:
-                type: string
-              share:
-                type: number
+                description: "entity_id of a split of the process"
+              count:
+                type: integer
                 minimum: 0
-                maximum: 1
-          description: "How often each outcome was taken in this run or summary"
+                description: "How often the decision came up, as far as the log shows"
+              unclear_count:
+                type: integer
+                minimum: 0
+                description: "How many of these times the log shows no single outcome. If it is missing, there were none"
+              outcome_counts:
+                type: array
+                items:
+                  type: object
+                  required: [outcome_label, count]
+                  additionalProperties: false
+                  properties:
+                    outcome_label:
+                      type: string
+                    count:
+                      type: integer
+                      minimum: 0
+                description: "How often each outcome was taken. Name every outcome of the split, also one that was never taken"
+          description: "How often each decision came up, and how often each outcome was taken, in this run or summary. For a split that takes one outcome, the outcomes and the unclear times add up to the count. The share of an outcome is calculated from these numbers, so it is not written here"
         unmatched_activities:
           type: array
           items:

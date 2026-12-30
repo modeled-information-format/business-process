@@ -7,7 +7,7 @@ title: "Capture business processes in MIF, and close the tool gaps that stand in
 
 # Capture business processes in MIF, and close the tool gaps that stand in the way
 
-**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7, ontology 0.2.0, and the shared cases are merged, but not released. Phase 2 starts before Phase 1 is finished, with the log import and the extraction. Last changed 2026-12-29.
+**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7, ontology 0.2.0, and the shared cases are merged, but not released. Phase 2 starts before Phase 1 is finished, with the log import and the extraction. Last changed 2026-12-30.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
@@ -63,7 +63,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 3. **Closed splits** (merged)**:** every branch reaches a join or an end, and branches that run at the same time meet only at a join. No join can wait for a branch that never comes. The Rust command checks this; the Python checker does not.
 4. **Ontology 0.2.0** (merged)**:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside the text condition of each outcome that one comparison can decide.
 5. **Record check in Rust:** each record is held to its ontology in strict mode by the Rust command too. This waits for `mif-rs` 325.
-6. **Shared cases** (merged)**:** the Python checker runs the shared cases of `MIF`. Its rules for links to entities (`MIF` 433 and 434) and for a second conflict on one field (`MIF` 435) brought 16 more, in a pull request of their own. With them, there are 122 cases, and the checker gives the expected result on 120. The other two follow links into another bundle. Here a process is one complete set of records, so such a target counts as missing. [The list](../../../tests/shared_cases.yaml) says so, and which rules the checker adds. One of them is about entities: a file in `.mif/entities/` can stand for a role or a system, but not for a step, evidence, or another part whose content the process rules read.
+6. **Shared cases** (merged)**:** the Python checker runs the shared cases of `MIF`. Its rules for links to entities (`MIF` 433 and 434) and for a second conflict on one field (`MIF` 435) brought 16 more, which are merged too. With them, there are 122 cases, and the checker gives the expected result on 120. The other two follow links into another bundle. Here a process is one complete set of records, so such a target counts as missing. [The list](../../../tests/shared_cases.yaml) says so, and which rules the checker adds. One of them is about entities: a file in `.mif/entities/` can stand for a role or a system, but not for a step, evidence, or another part whose content the process rules read.
 
 **Tests**
 - One case or more for each inheritance rule above, each defect in the research's test table, and each problem code. Each has a matching case that must pass.
@@ -100,7 +100,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 **Process system**
 1. **Evidence extractor** for interviews and documents: a skill that works in any assistant, not only in Claude (Owner, 2026-12-29). Scripts do all that must be exact, such as finding each quote. No program calls a model with an API key. Each draft element has an exact quote and its place. Repeat runs are compared, and a report shows what no source covers.
-2. **Log import** from OCEL 2.0 and XES to run summaries, with counts and shares calculated by code. The log stays outside MIF. An export turns GitHub records (pull requests, workflow runs and releases) into OCEL 2.0, so that the log of the real process can be imported. It only reads from GitHub.
+2. **Log import** from OCEL 2.0 and XES to run summaries, with counts calculated by code. The log stays outside MIF. The summary goes into fields of the ontology: how often each activity ran, how often each decision came up and each outcome was taken, and the version of the process. An activity can list the names that its events have in a log. Both checkers hold the counts and the names to the process. These fields are built before the import, in a pull request of their own. An export turns GitHub records (pull requests, workflow runs and releases) into OCEL 2.0, so that the log of the real process can be imported. It only reads from GitHub.
 3. **Desktop samples:** import short recordings whose start and end the worker marks.
 4. **Comparison:** differences between what people say, documents state and logs show become `source-disagreement` records. For the real process, these are differences between documents and logs.
 5. **Read-back:** short plain sentences for the people who do the work to correct. Each record then says which roles confirmed it, so that a checker can hold the two "confirmed" levels of evidence to it. Today only a process definition has a field for a confirming role, `confirmed_by_role`, and it holds one role.
@@ -259,6 +259,8 @@ Interviews and desktop samples are therefore tested on invented material only.
 - **Start of Phase 2:** before Phase 1 is finished, with the log import and the extraction at the same time.
 - **Extraction:** a skill for any assistant, with scripts for all that must be exact. Its target is 90 percent found and 90 percent correct, in the worst of 5 runs for each test text.
 - **Log of the real process** (Owner, 2026-12-29)**:** the log import stack also exports GitHub records to OCEL 2.0. The export only reads, and is tested on invented records.
+- **Figures of a run summary** (Owner, 2026-12-30)**:** fields in the ontology for what the log import counts, and for the version of the process that the runs followed. Only counts are stored. A share is calculated from them, so `outcome_shares` is gone.
+- **Names in a log** (Owner, 2026-12-30)**:** an activity can list the names that its events have. They are compared exactly, and nothing is guessed. Without a list, the activity's own name counts.
 - **The other two stacks of Phase 2** (Owner, 2026-12-29)**:** `mif-docs-plugin` 321 and `obsidian-plugin` 41 start when `mif-rs` 325 is merged.
 - **Process diagram:** in Phase 2.
 - **`mif-release`:** experimental, so it is out of both plans, and nothing depends on it.

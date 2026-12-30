@@ -53,6 +53,30 @@
   record: rel
   set: {definition_version: '2'}
   expect: "was made from REL version 1"
+- fault: A run of a version that the process does not have yet
+  record: run-1
+  set: {definition_version: '2'}
+  expect: "followed version 2, which is not the version in the set"
+- fault: A count of an activity that is not in the process
+  record: run-1
+  set: {activity_counts: [{activity_id: REL-A11, count: 2}]}
+  expect: "counts activity REL-A11, which is no activity of the process"
+- fault: A count of a join, where nothing is decided
+  record: run-1
+  set: {decision_counts: [{decision_id: REL-D4, count: 9, outcome_counts: []}]}
+  expect: "counts decision REL-D4, which is no split of the process"
+- fault: Outcomes that add up to more than the decision came up
+  record: run-1
+  set: {decision_counts: [{decision_id: REL-D2, count: 8, outcome_counts: [{outcome_label: Approved, count: 8}, {outcome_label: Refused, count: 1}]}]}
+  expect: "the outcomes of REL-D2 add up to 9, not to 8"
+- fault: Two jobs that always start together, with different counts
+  record: run-1
+  set: {decision_counts: [{decision_id: REL-D3, count: 9, outcome_counts: [{outcome_label: Package, count: 9}, {outcome_label: Downloads, count: 8}]}]}
+  expect: "outcome Downloads of REL-D3 has the count 8, less than 9"
+- fault: A log name that belongs to another activity
+  record: rel-a3
+  set: {log_names: [Correct the fault, Run the release check]}
+  expect: "log name Run the release check belongs to more than one activity"
 - fault: A parallel branch that goes around its join
   record: rel-a7
   drop_links: followed-by

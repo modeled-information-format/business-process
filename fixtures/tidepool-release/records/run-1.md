@@ -23,25 +23,50 @@ entity:
   log_ref: sources/release-log.ocel.json
   log_digest: sha256:8242210c4960dab79ed33846ffae783a7dc5eb2fd60e8a43540300818c1e70fe
   discovery_settings: Counted by activity name, with no filter
-  outcome_shares:
+  definition_version: '1'
+  activity_counts:
+  - activity_id: REL-A1
+    count: 10
+  - activity_id: REL-A2
+    count: 14
+  - activity_id: REL-A3
+    count: 4
+  - activity_id: REL-A4
+    count: 8
+  - activity_id: REL-A5
+    count: 9
+  - activity_id: REL-A6
+    count: 9
+  - activity_id: REL-A7
+    count: 9
+  - activity_id: REL-A8
+    count: 8
+  - activity_id: REL-A9
+    count: 8
+  - activity_id: REL-A10
+    count: 1
+  decision_counts:
   - decision_id: REL-D1
-    outcome_label: Pass
-    share: 0.7143
-  - decision_id: REL-D1
-    outcome_label: Fail
-    share: 0.2857
+    count: 14
+    outcome_counts:
+    - outcome_label: Pass
+      count: 10
+    - outcome_label: Fail
+      count: 4
   - decision_id: REL-D2
-    outcome_label: Approved
-    share: 0.875
-  - decision_id: REL-D2
-    outcome_label: Refused
-    share: 0.125
+    count: 8
+    outcome_counts:
+    - outcome_label: Approved
+      count: 7
+    - outcome_label: Refused
+      count: 1
   - decision_id: REL-D5
-    outcome_label: Verified
-    share: 0.875
-  - decision_id: REL-D5
-    outcome_label: Not verified
-    share: 0.125
+    count: 8
+    outcome_counts:
+    - outcome_label: Verified
+      count: 7
+    - outcome_label: Not verified
+      count: 1
   unmatched_activities:
   - Restart the publish job
 relationships:

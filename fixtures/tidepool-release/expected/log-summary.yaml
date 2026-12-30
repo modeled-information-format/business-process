@@ -12,7 +12,7 @@ events_by_activity:
   Verify the signatures: 8           # none for v1.2.1
   Announce the version: 8
   Withdraw the release: 1            # v2.0.0
-outcome_shares:                      # [times taken, times decided]
+decision_counts:                     # [times taken, times the decision came up]
   REL-D1: {Pass: [10, 14], Fail: [4, 14]}
   REL-D2: {Approved: [7, 8], Refused: [1, 8]}
   REL-D5: {Verified: [7, 8], Not verified: [1, 8]}

@@ -142,7 +142,7 @@ The first draft was compared with the notes. Nine points were then changed:
 | Point found | Change made |
 |---|---|
 | `as-described` mixed what people say with what documents say | Added `as-documented`. `as-described` now means people only |
-| A decision outcome held an observed share with no period or sample | Moved the share to `process-run`, as `outcome_shares` |
+| A decision outcome held an observed share with no period or sample | Moved the share to `process-run`, as `outcome_shares`. Version 0.2.0 stores counts there instead, in `decision_counts` |
 | Several quotes from one document could look like several sources | `source_ref` is now required, and a source version and digest can be recorded |
 | A run could link only to a whole process | A run can now link to one activity too |
 | Planned work could not say who should do it | Added `commitment-assigned-to` |

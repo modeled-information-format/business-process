@@ -7,6 +7,7 @@ use serde_json::Value;
 use crate::evidence::evidence;
 use crate::outcomes::wrong_tests;
 use crate::records::Record;
+use crate::runs::{run, shared_log_names};
 use crate::{Flow, Gateway, Records, Step, check_splits};
 
 const FLOW: [&str; 3] = ["process-activity", "decision-point", "process-event"];
@@ -78,7 +79,7 @@ pub(crate) fn shown(value: &Value) -> String {
 }
 
 fn definition(records: &Records, record: &Record) -> Vec<String> {
-    let mut found = Vec::new();
+    let mut found = shared_log_names(records, record);
     if !has(records, record, "process-owned-by") {
         found.push("has no process-owned-by link".to_owned());
     }
@@ -290,25 +291,6 @@ fn rule(records: &Records, record: &Record) -> Vec<String> {
     let names = unknown(records, record.list("applies_to_ids").iter());
     let line = |n| format!("applies to {n}, which is not in the set");
     names.into_iter().map(line).collect()
-}
-
-fn run(records: &Records, record: &Record) -> Vec<String> {
-    let is_outcome = |share: &&Value| {
-        let decision = share["decision_id"]
-            .as_str()
-            .and_then(|id| records.by_id(id));
-        let outcomes = decision.map_or(&[][..], |d| d.list("outcomes"));
-        outcomes
-            .iter()
-            .any(|o| shown(&o["label"]) == shown(&share["outcome_label"]))
-    };
-    let shares = record.list("outcome_shares").iter();
-    let wrong = shares.filter(|s| !is_outcome(s));
-    let line = |s: &Value| {
-        let (decision, label) = (shown(&s["decision_id"]), shown(&s["outcome_label"]));
-        format!("share names {decision} {label}, which is no outcome")
-    };
-    wrong.map(line).collect()
 }
 
 fn automation(records: &Records, record: &Record) -> Vec<String> {
