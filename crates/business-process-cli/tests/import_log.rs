@@ -1,0 +1,348 @@
+//! `business-process import-log` as a person runs it. The counts that were made by hand are held
+//! to the command in `tests/test_log_import.py`.
+
+#[cfg(test)]
+mod import_log {
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    const PROCESS: &str = "---\nid: p\nentity: {entity_type: process-definition, entity_id: P, name: Repair}\nrelationships:\n- {type: has-element, target: urn:mif:a}\n- {type: has-element, target: urn:mif:b}\n- {type: has-element, target: urn:mif:d}\n- {type: has-element, target: urn:mif:j}\n---\n";
+    const CHECK: &str = "---\nid: a\nentity: {entity_type: process-activity, entity_id: A, name: Weigh, work_outputs: [{label: Weight}, {label: Color}]}\nrelationships: [{type: followed-by, target: urn:mif:d}]\n---\n";
+    const REPAIR: &str =
+        "---\nid: b\nentity: {entity_type: process-activity, entity_id: B, name: Repair it}\n---\n";
+    const JOIN: &str = "---\nid: j\nentity: {entity_type: decision-point, entity_id: J, gateway_kind: exclusive, direction: join}\n---\n";
+
+    fn split(outcomes: &str) -> String {
+        format!(
+            "---\nid: d\nentity: {{entity_type: decision-point, entity_id: D, gateway_kind: exclusive, direction: split, outcomes: [{outcomes}]}}\n---\n"
+        )
+    }
+
+    struct Case(PathBuf);
+
+    impl Case {
+        fn new(name: &str, outcomes: &str) -> Self {
+            let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("import-log-{name}"));
+            if folder.exists() {
+                std::fs::remove_dir_all(&folder).unwrap();
+            }
+            std::fs::create_dir_all(folder.join("records")).unwrap();
+            let case = Self(folder);
+            let split = split(outcomes);
+            for (file, text) in [
+                ("p", PROCESS),
+                ("a", CHECK),
+                ("b", REPAIR),
+                ("d", &split),
+                ("j", JOIN),
+            ] {
+                case.write(&format!("records/{file}.md"), text);
+            }
+            case
+        }
+
+        fn write(&self, name: &str, content: impl AsRef<[u8]>) {
+            std::fs::write(self.0.join(name), content).unwrap();
+        }
+
+        fn run(&self, options: &[&str]) -> (Option<i32>, String, String) {
+            let done = Command::new(env!("CARGO_BIN_EXE_business-process"))
+                .current_dir(&self.0)
+                .args(["import-log", "log", "--records", "records"])
+                .args(options)
+                .output()
+                .unwrap();
+            let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
+            (done.status.code(), text(&done.stdout), text(&done.stderr))
+        }
+
+        /// What the command says about a log that it cannot count.
+        fn refused(&self, log: impl AsRef<[u8]>, options: &[&str]) -> String {
+            self.write("log", log);
+            let (code, out, err) = self.run(options);
+            assert_eq!((code, out.as_str()), (Some(4), ""), "{err}");
+            assert!(
+                err.starts_with("Error: ") && err.contains("\n  Fix: "),
+                "{err}"
+            );
+            err
+        }
+    }
+
+    /// A log where item number n was weighed once, with each value in turn.
+    fn weighed(values: &[&str]) -> String {
+        let event = |(place, value): (usize, &&str)| {
+            format!(
+                r#"{{"id":"e{place}","type":"Weigh","time":"2026-01-01T00:00:00Z","attributes":[{{"name":"w","value":{value}}}],"relationships":[{{"objectId":"x","qualifier":""}}]}}"#
+            )
+        };
+        let events: Vec<String> = values.iter().enumerate().map(event).collect();
+        format!(
+            r#"{{"objects":[{{"id":"x","type":"item"}}],"events":[{}]}}"#,
+            events.join(",")
+        )
+    }
+
+    fn shares(name: &str, outcomes: &str, values: &[&str]) -> String {
+        let case = Case::new(name, outcomes);
+        case.write("log", weighed(values));
+        let (_, out, err) = case.run(&["--decision", "D", "w"]);
+        assert_eq!(err, "");
+        let start = out.find("\"outcome_shares\"").unwrap();
+        let end = out.find("\"unmatched_activities\"").unwrap();
+        out[start..end].split_whitespace().collect()
+    }
+
+    const TWO: &str = "{label: Yes}, {label: No}";
+
+    #[test]
+    fn content_that_is_no_readable_log_is_refused() {
+        let case = Case::new("broken", TWO);
+        let sqlite = "SQLite format 3\0";
+        let ocel_xml = "<log><object-types/><events/></log>";
+        let good = weighed(&["1"]);
+        for (log, expected) in [
+            ("", "not valid JSON"),
+            (&good[..40], "not valid JSON"),
+            ("[]", "no event log"),
+            ("{\"events\": []}", "no event log"),
+            ("{\"ocel:events\": {}}", "OCEL 1.0"),
+            (
+                "{\"events\": [], \"objects\": []}",
+                "no event belongs to a case",
+            ),
+            (sqlite, "SQLite"),
+            ("<log><trace>", "not valid XML"),
+            ("<html/>", "root element is not 'log'"),
+            ("<log/>", "no event belongs to a case"),
+            (ocel_xml, "OCEL 2.0 as XML"),
+        ] {
+            let err = case.refused(log, &[]);
+            assert!(err.contains(expected), "{log}: {err}");
+        }
+        assert!(case.refused([0x1f, 0x8b, 8], &[]).contains("compressed"));
+        assert!(case.refused([0xff, 0xfe], &[]).contains("not UTF-8"));
+        std::fs::remove_file(case.0.join("log")).unwrap();
+        let (code, _, err) = case.run(&[]);
+        assert_eq!(code, Some(4));
+        assert!(err.contains("cannot read 'log'"), "{err}");
+    }
+
+    #[test]
+    fn an_event_or_object_without_its_parts_or_with_a_used_id_is_refused() {
+        let case = Case::new("parts", TWO);
+        for (events, objects, expected) in [
+            (r#"{"type":"T"}"#, "", "event number 1 has no id"),
+            (r#"{"id":"e"}"#, "", "event number 1 has no type"),
+            (r#"{"id":"e","type":" "}"#, "", "event number 1 has no type"),
+            ("", r#"{"id":"x"}"#, "object number 1 has no type"),
+            (
+                r#"{"id":"e","type":"T"},{"id":"e","type":"U"}"#,
+                "",
+                "two events have the id 'e'",
+            ),
+            (
+                "",
+                r#"{"id":"x","type":"T"},{"id":"x","type":"U"}"#,
+                "two objects have the id 'x'",
+            ),
+        ] {
+            let log = format!(r#"{{"events":[{events}],"objects":[{objects}]}}"#);
+            let err = case.refused(log, &[]);
+            assert!(err.contains(expected), "{err}");
+        }
+    }
+
+    #[test]
+    fn the_type_of_a_case_has_to_be_clear() {
+        let case = Case::new("case-type", TWO);
+        let two = r#"{"objects":[{"id":"x","type":"item"},{"id":"y","type":"order"}],"events":[{"id":"e","type":"T","relationships":[{"objectId":"x"},{"objectId":"y"}]}]}"#;
+        for options in [&[][..], &["--case-type", "Item"]] {
+            let err = case.refused(two, options);
+            assert!(err.contains("the events refer to: item, order"), "{err}");
+        }
+        let xes = "<log><trace><event><string key='concept:name' value='T'/></event></trace></log>";
+        let err = case.refused(xes, &["--case-type", "item"]);
+        assert!(err.contains("each trace is a case"), "{err}");
+    }
+
+    #[test]
+    fn a_question_about_something_that_is_not_there_is_refused() {
+        let case = Case::new("question", TWO);
+        let log = weighed(&["\"yes\""]);
+        for (options, expected) in [
+            (&["--process", "Q"][..], "the records hold: P"),
+            (&["--decision", "Q", "w"], "no such decision point"),
+            (&["--decision", "A", "w"], "no such decision point"),
+            (&["--decision", "J", "w"], "not an exclusive split"),
+            (&["--without", "Weigh", "Repair"], "an activity 'Repair'"),
+        ] {
+            let err = case.refused(&log, options);
+            assert!(err.contains(expected), "{err}");
+        }
+        case.write("records/a.md", CHECK.replace("followed-by", "part-of"));
+        let err = case.refused(&log, &["--decision", "D", "w"]);
+        assert!(err.contains("no activity of the process shows"), "{err}");
+        let test = |input| {
+            format!("{{label: {input}, test: {{input: {input}, operator: equal, value: 1}}}}")
+        };
+        let outcomes = [test("Weight"), test("Color")].join(", ");
+        case.write("records/d.md", split(&outcomes));
+        let err = case.refused(&log, &["--decision", "D", "w"]);
+        assert!(err.contains("more than one input"), "{err}");
+        case.write(
+            "records/p2.md",
+            PROCESS.replace("id: p", "id: p2").replace("P,", "P2,"),
+        );
+        let err = case.refused(&log, &[]);
+        assert!(err.contains("the records hold: P, P2"), "{err}");
+        for file in ["p", "p2"] {
+            std::fs::remove_file(case.0.join(format!("records/{file}.md"))).unwrap();
+        }
+        let err = case.refused(&log, &[]);
+        assert!(err.contains("no process definition"), "{err}");
+    }
+
+    #[test]
+    fn an_outcome_without_a_test_is_taken_by_its_label() {
+        let found = shares(
+            "labels",
+            TWO,
+            &["\"YES\"", "\" no \"", "\"no\"", "\"maybe\""],
+        );
+        assert_eq!(found, r#""outcome_shares":{"D":{"Yes":[1,3],"No":[2,3]}},"#);
+    }
+
+    #[test]
+    fn each_operator_chooses_the_outcome_whose_test_holds() {
+        let test = |label: &str, test: &str| {
+            format!("{{label: {label}, test: {{input: Weight, {test}}}}}")
+        };
+        let rest = "{label: Rest, is_default: true}";
+        for (name, outcomes, values, expected) in [
+            (
+                "less",
+                [
+                    test("Low", "operator: less, value: 5"),
+                    test("High", "operator: greater, value: 5"),
+                ]
+                .join(", "),
+                // 5 meets neither, and a text cannot be compared
+                &["4.9", "\"4\"", "5.1", "5", "\"heavy\""][..],
+                r#"{"Low":[2,3],"High":[1,3]}"#,
+            ),
+            (
+                "between",
+                [
+                    test("In", "operator: between, value: [2, 4]"),
+                    rest.to_owned(),
+                ]
+                .join(", "),
+                &["2", "4", "4.1", "\"heavy\""],
+                r#"{"In":[2,3],"Rest":[1,3]}"#,
+            ),
+            (
+                "dates",
+                [
+                    test("Old", "operator: less, value: '2026-02-01'"),
+                    test("New", "operator: greater, value: '2026-01-31'"),
+                ]
+                .join(", "),
+                &["\"2026-01-31\"", "\"2026-02-01\"", "\"2026-02-30\"", "3"],
+                r#"{"Old":[1,2],"New":[1,2]}"#,
+            ),
+            (
+                "one-of",
+                [
+                    test("Some", "operator: one-of, value: [a, b]"),
+                    test("C", "operator: not-equal, value: a"),
+                ]
+                .join(", "),
+                // b meets both, so it shows no single outcome
+                &["\"a\"", "\"b\"", "\"c\""],
+                r#"{"Some":[1,2],"C":[1,2]}"#,
+            ),
+            (
+                "kinds",
+                [
+                    test("Is", "operator: equal, value: true"),
+                    test("One", "operator: equal, value: false"),
+                ]
+                .join(", "),
+                &["true", "\"false\"", "1"],
+                r#"{"Is":[1,2],"One":[1,2]}"#,
+            ),
+            (
+                "numbers",
+                [
+                    test("One", "operator: equal, value: 1"),
+                    test("Two", "operator: equal, value: 2"),
+                ]
+                .join(", "),
+                &["1.0", "\"2\"", "null"],
+                r#"{"One":[1,2],"Two":[1,2]}"#,
+            ),
+        ] {
+            let found = shares(name, &outcomes, values);
+            assert_eq!(
+                found,
+                format!("\"outcome_shares\":{{\"D\":{expected}}},"),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_decision_that_no_event_shows_has_no_shares() {
+        let case = Case::new("no-shares", TWO);
+        case.write("log", weighed(&["\"maybe\""]));
+        let (code, out, _) = case.run(&["--decision", "D", "w"]);
+        assert_eq!(code, Some(1));
+        assert!(out.contains("\"outcome_shares\": {}"), "{out}");
+        assert!(out.contains("D: no event shows an outcome"), "{out}");
+    }
+
+    #[test]
+    fn a_log_starting_with_a_byte_order_mark_is_read() {
+        let case = Case::new("mark", TWO);
+        case.write("log", format!("\u{feff}{}", weighed(&["1"])));
+        assert_eq!(case.run(&[]).0, Some(0));
+    }
+
+    #[test]
+    fn the_record_is_new_names_no_case_and_keeps_its_id() {
+        let case = Case::new("record", TWO);
+        let log = weighed(&["\"yes\""]).replace("\"x\"", "\"Ana Invented\"");
+        case.write("log", log.replace("\"Weigh\"", "\"no\\u007f | <b>\""));
+        let options = [
+            "--without",
+            "no\u{7f} | <b>",
+            "Repair it",
+            "--id",
+            "RUN",
+            "--out",
+        ];
+        let to = |file| [&options[..], &[file]].concat();
+        let (code, out, err) = case.run(&to("one.md"));
+        assert_eq!((code, err.as_str()), (Some(0), ""));
+        assert!(out.contains("Ana Invented"));
+        let one = std::fs::read_to_string(case.0.join("one.md")).unwrap();
+        assert!(!one.contains("Ana"), "{one}");
+        assert!(one.contains("\n    - \"no\\u007f | <b>\"\n"), "{one}");
+        assert!(one.contains("\n| no  \\| \\<b\\> | 1 |\n"), "{one}");
+        assert!(one.contains("| Repair it | 1 | 1 |"), "{one}");
+
+        let (code, out, err) = case.run(&to("one.md"));
+        assert_eq!((code, out.as_str()), (Some(3), ""));
+        assert!(err.contains("'one.md' is already there"), "{err}");
+        assert_eq!(std::fs::read_to_string(case.0.join("one.md")).unwrap(), one);
+
+        let (code, _, err) = case.run(&to("absent/one.md"));
+        assert_eq!(code, Some(5));
+        assert!(err.contains("cannot write"), "{err}");
+
+        case.run(&to("two.md"));
+        let two = std::fs::read_to_string(case.0.join("two.md")).unwrap();
+        assert_eq!(one.lines().nth(1), two.lines().nth(1));
+    }
+}

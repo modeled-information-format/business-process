@@ -17,8 +17,9 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
+| `fixtures/event-logs/` | Two small invented logs with gaps, and [their counts made by hand](fixtures/event-logs/expected.yaml) |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, and [counts an event log](#count-an-event-log) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from splits, and hold it to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
 | `research_notes/` | The notes behind the report, with sources and gaps |
@@ -119,3 +120,50 @@ The script cannot tell whether a quote supports its element, or whether the text
 What the assistant sends to its provider is up to that assistant. Look at that before you give it texts that are not public.
 
 In a test with four new, short texts, the skill [reached its target](evals/extract-process/RESULTS.md): in every run it found at least 90% of the marked elements, and at least 90% of what it wrote down was correct. **The same model reached these shares without the skill too.** With it, the drafts had almost no elements beyond the marked and optional ones, were nearly the same in each run, and kept every changed step. The records, the list of gaps and the comparison of drafts were not measured. [How it is measured](evals/extract-process/README.md) says more.
+
+## Count an event log
+
+`business-process import-log` counts what a log shows about a recorded process. The log stays outside MIF. For example:
+
+```bash
+cargo run --quiet -- import-log fixtures/tidepool-release/sources/release-log.ocel.json \
+  --records fixtures/tidepool-release/records \
+  --decision REL-D2 decision \
+  --without "Push the tag" "Approve or refuse the release"
+```
+
+It reads OCEL 2.0 in JSON, and XES. It does not read OCEL 2.0 as XML or SQLite, OCEL 1.0, or compressed files, and says so. The result is JSON:
+
+| Name | What it holds |
+|---|---|
+| `cases` | How many cases have an event |
+| `started`, `ended` | The first and last time of an event in a case |
+| `events_by_activity` | How often each activity happened |
+| `outcome_shares` | For each `--decision`: how often each outcome was taken, and how often the decision was made |
+| `unmatched_activities` | Names in the log that are the name of no activity of the process. Capitals count |
+| `without` | For each `--without`: the cases that have the first activity but not the second, in whatever order, and in `of` how many have the first |
+| `log_digest` | The digest of the log file |
+| `notes` | What was left out of the counts, or looks wrong in the log |
+
+To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `process-run` record, with the address and digest of the log. It names no case, because a case may identify a person; the JSON on the screen does. Give the address with `--log-ref` if the path that you typed is not the right one. Add a `run_outcome` yourself if you want one.
+
+**What a case is.** In XES, a trace. In OCEL, an object of one type: name it with `--case-type` if the events refer to several types.
+
+**How the outcome of a decision is read.** `--decision REL-D2 decision` says that the attribute `decision` of an event holds the outcome of the split `REL-D2`.
+
+- If the outcomes have a `test`, the events are those of the activities that give the tested work output, and the logged value has to meet the test.
+- If they have none, the events are those of the activities that lead straight to the split, and the logged value has to be the label of the outcome. Capitals do not count.
+- The default outcome is taken when every other outcome has a test and none is met.
+- Only exclusive splits are counted. Each such event counts as one decision, so a case that comes back to the split counts again.
+
+**What the counts leave out.** `notes` has a line for each of these that the log has, and then the exit status is 1:
+
+- An event of no case is left out.
+- An event with a `lifecycle:transition` other than `complete`, such as a start, is left out of the counts.
+- An event of several cases counts once, and belongs to each of them.
+- An event without a time, or with a time that has no zone, is counted, but not for `started` and `ended`.
+- An event whose value is missing or stands for no single outcome is left out of the shares of that decision.
+
+A log where an event has no id or type, or where an id is used twice, is refused, because its counts would be wrong.
+
+Statuses 0, 1, 2, 4 and 5 mean the same as for `check`. Status 3 means that the file for the record is already there.

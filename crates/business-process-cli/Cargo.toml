@@ -20,3 +20,4 @@ path = "src/main.rs"
 [dependencies]
 business-process-core.workspace = true
 clap.workspace = true
+jiff.workspace = true

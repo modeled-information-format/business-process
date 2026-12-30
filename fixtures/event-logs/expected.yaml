@@ -1,0 +1,45 @@
+# Counted by hand from the two logs, for the process in examples/supplier-invoice.
+# Decision PAY-D1 is read from the attribute "match".
+invoices.ocel.json:                      # a case is an object of type invoice
+  cases: 4                               # i1 to i4; i5 has no event
+  started: '2026-01-05T08:00:00Z'        # e01, given as 09:00 in the zone +01:00
+  ended: '2026-01-10T09:00:00Z'          # e12. e09 is later, but belongs to an order only
+  events_by_activity:
+    Match invoice to purchase order: 6   # e01, e02, e03, e06, e10, e12
+    Approve payment: 2                   # e04, e11
+    Send payment: 1                      # e05, which pays i1 and i3 at once
+    Phone the buyer: 1                   # e07
+  outcome_shares:                        # [times taken, times decided]
+    PAY-D1: {Agree: [3, 4], Differ: [1, 4]}  # e01, e03, e06 against e02; e10 has no value, e12 says perhaps
+  unmatched_activities: [Phone the buyer]
+  without:
+  - {activity: Send payment, missing: Approve payment, cases: [i3], of: 2}
+  notes:
+  - 1 link from an event to an object that the log does not hold          # i9 in e11
+  - 1 object of type invoice without an event                             # i5
+  - 2 events of no case, left out                             # e08, e09
+  - 2 events without a time and its zone, counted all the same            # e03, e10
+  - 1 event of several cases, counted once                                # e05
+  - 'PAY-D1: 1 event where match has no value, left out of its shares'    # e10
+  - 'PAY-D1: 1 event where match has a value that stands for no single outcome, left out of its shares'  # e12
+invoices.xes:                            # a case is a trace
+  cases: 3                               # inv-1 (twice), inv-2, and the third, which has no name
+  started: '2026-02-02T07:00:00Z'        # the start of the first match, given as 08:00 in the zone +01:00
+  ended: '2026-02-10T09:00:00Z'          # later events have no name or no trace
+  events_by_activity:
+    Match invoice to purchase order: 3   # the start in inv-1 is not counted
+    Approve payment: 2
+    Send payment: 2
+  outcome_shares:
+    PAY-D1: {Agree: [2, 3], Differ: [1, 3]}
+  unmatched_activities: []
+  without:
+  - {activity: Approve payment, missing: Send payment, cases: [trace number 3], of: 2}
+  notes:
+  - 1 event without an activity name, left out
+  - 1 trace without a name, each counted as a case
+  - 1 trace with the name of an earlier one, counted as the same case
+  - 1 trace without an event                                              # inv-4
+  - 1 event of no case, left out                              # Archive the month
+  - 1 event of a step on the way, such as a start, left out of the counts
+  - 1 event without a time and its zone, counted all the same

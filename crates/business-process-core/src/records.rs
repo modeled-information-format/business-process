@@ -54,6 +54,11 @@ impl Record {
         &self.data["entity"]
     }
 
+    /// The reference to the ontology that the record follows, or null.
+    pub(crate) fn ontology(&self) -> &Value {
+        &self.data["ontology"]
+    }
+
     /// A text attribute of the entity, or an empty text.
     pub(crate) fn text(&self, name: &str) -> &str {
         self.entity()[name].as_str().unwrap_or_default()

@@ -1,5 +1,7 @@
 //! The `business-process` command.
 
+mod import_log;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -46,26 +48,54 @@ enum Command {
         /// The folder with the records. Its subfolders are read too
         folder: PathBuf,
     },
+    /// Counts an event log against the records of a process, and prints the counts as JSON: cases,
+    /// events by activity, outcomes of decisions, and activities that no record has. With --out it
+    /// also writes them as a record, which holds the address and the digest of the log.
+    ///
+    /// Exit status: 0 done, 1 done, but `notes` names something that was left out or looks wrong,
+    /// 2 wrong use, 3 the file for the record is already there, 4 the log or a record could not be
+    /// used, 5 writing the result failed.
+    ImportLog(import_log::ImportLog),
+}
+
+/// Why a command stopped, as the person sees it, and the exit status.
+struct Stopped {
+    text: String,
+    code: u8,
+}
+
+impl Stopped {
+    fn new(problem: &str, fix: &str, code: u8) -> Self {
+        Self {
+            text: format!("Error: {problem}\n  Fix: {fix}\n"),
+            code,
+        }
+    }
+}
+
+impl From<CheckError> for Stopped {
+    fn from(error: CheckError) -> Self {
+        Self::new(&error.to_string(), fix(&error), 4)
+    }
 }
 
 fn main() -> ExitCode {
     let result = match Arguments::parse().command {
-        Command::Check { folder } => check(&folder),
+        Command::Check { folder } => check(&folder).map_err(Stopped::from),
         Command::Evidence { folder } => {
-            Records::read(&folder).map(|records| (evidence(&records), 0))
+            let records = Records::read(&folder).map_err(Stopped::from);
+            records.map(|records| (evidence(&records), 0))
         },
         Command::Read { folder } => {
-            Records::read(&folder).map(|records| (format!("{}\n", records.to_json()), 0))
+            let records = Records::read(&folder).map_err(Stopped::from);
+            records.map(|records| (format!("{}\n", records.to_json()), 0))
         },
+        Command::ImportLog(import) => import.run(),
     };
-    let (text, code) = match result {
-        Ok(result) => result,
-        Err(error) => {
-            let text = format!("Error: {error}\n  Fix: {}\n", fix(&error));
-            return written(&mut std::io::stderr(), &text, 4);
-        },
-    };
-    written(&mut std::io::stdout(), &text, code)
+    match result {
+        Ok((text, code)) => written(&mut std::io::stdout(), &text, code),
+        Err(stopped) => written(&mut std::io::stderr(), &stopped.text, stopped.code),
+    }
 }
 
 fn check(folder: &Path) -> Result<(String, u8), CheckError> {

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented. No invoice, person or company in it is real. -->
+<log xes.version="2.0" xmlns="http://www.xes-standard.org/">
+  <extension name="Concept" prefix="concept" uri="http://www.xes-standard.org/concept.xesext"/>
+  <extension name="Lifecycle" prefix="lifecycle" uri="http://www.xes-standard.org/lifecycle.xesext"/>
+  <extension name="Time" prefix="time" uri="http://www.xes-standard.org/time.xesext"/>
+  <string key="concept:name" value="Invented invoices"/>
+  <trace>
+    <string key="concept:name" value="inv-1"/>
+    <event>
+      <string key="concept:name" value="Match invoice to purchase order"/>
+      <string key="lifecycle:transition" value="start"/>
+      <date key="time:timestamp" value="2026-02-02T08:00:00.000+01:00"/>
+    </event>
+    <event>
+      <string key="concept:name" value="Match invoice to purchase order"/>
+      <string key="lifecycle:transition" value="complete"/>
+      <date key="time:timestamp" value="2026-02-02T08:10:00.000+01:00"/>
+      <string key="match" value="agrees"/>
+    </event>
+    <event>
+      <string key="concept:name" value="Approve payment"/>
+      <string key="lifecycle:transition" value="complete"/>
+      <date key="time:timestamp" value="2026-02-03T09:00:00.000Z"/>
+    </event>
+    <event>
+      <string key="concept:name" value="Send payment"/>
+      <date key="time:timestamp" value="2026-02-04T09:00:00.000Z"/>
+    </event>
+  </trace>
+  <trace>
+    <string key="concept:name" value="inv-2"/>
+    <event>
+      <string key="concept:name" value="Match invoice to purchase order"/>
+      <string key="lifecycle:transition" value="complete"/>
+      <date key="time:timestamp" value="2026-02-05T09:00:00.000Z"/>
+      <string key="match" value="differs"/>
+    </event>
+  </trace>
+  <trace>
+    <event>
+      <string key="concept:name" value="Match invoice to purchase order"/>
+      <string key="lifecycle:transition" value="COMPLETE"/>
+      <date key="time:timestamp" value="2026-02-06T09:00:00.000Z"/>
+      <string key="match" value="agrees"/>
+    </event>
+    <event>
+      <string key="concept:name" value="Approve payment"/>
+    </event>
+    <event>
+      <date key="time:timestamp" value="2026-02-28T09:00:00.000Z"/>
+    </event>
+  </trace>
+  <trace>
+    <string key="concept:name" value="inv-4"/>
+  </trace>
+  <trace>
+    <string key="concept:name" value="inv-1"/>
+    <event>
+      <string key="concept:name" value="Send payment"/>
+      <date key="time:timestamp" value="2026-02-10T09:00:00.000Z"/>
+    </event>
+  </trace>
+  <event>
+    <string key="concept:name" value="Archive the month"/>
+    <date key="time:timestamp" value="2026-02-27T09:00:00.000Z"/>
+  </event>
+</log>

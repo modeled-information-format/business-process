@@ -224,7 +224,7 @@ fn unmet(name: &str, test: &Value, allowed: &[&Value]) -> Option<String> {
 }
 
 /// A date, written as 2026-12-29. Dates in this form sort by time.
-fn date(value: &Value) -> Option<&str> {
+pub(crate) fn date(value: &Value) -> Option<&str> {
     let text = value.as_str()?;
     let number = |from, to| {
         let digits = text.get(from..to)?;
