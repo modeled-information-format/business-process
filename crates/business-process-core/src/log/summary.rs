@@ -223,7 +223,7 @@ impl Summary {
 }
 
 /// The process with this `entity_id`, or the only one.
-fn process<'a>(records: &'a Records, id: Option<&str>) -> Result<&'a Record, LogError> {
+pub(crate) fn process<'a>(records: &'a Records, id: Option<&str>) -> Result<&'a Record, LogError> {
     let all: Vec<&Record> = (records.iter())
         .filter(|r| r.kind() == "process-definition")
         .collect();

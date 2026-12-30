@@ -57,7 +57,7 @@ impl Compare {
 }
 
 /// Writes the records into a new folder, if there are any.
-fn write(folder: &Path, records: &[(String, String)]) -> Result<(), Stopped> {
+pub fn write(folder: &Path, records: &[(String, String)]) -> Result<(), Stopped> {
     if records.is_empty() {
         return Ok(());
     }

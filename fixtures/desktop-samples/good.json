@@ -1,0 +1,42 @@
+{
+  "source_digest": "sha256:d9f68dbfa748eb41fcdef09dd77bb27544713504121e8b67ab3529ecdfcce764",
+  "recordings": [
+    {
+      "id": "EV-03",
+      "captured_on": "2026-03-02",
+      "activities": [
+        {
+          "event": 2,
+          "activity": "PAY-A1"
+        },
+        {
+          "event": 4,
+          "activity": "PAY-A1"
+        },
+        {
+          "event": 5,
+          "activity": "PAY-A2"
+        }
+      ],
+      "unknown_steps": [
+        3
+      ],
+      "unknown_applications": [
+        5
+      ],
+      "shared_names": []
+    }
+  ],
+  "links": [
+    {
+      "record": "examples/supplier-invoice/pay-a1.md",
+      "type": "evidenced-by",
+      "target": "urn:mif:3ecf74dc-45f8-8689-84b8-e18d18497621"
+    },
+    {
+      "record": "examples/supplier-invoice/pay-a2.md",
+      "type": "evidenced-by",
+      "target": "urn:mif:3ecf74dc-45f8-8689-84b8-e18d18497621"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<log xes.version="1849-2023" xes.features="" xmlns="http://www.xes-standard.org/">
+  <extension name="Concept" prefix="concept" uri="http://www.xes-standard.org/concept.xesext"/>
+  <extension name="Time" prefix="time" uri="http://www.xes-standard.org/time.xesext"/>
+</log>

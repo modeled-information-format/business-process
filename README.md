@@ -13,18 +13,19 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
-| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, what [`compare`](docs/reference/compare.md) finds, what [`read-back`](docs/reference/read-back.md) tells, and what [`export-github`](docs/reference/export-github.md) writes, and how. Also [where the two checkers differ](docs/reference/two-checkers.md) |
+| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, what [`compare`](docs/reference/compare.md) finds, what [`read-back`](docs/reference/read-back.md) tells, and what [`export-github`](docs/reference/export-github.md) writes, and how. What [`import-desktop`](docs/reference/import-desktop.md) reads, refuses and writes. Also [where the two checkers differ](docs/reference/two-checkers.md) |
 | `findings/` | The 15 main findings, one MIF document each |
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `processes/mif-release/` | The first real process: [how MIF work gets released](processes/mif-release/README.md), taken from two sets of documents, with the counts of twelve releases. Drafts that nobody has confirmed |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
 | `fixtures/event-logs/` | Small invented logs: two with gaps and [their counts made by hand](fixtures/event-logs/expected.yaml), and short cases for doubtful decisions and skipped activities |
+| `fixtures/desktop-samples/` | [Invented recordings](fixtures/desktop-samples/README.md) of work on a desktop: two good ones, and one for each fault that has to be refused |
 | `fixtures/comparison/` | Invented pairs of sources that agree or differ, each with the exact answer that `compare` has to give, and one new record |
 | `fixtures/readback/` | An invented process with odd cases, and the texts that `read-back` has to give for it and for the supplier invoice |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
 | `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub, and the log that they have to give |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), [makes such a log from GitHub records](#make-an-event-log-from-github-records), [compares sources](#compare-what-the-sources-say), and [tells a process in plain sentences](#read-a-process-back-to-the-people-who-do-it) |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), [makes such a log from GitHub records](#make-an-event-log-from-github-records), [turns short desktop samples into evidence](#use-a-desktop-sample-as-evidence), [compares sources](#compare-what-the-sources-say), and [tells a process in plain sentences](#read-a-process-back-to-the-people-who-do-it) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from [a list of differences](docs/reference/two-checkers.md), and both to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
 | `research_notes/` | The notes behind the report, with sources and gaps |
@@ -164,7 +165,7 @@ It reads OCEL 2.0 in JSON, and XES. It does not read OCEL 2.0 as XML or SQLite, 
 | `log_digest` | The digest of the log file |
 | `notes` | What was left out of the counts, or looks wrong in the log |
 
-To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `process-run` record, with the address and digest of the log. It names no case, because a case may identify a person; the JSON on the screen does. But it holds the names of events, so [do not use it for logs whose event names can hold personal data](docs/reference/import-log.md), such as desktop recordings. Give the address with `--log-ref` if the path that you typed is not the right one. Add a `run_outcome` yourself if you want one. If you know which version of the process the runs followed, state it with `--definition-version`.
+To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `process-run` record, with the address and digest of the log. It names no case, because a case may identify a person; the JSON on the screen does. But it holds the names of events, so [do not use it for logs whose event names can hold personal data](docs/reference/import-log.md), such as desktop recordings. For a short desktop sample, there is [a command of its own](#use-a-desktop-sample-as-evidence). Give the address with `--log-ref` if the path that you typed is not the right one. Add a `run_outcome` yourself if you want one. If you know which version of the process the runs followed, state it with `--definition-version`.
 
 **What an activity is called in the log.** If the log has other names than the records, list them in `log_names` of the activity, exactly as the log writes them.
 
@@ -173,6 +174,20 @@ To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `proc
 **How the outcome of a decision is read.** `--decision REL-D2 decision` says that the attribute `decision` of an event holds the value that shows the outcome of the split `REL-D2`. The tests of the outcomes choose which one was taken, or their labels if they have no tests. A value counts if the split was reached with it, so one that was given again before the split counts only once. Only logged values are counted, not decisions that nobody wrote down: in the example, `notes` says that two releases went on without one.
 
 The command ends with status 0, or with 1 if `notes` names something that was left out or looks wrong. [What import-log counts, and how](docs/reference/import-log.md) has the exact rule for each figure, every option, and the other statuses.
+
+## Use a desktop sample as evidence
+
+`business-process import-desktop` reads a short recording of work on a desktop, whose start and end the worker marked, and writes it as an `evidence-item` record: the activities of the process that it shows, in the order seen. The command never records anything itself. For example, with an invented recording:
+
+```bash
+cargo run --quiet -- import-desktop fixtures/desktop-samples/good.xes \
+  --records examples/supplier-invoice --out new-evidence \
+  --id EV-03 --source-ref urn:example:desktop-sample-1 \
+  --informant-role "Accounts clerk" --legal-basis "Invented for a test" \
+  --participation-agreed yes --sensitivity Internal --delete-after 2099-12-31
+```
+
+It refuses a file that holds more than the names of steps, their times and the applications, or anything outside the marks. Step names that the process does not have never reach the record. The output says which links to add. Do an impact assessment before you record anyone. [What import-desktop reads, refuses and writes](docs/reference/import-desktop.md) has the form of the file, every reason to refuse, and what a person has to state.
 
 ## Compare what the sources say
 

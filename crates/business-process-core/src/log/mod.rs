@@ -7,7 +7,7 @@ mod ocel;
 mod outcome;
 pub(crate) mod record;
 mod skips;
-mod summary;
+pub(crate) mod summary;
 mod xes;
 
 use std::collections::BTreeSet;
