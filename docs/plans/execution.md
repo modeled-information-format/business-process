@@ -7,7 +7,7 @@ title: "How the plans are carried out"
 
 # How the plans are carried out
 
-**Status:** Phase 1 started on 2026-12-29, in all four repositories. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7, ontology 0.2.0, the shared cases, and `mif-rs` 325 are merged. The record check in Rust is built, as the last part of `business-process` 7. Phase 2 started before Phase 1 is finished: its extraction, log import, import of desktop samples, comparison and read-back in `business-process` 8 are built. Last changed 2026-12-30.
+**Status:** Phase 1 started on 2026-12-29, in all four repositories. The release that `mif-rs` waited for, v0.21.0, was published that day. Phase 1 is finished, and was closed on 2026-12-30: all of its work in `ontologies` 155, `MIF` 424, `mif-rs` 325 and `business-process` 7 is merged. Phase 2 started before that and goes on: its extraction, log import, import of desktop samples, comparison and read-back in `business-process` 8 are merged. Last changed 2026-12-30.
 
 This covers the [main plan](close-mif-gaps/plan.md) and the [plan for the other gaps](other-mif-gaps/plan.md). They say what is built, and [the tracing table](gap-tracing.md) shows where each gap is closed. This page says how the work is coordinated.
 
@@ -93,7 +93,7 @@ The orchestrating session runs this. Each stack moves through these states, and 
 2. **`MIF` 424.** Merged. Each merge there makes `mif-spec.dev` build again, with all that is merged in `.github` and `doc-site`.
 3. **`business-process` 7, first parts,** with the process rules in Rust. Merged, and so is ontology 0.2.0.
 4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from `main` of `MIF`. They include those of `MIF` 431 to 435, which came after 424. It builds on the crate `mif-resolve` from `mif-rs` 332, which is merged. This work is merged too.
-5. **`business-process` 7, the check of each record against its ontology in Rust,** in one pull request. It uses the crates of `mif-rs` 325 from one pinned commit, until a release holds them. The shared cases for the Python checker are merged, in a stack of their own. So are the 16 cases of `MIF` 433 to 435, which followed in one pull request.
+5. **`business-process` 7, the check of each record against its ontology in Rust,** in one pull request. Merged. It uses the crates of `mif-rs` 325 from one pinned commit. The switch to the published crates is `business-process` 48. The shared cases for the Python checker are merged, in a stack of their own. So are the 16 cases of `MIF` 433 to 435, which followed in one pull request.
 
 **The first two stacks of Phase 2,** the log import and the extraction, wait for none of these. The log import merges after the pull request that gives the ontology its fields for the figures of a run summary. The Phase 2 stacks in `mif-docs-plugin` and `obsidian-plugin` waited for `mif-rs` 325, and have started since it was merged.
 
