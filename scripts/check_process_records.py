@@ -8,8 +8,9 @@ its ontology. This script loads the ontologies in DIR (default .mif/ontologies)
 and checks:
 
 - ontology, for each one that a document names and all that it extends: every trait, parent type, and relationship
-  end it names exists, a subtype requires all that its parent requires, and nothing is in conflict: two traits of a
-  type that define one attribute, or two unrelated parents that state one relationship or type hint.
+  end it names exists, each schema in it is valid, a subtype requires all that its parent requires, and nothing is in
+  conflict: two traits of a type that define one attribute, or two unrelated parents that state one relationship or
+  type hint.
 - document: known entity type, right base type, declared namespace, right ontology
   version (`latest` is always right), unique entity_id, no unknown attribute, and values that fit the type's schema
   and its traits.
@@ -39,7 +40,8 @@ from decimal import Decimal
 from pathlib import Path
 
 import yaml
-from jsonschema import Draft202012Validator, SchemaError
+from jsonschema import Draft202012Validator, FormatChecker, SchemaError
+from jsonschema_specifications import REGISTRY
 from referencing.exceptions import Unresolvable
 from yaml.constructor import ConstructorError
 
@@ -55,6 +57,11 @@ SYMMETRIC_CORE = {"relates-to", "conflicts-with"}
 # What nobody can tell of a record while an ontology that its own one extends is not there
 UNKNOWN = {"unknown-type", "undeclared-attribute", "undeclared-namespace", "undeclared-relationship"}
 FORMATS = Draft202012Validator.FORMAT_CHECKER
+NO_FORMATS = FormatChecker(formats=())
+# What jsonschema raises for a schema that it cannot use: one with a reference to nothing, to itself or to a number, or
+# with a pattern that Python does not know
+UNUSABLE = (SchemaError, Unresolvable, re.error, RecursionError, TypeError, AttributeError, ValueError, LookupError,
+            ArithmeticError)
 # These namespace roots mean the same with and without the underscore.
 ROOTS = {"_semantic", "_episodic", "_procedural"}
 # What the checks read of an ontology and of .mif/config.yaml. A part that is empty is null in YAML.
@@ -399,13 +406,13 @@ def check_ontology(onts, oid):
                 if field not in required:
                     out.append((None, "", f"type {t['name']}: must require {field}, as {parent} does"))
         try:
-            Draft202012Validator.check_schema({"type": "object", **(t.get("schema") or {})})
+            check_schema({"type": "object", **(t.get("schema") or {})})
         except SchemaError as error:
             out.append((None, "", f"type {t['name']}: schema is not valid: {error.message}"))
     for name, trait in data["traits"].items():
         for field, schema in (trait.get("fields") or {}).items():
             try:
-                Draft202012Validator.check_schema(schema)
+                check_schema(schema)
             except SchemaError as error:
                 out.append((None, "", f"trait {name}: the schema of {field} is not valid: {error.message}"))
         for other in trait.get("extends") or []:
@@ -489,6 +496,21 @@ def wrong_ends(onts, oid, name, rel, ends):
             for side, role, end in sides if not fits(onts, oid, rel.get(side), end)]
 
 
+def check_schema(schema):
+    """Raises SchemaError for one that is not valid. A pattern may be right for JavaScript and unknown to Python."""
+    Draft202012Validator.check_schema(schema, format_checker=NO_FORMATS)
+
+
+def value_errors(schema, value):
+    """What the schema does not allow, or None if it cannot be used. Nothing is fetched: a reference to another place
+    leads nowhere, because the registry has only the schemas of JSON Schema itself."""
+    try:
+        check_schema(schema)
+        return list(Draft202012Validator(schema, registry=REGISTRY, format_checker=FORMATS).iter_errors(value))
+    except UNUSABLE:
+        return None
+
+
 def check_values(entity, chain, kind):
     """The attributes of a record against its entity type and the traits of that."""
     spec = chain["types"][kind]
@@ -501,11 +523,9 @@ def check_values(entity, chain, kind):
         (f"{field}, from a trait of {kind},", one, entity[field], [field])
         for field, one in found.items() if field in entity and field not in (own.get("properties") or {})]
     for name, schema, value, start in schemas:
-        try:
-            Draft202012Validator.check_schema(schema)
-            errors = list(Draft202012Validator(schema, format_checker=FORMATS).iter_errors(value))
-        except (SchemaError, Unresolvable, RecursionError):  # the last for a schema that refers to itself
-            out.append((None, "", f"the schema of {name} is not valid, so its values are not checked"))
+        errors = value_errors(schema, value)
+        if errors is None:
+            out.append((None, "", f"the schema of {name} cannot be used, so its values are not checked"))
             continue
         for error in errors:
             path = [*start, *error.absolute_path]
