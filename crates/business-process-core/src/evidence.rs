@@ -76,6 +76,8 @@ pub(crate) fn evidence(records: &Records, record: &Record) -> Vec<String> {
             found.push("is past draft but has no evidence_level".to_owned());
         }
     }
+    let (wrong, roles) = confirmations(records, record);
+    found.extend(wrong);
     let behind = records.targets(record, "evidenced-by");
     let missing = match record.text("evidence_level") {
         "observed-in-practice" if !behind.iter().any(|e| is_observation(e)) => {
@@ -84,6 +86,10 @@ pub(crate) fn evidence(records: &Records, record: &Record) -> Vec<String> {
         "quote-verified" if !behind.iter().any(|e| has_quote(e)) => {
             "links to no evidence with an exact_quote"
         },
+        "confirmed-by-one-person" if roles == 0 => "has no confirmation by a role of the set",
+        "confirmed-by-two-roles" if roles < 2 => {
+            "has no confirmations by two different roles of the set"
+        },
         _ => return found,
     };
     found.push(format!(
@@ -91,6 +97,24 @@ pub(crate) fn evidence(records: &Records, record: &Record) -> Vec<String> {
         record.text("evidence_level")
     ));
     found
+}
+
+/// What is wrong with the confirmations of a record, and how many different roles gave the others.
+fn confirmations(records: &Records, record: &Record) -> (Vec<String>, usize) {
+    let named = record.list("confirmations").iter();
+    let named: BTreeSet<String> = named.map(|one| shown(&one["role_id"])).collect();
+    let wrong = |id: &String| match records.by_id_or_role(id) {
+        None => Some(format!(
+            "is confirmed by role {id}, which is not in the set"
+        )),
+        Some(role) if role.kind() != "role" => {
+            Some(format!("is confirmed by {id}, which is no role"))
+        },
+        Some(_) => None,
+    };
+    let lines: Vec<String> = named.iter().filter_map(wrong).collect();
+    let roles = named.len() - lines.len();
+    (lines, roles)
 }
 
 fn has_quote(evidence: &Record) -> bool {

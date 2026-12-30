@@ -556,6 +556,10 @@ mod check {
             ("parallel", "decision_counts: [{decision_id: D, outcome_counts: [{outcome_label: Maybe}]}]".to_owned(), "counts outcome Maybe of D, which it does not have".to_owned()),
             ("parallel", "decision_counts: [{decision_id: D}]".to_owned(), "has no count for outcome Not yet of D".to_owned()),
             ("parallel", "activity_counts: [{activity_id: D, count: 1}]".to_owned(), "counts activity D, which is no activity of the process".to_owned()),
+            ("parallel", "skipped_counts: [{activity_id: D}]".to_owned(), "counts the skips of activity D, which is no activity of the process".to_owned()),
+            ("parallel", "skipped_counts: [{activity_id: A}, {activity_id: A}]".to_owned(), "counts the skips of activity A more than once".to_owned()),
+            ("parallel", "case_count: 2, skipped_counts: [{activity_id: A, case_count: 3}]".to_owned(), "the skips of A have the case_count 3, more than the 2 of the run".to_owned()),
+            ("parallel", "skipped_counts: [{activity_id: A, case_count: 3, without_count: 2, late_count: 1, unclear_count: 1}]".to_owned(), "the skipped, late and unclear cases of A add up to 4, more than its case_count 3".to_owned()),
             ("parallel", "definition_version: v2".to_owned(), "followed version v2, which is not the version in the set and no older one; the set holds 1.10".to_owned()),
         ] {
             let out = run_with("counts", kind, &run);
@@ -563,6 +567,7 @@ mod check {
         }
         for run in [
             decision("count: 3, unclear_count: 1", "2", "0"),
+            "case_count: 3, skipped_counts: [{activity_id: A, case_count: 3, without_count: 1, late_count: 1, unclear_count: 1}]".to_owned(),
             "definition_version: v1.9, activity_counts: [{activity_id: gone, count: 1}]".to_owned(),
         ] {
             let out = run_with("counts", "exclusive", &run);
@@ -574,6 +579,64 @@ mod check {
                     && !line.contains("missing-target")
             });
             assert_eq!(of_run.next(), None, "{out}");
+        }
+    }
+
+    #[test]
+    fn a_confirmed_level_needs_a_role_that_confirmed_it() {
+        let folder = folder("confirmed");
+        let entities = folder.join(".mif/entities");
+        std::fs::create_dir_all(&entities).unwrap();
+        for (file, id) in [("a", "auditor"), ("b", "twice"), ("c", "twice")] {
+            let text = format!("id: {id}\ntype: role\n");
+            std::fs::write(entities.join(format!("{file}.yaml")), text).unwrap();
+        }
+        let clerk = "---\nid: r\nentity: {entity_type: role, entity_id: CLERK}\n---\n";
+        std::fs::write(folder.join("r.md"), clerk).unwrap();
+        let one = "is confirmed-by-one-person but has no confirmation by a role of the set";
+        let two =
+            "is confirmed-by-two-roles but has no confirmations by two different roles of the set";
+        for (level, roles, expected) in [
+            ("one-person", &["CLERK"][..], None),
+            ("one-person", &["auditor"], None),
+            ("one-person", &[], Some(one)),
+            ("one-person", &["twice"], Some(one)),
+            ("two-roles", &["CLERK", "auditor"], None),
+            ("two-roles", &["CLERK", "CLERK"], Some(two)),
+            ("two-roles", &["CLERK", "X"], Some(two)),
+            (
+                "two-roles",
+                &["gone"],
+                Some("is confirmed by role gone, which is not in the set"),
+            ),
+            (
+                "one-person",
+                &["X"],
+                Some("is confirmed by X, which is no role"),
+            ),
+        ] {
+            let roles: Vec<String> = (roles.iter())
+                .map(|role| format!("{{role_id: {role}, confirmed_on: '2026-12-30'}}"))
+                .collect();
+            let text = format!(
+                "---\nid: x\nentity: {{entity_type: process-event, entity_id: X, status: draft, evidence_level: confirmed-by-{level}, confirmations: [{}]}}\n---\n",
+                roles.join(", ")
+            );
+            std::fs::write(folder.join("x.md"), text).unwrap();
+            let (_, out, _) = run(&folder);
+            let said = out.lines().filter(|line| line.contains("x.md: "));
+            // The records name no ontology
+            let said = said.filter(|line| {
+                !line.contains(": ontology nothing") && !line.contains(": namespace nothing")
+            });
+            let said: Vec<&str> = said.collect();
+            match expected {
+                None => assert!(said.is_empty(), "{level} {roles:?}: {out}"),
+                Some(line) => assert!(
+                    said.iter().any(|s| s.ends_with(line)),
+                    "{level} {roles:?}: {out}"
+                ),
+            }
         }
     }
 

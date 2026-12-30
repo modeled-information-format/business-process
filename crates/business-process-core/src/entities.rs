@@ -104,6 +104,15 @@ impl Entities {
         described.chain(others).map(|r| r.path.as_str()).collect()
     }
 
+    /// The role with this id, of whatever bundle, that no MIF record describes. One that several
+    /// files claim is none.
+    pub(crate) fn role(&self, id: &str) -> Option<&Record> {
+        let urn = format!("{ENTITY}role:{id}");
+        let named = || self.others.iter().filter(|one| one.urn == urn);
+        let is_claimed_twice = named().any(|one| one.kind().is_empty());
+        named().next().filter(|_| !is_claimed_twice)
+    }
+
     /// Whether this is an entity that no MIF record describes.
     pub(crate) fn is_other(&self, record: &Record) -> bool {
         self.others.iter().any(|one| std::ptr::eq(one, record))

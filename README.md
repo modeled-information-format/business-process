@@ -49,7 +49,7 @@ Both hold each record to the ontology that it names, strictly: what MIF only war
 
 Both take the ontologies from `.mif/ontologies` in the folder where you start them, not from the folder that you check. Name another folder with `--ontologies`.
 
-Both check each `process-run`: the version it states, and its counts, which have to fit together and name activities and outcomes of the process. Both also check that a name from a log belongs to one activity only. For a run of an older version, they check less, because the set no longer holds that version. The rules are in the [ontology](ontologies/business-process.ontology.yaml): `definition_version`, `activity_counts` and `decision_counts` under `process-run`, and `log_names` under `process-activity`.
+Both check each `process-run`: the version it states, and its counts, which have to fit together and name activities and outcomes of the process. Both also check that a name from a log belongs to one activity only. For a run of an older version, they check less, because the set no longer holds that version. The rules are in the [ontology](ontologies/business-process.ontology.yaml): `definition_version`, `activity_counts`, `decision_counts` and `skipped_counts` under `process-run`, and `log_names` under `process-activity`.
 
 The two agree on the [shared cases of MIF](tests/shared_cases.yaml), and on the faults that the tests plant, apart from [a list of differences](docs/reference/two-checkers.md). They were written separately, so each can show a mistake in the other. The Rust command uses the check of [`mif-rs`](https://github.com/modeled-information-format/mif-rs). Only that command finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
 
@@ -80,7 +80,15 @@ Every element past draft has to state its `evidence_level`. From weak to strong:
 | `confirmed-by-two-roles` | People in two roles said so |
 | `observed-in-practice` | A log or an observation shows it |
 
-State the last one that holds. The checks ask for an exact quote behind `quote-verified`, and for a run, a log or an observation behind `observed-in-practice`. They cannot tell whether somebody confirmed a record, so for the other levels no problem does not mean that the level is right.
+State the last one that holds. The checks ask for an exact quote behind `quote-verified`, and for a run, a log or an observation behind `observed-in-practice`. For `confirmed-by-one-person` they ask for an entry in the `confirmations` of the record, and for `confirmed-by-two-roles` for entries of two different roles:
+
+```yaml
+  confirmations:
+  - role_id: ROLE-AC
+    confirmed_on: '2026-12-30'
+```
+
+`role_id` names a role in the folder, never a person. The checks cannot tell whether that person really said so, or whether the record changed since. So if you change what a record says, remove its confirmations. For `extracted`, there is nothing to check.
 
 The command shows `nothing` where the record states no level. It ends with status 0, or as in the Rust column below if it cannot read the records or write the result.
 

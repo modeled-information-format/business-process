@@ -27,7 +27,7 @@ def answer(case):
     """What the checker finds, as (code, id of the record or ontology, place). Two messages about one value count once."""
     try:
         onts = check.Ontologies(case / "ontologies")
-        _, docs, of_entities = check.read_set(case / "records")
+        _, docs, of_entities, _ = check.read_set(case / "records")
     except check.Unreadable as error:  # the check stops with status 2
         for folder, text in (("ontologies", "no ontologies in"), ("records", "no MIF documents in")):
             if text in str(error):
@@ -60,7 +60,7 @@ def answer_of_command(case):
             if text in str(error):
                 return [(f"no-{folder}", None, folder)]
         raise
-    others, docs, _ = check.read_set(case / "records")
+    others, docs, *_ = check.read_set(case / "records")
     if rust.uncoded(lines) != others:  # what a process has to name, or that something was not checked
         raise AssertionError(f"{case.name}: {rust.uncoded(lines)} is not {others}")
     found = [(code, docs[where]["id"] if where in docs else where.removeprefix("ontology ") or None, place)
