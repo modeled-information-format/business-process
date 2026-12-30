@@ -4,12 +4,15 @@ mod bpmn;
 mod dmn;
 mod feel;
 mod ids;
+mod import;
 mod layout;
 mod lost;
 mod model;
+mod read;
 mod text;
 mod xml;
 
+pub use import::{BpmnImport, ImportError};
 use serde_json::Value;
 
 use crate::compare::definition;

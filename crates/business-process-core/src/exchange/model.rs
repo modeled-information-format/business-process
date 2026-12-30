@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use super::ids::Ids;
 use super::lost::Notes;
+use super::read::NOBODY;
 use crate::Records;
 use crate::compare::names_nobody;
 use crate::parts::Parts;
@@ -510,7 +511,7 @@ impl<'a> Model<'a> {
 
     /// The place of a new lane, for a role or system, or for nobody.
     fn add_lane(&mut self, by: Option<&'a Record>) -> usize {
-        let name = by.map_or("Not stated", |by| by.text("name"));
+        let name = by.map_or(NOBODY, |by| by.text("name"));
         let id = by.map_or("not_stated", Record::name);
         self.lanes.push(Lane {
             id: self.ids.of(&format!("lane_{id}")),

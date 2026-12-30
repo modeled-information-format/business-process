@@ -185,8 +185,9 @@ Interviews and desktop samples are therefore tested on invented material only.
 - Import: broken files, unknown elements and unsupported gateways give the expected problem, never a silent gap.
 
 **Validations**
-- Every exported file passes the official schema, and every imported record passes the Phase 1 checks.
-- One independent BPMN tool opens the file through a script, so that this can be repeated. The tests use `bpmn-moddle` for it, the reader inside the BPMN tool bpmn-js.
+- Every exported file passes the official schema.
+- Every imported record is a valid MIF document and a draft. The import lists what is still missing before the records pass the Phase 1 checks: what BPMN does not say, or the import does not read, and a person has to add (Owner, 2026-12-30).
+- One independent BPMN tool opens the file through a script, so that this can be repeated. The tests open the files in bpmn-js, and save them there again.
 
 **Evaluation:** none needed, because every result is exact.
 

@@ -3,7 +3,7 @@
   <inputData id="PAY_input_1" name="Match result">
     <variable id="PAY_input_1_variable" name="Match result" typeRef="string"/>
   </inputData>
-  <decision id="PAY-D1" name="Do the invoice and the purchase order agree?" mif:record="urn:mif:bd45a4e3-9155-57a5-b53a-72f624a51053">
+  <decision id="PAY-D1" name="Do the invoice and the purchase order agree?" mif:record="urn:mif:bd45a4e3-9155-57a5-b53a-72f624a51053" mif:entity="PAY-D1">
     <question>Do the supplier and the items match, and do the amounts agree within the limit?</question>
     <allowedAnswers>Agree, Differ</allowedAnswers>
     <variable id="PAY-D1_variable" name="Do the invoice and the purchase order agree?" typeRef="string"/>
@@ -52,7 +52,7 @@
       </rule>
     </decisionTable>
   </decision>
-  <organizationUnit id="ROLE-AC" name="Accounts clerk" mif:record="urn:mif:9f373705-43af-5982-9d0a-0dfbb902451c">
+  <organizationUnit id="ROLE-AC" name="Accounts clerk" mif:record="urn:mif:9f373705-43af-5982-9d0a-0dfbb902451c" mif:entity="ROLE-AC">
     <decisionMade href="#PAY-D1"/>
   </organizationUnit>
   <dmndi:DMNDI>
