@@ -28,6 +28,8 @@ The instructions for this work:
 
 """
 
+EFFORT = "medium"  # the default of Claude Opus 5.6, named so that no setting can change it
+
 
 def question(request: dict) -> tuple[str, str]:
     """What the model is told about its work, and about this case."""
@@ -37,7 +39,7 @@ def question(request: dict) -> tuple[str, str]:
 
 def command(program: str, model: str, work: str) -> list[str]:
     """Claude Code without tools, settings, plugins, memory or a stored session."""
-    return [program, "--print", "--model", model, "--tools", "", "--safe-mode", "--strict-mcp-config", "--setting-sources", "",
+    return [program, "--print", "--model", model, "--effort", EFFORT, "--tools", "", "--safe-mode", "--strict-mcp-config", "--setting-sources", "",
             "--no-session-persistence", "--output-format", "json", "--system-prompt", work]
 
 

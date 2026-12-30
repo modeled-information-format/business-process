@@ -297,6 +297,7 @@ class Question(unittest.TestCase):
         self.assertNotIn("Push a tag", work)
         self.assertIn("Push a tag", call.kwargs["input"])
         self.assertEqual(words[words.index("--tools") + 1], "")
+        self.assertEqual((words[words.index("--model") + 1], words[words.index("--effort") + 1]), (MODEL, "medium"))
 
     def test_no_answer_is_kept_apart_from_a_wrong_answer(self):
         for more in ({"returncode": 1}, {"is_error": True}, {"result": None}, {"modelUsage": {"other": {}}}):
