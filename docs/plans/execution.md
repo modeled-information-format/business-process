@@ -7,7 +7,7 @@ title: "How the plans are carried out"
 
 # How the plans are carried out
 
-**Status:** Phase 1 started on 2026-12-29, in all four repositories. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7 and ontology 0.2.0 are merged. Last changed 2026-12-29.
+**Status:** Phase 1 started on 2026-12-29, in all four repositories. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7 and ontology 0.2.0 are merged. Phase 2 starts before Phase 1 is finished. Last changed 2026-12-29.
 
 This covers the [main plan](close-mif-gaps/plan.md) and the [plan for the other gaps](other-mif-gaps/plan.md). They say what is built, and [the tracing table](gap-tracing.md) shows where each gap is closed. This page says how the work is coordinated.
 
@@ -30,7 +30,7 @@ The rest of this page is my proposal for meeting them.
 - **The orchestrating session** holds the intent, the plans and the order of work. It starts the forks, checks their reports, clears what blocks them, merges the stacks in the right order, and brings you every decision. It does not build, and it does not repeat a fork's work.
 - **A fork** is a copy of the orchestrating session, so it starts with the same intent and plans. It owns one stack, in one repository, for one phase, in a worktree of its own: it plans, builds, tests and reviews it, then opens its pull requests and manages them until they are merged. That repository's own instructions apply.
 
-One fork works in a repository at a time. Forks in different repositories run together only where "Where one track waits for the other" in the main plan allows it. A later phase gets new forks, so that they start from what the last phase taught.
+One fork works in a repository at a time. The exception is `business-process` now: the log import and the extraction of Phase 2 run at the same time, beside the rest of Phase 1 (Owner, 2026-12-29). Each has a stack of its own that starts from `main`, and stays out of the files of the others. Forks run together only where "Where one track waits for the other" in the main plan allows it. A later phase gets new forks, so that they start from what is merged by then.
 
 ## Understand first, then build
 
@@ -52,7 +52,7 @@ The orchestrating session compares it with your intent and the plans. The work p
 
 ## Stacks
 
-All work goes through the `stacked-prs` skill, in both plans: one stack for each repository in each phase, or several where a part has to wait for another repository. `business-process` 7 is such a case.
+All work goes through the `stacked-prs` skill, in both plans: one stack for each repository in each phase, or several where a part has to wait for another repository or two parts are built at the same time. `business-process` 7 is a case of the first, and 8 of the second.
 
 - **The parts are those the epic lists, lowest first.** For `business-process` 7, the main plan is newer than the epic and decides. The merge order below says which of them wait for another repository. The cases are the lowest part and the code builds on them, so even work with one item in the plan is a stack of at least two parts.
 - **Each part passes the repository's full check by itself.** Cases still waiting for code are on the pending list, so the lowest part passes too.
@@ -60,7 +60,7 @@ All work goes through the `stacked-prs` skill, in both plans: one stack for each
 - **The skill's own script** checks the stack before each risky step, and before and after a merge.
 - **One label on every pull request,** in every repository and both plans: `project: business-process`. All six repositories of the plans have it since 2026-12-29. Each part gets it when its draft is opened, and a stack is not reported as opened until every part has it.
 - **The forks open and manage the pull requests** (Owner, 2026-12-29). They need no approval from you. This replaces the earlier choice of two approvals for each stack.
-- **The orchestrating session merges** when all checks, reviews and criteria are met (Owner, 2026-12-29), and then tells you: both reviews are finished as described under Reviews, CI is green on every part, no thread is open, and the stack is up to date with `main`. You said yes in advance to merging the pull requests with this label. The next phase starts from the merged result.
+- **The orchestrating session merges** when all checks, reviews and criteria are met (Owner, 2026-12-29), and then tells you: both reviews are finished as described under Reviews, CI is green on every part, no thread is open, and the stack is up to date with `main`. You said yes in advance to merging the pull requests with this label. Later work starts from the merged result.
 
 ## Reports
 
@@ -92,8 +92,10 @@ The orchestrating session runs this. Each stack moves through these states, and 
 1. **`ontologies` 155.** Merged. The published copies change only with the next release.
 2. **`MIF` 424.** Merged. Each merge there makes `mif-spec.dev` build again, with all that is merged in `.github` and `doc-site`.
 3. **`business-process` 7, first parts,** with the process rules in Rust. Merged, and so is ontology 0.2.0.
-4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from `main` of `MIF`. They include those of `MIF` 431 and 432, which came after 424.
+4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from `main` of `MIF`. They include those of `MIF` 431 and 432, which came after 424. It builds on the crate `mif-resolve`, so `mif-rs` 332 is merged first. The release of `mif-rs` v0.22.0 waits for both.
 5. **`business-process` 7, the check of each record against its ontology in Rust,** after `mif-rs` 325 is merged. The shared cases for the Python checker are built, in a stack of their own that merges next.
+
+**The first two stacks of Phase 2,** the log import and the extraction, wait for none of these. Its stacks in `mif-docs-plugin` and `obsidian-plugin` start when `mif-rs` 325 is merged.
 
 A stack that is ready does not wait for one it does not need. Before each merge, the stack is brought up to date with `main` and its checks run again. After it, the forks that depend on it are told to go on.
 
@@ -101,7 +103,7 @@ A stack that is ready does not wait for one it does not need. Before each merge,
 
 **One step or several:** in `business-process`, a whole stack merges in one step. In a repository that asks for an approval, GitHub's admin bypass merges one part at a time.
 
-**After the last merge of a stack,** the orchestrating session ticks off what is done in the epic, and asks you before it closes the epic. The next stack in this repository brings the status of the plans and the [tracing table](gap-tracing.md) up to date.
+**After the last merge of a stack,** the orchestrating session ticks off what is done in the epic, and asks you before it closes the epic. The next stack that merges in `business-process` brings the status of the plans and the [tracing table](gap-tracing.md) up to date, after it has been brought up to date with `main`. Stacks that run at the same time leave these pages alone until then.
 
 **Releases are separate and later.** `MIF` is released before `ontologies`. In this work, neither the orchestrating session nor its forks cut or tag a release, or start a release workflow, without your explicit involvement, each time.
 
@@ -149,6 +151,6 @@ The orchestrating session compares the list and the project with the plans at th
 
 ## What it costs
 
-- The main plan has at least 15 stacks: seven in Phase 1, three in Phase 2, three in Phase 3, one in Phase 4 and one in Phase 5. Phase 1 has seven because `business-process` 7 needs four: the first parts, ontology 0.2.0, the shared cases and the record check. The other plan has five groups of work, one for each repository.
-- Each of these 20 gets both reviews. Three small additions were single pull requests with code reviews only: `MIF` 431 with one at `low`, `MIF` 432 with two at `low`, and `ontologies` 164 with one at `low` and one at `medium`. The limits are six code passes for each slice and three documentation rounds. A review ends sooner when a pass finds nothing important.
+- The main plan has at least 17 stacks: seven in Phase 1, five in Phase 2, three in Phase 3, one in Phase 4 and one in Phase 5. Phase 1 has seven because `business-process` 7 needs four: the first parts, ontology 0.2.0, the shared cases and the record check. Phase 2 has five because `business-process` 8 needs three: the log import, the extraction and the rest. The other plan has five groups of work, one for each repository.
+- Each of these 22 gets both reviews. Three small additions were single pull requests with code reviews only: `MIF` 431 with one at `low`, `MIF` 432 with two at `low`, and `ontologies` 164 with one at `low` and one at `medium`. The limits are six code passes for each slice and three documentation rounds. A review ends sooner when a pass finds nothing important.
 - You are asked when a plan leaves something open, when a review runs out of passes with an important defect that is not fixed, when a check of a finished stack needs your decision, before an epic closes, and before each release. No stack needs an approval.
