@@ -97,21 +97,22 @@ fn is_compared(record: &Record) -> bool {
         && (record.kind() != "decision-point" || is_choice())
 }
 
-/// The definition with this `entity_id`, or the only one.
 pub(super) fn first<'a>(
     records: &'a Records,
     id: Option<&str>,
 ) -> Result<&'a Record, CompareError> {
+    definition(records, id).map_err(|known| CompareError::Process { known })
+}
+
+/// The definition with this `entity_id`, or the only one. If that is not clear, the definitions that
+/// the records hold.
+pub(crate) fn definition<'a>(records: &'a Records, id: Option<&str>) -> Result<&'a Record, String> {
     let all: Vec<&Record> = definitions(records);
     let mut named = all.iter().filter(|r| id.is_none_or(|id| r.id() == id));
     match (named.next(), named.next()) {
         (Some(first), None) => Ok(first),
-        _ if all.is_empty() => Err(CompareError::Process {
-            known: "no process definition".to_owned(),
-        }),
-        _ => Err(CompareError::Process {
-            known: all.iter().map(|r| r.name()).collect::<Vec<_>>().join(", "),
-        }),
+        _ if all.is_empty() => Err("no process definition".to_owned()),
+        _ => Err(all.iter().map(|r| r.name()).collect::<Vec<_>>().join(", ")),
     }
 }
 

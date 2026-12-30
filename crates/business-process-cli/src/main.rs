@@ -3,6 +3,7 @@
 mod compare;
 mod export_github;
 mod import_log;
+mod read_back;
 
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -70,6 +71,12 @@ enum Command {
     /// records is already there, 4 a record or an option could not be used, 5 writing failed. If that
     /// was the output only, the records are there.
     Compare(compare::Compare),
+    /// Tells the records of a process in plain sentences, as Markdown, for the people who do the work to
+    /// correct. It ends with questions about what the records leave open. It reads only.
+    ///
+    /// Exit status: 0 done, 2 wrong use, 4 the process is not clear or a record could not be read,
+    /// 5 writing the result failed.
+    ReadBack(read_back::ReadBack),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -129,6 +136,7 @@ fn main() -> ExitCode {
             },
             Err(stopped) => Err(stopped),
         },
+        Command::ReadBack(read_back) => read_back.run(),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {

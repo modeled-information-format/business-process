@@ -13,17 +13,18 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
-| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, what [`compare`](docs/reference/compare.md) finds, and what [`export-github`](docs/reference/export-github.md) writes, and how. Also [where the two checkers differ](docs/reference/two-checkers.md) |
+| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, what [`compare`](docs/reference/compare.md) finds, what [`read-back`](docs/reference/read-back.md) tells, and what [`export-github`](docs/reference/export-github.md) writes, and how. Also [where the two checkers differ](docs/reference/two-checkers.md) |
 | `findings/` | The 15 main findings, one MIF document each |
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `processes/mif-release/` | The first real process: [how MIF work gets released](processes/mif-release/README.md), taken from two sets of documents, with the counts of twelve releases. Drafts that nobody has confirmed |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
-| `fixtures/event-logs/` | Two small invented logs with gaps, and [their counts made by hand](fixtures/event-logs/expected.yaml) |
+| `fixtures/event-logs/` | Small invented logs: two with gaps and [their counts made by hand](fixtures/event-logs/expected.yaml), and short cases for doubtful decisions and skipped activities |
 | `fixtures/comparison/` | Invented pairs of sources that agree or differ, each with the exact answer that `compare` has to give, and one new record |
+| `fixtures/readback/` | An invented process with odd cases, and the texts that `read-back` has to give for it and for the supplier invoice |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
 | `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub, and the log that they have to give |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), [makes such a log from GitHub records](#make-an-event-log-from-github-records), and [compares sources](#compare-what-the-sources-say) |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), [makes such a log from GitHub records](#make-an-event-log-from-github-records), [compares sources](#compare-what-the-sources-say), and [tells a process in plain sentences](#read-a-process-back-to-the-people-who-do-it) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from [a list of differences](docs/reference/two-checkers.md), and both to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
 | `research_notes/` | The notes behind the report, with sources and gaps |
@@ -193,6 +194,16 @@ Without `--with`, the other definitions are those with the same `process_key`. T
 With `--out`, each new disagreement is also written as a `source-disagreement` record, with what each source says and its evidence. Move these into the folder with the records, so that the next comparison knows them. The command does not say which source is right: [a person settles it](docs/reference/compare.md#keep-and-settle-the-new-records). What is not sure never becomes a record.
 
 If two records are the same step, role or rule under different names, say so with `--same <entity_id> <entity_id>`. The new records then say that a person matched them. The command ends with status 0 if there is nothing to look at, and with 1 if there is. [What compare finds, and how](docs/reference/compare.md) has every rule and the other statuses.
+
+## Read a process back to the people who do it
+
+`business-process read-back` tells the records of a process in short plain sentences, as Markdown:
+
+```bash
+cargo run --quiet -- read-back <folder> --process <entity_id>
+```
+
+`--process` is needed only if the folder holds several definitions. The text goes through the steps in order: who does each one, how, what comes next, and what can go wrong. It ends with questions about what the records leave open, and says who has confirmed what. No model writes any of it. Give it to the people who do the work, correct the records, and add an entry to `confirmations` for what they say is right. [What read-back writes, and what to do with the answers](docs/reference/read-back.md) has every part and question.
 
 ## Make an event log from GitHub records
 

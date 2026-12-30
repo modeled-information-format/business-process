@@ -16,6 +16,7 @@ pub use error::CompareError;
 use known::Known;
 use left::{Fields, Left};
 use sides::{Matches, Side};
+pub(crate) use sides::{definition, names_nobody};
 
 use crate::Records;
 use crate::log::record::uuid;
