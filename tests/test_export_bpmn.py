@@ -153,7 +153,9 @@ def invented(chance):
         to = chance.sample(steps, min(len(steps), chance.choice([0, 1, 1, 1, 2, 3])))
         records[step] = {"type": kind, "name": name, "followed-by": to}
         if kind == "process-activity":
-            records[step] |= {"activity_type": "manual", "activity-performed-by": chance.sample(roles, min(len(roles), 1))}
+            records[step] |= {"activity_type": "manual", "activity-performed-by": chance.sample(roles, min(len(roles), chance.choice([1, 1, 2, 3])))}
+            if chance.random() < 0.4:
+                records[step]["work_outputs"] = [{"label": " ".join(chance.choices(words, k=3)), "allowed_values": chance.choices(words, k=2)}]
         elif kind == "decision-point":
             outcomes = [{"label": " ".join(chance.choices(words, k=chance.randint(1, 5))), "target_id": one} for one in to]
             records[step] |= {"gateway_kind": chance.choice(["exclusive", "parallel", "inclusive", "event-based"]),

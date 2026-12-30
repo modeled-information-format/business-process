@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use super::ids::Ids;
 use super::lost::Notes;
+use super::read::NOBODY;
 use crate::Records;
 use crate::compare::names_nobody;
 use crate::parts::Parts;
@@ -87,12 +88,22 @@ pub(super) struct Lane<'a> {
     pub(super) record: Option<&'a Record>,
 }
 
+/// Somebody whom a step names itself.
+pub(super) struct Resource<'a> {
+    pub(super) id: String,
+    pub(super) record: &'a Record,
+}
+
 pub(super) struct Model<'a> {
     pub(super) definition: &'a Record,
     pub(super) id: String,
     pub(super) nodes: Vec<Node<'a>>,
     pub(super) edges: Vec<Edge<'a>>,
     pub(super) lanes: Vec<Lane<'a>>,
+    /// Everybody whom a step names itself, because several do it.
+    pub(super) resources: Vec<Resource<'a>>,
+    /// The places of those who do each step, among the resources.
+    pub(super) performers: BTreeMap<usize, Vec<usize>>,
     /// Exceptions that are only told, each with the node where it can happen, if it has one.
     pub(super) told: Vec<(&'a Record, Option<usize>)>,
     pub(super) called: BTreeMap<usize, &'a Record>,
@@ -178,6 +189,8 @@ impl<'a> Model<'a> {
             nodes: Vec::new(),
             edges: Vec::new(),
             lanes: Vec::new(),
+            resources: Vec::new(),
+            performers: BTreeMap::new(),
             told: Vec::new(),
             called: BTreeMap::new(),
             ids,
@@ -294,7 +307,12 @@ impl<'a> Model<'a> {
         let told = self.told.iter().map(|(one, _)| *one);
         let lanes = self.lanes.iter().filter_map(|lane| lane.record);
         let all = std::iter::once(self.definition).chain(nodes);
-        all.chain(told).chain(lanes).collect()
+        let people = self.resources.iter().map(|one| one.record);
+        let people = people.filter(|one| {
+            let mut lanes = self.lanes.iter().filter_map(|lane| lane.record);
+            !lanes.any(|lane| lane.path == one.path)
+        });
+        all.chain(told).chain(lanes).chain(people).collect()
     }
 
     pub(super) fn count(&self) -> Value {
@@ -315,6 +333,9 @@ impl<'a> Model<'a> {
         if !step.is_current() {
             let what = "The record of this step is retired. It is drawn like any other, and its text says so";
             self.notes.shown(what, step);
+        }
+        if matches!(shape, Shape::Task(_)) {
+            self.note_results(step);
         }
         let kind = step.text("event_kind");
         if !matches!(kind, "" | "none") && shape.event(step).1.is_none() {
@@ -342,6 +363,19 @@ impl<'a> Model<'a> {
             _ => return,
         };
         self.notes.shown(what, step);
+    }
+
+    fn note_results(&mut self, step: &'a Record) {
+        let results = step.list("work_outputs");
+        if !results.is_empty() {
+            let what = "A result of the work. It is a data output of its step, which the drawing does not show";
+            self.notes.shown(what, step);
+        }
+        let mut values = results.iter().map(|one| &one["allowed_values"]);
+        if values.any(|all| all.as_array().is_some_and(|all| !all.is_empty())) {
+            let what = "The `allowed_values` of a result. BPMN has no list for them, so each is a text of the data output";
+            self.notes.shown(what, step);
+        }
     }
 
     fn add_edges(&mut self, records: &'a Records) {
@@ -474,8 +508,7 @@ impl<'a> Model<'a> {
             note_stand_in(&mut self.notes, records, record);
             let people = people(records, record);
             if people.len() > 1 {
-                let what = "Everybody but the first who does it or decides it";
-                self.notes.lost(what, record);
+                self.add_performers(place, record, &people);
             }
             let by = people.first().copied();
             if by.is_none() && record.kind() != "process-activity" {
@@ -508,9 +541,31 @@ impl<'a> Model<'a> {
         }
     }
 
+    /// Names everybody who does a step at the step itself, as a lane is for one only.
+    fn add_performers(&mut self, place: usize, step: &'a Record, people: &[&'a Record]) {
+        if step.kind() != "process-activity" {
+            let what =
+                "Everybody but the first who decides it. In BPMN, a decision has no performers";
+            self.notes.lost(what, step);
+            return;
+        }
+        let what = "Several do it. The first has the lane, and each is a performer of the step";
+        self.notes.shown(what, step);
+        for one in people {
+            let mut known = self.resources.iter();
+            let known = known.position(|known| known.record.path == one.path);
+            let resource = known.unwrap_or_else(|| {
+                let id = self.ids.of(&format!("resource_{}", one.name()));
+                self.resources.push(Resource { id, record: one });
+                self.resources.len() - 1
+            });
+            self.performers.entry(place).or_default().push(resource);
+        }
+    }
+
     /// The place of a new lane, for a role or system, or for nobody.
     fn add_lane(&mut self, by: Option<&'a Record>) -> usize {
-        let name = by.map_or("Not stated", |by| by.text("name"));
+        let name = by.map_or(NOBODY, |by| by.text("name"));
         let id = by.map_or("not_stated", Record::name);
         self.lanes.push(Lane {
             id: self.ids.of(&format!("lane_{id}")),

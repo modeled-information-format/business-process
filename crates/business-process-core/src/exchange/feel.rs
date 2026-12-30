@@ -1,6 +1,9 @@
 //! The test of an outcome as an expression in FEEL, the language of DMN.
 
-use serde_json::Value;
+use std::collections::BTreeSet;
+
+use jiff::civil::Date;
+use serde_json::{Value, json};
 
 pub(super) const LANGUAGE: &str = "https://www.omg.org/spec/DMN/20240513/FEEL/";
 
@@ -177,4 +180,166 @@ pub(super) fn expression(test: &Value) -> Option<String> {
         _ => return None,
     };
     Some(format!("{input} {sign} {}", value(&test["value"])?))
+}
+
+/// The test that [`expression`] writes as this text, or nothing if it writes none so.
+pub(super) fn test(text: &str) -> Option<Value> {
+    const SIGNS: [(&str, &str); 5] = [
+        (" != ", "not-equal"),
+        (" = ", "equal"),
+        (" < ", "less"),
+        (" > ", "greater"),
+        (" in ", ""),
+    ];
+    let read = |(sign, operator): (&str, &str)| {
+        let (input, rest) = text.split_once(sign)?;
+        let (operator, value) = match rest.chars().next()? {
+            '[' if operator.is_empty() => ("between", values(rest, "..", ']')?),
+            '(' if operator.is_empty() => ("one-of", values(rest, ", ", ')')?),
+            _ => (operator, only(rest)?),
+        };
+        let found = json!({"input": input, "operator": operator, "value": value});
+        // Whatever was read too kindly gives another text
+        let is_same = expression(&found).as_deref() == Some(text);
+        (is_same && is_allowed(operator, &found["value"])).then_some(found)
+    };
+    SIGNS.into_iter().find_map(read)
+}
+
+/// Whether the ontology allows the value for this operator.
+fn is_allowed(operator: &str, value: &Value) -> bool {
+    let is_right = |one: &Value| match one {
+        Value::String(text) if is_date(text) => text.parse::<Date>().is_ok(),
+        Value::String(text) => !text.is_empty(),
+        _ => true,
+    };
+    let is_measure = || matches!(kind(value), Some("number" | "date"));
+    let all = value.as_array().map_or(&[][..], Vec::as_slice);
+    match operator {
+        "less" | "greater" => is_measure() && is_right(value),
+        "between" => all.len() == 2 && is_measure() && all.iter().all(is_right),
+        "one-of" => {
+            let mut seen = BTreeSet::new();
+            let mut is_new = |one: &Value| {
+                let number = one.as_f64().map(|number| number.to_string());
+                seen.insert(number.unwrap_or_else(|| one.to_string()))
+            };
+            kind(value).is_some() && all.iter().all(|one| is_right(one) && is_new(one))
+        },
+        _ => is_right(value),
+    }
+}
+
+fn only(text: &str) -> Option<Value> {
+    let (value, rest) = first(text)?;
+    rest.is_empty().then_some(value)
+}
+
+/// The values between the brackets around the text.
+fn values(text: &str, between: &str, end: char) -> Option<Value> {
+    let mut rest = text.get(1..)?.strip_suffix(end)?;
+    let mut all = Vec::new();
+    loop {
+        let (value, after) = first(rest)?;
+        all.push(value);
+        if after.is_empty() {
+            return Some(Value::Array(all));
+        }
+        rest = after.strip_prefix(between)?;
+    }
+}
+
+/// The value at the start of the text, and what follows it.
+fn first(text: &str) -> Option<(Value, &str)> {
+    if let Some(rest) = text.strip_prefix("date(") {
+        let (date, rest) = quoted(rest)?;
+        return Some((Value::String(date), rest.strip_prefix(')')?));
+    }
+    if text.starts_with('"') {
+        let (value, rest) = quoted(text)?;
+        return Some((Value::String(value), rest));
+    }
+    // A number can have a dot, but the two dots of a range end it
+    let is_end = |(place, sign): &(usize, char)| {
+        let after = text.get(*place..);
+        *sign == ',' || after.is_some_and(|after| after.starts_with(".."))
+    };
+    let end = text.char_indices().find(is_end).map(|(place, _)| place);
+    let (value, rest) = text.split_at_checked(end.unwrap_or(text.len()))?;
+    let value: Value = serde_json::from_str(value).ok()?;
+    (value.is_number() || value.is_boolean()).then_some((value, rest))
+}
+
+fn quoted(text: &str) -> Option<(String, &str)> {
+    let text = text.strip_prefix('"')?;
+    let mut found = String::new();
+    let mut signs = text.char_indices();
+    while let Some((place, sign)) = signs.next() {
+        match sign {
+            '"' => return Some((found, text.get(place + 1..)?)),
+            '\\' => found.push(match signs.next()?.1 {
+                'n' => '\n',
+                'r' => '\r',
+                other => other,
+            }),
+            _ => found.push(sign),
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{expression, test};
+
+    #[test]
+    fn every_test_that_is_written_is_read_back() {
+        let tests = [
+            ("equal", json!("a \"b\" \\ != c\nd, e")),
+            ("not-equal", json!(true)),
+            ("less", json!("2026-12-29")),
+            ("greater", json!(-2.5)),
+            ("between", json!([1, 2.5])),
+            ("between", json!(["2026-01-01", "2026-12-31"])),
+            ("one-of", json!(["a, b", "c)", "\""])),
+            ("one-of", json!([1, 2])),
+        ];
+        for (operator, value) in tests {
+            let given = json!({"input": "Match result", "operator": operator, "value": value});
+            assert_eq!(test(&expression(&given).unwrap()), Some(given));
+        }
+    }
+
+    #[test]
+    fn what_is_no_test_is_not_read_as_one() {
+        let texts = [
+            "",
+            "Fee",
+            "Fee > ",
+            "Fee >= 5",
+            "Fee > 5 and Paid = true",
+            "Fee = Limit",
+            "Fee in [1..",
+            "Fee in [1..2)",
+            "Fee in ()",
+            "Fee (USD) > 5",
+            "Word = \"a",
+            "Fee > [1..2]",
+            "Word = \"\"",
+            "Word < \"M\"",
+            "Word in [\"a\"..\"b\"]",
+            "Paid > true",
+            "Fee in [1..date(\"2026-12-29\")]",
+            "Fee in (1, \"a\")",
+            "Fee in (1, 1.0)",
+            "Word in (\"a\", \"\")",
+            "Word in (\"a\", \"a\")",
+            "Due > date(\"2026-13-45\")",
+        ];
+        for text in texts {
+            assert_eq!(test(text), None, "{text}");
+        }
+    }
 }

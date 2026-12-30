@@ -39,15 +39,20 @@ pub(super) fn write(model: &mut Model<'_>) -> String {
         &[("id", &pool), ("name", name), ("processRef", &model.id)],
     );
     xml.close();
+    for one in &model.resources {
+        let mut attributes = vec![("id", one.id.as_str()), ("name", one.record.text("name"))];
+        attributes.extend(origin(one.record));
+        attributes.push(("mif:type", one.record.kind()));
+        xml.empty("bpmn:resource", &attributes);
+    }
     process(&mut xml, model);
     drawing(&mut xml, model, [&collaboration, &pool]);
     xml.finish()
 }
 
-/// Which record an element comes from. The `entity_id` is named if the identifier is not the same.
-pub(super) fn origin<'a>(record: &'a Record, id: &str) -> Vec<(&'static str, &'a str)> {
-    let entity = Some(record.id()).filter(|own| !own.is_empty() && *own != id);
-    let entity = entity.map(|own| ("mif:entity", own));
+/// Which record an element comes from. Its `entity_id` is named too, if it has one.
+pub(super) fn origin(record: &Record) -> Vec<(&'static str, &str)> {
+    let entity = Some(("mif:entity", record.id())).filter(|(_, own)| !own.is_empty());
     std::iter::once(("mif:record", record.urn.as_str()))
         .chain(entity)
         .collect()
@@ -79,7 +84,7 @@ fn process(xml: &mut Xml, model: &mut Model<'_>) {
         ("name", definition.text("name")),
         ("isExecutable", "false"),
     ];
-    attributes.extend(origin(definition, &id));
+    attributes.extend(origin(definition));
     xml.open("bpmn:process", &attributes);
     tell(xml, model, &id, "purpose", definition.text("purpose"));
     tell_exceptions(xml, model, &id, None);
@@ -101,7 +106,7 @@ fn lanes(xml: &mut Xml, model: &mut Model<'_>) {
     xml.open("bpmn:laneSet", &[("id", &id)]);
     for (place, lane) in model.lanes.iter().enumerate() {
         let mut attributes = vec![("id", lane.id.as_str()), ("name", lane.name.as_str())];
-        let origin = lane.record.map(|record| origin(record, &lane.id));
+        let origin = lane.record.map(|record| origin(record));
         attributes.extend(origin.unwrap_or_default());
         attributes.push(("mif:type", lane.record.map_or("nobody", Record::kind)));
         xml.open("bpmn:lane", &attributes);
@@ -170,7 +175,7 @@ fn node(xml: &mut Xml, model: &mut Model<'_>, place: usize) {
         attributes.extend([("calledElement", name.as_str()), ("mif:called", *urn)]);
     }
     attributes.extend(default.as_deref().map(|flow| ("default", flow)));
-    attributes.extend(origin(record, &id));
+    attributes.extend(origin(record));
     xml.open(name, &attributes);
     if !record.is_current() {
         tell(
@@ -194,10 +199,69 @@ fn node(xml: &mut Xml, model: &mut Model<'_>, place: usize) {
             xml.text(name, &[], &flow);
         }
     }
+    if let Shape::Task(_) = shape {
+        results(xml, model, &id, record);
+        performers(xml, model, &id, place);
+    }
     if let Some(kind) = kind {
         event_kind(xml, model, &id, kind, record);
     }
     xml.close();
+}
+
+/// What an activity gives, as its data outputs. BPMN asks for the two sets.
+fn results(xml: &mut Xml, model: &mut Model<'_>, of: &str, record: &Record) {
+    let results = record.list("work_outputs");
+    if results.is_empty() {
+        return;
+    }
+    let [all, inputs, outputs] =
+        ["results", "inputs", "outputs"].map(|part| model.ids.of(&format!("{of}_{part}")));
+    xml.open("bpmn:ioSpecification", &[("id", &all)]);
+    let mut ids = Vec::new();
+    for (number, result) in (1..).zip(results) {
+        let id = model.ids.of(&format!("{of}_result_{number}"));
+        let texts = [("done_when".to_owned(), result["done_when"].as_str())];
+        let values = result["allowed_values"].as_array().into_iter().flatten();
+        let values = (1..)
+            .zip(values)
+            .map(|(number, value)| (format!("value_{number}"), value.as_str()));
+        let texts = texts.into_iter().chain(values);
+        let texts = texts.filter_map(|(what, text)| Some((what, text?)));
+        let texts: Vec<(String, &str)> =
+            texts.filter(|(_, text)| !text.trim().is_empty()).collect();
+        let name = result["label"].as_str().unwrap_or_default();
+        let attributes = [("id", id.as_str()), ("name", name)];
+        if texts.is_empty() {
+            xml.empty("bpmn:dataOutput", &attributes);
+        } else {
+            xml.open("bpmn:dataOutput", &attributes);
+            for (what, text) in texts {
+                tell(xml, model, &id, &what, text);
+            }
+            xml.close();
+        }
+        ids.push(id);
+    }
+    xml.empty("bpmn:inputSet", &[("id", &inputs)]);
+    xml.open("bpmn:outputSet", &[("id", &outputs)]);
+    for id in ids {
+        xml.text("bpmn:dataOutputRefs", &[], &id);
+    }
+    xml.close();
+    xml.close();
+}
+
+fn performers(xml: &mut Xml, model: &mut Model<'_>, of: &str, place: usize) {
+    let all = model.performers.get(&place).into_iter().flatten();
+    let all = all.filter_map(|one| Some(model.resources.get(*one)?.id.clone()));
+    let all: Vec<String> = all.collect();
+    for (number, resource) in (1..).zip(all) {
+        let id = model.ids.of(&format!("{of}_performer_{number}"));
+        xml.open("bpmn:performer", &[("id", &id)]);
+        xml.text("bpmn:resourceRef", &[], &resource);
+        xml.close();
+    }
 }
 
 fn event_kind(xml: &mut Xml, model: &mut Model<'_>, of: &str, kind: &str, record: &Record) {
@@ -211,11 +275,13 @@ fn event_kind(xml: &mut Xml, model: &mut Model<'_>, of: &str, kind: &str, record
         _ => {
             // BPMN asks for a condition. If the record says none, its name has to do
             let when = Some(record.text("detected_when")).filter(|when| !when.trim().is_empty());
+            let name = record.text("name");
+            let stands_for = when.is_none().then_some(("mif:stands-for", name));
             xml.open("bpmn:conditionalEventDefinition", &id);
             xml.text(
                 "bpmn:condition",
-                &[],
-                when.unwrap_or_else(|| record.text("name")),
+                stands_for.as_slice(),
+                when.unwrap_or(name),
             );
             xml.close();
             return;

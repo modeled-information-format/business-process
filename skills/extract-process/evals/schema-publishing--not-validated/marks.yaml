@@ -1,3 +1,6 @@
+process:
+  at: "# Runbook: publish a schema version"
+  purpose: null
 elements:
   - {id: E1, type: start, at: somebody adds the label `publish` to a pull request}
   - {id: A1, type: activity, at: raises the version number, words: [rais, version number, increas, bump], by: [author]}

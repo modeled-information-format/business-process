@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented. Written the way other tools write BPMN: another prefix, generated ids, and elements that the records have no place for -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_1" targetNamespace="http://example.org/returns" exporter="Some modeler" exporterVersion="1.0">
+  <resource id="Res_team" name="Returns team"/>
+  <resource id="Res_desk" name="Service desk"/>
+  <resource id="Res_auditor" name="Auditor"/>
+  <message id="Message_1" name="Return request"/>
+  <collaboration id="Collaboration_1">
+    <participant id="Pool_shop" name="Shop" processRef="Process_returns"/>
+    <participant id="Pool_customer" name="Customer"/>
+    <messageFlow id="MessageFlow_1" sourceRef="Pool_customer" targetRef="Start_1"/>
+  </collaboration>
+  <process id="Process_returns" name="Handle a return" isExecutable="false">
+    <documentation>Give customers their money back for goods that they return</documentation>
+    <laneSet id="LaneSet_1">
+      <lane id="Lane_desk" name="Service desk">
+        <flowNodeRef>Start_1</flowNodeRef>
+        <flowNodeRef>Task_check</flowNodeRef>
+        <flowNodeRef>Gateway_ok</flowNodeRef>
+        <flowNodeRef>Task_refuse</flowNodeRef>
+      </lane>
+      <lane id="Lane_store" name="Warehouse">
+        <flowNodeRef>Sub_restock</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="Start_1" name="Return arrives">
+      <outgoing>Flow_1</outgoing>
+      <messageEventDefinition id="Def_1" messageRef="Message_1"/>
+    </startEvent>
+    <sequenceFlow id="Flow_1" sourceRef="Start_1" targetRef="Task_check"/>
+    <userTask id="Task_check" name="Check the goods">
+      <documentation>Open the parcel and compare it with the order</documentation>
+      <incoming>Flow_1</incoming>
+      <incoming>Flow_7</incoming>
+      <outgoing>Flow_2</outgoing>
+      <ioSpecification id="Io_check">
+        <dataOutput id="Out_check" name="Result of the check"/>
+        <inputSet/>
+        <outputSet><dataOutputRefs>Out_check</dataOutputRefs></outputSet>
+      </ioSpecification>
+      <property id="Property_1"/>
+      <dataInputAssociation id="Data_1">
+        <sourceRef>Object_order</sourceRef>
+        <targetRef>Property_1</targetRef>
+      </dataInputAssociation>
+      <dataOutputAssociation id="Data_2">
+        <sourceRef>Out_check</sourceRef>
+        <targetRef>Object_goods</targetRef>
+      </dataOutputAssociation>
+      <potentialOwner id="Owner_1">
+        <resourceRef>Res_desk</resourceRef>
+      </potentialOwner>
+    </userTask>
+    <boundaryEvent id="Late_1" name="Three days are over" cancelActivity="false" attachedToRef="Task_check">
+      <outgoing>Flow_6</outgoing>
+      <timerEventDefinition id="Def_2">
+        <timeDuration xsi:type="tFormalExpression">P3D</timeDuration>
+      </timerEventDefinition>
+    </boundaryEvent>
+    <sequenceFlow id="Flow_6" sourceRef="Late_1" targetRef="Task_remind"/>
+    <sendTask id="Task_remind" name="Remind the desk">
+      <incoming>Flow_6</incoming>
+      <outgoing>Flow_7</outgoing>
+      <resourceRole id="Role_1">
+        <resourceRef>Res_auditor</resourceRef>
+      </resourceRole>
+      <performer id="Performer_1">
+        <resourceRef>Res_team</resourceRef>
+      </performer>
+      <humanPerformer id="Performer_2">
+        <resourceAssignmentExpression>
+          <formalExpression>getLead(team)</formalExpression>
+        </resourceAssignmentExpression>
+      </humanPerformer>
+    </sendTask>
+    <sequenceFlow id="Flow_7" sourceRef="Task_remind" targetRef="Task_check"/>
+    <sequenceFlow id="Flow_2" sourceRef="Task_check" targetRef="Gateway_ok"/>
+    <exclusiveGateway id="Gateway_ok" name="Are the goods fine?" default="Flow_4">
+      <incoming>Flow_2</incoming>
+      <outgoing>Flow_3</outgoing>
+      <outgoing>Flow_4</outgoing>
+    </exclusiveGateway>
+    <sequenceFlow id="Flow_3" name="Yes" sourceRef="Gateway_ok" targetRef="Sub_restock">
+      <conditionExpression xsi:type="tFormalExpression">${goodsFine == true}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_4" sourceRef="Gateway_ok" targetRef="Task_refuse"/>
+    <task id="Task_refuse">
+      <incoming>Flow_4</incoming>
+      <outgoing>Flow_5</outgoing>
+      <dataOutputAssociation id="Data_3">
+        <targetRef>Object_letter</targetRef>
+      </dataOutputAssociation>
+    </task>
+    <sequenceFlow id="Flow_5" sourceRef="Task_refuse" targetRef="End_1"/>
+    <subProcess id="Sub_restock" name="Put it back on the shelf">
+      <incoming>Flow_3</incoming>
+      <outgoing>Flow_8</outgoing>
+      <ioSpecification id="Io_restock">
+        <dataOutput id="Out_restock" name="Goods on the shelf"/>
+        <inputSet/>
+        <outputSet><dataOutputRefs>Out_restock</dataOutputRefs></outputSet>
+      </ioSpecification>
+      <dataOutputAssociation id="Data_4">
+        <sourceRef>Out_restock</sourceRef>
+        <targetRef>Store_stock</targetRef>
+      </dataOutputAssociation>
+      <startEvent id="Sub_start" name="Goods are fine"/>
+      <sequenceFlow id="Sub_flow_1" sourceRef="Sub_start" targetRef="Sub_shelve"/>
+      <manualTask id="Sub_shelve" name="Shelve the goods">
+        <dataOutputAssociation id="Data_5">
+          <targetRef>Store_stock</targetRef>
+        </dataOutputAssociation>
+      </manualTask>
+      <sequenceFlow id="Sub_flow_2" sourceRef="Sub_shelve" targetRef="Sub_end"/>
+      <endEvent id="Sub_end" name="Shelved"/>
+    </subProcess>
+    <sequenceFlow id="Flow_8" sourceRef="Sub_restock" targetRef="End_1"/>
+    <endEvent id="End_1" name="Return is closed">
+      <incoming>Flow_5</incoming>
+      <incoming>Flow_8</incoming>
+      <terminateEventDefinition id="Def_3"/>
+    </endEvent>
+    <dataObjectReference id="Object_order" name="Order" dataObjectRef="Data_order"/>
+    <dataObject id="Data_order"/>
+    <dataObjectReference id="Object_goods" name="Checked goods" dataObjectRef="Data_goods"/>
+    <dataObject id="Data_goods"/>
+    <dataObjectReference id="Object_letter" dataObjectRef="Data_letter">
+      <dataState id="State_1" name="sent"/>
+    </dataObjectReference>
+    <dataObject id="Data_letter" name="Refusal letter"/>
+    <dataStoreReference id="Store_stock" name="Stock list"/>
+    <textAnnotation id="Note_1"><text>Ask the lead if the parcel is damaged</text></textAnnotation>
+    <association id="Assoc_1" sourceRef="Task_check" targetRef="Note_1"/>
+  </process>
+</definitions>

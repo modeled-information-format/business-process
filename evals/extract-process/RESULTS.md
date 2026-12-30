@@ -4,23 +4,78 @@ Written by `scripts/score_extraction.py --write` from the recorded runs. Do not 
 
 **Target, in the worst run:** 90.0% of the marked elements found, 90.0% of the extracted elements correct, every quote exact, every change kept. It has to be reached both in the texts as written and in the changed versions.
 
-**What the reported result of 2026-12-30 shows:**
+**What the result of 2026-12-30 shows about the version of the skill that is here:**
 
-- The skill reached the target: in each of five runs, at least 90% of the marked elements were found, at least 90% of the extracted elements were correct, every quote was exact, and every change was kept.
-- The same model reached both 90% shares without the skill too, and every quote was exact. It missed the target only because 2 of 60 changes did not count as kept. The texts are short, 57 to 64 lines.
-- With the skill, the drafts had 1 element that is not marked, against 20 without it, and fewer optional ones. They were nearly the same in each run, and kept every change. They did not have more of the marked elements.
-- Two Claude models marked these texts. No person has confirmed the marks.
+- The skill reached the target: in each of five runs, at least 90% of the marked elements were found, at least 90% of the extracted elements were correct, every quote was exact, and every change was kept. Each single text also reached both shares in each run.
+- The same model reached both 90% shares without the skill too, and every quote was exact. It missed the target because 6 of 60 changes did not count as kept.
+- Over all 80 drafts, those with the skill missed 43 of 2,410 marked elements, against 122 without it. They had 51 elements that are not marked, against 146.
+- With the skill, every draft gave the purpose as the text does, or left it open if the text gives none. Without it, only 42 of 80 did, although `draft-form.md` allows an open purpose.
+- Two Claude models wrote and marked these texts. No person has confirmed the marks. The texts are short and in clear English.
 - Not measured: the records that the skill makes, its list of gaps, and its comparison of drafts.
 
-**Known misses with the skill, in every run:** the exception "If there is still ice on it, go back to step 8" in `cold-room-defrost`, and the rule "At least half of the households on the street have to agree" in `street-party`. The drafts have both passages, but only as a choice, because the skill says to write a case down once.
+**Known misses with the skill:** work that is done only in a mishap. "The north truck finished its own round and then did the rest of the south one" in `night-gritting` was missed as an activity in all 20 drafts, and "the head of the department writes the corrected passage" in `press-corrections` in 16 of 20.
 
-**A fault of the marks:** some pairs in order name a step that only one of several ways reaches, so no correct draft can meet them. They were not corrected. Pairs have no target.
+**Known extra elements with the skill:** rules that say what is not done, such as "No flushing" in `tank-return--no-flush`, and small parts of a step, such as opening a valve a quarter turn at a time.
 
-**These texts are used up.** They were scored on 2026-12-30, so they can never prove a target again. After a change of the skill, new texts are needed.
+**Known exception, `press-corrections--no-legal-reading`:** the marks of this one changed version count the change as kept also for a draft that lost it, because "legal" stands in the performer and not in the name of the activity. So the count of kept changes proves nothing for it, which is 5 of the 60 changes with the skill. A separate look at its 10 drafts found no reading by the legal adviser as a step in any of them. The fault was found after the runs. The owner accepted it on 2026-12-30, and the marks stay as they were frozen. A test accepts this one version and fails for any other. The two 90% shares do not depend on it.
+
+**A fault of the marks in the earlier set:** some of its pairs in order name a step that only one of several ways reaches, so no correct draft can meet them. They were not corrected. Pairs have no target.
+
+**These texts are used up.** They can never prove a target for a later version of the skill.
 
 ## Reported result
 
-Made by Claude Code 2.1.358, claude-opus-5-6 on 2026-12-30, runs of each text: 5. **No proof of the target: the skill has changed since these runs.**
+Made by Claude Code 2.1.358, claude-opus-5-6 on 2026-12-30, runs of each text: 5. **Target reached.**
+
+| Texts as written | Found | Correct | Optional, not counted | Quotes exact | Changes kept | Pairs in order | Drafts without problems | Process quoted | Purpose right |
+|---|---|---|---|---|---|---|---|---|---|
+| Run 1 | 120 of 123, 97.5% | 120 of 122, 98.3% | 15 | 172 of 172 | none | 58 of 59 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Run 2 | 121 of 123, 98.3% | 121 of 124, 97.5% | 14 | 175 of 175 | none | 58 of 59 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Run 3 | 121 of 123, 98.3% | 121 of 124, 97.5% | 15 | 176 of 176 | none | 58 of 59 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Run 4 | 120 of 123, 97.5% | 120 of 123, 97.5% | 13 | 170 of 170 | none | 58 of 59 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Run 5 | 121 of 123, 98.3% | 121 of 122, 99.1% | 15 | 168 of 168 | none | 58 of 59 | 4 of 4 | 4 of 4 | 4 of 4 |
+| **Worst** | 97.5% | 97.5% | | | | | | | |
+| **Average** | 98.0% | 98.0% | | | | | | | |
+
+| Changed versions | Found | Correct | Optional, not counted | Quotes exact | Changes kept | Pairs in order | Drafts without problems | Process quoted | Purpose right |
+|---|---|---|---|---|---|---|---|---|---|
+| Run 1 | 351 of 359, 97.7% | 351 of 356, 98.5% | 40 | 479 of 479 | 12 of 12 | 171 of 174 | 12 of 12 | 12 of 12 | 12 of 12 |
+| Run 2 | 354 of 359, 98.6% | 354 of 364, 97.2% | 41 | 487 of 487 | 12 of 12 | 172 of 174 | 12 of 12 | 12 of 12 | 12 of 12 |
+| Run 3 | 354 of 359, 98.6% | 354 of 365, 96.9% | 37 | 482 of 482 | 12 of 12 | 172 of 174 | 12 of 12 | 12 of 12 | 12 of 12 |
+| Run 4 | 352 of 359, 98.0% | 352 of 356, 98.8% | 38 | 486 of 486 | 12 of 12 | 167 of 174 | 12 of 12 | 12 of 12 | 12 of 12 |
+| Run 5 | 353 of 359, 98.3% | 353 of 362, 97.5% | 41 | 505 of 505 | 12 of 12 | 172 of 174 | 12 of 12 | 12 of 12 | 12 of 12 |
+| **Worst** | 97.7% | 96.9% | | | | | | | |
+| **Average** | 98.2% | 97.8% | | | | | | | |
+
+The weakest single text in one run: 92.8% found (`night-gritting--locked-phone`), 90.3% correct (`tank-return--no-flush`). The target does not test single texts.
+
+Made by Claude Code 2.1.358, claude-opus-5-6 on 2026-12-30, runs of each text: 5. **Without the skill, for comparison.**
+
+| Texts as written | Found | Correct | Optional, not counted | Quotes exact | Changes kept | Pairs in order | Drafts without problems | Process quoted | Purpose right |
+|---|---|---|---|---|---|---|---|---|---|
+| Run 1 | 117 of 123, 95.1% | 117 of 122, 95.9% | 14 | 185 of 185 | none | 44 of 59 | 2 of 4 | 4 of 4 | 2 of 4 |
+| Run 2 | 116 of 123, 94.3% | 116 of 120, 96.6% | 17 | 191 of 191 | none | 59 of 59 | 4 of 4 | 4 of 4 | 2 of 4 |
+| Run 3 | 116 of 123, 94.3% | 116 of 122, 95.0% | 14 | 181 of 181 | none | 51 of 59 | 3 of 4 | 4 of 4 | 2 of 4 |
+| Run 4 | 118 of 123, 95.9% | 118 of 124, 95.1% | 15 | 183 of 183 | none | 47 of 59 | 3 of 4 | 4 of 4 | 3 of 4 |
+| Run 5 | 116 of 123, 94.3% | 116 of 119, 97.4% | 18 | 180 of 180 | none | 55 of 59 | 4 of 4 | 4 of 4 | 3 of 4 |
+| **Worst** | 94.3% | 95.0% | | | | | | | |
+| **Average** | 94.7% | 96.0% | | | | | | | |
+
+| Changed versions | Found | Correct | Optional, not counted | Quotes exact | Changes kept | Pairs in order | Drafts without problems | Process quoted | Purpose right |
+|---|---|---|---|---|---|---|---|---|---|
+| Run 1 | 341 of 359, 94.9% | 341 of 363, 93.9% | 41 | 551 of 551 | 11 of 12 | 159 of 174 | 11 of 12 | 12 of 12 | 6 of 12 |
+| Run 2 | 342 of 359, 95.2% | 342 of 373, 91.6% | 46 | 559 of 559 | 11 of 12 | 166 of 174 | 11 of 12 | 12 of 12 | 6 of 12 |
+| Run 3 | 344 of 359, 95.8% | 344 of 366, 93.9% | 41 | 540 of 540 | 11 of 12 | 167 of 174 | 11 of 12 | 12 of 12 | 6 of 12 |
+| Run 4 | 339 of 359, 94.4% | 339 of 361, 93.9% | 39 | 528 of 528 | 12 of 12 | 170 of 174 | 12 of 12 | 12 of 12 | 6 of 12 |
+| Run 5 | 339 of 359, 94.4% | 339 of 364, 93.1% | 44 | 532 of 532 | 9 of 12 | 148 of 174 | 8 of 12 | 11 of 12 | 6 of 12 |
+| **Worst** | 94.4% | 91.6% | | | | | | | |
+| **Average** | 94.9% | 93.3% | | | | | | | |
+
+The weakest single text in one run: 88.8% found (`night-gritting--empty-book`), 85.7% correct (`night-gritting--empty-book`). The target does not test single texts.
+
+## Earlier result, with the texts of the set reported
+
+Made by Claude Code 2.1.358, claude-opus-5-6 on 2026-12-30, runs of each text: 5. **Target reached by an earlier version of the skill. No proof of the target: the skill has changed since these runs.**
 
 | Texts as written | Found | Correct | Optional, not counted | Quotes exact | Changes kept | Pairs in order | Drafts without problems |
 |---|---|---|---|---|---|---|---|

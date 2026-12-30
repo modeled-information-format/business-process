@@ -107,6 +107,22 @@
    "type": "process-activity",
    "name": "Take a photo",
    "activity_type": "model-call",
+   "work_outputs": [
+    {
+     "label": "Photo \"1\"",
+     "allowed_values": [
+      "sharp",
+      "dark"
+     ]
+    },
+    {
+     "label": "Photo \"1\""
+    },
+    {
+     "label": "Size",
+     "done_when": "It is\nwritten down"
+    }
+   ],
    "activity-performed-by": [
     "NOBODY"
    ],
@@ -160,7 +176,8 @@
    ],
    "question": "What kind of parcel is it?",
    "decided-by": [
-    "CLERK"
+    "CLERK",
+    "DRIVER"
    ],
    "followed-by": [
     "K",

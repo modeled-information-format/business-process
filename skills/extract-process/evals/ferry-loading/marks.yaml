@@ -1,3 +1,6 @@
+process:
+  at: "# Loading rules for the Skerry night ferry"
+  purpose: null
 elements:
   - {id: E1, type: start, at: 'the gate opens at 21:00'}
   - {id: A1, type: activity, at: Finds the booking by the number plate, words: [booking, number plate], by: [gate officer]}
@@ -22,7 +25,9 @@ elements:
   - {id: R1, type: rule, at: Drivers must not stay on the car deck during the crossing}
   - {id: R2, type: rule, at: No engine may run while a vehicle is being lashed}
   - {id: X1, type: exception, at: In a storm the crew sometimes uses double chains}
+  - {id: X9, type: exception, at: [When the first mate finds a loose lashing, the deckhand lashes that vehicle again]}
 optional:
+  - {id: O9, type: exception, at: [the gate officer sends a vehicle without a booking to the ticket office, It starts again at step 2.1 once it has one]}
   - {id: O1, type: end, at: [The gate officer turns it away, a vehicle of more than 26 tonnes is refused]}
   - {id: O2, type: activity, at: the deckhand lashes that vehicle again, words: [lash], by: [deckhand]}
   - {id: O3, type: rule, at: a vehicle of more than 26 tonnes is refused}

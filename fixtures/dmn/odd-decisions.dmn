@@ -23,7 +23,7 @@
     <description>Fee__EUR_</description>
     <variable id="P_input_7_variable" name="Fee__EUR__" typeRef="number"/>
   </inputData>
-  <decision id="D1" name="May it go out?" mif:record="urn:mif:D1">
+  <decision id="D1" name="May it go out?" mif:record="urn:mif:D1" mif:entity="D1">
     <description>Else: if no other outcome applies. Everybody else. Next step: What does it need? (D2)</description>
     <question>Who wants it?</question>
     <allowedAnswers>Child, Teen, Else</allowedAnswers>
@@ -88,7 +88,7 @@
       </rule>
     </decisionTable>
   </decision>
-  <decision id="D2" name="What does it need?" mif:record="urn:mif:D2">
+  <decision id="D2" name="What does it need?" mif:record="urn:mif:D2" mif:entity="D2">
     <description>Note: The cover is torn. Next step: Hand it out (A2)</description>
     <allowedAnswers>Bag, Stamp, Reminder, Note</allowedAnswers>
     <variable id="D2_variable" name="What does it need?"/>
@@ -183,7 +183,7 @@
       </rule>
     </decisionTable>
   </decision>
-  <decision id="D3" name="How much is it?" mif:record="urn:mif:D3">
+  <decision id="D3" name="How much is it?" mif:record="urn:mif:D3" mif:entity="D3">
     <description>The record of this decision is retired.</description>
     <allowedAnswers>Free, Not free</allowedAnswers>
     <variable id="D3_variable" name="How much is it?" typeRef="string"/>
@@ -226,14 +226,14 @@
       </rule>
     </decisionTable>
   </decision>
-  <decision id="D4" name="Is it worth _ 5_ _EUR_?" label="Is it worth &gt; 5% (EUR)?" mif:record="urn:mif:D4">
+  <decision id="D4" name="Is it worth _ 5_ _EUR_?" label="Is it worth &gt; 5% (EUR)?" mif:record="urn:mif:D4" mif:entity="D4">
     <description>A person has to judge this. The conditions alone do not settle it.
 Yes: The reader is glad. Next step: Hand it out (A2)
 No: if no other outcome applies. Next step: Write it down (A3)</description>
     <allowedAnswers>Yes, No</allowedAnswers>
     <variable id="D4_variable" name="Is it worth _ 5_ _EUR_?" typeRef="string"/>
   </decision>
-  <decision id="D7" name="When is it back?" mif:record="urn:mif:D7">
+  <decision id="D7" name="When is it back?" mif:record="urn:mif:D7" mif:entity="D7">
     <description>A person has to judge this. The conditions alone do not settle it.
 Never: no condition is stated. Next step: Write it down (A3)
 Later: if no other outcome applies. Next step: Hand it out (A2)</description>
@@ -295,7 +295,7 @@ Later: if no other outcome applies. Next step: Hand it out (A2)</description>
       </rule>
     </decisionTable>
   </decision>
-  <decision id="D8" name="When is it back?_" label="When is it back?" mif:record="urn:mif:D8">
+  <decision id="D8" name="When is it back?_" label="When is it back?" mif:record="urn:mif:D8" mif:entity="D8">
     <description>Same: if no other outcome applies. Next step: Write it down (A3)
 Broken: The card is damaged. Next step: Write it down (A3)</description>
     <allowedAnswers>Same, Same, Broken</allowedAnswers>
@@ -328,7 +328,7 @@ Broken: The card is damaged. Next step: Write it down (A3)</description>
       </rule>
     </decisionTable>
   </decision>
-  <decision id="D9" name="Who carries it?" mif:record="urn:mif:D9">
+  <decision id="D9" name="Who carries it?" mif:record="urn:mif:D9" mif:entity="D9">
     <description>Desk: if no other outcome applies. Next step: Hand it out (A2)</description>
     <allowedAnswers>Parent, Reader, Desk</allowedAnswers>
     <variable id="D9_variable" name="Who carries it?" typeRef="string"/>
@@ -388,7 +388,7 @@ Broken: The card is damaged. Next step: Write it down (A3)</description>
       </rule>
     </decisionTable>
   </decision>
-  <decision id="E1" name="Is it too hard?" mif:record="urn:mif:E1">
+  <decision id="E1" name="Is it too hard?" mif:record="urn:mif:E1" mif:entity="E1">
     <description>A person has to judge this. The conditions alone do not settle it.
 Fine: if no other outcome applies. Next step: Write it down (A3)</description>
     <allowedAnswers>Too hard, Fine</allowedAnswers>
@@ -421,16 +421,16 @@ Fine: if no other outcome applies. Next step: Write it down (A3)</description>
       </rule>
     </decisionTable>
   </decision>
-  <knowledgeSource id="R1" name="Children first" mif:record="urn:mif:R1">
+  <knowledgeSource id="R1" name="Children first" mif:record="urn:mif:R1" mif:entity="R1">
     <description>Children shall wait less.
 Nobody shall wait long.</description>
     <type>operational</type>
   </knowledgeSource>
-  <organizationUnit id="DESK" name="Desk" mif:record="urn:mif:DESK">
+  <organizationUnit id="DESK" name="Desk" mif:record="urn:mif:DESK" mif:entity="DESK">
     <decisionMade href="#D1"/>
     <decisionMade href="#D2"/>
   </organizationUnit>
-  <organizationUnit id="HEAD" name="Head" mif:record="urn:mif:HEAD">
+  <organizationUnit id="HEAD" name="Head" mif:record="urn:mif:HEAD" mif:entity="HEAD">
     <decisionMade href="#D1"/>
   </organizationUnit>
   <dmndi:DMNDI>

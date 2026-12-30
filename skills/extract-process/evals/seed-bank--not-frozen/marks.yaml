@@ -1,3 +1,6 @@
+process:
+  at: "# Taking in seed at the Harrow Seed Bank"
+  purpose: null
 elements:
   - {id: E1, type: start, at: a collector's parcel reaches the bank}
   - {id: A2, type: activity, at: compares the contents with the collector's field notes, words: [compar, check, field note], by: [registrar]}

@@ -9,13 +9,14 @@ use crate::records::Record;
 use crate::rules::{changes, commits, shown};
 
 /// What an event in the log of an automation can be.
-const EVENTS: [&str; 12] = [
+const EVENTS: [&str; 13] = [
     "started",
     "begun",
     "done",
     "failed",
     "timed-out",
     "refused",
+    "asked",
     "approved",
     "denied",
     "stopped",
@@ -127,7 +128,15 @@ pub(super) fn usable_log(log: &[Value]) -> Result<(), SheetError> {
             let reason = format!("{} is no event", shown(&event["event"]));
             return Err(SheetError::Unusable { place, reason });
         }
-        let acts = ["begun", "done", "failed", "timed-out", "approved", "denied"];
+        let acts = [
+            "begun",
+            "done",
+            "failed",
+            "timed-out",
+            "asked",
+            "approved",
+            "denied",
+        ];
         if is(event, &acts) {
             let missing = ["tool", "operation"].into_iter();
             let mut missing =
@@ -183,6 +192,53 @@ pub(super) fn without_end(log: &[Value]) -> impl Iterator<Item = (usize, &Value)
     })
 }
 
+/// What is not known about a change that a case began. Without the control sheet, each operation may
+/// be a change.
+pub(super) fn half_finished(
+    sheet: Option<&Sheet<'_>>,
+    log: &[Value],
+    case: &str,
+) -> Option<String> {
+    let is_change = |one: &&Value| {
+        sheet.is_none_or(|sheet| {
+            let mut rules = sheet.record.list("tool_rules").iter();
+            rules.any(|rule| is_operation(rule, one) && changes(rule))
+        })
+    };
+    let is_of_case = |one: &&Value| one["case"].as_str() == Some(case);
+    // Only a reading is repeated. So without the sheet, what was done later was one
+    let is_done = |after: usize, one: &Value| {
+        let mut later = log.iter().skip(after).filter(is_of_case);
+        sheet.is_none() && later.any(|two| is(two, &["done"]) && is_operation(two, one))
+    };
+    let mut late = log.iter().enumerate();
+    let late = late.find(|(number, one)| {
+        is(one, &["timed-out"]) && is_of_case(one) && is_change(one) && !is_done(*number, one)
+    });
+    let late = late.map(|(_, one)| (one, "gave no answer, so nobody knows whether it was done"));
+    let mut open = without_end(log).map(|(_, one)| one);
+    let mut open = || open.find(|one| is_of_case(one) && is_change(one));
+    let without =
+        "has no end in the log: it may still be at work, or nobody knows whether it was done";
+    let (one, says) = late.or_else(|| open().map(|one| (one, without)))?;
+    Some(format!("{} began and {says}", title(one)))
+}
+
+/// The stop rule that holds for what a case came to, and whether it hands the case over instead of
+/// stopping everything.
+pub(super) fn held_rule(sheet: &Sheet<'_>, log: &[Value], case: &str) -> Option<(String, bool)> {
+    let action = json!({"case": case, "inputs": {}});
+    let check = Check {
+        sheet,
+        log,
+        action: &action,
+        now: log.iter().filter_map(time).max()?,
+        made_from: "",
+    };
+    let (_, says, then) = check.stop_rules(Effect::Nothing).err()?;
+    Some((says, matches!(then, Then::HandOver)))
+}
+
 /// The next step of a case, unless all are done.
 pub(super) fn open_step<'a>(sheet: &Sheet<'a>, log: &[Value], case: &str) -> Option<&'a Value> {
     let mut next = sheet.record.list("workflow_steps").iter().peekable();
@@ -213,8 +269,35 @@ fn parts(value: &Value) -> impl Iterator<Item = (&String, &Value)> {
     value.as_object().into_iter().flatten()
 }
 
-fn is_empty(value: &Value) -> bool {
+pub(super) fn is_empty(value: &Value) -> bool {
     value.is_null() || value.as_str().is_some_and(|text| text.trim().is_empty())
+}
+
+/// What the events of a case tell about it.
+pub(super) fn known<'a>(
+    sheet: &Sheet<'_>,
+    events: impl Iterator<Item = &'a Value>,
+) -> Map<String, Value> {
+    let mut known = Map::new();
+    for event in events {
+        let used = parts(&event["inputs"]).filter(|(name, value)| {
+            is(event, &["done"]) && !is_empty(value) && sheet.is_result(name)
+        });
+        known.extend(used.map(|(name, value)| (name.clone(), value.clone())));
+        let given = match event["event"].as_str() {
+            Some("started") => &event["known"],
+            Some("done") => &event["outputs"],
+            _ => &Value::Null,
+        };
+        for (name, value) in parts(given) {
+            // An empty value says that nobody knows it now
+            known.remove(name);
+            if !is_empty(value) {
+                known.insert(name.clone(), value.clone());
+            }
+        }
+    }
+    known
 }
 
 /// The name of an operation for a person.
@@ -322,7 +405,7 @@ impl<'a> Check<'a> {
             turns.next().is_some_and(|one| is(one, &["stopped"]))
         };
         if is_stopped(&Value::Null) || is_stopped(&self.action["case"]) {
-            let says = "a person stopped the automation".to_owned();
+            let says = "the automation is stopped".to_owned();
             return Err(("stopped", says, Then::Stop));
         }
         Ok(())
@@ -377,24 +460,9 @@ impl<'a> Check<'a> {
     }
 
     fn not_half_finished(&self) -> Result<(), Refusal> {
-        let is_change = |one: &&Value| {
-            let rules = self.rules("tool_rules").iter();
-            let mut rules = rules.filter(|rule| is_operation(rule, one));
-            rules.any(changes)
-        };
-        let mut open = without_end(self.log).map(|(_, one)| one);
-        let mut open = open
-            .by_ref()
-            .filter(|one| one["case"] == self.action["case"]);
-        let mut late = self.of_case().filter(|one| is(one, &["timed-out"]));
-        if let Some(one) = late.find(is_change).or_else(|| open.find(is_change)) {
-            let says = format!(
-                "{} began and gave no answer, so nobody knows whether it was done",
-                title(one)
-            );
-            return Err(("half-finished", says, Then::HandOver));
-        }
-        Ok(())
+        let case = self.action["case"].as_str().unwrap_or_default();
+        half_finished(Some(self.sheet), self.log, case)
+            .map_or(Ok(()), |says| Err(("half-finished", says, Then::HandOver)))
     }
 
     /// A step only if it is the next one. What is no step may change nothing.
@@ -425,20 +493,7 @@ impl<'a> Check<'a> {
     /// What is known about the case: what it began with, what its steps gave, and each result of the
     /// work that a step used. The last one counts.
     fn known(&self) -> Map<String, Value> {
-        let mut known = Map::new();
-        for event in self.of_case() {
-            let used = parts(&event["inputs"]).filter(|(name, value)| {
-                is(event, &["done"]) && !is_empty(value) && self.sheet.is_result(name)
-            });
-            known.extend(used.map(|(name, value)| (name.clone(), value.clone())));
-            let given = match event["event"].as_str() {
-                Some("started") => &event["known"],
-                Some("done") => &event["outputs"],
-                _ => &Value::Null,
-            };
-            known.extend(parts(given).map(|(name, value)| (name.clone(), value.clone())));
-        }
-        known
+        known(self.sheet, self.of_case())
     }
 
     /// A value that the case has cannot become another one on the way, and a result of the work is one
@@ -644,7 +699,7 @@ fn missing_input(name: &str) -> Refusal {
     ("missing-input", says, Then::HandOver)
 }
 
-fn is(event: &Value, kinds: &[&str]) -> bool {
+pub(super) fn is(event: &Value, kinds: &[&str]) -> bool {
     event["event"]
         .as_str()
         .is_some_and(|event| kinds.contains(&event))

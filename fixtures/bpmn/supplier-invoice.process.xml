@@ -1,7 +1,7 @@
   <bpmn:collaboration id="PAY_collaboration">
     <bpmn:participant id="PAY_pool" name="Pay a supplier invoice" processRef="PAY"/>
   </bpmn:collaboration>
-  <bpmn:process id="PAY" name="Pay a supplier invoice" isExecutable="false" mif:record="urn:mif:16dcd319-d2f7-5d02-82be-dc4c76884cbe">
+  <bpmn:process id="PAY" name="Pay a supplier invoice" isExecutable="false" mif:record="urn:mif:16dcd319-d2f7-5d02-82be-dc4c76884cbe" mif:entity="PAY">
     <bpmn:documentation id="PAY_purpose">Pay suppliers what is owed, once and on time</bpmn:documentation>
     <bpmn:laneSet id="PAY_lanes">
       <bpmn:lane id="lane_ROLE-AC" name="Accounts clerk" mif:record="urn:mif:9f373705-43af-5982-9d0a-0dfbb902451c" mif:entity="ROLE-AC" mif:type="role">
@@ -16,11 +16,11 @@
         <bpmn:flowNodeRef>PAY-A3</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="PAY-E1" name="Invoice received" mif:record="urn:mif:6da80d9c-ba26-5f35-80af-82aed71e51d2">
+    <bpmn:startEvent id="PAY-E1" name="Invoice received" mif:record="urn:mif:6da80d9c-ba26-5f35-80af-82aed71e51d2" mif:entity="PAY-E1">
       <bpmn:outgoing>PAY-E1_to_PAY-A1</bpmn:outgoing>
       <bpmn:messageEventDefinition id="PAY-E1_message"/>
     </bpmn:startEvent>
-    <bpmn:userTask id="PAY-A1" name="Match invoice to purchase order" mif:record="urn:mif:6b69b176-60ad-543c-998d-959389751014">
+    <bpmn:userTask id="PAY-A1" name="Match invoice to purchase order" mif:record="urn:mif:6b69b176-60ad-543c-998d-959389751014" mif:entity="PAY-A1">
       <bpmn:documentation id="PAY-A1_instruction_1">Open the invoice</bpmn:documentation>
       <bpmn:documentation id="PAY-A1_instruction_2">Find the purchase order by its number</bpmn:documentation>
       <bpmn:documentation id="PAY-A1_instruction_3">If there is no number, phone the buyer and write the number on the invoice</bpmn:documentation>
@@ -28,32 +28,43 @@
       <bpmn:incoming>PAY-E1_to_PAY-A1</bpmn:incoming>
       <bpmn:incoming>PAY-X1_to_PAY-A1</bpmn:incoming>
       <bpmn:outgoing>PAY-A1_to_PAY-D1</bpmn:outgoing>
+      <bpmn:ioSpecification id="PAY-A1_results">
+        <bpmn:dataOutput id="PAY-A1_result_1" name="Match result">
+          <bpmn:documentation id="PAY-A1_result_1_done_when">The result is recorded on the invoice</bpmn:documentation>
+          <bpmn:documentation id="PAY-A1_result_1_value_1">agrees</bpmn:documentation>
+          <bpmn:documentation id="PAY-A1_result_1_value_2">differs</bpmn:documentation>
+        </bpmn:dataOutput>
+        <bpmn:inputSet id="PAY-A1_inputs"/>
+        <bpmn:outputSet id="PAY-A1_outputs">
+          <bpmn:dataOutputRefs>PAY-A1_result_1</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
     </bpmn:userTask>
-    <bpmn:boundaryEvent id="PAY-X1" name="Purchase order number is missing" attachedToRef="PAY-A1" mif:record="urn:mif:4dc95630-0ad9-5e88-a9b3-9956523bdc4f">
+    <bpmn:boundaryEvent id="PAY-X1" name="Purchase order number is missing" attachedToRef="PAY-A1" mif:record="urn:mif:4dc95630-0ad9-5e88-a9b3-9956523bdc4f" mif:entity="PAY-X1">
       <bpmn:documentation id="PAY-X1_handling">The clerk phones the buyer and writes the number on the invoice</bpmn:documentation>
       <bpmn:outgoing>PAY-X1_to_PAY-A1</bpmn:outgoing>
       <bpmn:conditionalEventDefinition id="PAY-X1_condition">
         <bpmn:condition>The clerk cannot find the number on the invoice</bpmn:condition>
       </bpmn:conditionalEventDefinition>
     </bpmn:boundaryEvent>
-    <bpmn:exclusiveGateway id="PAY-D1" name="Do the invoice and the purchase order agree?" gatewayDirection="Diverging" mif:record="urn:mif:bd45a4e3-9155-57a5-b53a-72f624a51053">
+    <bpmn:exclusiveGateway id="PAY-D1" name="Do the invoice and the purchase order agree?" gatewayDirection="Diverging" mif:record="urn:mif:bd45a4e3-9155-57a5-b53a-72f624a51053" mif:entity="PAY-D1">
       <bpmn:documentation id="PAY-D1_question">Do the supplier and the items match, and do the amounts agree within the limit?</bpmn:documentation>
       <bpmn:incoming>PAY-A1_to_PAY-D1</bpmn:incoming>
       <bpmn:outgoing>PAY-D1_to_PAY-A2</bpmn:outgoing>
       <bpmn:outgoing>PAY-D1_to_PAY-E3</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="PAY-A2" name="Approve payment" mif:record="urn:mif:2c221e30-486d-5e33-9f0b-95b6f9d99058">
+    <bpmn:userTask id="PAY-A2" name="Approve payment" mif:record="urn:mif:2c221e30-486d-5e33-9f0b-95b6f9d99058" mif:entity="PAY-A2">
       <bpmn:incoming>PAY-D1_to_PAY-A2</bpmn:incoming>
       <bpmn:outgoing>PAY-A2_to_PAY-A3</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="PAY-A3" name="Send payment" mif:record="urn:mif:f0de7df3-a89a-5f95-92e4-c55c71749586">
+    <bpmn:serviceTask id="PAY-A3" name="Send payment" mif:record="urn:mif:f0de7df3-a89a-5f95-92e4-c55c71749586" mif:entity="PAY-A3">
       <bpmn:incoming>PAY-A2_to_PAY-A3</bpmn:incoming>
       <bpmn:outgoing>PAY-A3_to_PAY-E2</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="PAY-E2" name="Invoice paid" mif:record="urn:mif:cec5363b-90c1-56e1-b5ea-c8256930eca8">
+    <bpmn:endEvent id="PAY-E2" name="Invoice paid" mif:record="urn:mif:cec5363b-90c1-56e1-b5ea-c8256930eca8" mif:entity="PAY-E2">
       <bpmn:incoming>PAY-A3_to_PAY-E2</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:endEvent id="PAY-E3" name="Invoice rejected" mif:record="urn:mif:a89586d3-4814-538f-a9c1-e6068c96f0a6">
+    <bpmn:endEvent id="PAY-E3" name="Invoice rejected" mif:record="urn:mif:a89586d3-4814-538f-a9c1-e6068c96f0a6" mif:entity="PAY-E3">
       <bpmn:incoming>PAY-D1_to_PAY-E3</bpmn:incoming>
       <bpmn:messageEventDefinition id="PAY-E3_message"/>
     </bpmn:endEvent>
