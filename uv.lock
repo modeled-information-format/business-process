@@ -38,6 +38,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "coverage" },
+    { name = "lxml" },
     { name = "pyld" },
     { name = "ruff" },
 ]
@@ -53,6 +54,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage", specifier = ">=7" },
+    { name = "lxml", specifier = ">=5" },
     { name = "pyld", specifier = ">=2.0.4" },
     { name = "ruff", specifier = ">=0.6" },
 ]

@@ -12,7 +12,7 @@ use crate::rules::comparable;
 /// The steps of a process with their numbers, and its ends, which have none.
 pub(crate) struct Steps<'a> {
     pub(crate) all: Vec<&'a Record>,
-    pub(super) ends: Vec<&'a Record>,
+    pub(crate) ends: Vec<&'a Record>,
     numbers: BTreeMap<&'a str, usize>,
     order: Order<'a>,
 }
@@ -71,13 +71,13 @@ fn is_end(records: &Records, step: &Record) -> bool {
 }
 
 /// Whether an outcome names this record as its next step.
-pub(super) fn leads_to(outcome: &Value, to: &Record) -> bool {
+pub(crate) fn leads_to(outcome: &Value, to: &Record) -> bool {
     let target = outcome["target_id"].as_str();
     target.is_some_and(|target| comparable(target) == comparable(to.name()))
 }
 
 /// What comes after a step: that of its outcomes first, in their order.
-pub(super) fn after<'a>(records: &'a Records, step: &Record) -> Vec<&'a Record> {
+pub(crate) fn after<'a>(records: &'a Records, step: &Record) -> Vec<&'a Record> {
     let mut to = records.targets(step, "followed-by");
     let mut seen = BTreeSet::new();
     to.retain(|to| seen.insert(to.path.as_str()));
