@@ -354,10 +354,10 @@ mod import_log_doubts {
     fn an_activity_has_the_names_of_its_list_in_the_log() {
         let write = |folder: &Path| {
             write_loop(folder);
-            let named = r#""log_names":["lint","test"],"name":"Check""#;
+            let named = r#""log_names":["lint","test","lint"],"name":"Check""#;
             change(folder, "Check", r#""name":"Check""#, named);
         };
-        // With a list, the own name of the activity is no name in the log
+        // A name that is listed twice is still one. With a list, the own name of the activity is no name in the log
         let log = "lint/c@1=bad Repair/c@2 test/c@3=ok Go/c@4 Check/d@5=ok test/d@6=ok";
         let without = ["--without", "Check", "Go", "--without", "lint", "test"];
         let (found, _) = import("names", write, log, &without).unwrap();
@@ -411,7 +411,12 @@ mod import_log_doubts {
             let notes = found["notes"].as_array().unwrap();
             assert_eq!(notes.len(), usize::from(is_older), "{notes:?}");
         }
-        for (held, version) in [("\"1.10\"", "1.11"), ("null", "1"), ("\"1.10\"", "")] {
+        for (held, version) in [
+            ("\"1.10\"", "1.11"),
+            ("null", "1"),
+            ("null", "nothing"),
+            ("\"1.10\"", ""),
+        ] {
             let option = ["--definition-version", version];
             let error = import("wrong-version", write(held), log, &option).unwrap_err();
             assert!(error.contains("cannot have followed version"), "{error}");

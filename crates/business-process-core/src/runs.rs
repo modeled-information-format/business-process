@@ -195,8 +195,12 @@ fn repeated(names: &[String]) -> BTreeSet<String> {
 /// Whether the runs of a process can have followed this version, and if so, whether it is the one
 /// that the records hold now, and no older one.
 pub(crate) fn version_now(process: &Record, version: &str) -> Option<bool> {
-    let now = shown(&process.entity()["definition_version"]);
-    let is_now = now == version && !now.is_empty();
+    let now = &process.entity()["definition_version"];
+    if now.is_null() || version.is_empty() {
+        return None;
+    }
+    let now = shown(now);
+    let is_now = now == version;
     (is_now || is_older(version, &now)).then_some(is_now)
 }
 

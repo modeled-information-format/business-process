@@ -1,6 +1,6 @@
 //! The records of a folder, and the links between them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -74,11 +74,14 @@ impl Record {
         self.urn.to_lowercase()
     }
 
-    /// The names that events of an activity have in a log: those of its list, or else its own.
+    /// The names that events of an activity have in a log: those of its list, each
+    /// one once, or else its own.
     pub(crate) fn log_names(&self) -> Vec<&str> {
         if self.entity()["log_names"].is_array() {
             let listed = self.list("log_names").iter();
-            return listed.filter_map(Value::as_str).collect();
+            let mut seen = BTreeSet::new();
+            let names = listed.filter_map(Value::as_str);
+            return names.filter(|name| seen.insert(*name)).collect();
         }
         Some(self.text("name"))
             .filter(|name| !name.is_empty())
