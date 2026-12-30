@@ -29,7 +29,7 @@ The graph is in N-Triples, one statement on each line, in the order of the lette
 
 | In a record | In the graph |
 |---|---|
-| An attribute of `entity` | `https://mif-spec.dev/ns/ontology/<ontology>/attribute/<name>`, with the ontology that states it. `name`, `entity_type` and `entity_id` have the address that MIF gives them |
+| An attribute of `entity` | `https://mif-spec.dev/ns/ontology/<ontology>/attribute/<name>`, with the ontology that it comes from, also where another one states it again. `name`, `entity_type` and `entity_id` have the address that MIF gives them |
 | A text, a number, true or false | A literal |
 | A list of these | An RDF list, in its order |
 | An object, a list of objects, or a name for which the ontologies state several forms | One literal of the type `rdf:JSON`. Nothing in it is lost, but a query sees it only as a whole |
@@ -44,7 +44,7 @@ The last line on the error output counts the records, the links and the statemen
 
 The JSON-LD context of MIF does not know the attributes and links of an ontology, so without more they would be lost. `business-process context` makes the missing part from the ontology. `ontologies/business-process.context.jsonld` is its output, for use with other programs together with `ontologies/mif.context.jsonld`, which is a copy of that of MIF. After a change to the ontology, make it again; a test says if it is out of date.
 
-MIF is to make such contexts itself, for every ontology ([epic 425](https://github.com/modeled-information-format/MIF/issues/425)). Then the module `context` of the command and both files can go. The addresses are those that the epic plans.
+MIF is to make such contexts itself, for every ontology ([epic 425](https://github.com/modeled-information-format/MIF/issues/425)). Then the module `context` of the command and both files can go. The addresses are the same as those of the epic: all 371 attributes and 71 links were compared on 2026-12-30.
 
 ## The exit status
 

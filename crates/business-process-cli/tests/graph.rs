@@ -240,6 +240,50 @@ mod graph {
     }
 
     #[test]
+    fn a_name_keeps_the_address_of_the_ontology_that_it_comes_from() {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("graph-owners");
+        std::fs::create_dir_all(&folder).unwrap();
+        // Pond and marsh know nothing of each other. The island joins them, and the harbor extends that
+        for (id, extends, names) in [
+            ("pond", "[]", ["tends", "swims-in"]),
+            ("marsh", "[]", ["tends", "sinks-in"]),
+            ("island", "[pond, marsh]", ["swims-in", "rows-to"]),
+            ("harbor", "[island]", ["tends", "rows-to"]),
+        ] {
+            let mut content = format!(
+                "ontology:\n  id: {id}\n  version: 1.0.0\n  extends: {extends}\nrelationships:\n"
+            );
+            for name in names {
+                content += "  ";
+                content += name;
+                content += ":\n    description: Invented\n";
+            }
+            std::fs::write(folder.join(format!("{id}.ontology.yaml")), content).unwrap();
+        }
+        let done = run(&[
+            "context",
+            "--ontology",
+            "harbor",
+            "--ontologies",
+            folder.to_str().unwrap(),
+        ]);
+        assert_eq!(done.status.code(), Some(0), "{}", text(&done.stderr));
+        for (name, from) in [
+            ("tends", "island"),
+            ("swims-in", "pond"),
+            ("sinks-in", "marsh"),
+            ("rows-to", "island"),
+        ] {
+            let address = format!("https://mif-spec.dev/ns/ontology/{from}/relationship/{name}\"");
+            assert!(
+                text(&done.stdout).contains(&address),
+                "{name}: {}",
+                text(&done.stdout)
+            );
+        }
+    }
+
+    #[test]
     fn the_context_in_the_repository_is_that_of_the_ontology() {
         let file = root().join("ontologies/business-process.context.jsonld");
         let now = run(&["context"]).stdout;

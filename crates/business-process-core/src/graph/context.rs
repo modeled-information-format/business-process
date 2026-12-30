@@ -63,16 +63,11 @@ pub(super) fn of_ontology(
     let mut links = mif["relationships"].clone();
     let core = &mif["relationships"]["@context"]["type"]["@context"];
     let mut names = core.clone();
-    let declared: BTreeSet<&String> = chain
-        .iter()
-        .flat_map(|one| one.relationships.keys())
-        .collect();
-    for name in declared
-        .into_iter()
-        .filter(|name| core[name.as_str()].is_null())
-    {
-        let from = origin(all, &chain, name)?;
-        names[name] = json!(address(from, "relationship", name));
+    let declared = owners(&chain, |one| {
+        one.relationships.keys().map(String::as_str).collect()
+    });
+    for (name, from) in declared.iter().filter(|(name, _)| core[**name].is_null()) {
+        names[*name] = json!(address(from, "relationship", name));
     }
     links["@context"]["type"]["@context"] = names;
     Ok(json!({
@@ -95,24 +90,30 @@ fn address(ontology: &str, kind: &str, name: &str) -> String {
     format!("{NS}ontology/{ontology}/{kind}/{name}")
 }
 
-/// A term for each attribute of the types and traits. Its address is that of the ontology nearest to the
-/// record that states it.
+/// The attributes that the types and traits of one ontology state. A name can come more than once.
+fn own_attributes(ontology: &OntologyDefinition) -> Vec<(&str, &Value)> {
+    let types = ontology.entity_types.iter();
+    let types = types.filter_map(|one| one.properties()).flatten();
+    let types = types.map(|(name, schema)| (name.as_str(), schema));
+    let traits = ontology.traits.values().flat_map(|one| &one.fields);
+    let traits = traits.map(|(name, schema)| (name.as_str(), schema));
+    types.chain(traits).collect()
+}
+
+/// A term for each attribute of the types and traits.
 fn attributes(chain: &[&OntologyDefinition]) -> Value {
+    let owners = owners(chain, |one| {
+        own_attributes(one).iter().map(|(name, _)| *name).collect()
+    });
     let mut found: BTreeMap<&str, (&str, Form)> = BTreeMap::new();
-    for ontology in chain {
-        let types = ontology.entity_types.iter();
-        let types = types.filter_map(|one| one.properties()).flatten();
-        let types = types.map(|(name, schema)| (name.as_str(), schema));
-        let traits = ontology.traits.values().flat_map(|one| &one.fields);
-        let traits = traits.map(|(name, schema)| (name.as_str(), schema));
-        for (name, schema) in types.chain(traits) {
-            let mut form = form(schema);
-            // One name has one term. Where two types differ on it, JSON holds the values of both
-            if found.get(name).is_some_and(|(_, other)| *other != form) {
-                form = Form::Json;
-            }
-            found.insert(name, (&ontology.metadata.id, form));
+    for (name, schema) in chain.iter().flat_map(|one| own_attributes(one)) {
+        let mut form = form(schema);
+        // One name has one term. Where two types differ on it, JSON holds the values of both
+        if found.get(name).is_some_and(|(_, other)| *other != form) {
+            form = Form::Json;
         }
+        let from = owners.get(name).copied().unwrap_or_default();
+        found.insert(name, (from, form));
     }
     let terms = found.into_iter().filter(|(name, _)| !OF_MIF.contains(name));
     let terms = terms.map(|(name, (ontology, form))| {
@@ -128,13 +129,7 @@ fn attributes(chain: &[&OntologyDefinition]) -> Value {
 }
 
 fn form(schema: &Value) -> Form {
-    let is_plain = |schema: &Value| match &schema["type"] {
-        Value::String(one) => is_scalar(one),
-        Value::Array(all) => {
-            !all.is_empty() && all.iter().all(|one| one.as_str().is_some_and(is_scalar))
-        },
-        _ => false,
-    };
+    let is_plain = |schema: &Value| schema["type"].as_str().is_some_and(is_scalar);
     if is_plain(schema) {
         Form::Plain
     } else if schema["type"] == "array" && is_plain(&schema["items"]) {
@@ -148,33 +143,57 @@ fn is_scalar(kind: &str) -> bool {
     matches!(kind, "string" | "number" | "integer" | "boolean")
 }
 
-/// The ontology that a link comes from: the one that all others that state it extend. Where unrelated ones state it, the
-/// first that brings them together.
-fn origin<'a>(
-    all: &HashMap<String, OntologyDefinition>,
+/// The ontology whose address each name has: the one that it comes from, also where another one states it again. If the
+/// parents of an ontology give a name different addresses, that ontology gives it its own. In `chain`, each ontology
+/// stands behind those that it extends. The last one is asked for.
+fn owners<'a>(
     chain: &[&'a OntologyDefinition],
-    name: &str,
-) -> Result<&'a str, GraphError> {
-    let mut lines = Vec::new();
-    for one in chain {
-        let line = ResolvedOntology::resolve(&one.metadata.id, all)?;
-        let line: BTreeSet<String> = line.chain().iter().map(|(id, _)| id.clone()).collect();
-        lines.push((one, line));
+    own: impl Fn(&'a OntologyDefinition) -> Vec<&'a str>,
+) -> BTreeMap<&'a str, &'a str> {
+    let mut above: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut known: BTreeMap<&str, BTreeMap<&str, &str>> = BTreeMap::new();
+    let mut last = BTreeMap::new();
+    for ontology in chain {
+        let id = ontology.metadata.id.as_str();
+        let parents: Vec<&str> = ontology
+            .metadata
+            .extends
+            .iter()
+            .map(String::as_str)
+            .collect();
+        let is_above =
+            |one: &str, other: &&str| above.get(other).is_some_and(|all| all.contains(one));
+        // A parent that another parent extends adds nothing
+        let near = parents
+            .iter()
+            .filter(|one| !parents.iter().any(|other| is_above(one, other)));
+        let mut given: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for (name, from) in near.filter_map(|one| known.get(one)).flatten() {
+            given.entry(name).or_default().insert(from);
+        }
+        let one = |all: BTreeSet<&'a str>| match all.len() {
+            1 => all.first().copied().unwrap_or(id),
+            _ => id,
+        };
+        let mut mine: BTreeMap<&str, &str> = given
+            .into_iter()
+            .map(|(name, all)| (name, one(all)))
+            .collect();
+        for name in own(ontology) {
+            mine.entry(name).or_insert(id);
+        }
+        let mut all: BTreeSet<&str> = parents
+            .iter()
+            .filter_map(|one| above.get(one))
+            .flatten()
+            .copied()
+            .collect();
+        all.extend(parents);
+        above.insert(id, all);
+        last.clone_from(&mine);
+        known.insert(id, mine);
     }
-    let states = |id: &String| {
-        let one = all.get(id);
-        one.is_some_and(|one| one.relationships.contains_key(name))
-    };
-    let first = lines.iter().filter(|(one, line)| {
-        states(&one.metadata.id) && line.iter().filter(|id| states(id)).count() == 1
-    });
-    let first: Vec<&String> = first.map(|(one, _)| &one.metadata.id).collect();
-    let mut joining = lines
-        .iter()
-        .filter(|(_, line)| first.iter().all(|id| line.contains(*id)));
-    Ok(joining
-        .next()
-        .map_or("", |(one, _)| one.metadata.id.as_str()))
+    last
 }
 
 /// The keys of a document that no term of the contexts covers, and addresses that are none. RDF does not have them.

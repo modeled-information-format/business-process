@@ -27,9 +27,10 @@ NS = "https://mif-spec.dev/ns/"
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 # The attributes that have a term of MIF: their addresses
 OF_MIF = {"name": "https://schema.org/name", "entity_type": f"{NS}entity_type", "entity_id": f"{NS}entity_id"}
-# Names that were looked up by hand in the files of the ontologies: which one states them
+# Names that were looked up by hand in the files of the ontologies: which one they come from. `status` is stated again in others
 BY_HAND = {"attribute/outcomes": "business-process", "attribute/activity_type": "business-process",
-           "attribute/responsibilities": "enterprise-architecture", "relationship/followed-by": "business-process"}
+           "attribute/responsibilities": "enterprise-architecture", "attribute/status": "shared-traits",
+           "relationship/followed-by": "business-process"}
 
 
 def run(*words):
