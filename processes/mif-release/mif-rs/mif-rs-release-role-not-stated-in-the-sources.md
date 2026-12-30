@@ -1,0 +1,61 @@
+---
+id: "6cd4ea9c-6795-5793-baf5-58b7b718f62d"
+type: "semantic"
+created: "2026-12-30T00:00:00Z"
+modified: "2026-12-30T00:00:00Z"
+title: "Not stated in the sources"
+summary: "The sources do not say who this is. A person has to name it."
+namespace: "_semantic/entities"
+ontology:
+  '@type': "OntologyReference"
+  id: "business-process"
+  version: "0.2.0"
+entity:
+  name: "Not stated in the sources"
+  entity_type: "role"
+  entity_id: "MIF-RS-RELEASE-ROLE-not-stated-in-the-sources"
+  responsibilities:
+  - "Bump the version in the 8 workspace dependency entries"
+  - "Build all four release binaries locally"
+  - "Review `CHANGELOG.md` and recent commits"
+  - "Verify the conventional commit messages"
+  - "Confirm a MAJOR version bump and `BREAKING CHANGE:` in commit bodies"
+  - "Check that the GitHub Release exists with the correct version"
+  - "Check that the release assets are attached"
+  - "Check that the release notes are generated correctly"
+  - "Check that the container images are pushed"
+  - "Check the Homebrew run and the version in the tap formula"
+  - "Mark the Homebrew item skipped"
+  - "Install each binary crate on at least one platform"
+  - "Test each installed binary crate"
+  - "Delete the GitHub Release"
+  - "Delete the remote tag"
+  - "Delete the local tag"
+  - "Yank the version"
+  - "Point users to a previous version"
+  - "Delete the package version"
+  - "Re-tag `latest` to the previous good version"
+  - "Create a hotfix branch"
+  - "Apply the fix"
+  - "Run the local checks on the fix"
+  - "Bump the workspace version for the hotfix"
+  - "Bump the 8 workspace dependency version pins for the hotfix"
+  - "Regenerate `Cargo.lock` for the hotfix"
+  - "Commit the hotfix"
+  - "Merge the hotfix branch into main"
+  - "Push main"
+  - "Create the annotated hotfix tag"
+  - "Push the hotfix tag"
+  - "Yank the bad version from each affected crate"
+temporal:
+  validFrom: "2026-12-30T00:00:00Z"
+  recordedAt: "2026-12-30T00:00:00Z"
+provenance:
+  sourceType: "agent_inferred"
+  agent: "Claude Code with Claude Opus 5.6: five separate readers, one model; differences settled with the source"
+  sourceRef: "modeled-information-format/mif-rs/blob/5fa392c29bdf4dde348ab3aab84fef58629d885c/docs/runbooks/RELEASING.md, modeled-information-format/mif-rs/blob/3c7a94a2394b04f173f407b76fc4161e009f582e/.github/skills/release/SKILL.md"
+---
+
+# Not stated in the sources
+
+The sources do not say who this is. A person has to name it.
