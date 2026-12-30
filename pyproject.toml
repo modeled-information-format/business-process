@@ -16,7 +16,7 @@ line-length = 120
 
 [tool.coverage.run]
 branch = true
-source = ["scripts"]
+source = ["scripts", "skills/extract-process/scripts"]
 
 [tool.coverage.report]
 fail_under = 90

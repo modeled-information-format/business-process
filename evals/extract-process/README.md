@@ -58,3 +58,17 @@ uv run python scripts/extraction_cases.py
 ```
 
 It fails if a marked passage is not in its text, character for character.
+
+## Score recorded drafts
+
+```bash
+uv run python scripts/score_extraction.py --details
+```
+
+An extracted element is correct if it has the type of a marked one, a name and a performer that the mark accepts, and an exact quote that covers at least half of the marked passage, or lies at least half within it. The quote has two words or more, and is at most 200 characters longer than the passage. Each mark takes one element, so a second copy is wrong. A draft that is missing or cannot be read has found nothing.
+
+- **Found:** the share of the marked elements that the draft has.
+- **Correct:** the share of the extracted elements that are marked. Optional ones are left out of the count.
+- **Pairs in order:** the share of the `before` pairs that hold. It is shown, but it has no target.
+
+The target holds only if every run reaches it, both in the texts as written and in the changed versions. In each of these two groups, the shares are counted over all texts of the set together. So a single text can be below 90% although the target is reached. `--details` shows what each text missed.
