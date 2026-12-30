@@ -333,10 +333,10 @@ impl<'a> Matches<'a> {
 
     /// What a claim adds about the roles and systems with these names that a person called the same.
     pub(super) fn called_same(&self, names: &[String]) -> String {
-        let is_named = |one: &str| names.iter().any(|name| plain(name) == plain(one));
+        let names: BTreeSet<String> = names.iter().map(|name| self.canonical(name)).collect();
         let all = self.aliases.iter();
         let all = all.filter(|pair| {
-            plain(pair[0]) != plain(pair[1]) && pair.iter().any(|one| is_named(one))
+            plain(pair[0]) != plain(pair[1]) && names.contains(&self.canonical(pair[0]))
         });
         let all: Vec<String> = all
             .map(|[one, other]| format!("{} and {}", quoted(one), quoted(other)))

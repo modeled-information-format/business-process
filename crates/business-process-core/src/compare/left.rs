@@ -181,7 +181,10 @@ impl<'a> Fields<'a, '_> {
             left.add("what a rule is about is not the same", pair);
         } else if ORDERED.contains(&ours.text("order_template")) {
             let [ours, theirs] = pair.map(|rule| self.in_order(rule));
-            if ours != theirs {
+            if ours.is_empty() != theirs.is_empty() {
+                let why = "only one of two rules says in which order it takes the steps";
+                left.add(why, pair);
+            } else if ours != theirs {
                 left.add("what a rule is about is not in the same order", pair);
             }
         }

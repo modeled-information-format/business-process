@@ -2174,6 +2174,87 @@
     {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]},
     {"why": "they no longer hold, or are only about what no longer holds", "count": 2, "elements": ["P-R", "P-X"]}
    ]
+  },
+  {
+   "name": "open-beside",
+   "why": "The same name, but one side leaves open who else does it",
+   "change": {
+    "NS": {"entity_type": "role", "name": "Not stated in the sources"},
+    "Q-B": {"links": {"activity-performed-by": ["MANAGER", "NS"]}}
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "one side leaves open who else does it", "count": 1, "elements": ["P-B", "Q-B"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]}
+   ]
+  },
+  {
+   "name": "rule-no-order",
+   "why": "Links do not say which step comes first",
+   "change": {
+    "P-R": {
+     "entity_type": "process-rule",
+     "name": "Two people",
+     "statements": ["Two people shall look at it"],
+     "applies_to_ids": ["P-A", "P-B"],
+     "links": {"evidenced-by": ["EP-B"]},
+     "order_template": "response"
+    },
+    "Q-R": {
+     "entity_type": "process-rule",
+     "name": "Two people",
+     "statements": ["Two people shall look at it"],
+     "links": {"governs-work": ["Q-A", "Q-B"], "evidenced-by": ["EQ-B"]},
+     "order_template": "response"
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 5, "elements": ["P-D", "P-E", "P-N", "P-R", "P-S"]},
+    {"why": "only one of two rules says in which order it takes the steps", "count": 1, "elements": ["P-R", "Q-R"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]}
+   ]
+  },
+  {
+   "name": "row-in-claim",
+   "why": "The claim names every pair that makes two roles the same",
+   "change": {
+    "R1": {"entity_type": "role", "name": "Role R1"},
+    "R2": {"entity_type": "role", "name": "Role R2"},
+    "R3": {"entity_type": "role", "name": "Role R3"},
+    "R4": {"entity_type": "role", "name": "Role R4"},
+    "R5": {"entity_type": "role", "name": "Role R5"},
+    "P-B": {"links": {"activity-performed-by": ["R1", "R5"]}},
+    "Q-B": {"links": {"activity-performed-by": ["R4"]}}
+   },
+   "options": ["--same", "R1", "R2", "--same", "R2", "R3", "--same", "R3", "R4"],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "performer",
+     "name": "Who does \"Approve the order\"?",
+     "elements": ["P-B", "Q-B"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "Role R1 and Role R5 do \"Approve the order\": \"P on B\"", "evidence_id": "EP-B"},
+      {
+       "claim": "Role R4 does \"Approve the order\": \"Q on B\" (a person said that \"Role R1\" and \"Role R2\", and \"Role R2\" and \"Role R3\", and \"Role R3\" and \"Role R4\" are the same)",
+       "evidence_id": "EQ-B"
+      }
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
   }
  ]
 }

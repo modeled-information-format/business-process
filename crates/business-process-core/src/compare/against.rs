@@ -163,10 +163,11 @@ impl<'a> Pair<'a, '_> {
         let [ours, theirs] = &people;
         let Some(is_sure) = self.matches.differ([ours, theirs], self.sides) else {
             let named = [ours, theirs].map(|of| of.iter().any(|one| !names_nobody(one)));
+            let open = [ours, theirs].map(|of| of.iter().any(|one| names_nobody(one)));
             if named[0] != named[1] {
                 let why = "only one side says who does it";
                 found.left.add(why, [both.ours, both.theirs]);
-            } else if self.known_names(ours) != self.known_names(theirs) {
+            } else if open[0] != open[1] || self.known_names(ours) != self.known_names(theirs) {
                 let why = "one side leaves open who else does it";
                 found.left.add(why, [both.ours, both.theirs]);
             }

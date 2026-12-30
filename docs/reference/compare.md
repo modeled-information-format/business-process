@@ -109,6 +109,7 @@ Empty lists do not mean that the sources agree in everything. `not_compared` nam
 | `` `<name>` of <kind> is not the same, or only one side states it `` | A field or a link that no rule on this page covers, such as `handling` of an exception, or `purpose` of the process. The `count` is the number of pairs |
 | what a rule is about is not the same | Two rules that match, but are about other steps |
 | what a rule is about is not in the same order | The same steps, but turned around, in a rule whose `order_template` says which one comes first |
+| only one of two rules says in which order it takes the steps | One lists them in `applies_to_ids`, the other names them only by links |
 | only one side says who does it | The other side names nobody |
 | one side leaves open who else does it | It names somebody, and also has `Not stated in the sources` |
 | the two sides do not say in the same way when an outcome applies | One side has no condition, or has words where the other has a `test` or calls it the default |
