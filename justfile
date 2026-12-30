@@ -15,7 +15,7 @@ check: lint test rust records format workflows
 # Python lint, and the lock file is up to date
 lint:
     uv lock --check
-    uv run --locked ruff check scripts tests
+    uv run --locked ruff check scripts skills tests
 
 # Every test. Fails under 90% coverage
 test:
