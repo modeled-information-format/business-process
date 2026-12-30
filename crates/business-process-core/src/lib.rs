@@ -1,6 +1,8 @@
 //! Checks a set of MIF process records as a process, which no single record can show, and counts
-//! event logs into run summaries. It also makes such a log from GitHub records.
+//! event logs into run summaries. It also makes such a log from GitHub
+//! records, and compares the sources of a process.
 
+mod compare;
 mod entities;
 mod error;
 mod evidence;
@@ -9,11 +11,13 @@ mod github;
 mod log;
 mod ontology;
 mod outcomes;
+mod parts;
 mod records;
 mod rules;
 mod runs;
 mod splits;
 
+pub use compare::{CompareError, Comparing, Comparison};
 pub use error::CheckError;
 pub use evidence::{Strength, evidence_strength};
 pub use flow::{Flow, Gateway, Step};

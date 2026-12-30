@@ -67,7 +67,7 @@ fn equal_tests(split: &Record) -> Vec<String> {
 
 /// What a test compares, in a form that is equal for tests that mean the same: 1 is 1.0, and the
 /// order of a `one-of` list does not count. Nothing for a test with a part missing.
-fn meaning(test: &Value) -> Option<(String, String, bool, Vec<String>)> {
+pub(crate) fn meaning(test: &Value) -> Option<(String, String, bool, Vec<String>)> {
     let written = |part: &str| test[part].as_str().filter(|text| !text.is_empty());
     let (input, operator) = (written("input")?.to_owned(), written("operator")?);
     let plain = |value: &Value| whole(value).unwrap_or_else(|| value.to_string());

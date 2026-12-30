@@ -49,14 +49,9 @@ impl<'a> Flow<'a> {
         is_ordered: bool,
     ) -> Self {
         let all: Vec<&Record> = records.iter().collect();
-        let numbers: BTreeMap<&str, usize> = (all.iter().enumerate())
-            .map(|(number, record)| (record.path.as_str(), number))
-            .collect();
+        let numbers = numbered(&all);
         let number = |record: &&Record| numbers.get(record.path.as_str()).copied();
-        let follow = |record: &Record| -> Vec<usize> {
-            let to = records.targets(record, "followed-by");
-            to.iter().filter_map(number).collect()
-        };
+        let follow = |record: &Record| after(records, &numbers, record);
         // Without the ways that an exception takes
         let plain: Vec<Vec<usize>> = all.iter().map(|record| follow(record)).collect();
         let handlers = handlers(records);
@@ -69,13 +64,7 @@ impl<'a> Flow<'a> {
             })
             .collect();
         let here = numbers.get(split.path.as_str()).copied().unwrap_or(0);
-        let is_gateway = |record: &Record, direction: &str, kinds: &[&str]| {
-            record.kind() == "decision-point"
-                && record.text("direction") == direction
-                && kinds.contains(&record.text("gateway_kind"))
-        };
         let steps = || all.iter().copied().enumerate();
-        let forks = steps().filter(|(_, r)| is_gateway(r, "split", &["parallel", "inclusive"]));
         let mut ways = BTreeMap::new();
         for outcome in split.list("outcomes") {
             let target = outcome["target_id"].as_str().map(comparable);
@@ -95,9 +84,7 @@ impl<'a> Flow<'a> {
             }
         }
         let led_to: Steps = next.iter().flatten().copied().collect();
-        // Not the records beside the flow, such as that of the process itself
-        let kinds = ["process-activity", "process-event", "decision-point"];
-        let steps_of_process = parts.iter().filter(|part| kinds.contains(&part.kind()));
+        let steps_of_process = parts.iter().filter(|part| is_step(part));
         let starts: Vec<usize> = (steps_of_process.filter_map(number))
             .filter(|step| !led_to.contains(step))
             .collect();
@@ -110,8 +97,8 @@ impl<'a> Flow<'a> {
             waiting: (steps().filter(|(_, r)| is_gateway(r, "join", &["parallel"])))
                 .map(|(number, _)| number)
                 .collect(),
-            forks: forks
-                .map(|(step, _)| Fork::new(&next, &plain, step, here))
+            forks: forks(&all)
+                .map(|step| Fork::new(&next, &plain, step, here))
                 .collect(),
             from_start: reach(&next, &starts, &[here]),
             next,
@@ -313,6 +300,93 @@ impl<'a> Flow<'a> {
     }
 }
 
+/// How two steps lie in a process.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Relation {
+    /// The first one comes before the other.
+    Before,
+    /// The other one comes before the first.
+    After,
+    /// They run at the same time.
+    Beside,
+    /// Each leads to the other.
+    Loop,
+    /// Neither leads to the other.
+    Apart,
+}
+
+impl Relation {
+    /// Whether this says which one comes first, or that none does.
+    pub(crate) const fn is_known(self) -> bool {
+        matches!(self, Self::Before | Self::After | Self::Beside)
+    }
+}
+
+/// The order of all steps by their `followed-by` links alone, without the ways of exceptions.
+pub(crate) struct Order<'a> {
+    numbers: BTreeMap<&'a str, usize>,
+    leads: Vec<Steps>,
+    forks: Vec<Fork>,
+}
+
+impl<'a> Order<'a> {
+    pub(crate) fn new(records: &'a Records) -> Self {
+        let all: Vec<&Record> = records.iter().collect();
+        let numbers = numbered(&all);
+        let next: Vec<Vec<usize>> = all.iter().map(|r| after(records, &numbers, r)).collect();
+        let forks = forks(&all).map(|step| Fork::new(&next, &next, step, step));
+        Self {
+            leads: next.iter().map(|to| reach(&next, to, &[])).collect(),
+            forks: forks.collect(),
+            numbers,
+        }
+    }
+
+    pub(crate) fn relation(&self, one: &Record, other: &Record) -> Relation {
+        let number = |record: &Record| self.numbers.get(record.path.as_str()).copied();
+        let (Some(one), Some(other)) = (number(one), number(other)) else {
+            return Relation::Apart;
+        };
+        if self.forks.iter().any(|fork| fork.are_beside(one, other)) {
+            return Relation::Beside;
+        }
+        let leads = |from: usize, to| self.leads.get(from).is_some_and(|all| all.contains(&to));
+        match (leads(one, other), leads(other, one)) {
+            (true, false) => Relation::Before,
+            (false, true) => Relation::After,
+            (true, true) => Relation::Loop,
+            (false, false) => Relation::Apart,
+        }
+    }
+}
+
+/// The number of each record, by its file.
+fn numbered<'a>(all: &[&'a Record]) -> BTreeMap<&'a str, usize> {
+    let all = all.iter().enumerate();
+    all.map(|(number, record)| (record.path.as_str(), number))
+        .collect()
+}
+
+/// The steps that a `followed-by` link of a record leads to.
+fn after(records: &Records, numbers: &BTreeMap<&str, usize>, record: &Record) -> Vec<usize> {
+    let to = records.targets(record, "followed-by").into_iter();
+    to.filter_map(|to| numbers.get(to.path.as_str()).copied())
+        .collect()
+}
+
+fn is_gateway(record: &Record, direction: &str, kinds: &[&str]) -> bool {
+    record.kind() == "decision-point"
+        && record.text("direction") == direction
+        && kinds.contains(&record.text("gateway_kind"))
+}
+
+/// The splits where several ways are taken at once.
+fn forks(all: &[&Record]) -> impl Iterator<Item = usize> {
+    let all = all.iter().enumerate();
+    all.filter(|(_, record)| is_gateway(record, "split", &["parallel", "inclusive"]))
+        .map(|(number, _)| number)
+}
+
 impl Fork {
     /// `plain` is the flow without exceptions. Where the ways meet is a matter of the plan, so an
     /// exception does not change it.
@@ -356,6 +430,12 @@ impl Fork {
         let way_of = |step: usize| self.own.iter().position(|way| way.contains(&step));
         matches!((way_of(one), way_of(other)), (Some(one), Some(other)) if one != other)
     }
+}
+
+/// Not the records beside the flow, such as that of the process itself.
+pub(crate) fn is_step(record: &Record) -> bool {
+    let kinds = ["process-activity", "process-event", "decision-point"];
+    kinds.contains(&record.kind())
 }
 
 fn is_activity(record: &Record) -> bool {

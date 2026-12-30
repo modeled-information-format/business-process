@@ -88,19 +88,8 @@ impl Summary {
         title
     }
 
-    /// A UUID of version 8, made from what identifies the record.
     fn id(&self, entity_id: &str) -> String {
-        let source = json!([self.digest, self.process.urn, entity_id]);
-        let digits = hex(&Sha256::digest(source.to_string()));
-        let part = |from, to| digits.get(from..to).unwrap_or_default();
-        format!(
-            "{}-{}-8{}-8{}-{}",
-            part(0, 8),
-            part(8, 12),
-            part(12, 15),
-            part(15, 18),
-            part(18, 30)
-        )
+        uuid(&json!([self.digest, self.process.urn, entity_id]))
     }
 
     fn entity(&self, title: &str, run: &RunRecord) -> Value {
@@ -195,6 +184,20 @@ impl Summary {
     }
 }
 
+/// A UUID of version 8, made from what identifies a record.
+pub(crate) fn uuid(source: &Value) -> String {
+    let digits = hex(&Sha256::digest(source.to_string()));
+    let part = |from, to| digits.get(from..to).unwrap_or_default();
+    format!(
+        "{}-{}-8{}-8{}-{}",
+        part(0, 8),
+        part(8, 12),
+        part(12, 15),
+        part(15, 18),
+        part(18, 30)
+    )
+}
+
 /// The counts of one decision, as the ontology has them.
 fn decision_counts(decided: &Decided) -> Value {
     let outcome =
@@ -212,7 +215,7 @@ fn decision_counts(decided: &Decided) -> Value {
 
 /// Text from a log or a record as Markdown shows it: on one line, with no character that has a
 /// meaning there.
-fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     let mut shown = String::new();
     for sign in text.chars() {
         if matches!(
@@ -228,7 +231,7 @@ fn plain(text: &str) -> String {
 
 /// Adds a value as YAML, each part of it on a line that starts with `line`. Every text is in quotes,
 /// so that no reader takes a date or the text `no` for something else.
-fn yaml(value: &Value, line: &str, text: &mut String) {
+pub(crate) fn yaml(value: &Value, line: &str, text: &mut String) {
     let deeper = format!("{line}  ");
     match value {
         Value::Object(parts) if !parts.is_empty() => {
