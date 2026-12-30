@@ -248,6 +248,17 @@ class Scores(unittest.TestCase):
             with self.assertRaisesRegex(runs.BadRun, "other cases"):
                 runs.score(self.cases[1:], folder)
 
+    def test_the_published_result_is_what_the_recordings_give(self):
+        pages = runs.PAGES
+        is_reached, said = runs.score(self.cases, pages / "runs" / "reported")
+        self.assertTrue(is_reached)
+        table = said.split("\n\n", 1)[1]
+        self.assertIn(f"\n{table}\n", (pages / "RESULTS.md").read_text(encoding="utf-8"))
+        asked = [one for number in range(1, 6) for found in runs.lines(pages / "runs" / "reported" / f"run-{number}.jsonl")
+                 for one in found["asked"]]
+        self.assertEqual({one["model"] for one in asked}, {"claude-opus-5-6"})
+        self.assertIn(f"five times | {len(asked)} |", (pages / "RESULTS.md").read_text(encoding="utf-8"))
+
 
 class Cases(unittest.TestCase):
     def test_the_set_is_what_the_owner_is_asked_about(self):

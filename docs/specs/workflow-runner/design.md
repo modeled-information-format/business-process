@@ -271,8 +271,8 @@ Each part ends in a gate. If it fails, the work stops and is reported.
 - [x] Normal and unusual cases with the expected final state, tools, order and outcome, before any run
 - [x] Code that scores them, tried on recorded answers with known faults
 - [x] The worker for one model
-- [ ] **Gate:** the number of runs and the tokens go to the owner. Nothing live runs without a yes
-- [ ] 5 runs of each case. The worst one is reported
+- [x] **Gate:** the number of runs and the tokens went to the owner, who said yes on 2026-12-30
+- [x] 5 runs of each case. The worst one is reported: [the result](../../../evals/agent-runs/RESULTS.md)
 
 There is no part for a real activity (Q5).
 

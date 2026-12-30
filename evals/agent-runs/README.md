@@ -9,6 +9,8 @@ The reported cases and the question have the digest `60167b638486a8d4b060dd29b19
 | File | What it holds |
 |---|---|
 | `cases.yaml` | The cases, each with the texts that the tools give and the result that it has to come to |
+| `runs/` | The recordings of the tuning and of the reported cases: each log, what the tools were asked to do, each answer of the model, and its tokens. Paths of the computer are taken out of `about.json` |
+| [`RESULTS.md`](RESULTS.md) | What the reported runs came to |
 | [`scripts/agent_runs.py`](../../scripts/agent_runs.py) | Checks the cases, makes and records the runs, and scores them |
 | [`scripts/ask_model.py`](../../scripts/ask_model.py) | Asks one model for the next step. It uses the program `claude` without tools, settings, plugins or memory |
 
