@@ -43,7 +43,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 
 **MIF tools**
 - **`MIF`** (merged)
-  1. **Inheritance rules** the specification leaves open, which a checker must follow. A trait defined again in a chain replaces the earlier one. A relationship combines field by field, from the nearest ontology that states each field. Where two unrelated parents state it differently, that is a conflict, and the checker reports it. An overridden trait field wins over the same field inherited unchanged. Namespaces are inherited.
+  1. **Inheritance rules** the specification leaves open, which a checker must follow. A trait defined again in a chain replaces the earlier one. A relationship combines field by field, from the nearest ontology that states each field. Where two unrelated parents state it differently, that is a conflict, and the checker reports it. An overridden trait field wins over the same field inherited unchanged. Namespaces are inherited. A trait takes over the `requires` of every trait that it extends.
   2. **`okf_validate.py`** checks a bundle against its ontologies when they are given. Before, it passed the same faulty records as the other validators.
 - **`ontologies`** (merged)
   1. **`technology`:** four links named this type in ontologies whose chain did not define it. `mif-generic` does, so `engineering-base` now extends `mif-generic`. The type also suits purchased applications, which `component` fits badly.
@@ -250,6 +250,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 ## Still open
 
 - **How the plans are carried out:** the parts of [that page](../execution.md) that do not name you as their source are a proposal: "Your requirements" and "(Owner, 2026-12-29)" mark what you decided. Phase 1 follows it.
+- **Who agrees and closes a review:** the two review skills leave both to you. The orchestrating session does them now, and [that page](../execution.md) says how.
 - **Where BPMN, DMN and OCEL support lives:** the process system is proposed in Phase 4.
 - **When the work of the [other plan](../other-mif-gaps/plan.md) is done,** before, between or after these phases.
 - **What carries out an automated workflow** in Phase 5: which program starts each step, waits for approvals and records what happened. Settled with you before Phase 5 begins.
