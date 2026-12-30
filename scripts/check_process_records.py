@@ -443,7 +443,7 @@ def equal_tests(entity):
     for outcome in rows(entity, "outcomes") if entity.get("gateway_kind") == "exclusive" else []:
         test, label = outcome.get("test"), shown(outcome.get("label"))
         if isinstance(test, dict):
-            if any(test.get(part) is None for part in ("input", "operator", "value")):
+            if not (text_of(test, "input") and text_of(test, "operator")) or test.get("value") is None:
                 continue  # the schema check reports it
             same = meaning(test)
             if same in first:
@@ -455,8 +455,9 @@ def equal_tests(entity):
 def meaning(test):
     """What a test compares, equal for tests that mean the same: 1 is 1.0, and the order of a one-of list does not count."""
     def plain(value):
-        number = isinstance(value, (int, float)) and not isinstance(value, bool)
-        return str(float(value) + 0.0) if number else as_json(value)
+        # Large numbers stay as they are written: a decimal number cannot tell two neighbours above 2^53 apart
+        whole = isinstance(value, float) and value.is_integer() and abs(value) < 2 ** 53
+        return as_json(int(value) if whole else value)
 
     value = test["value"]
     values = [plain(one) for one in value] if isinstance(value, list) else plain(value)
@@ -470,7 +471,8 @@ def wrong_input(name, test, outputs, steps):
     named = [[o for o in of_step if o.get("label") == name] for of_step in outputs]
     if any(len(of_step) > 1 for of_step in named):
         return [f"{name}, which one step gives more than once"]
-    # Several steps may give it, on two branches or one after the other. The last one counts.
+    # Several steps may give it, on two branches or in a loop, so every value of each is allowed.
+    # Which of them ran last is not worked out here.
     named = [o for of_step in named for o in of_step]
     if not named:
         return [f"{name}, which no {steps} gives"]
@@ -490,8 +492,8 @@ def wrong_input(name, test, outputs, steps):
 
 def unmet(name, test, allowed):
     """A comparison with dates that no allowed value can meet, so the outcome is never chosen."""
-    def is_date(one):  # a text of this form is always a date, and dates sort by time
-        return isinstance(one, str) and re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}", one)
+    def is_date(one):  # dates in this form sort by time
+        return isinstance(one, str) and re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}", one) and FORMATS.conforms(one, "date")
 
     operator, value = test.get("operator"), test.get("value")
     limits = value if operator == "between" and isinstance(value, list) else [value]
@@ -569,34 +571,24 @@ def check_processes(docs):
     for path in [p for p in docs if kind(p) == "process-exception"]:
         for step in links[(path, "exception-of")]:
             handlers[step] += links[(path, "handled-by-activity")]
-    onward, back = defaultdict(list), defaultdict(list)  # the steps that each step leads to, and that lead to it
+    ways = defaultdict(list)  # the steps that lead to each step
     for path in docs:
         for step in links[(path, "followed-by")] + handlers[path]:
-            onward[path].append(step)
-            back[step].append(path)
-
-    def walk(ways, steps, stop):
-        """The steps on the ways from these ones, without going through `stop`."""
-        seen, todo = set(), list(steps)
-        while todo:
-            here = todo.pop()
-            if here != stop and here not in seen:
-                seen.add(here)
-                todo += ways[here]
-        return seen
+            ways[step].append(path)
 
     def inputs(split):
         """The work outputs that a split can test, by step, and which steps these are, for each process that it is in."""
-        before, found = walk(back, back[split], split), []
+        before, todo, found = set(), list(ways[split]), []  # the steps that lead to the split, also by way of a loop
+        while todo:
+            here = todo.pop()
+            if here not in before:
+                before.add(here)
+                todo += ways[here]
         processes = [p for p in docs if kind(p) == "process-definition" and split in links[(p, "has-element")]]
         for path in processes:
             parts = sorted(set(links[(path, "has-element")]))
             ordered = text_of(docs[path]["entity"], "flow_style") in ("", "ordered")
-            starts = [p for p in parts if kind(p) == "process-event" and docs[p]["entity"].get("event_position") == "start"]
-            # A step that the flow reaches only through the split has given nothing the first time.
-            # Without a start event nobody can tell, and that is reported by itself.
-            earlier = before & walk(onward, starts, split) if starts else before
-            steps = [p for p in parts if kind(p) == "process-activity" and (p in earlier or not ordered)]
+            steps = [p for p in parts if kind(p) == "process-activity" and (p in before or not ordered)]
             named = f"{'earlier ' if ordered else ''}step of the process" + (f" {eid(path)}" if len(processes) > 1 else "")
             found.append(([rows(docs[p]["entity"], "work_outputs") for p in steps], named))
         return found or [([], "step of the process")]

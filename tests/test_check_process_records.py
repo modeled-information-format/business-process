@@ -217,6 +217,14 @@ class PlantedErrors(unittest.TestCase):
                 self.expect(f"outcome Agree tests {text}, which no allowed value of Due meets")
                 self.plan_test(operator, value, keep_allowed=True)  # its allowed values are no dates
                 self.expect(f"outcome Agree tests {text}, which no allowed value of Match result meets")
+        for date in ("2026-13-45", "2026-02-29", "2026-04-31", "0000-01-01"):
+            with self.subTest(date):
+                self.plan_test("greater", date, name="Due", keep_allowed=True)
+                self.assertFalse([p for p in self.problems() if "tests" in p])  # only the schema check reports it
+        self.plan_test("greater", "2028-02-29", name="Due", keep_allowed=True)
+        self.expect("greater than 2028-02-29, which no allowed value of Due meets")
+        self.plan_test("one-of", ["2026-01-01", "2026-13-45"])
+        self.expect("test.value.1: '2026-13-45' is not a 'date'")
         self.plan_test("less", 5, name="Due", keep_allowed=True)
         self.expect("tests for 5, but the allowed values of Due are texts")
 
@@ -226,9 +234,17 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-d1", lambda d: d["entity"].update(gateway_kind="inclusive"))
         self.assertFalse([p for p in self.problems() if "same test" in p])
 
+    def test_equal_tests_of_the_wrong_shape_are_left_to_the_schema_check(self):
+        for wrong in ({"operator": ["equal"]}, {"input": 5}):
+            with self.subTest(wrong):
+                test = {"input": "Match result", "operator": "equal", "value": "agrees", **wrong}
+                for one in (0, 1):
+                    self.edit("pay-d1", lambda d, one=one, test=test: d["entity"]["outcomes"][one].update(test=test))
+                self.assertFalse([p for p in self.problems() if "same test" in p])
+
     def test_tests_that_mean_the_same(self):
         for operator, one, other, same in (("equal", 1, 1.0, True), ("equal", 1, "1", False), ("equal", True, 1, False),
-                                           ("equal", 0, -0.0, True), ("one-of", ["a", "b"], ["b", "a"], True),
+                                           ("equal", 0, -0.0, True), ("equal", 2 ** 53, 2 ** 53 + 1, False), ("equal", 2.5, 2.5, True), ("one-of", ["a", "b"], ["b", "a"], True),
                                            ("one-of", ["a", "b"], ["a"], False), ("equal", None, None, False)):
             with self.subTest(operator, one=one, other=other):
                 self.plan_test(operator, one)
@@ -247,18 +263,23 @@ class PlantedErrors(unittest.TestCase):
         address = f"urn:mif:{rust.front(self.docs / f'{to}.md')['id']}"
         self.edit(name, lambda d: next(r for r in d["relationships"] if r["type"] == kind).update(target=address))
 
-    def test_work_output_that_comes_by_way_of_an_exception(self):
+    def test_work_output_that_comes_back_to_the_split(self):
         self.edit("pay-a3", lambda d: d["entity"].update(work_outputs=[{"label": "Payment state"}]))
         self.plan_test("equal", "stopped", name="Payment state")
         self.lead("pay-a3", "followed-by", "pay-d1")
-        late = "tests Payment state, which no earlier step of the process gives"
-        self.expect(late)  # the flow comes back to the decision, but the first time there is no value
-        self.lead("pay-x1", "handled-by-activity", "pay-a3")
-        self.assertFalse([p for p in self.problems() if late in p])
+        self.assertFalse([p for p in self.problems() if "tests" in p])  # a loop back to the decision
 
-    def test_process_without_a_start_event_has_no_first_time(self):
-        self.edit("pay-e1", lambda d: d["entity"].update(event_position="intermediate"))
-        self.assertEqual([p for p in self.problems() if "tests" in p], [])
+    def test_value_that_only_a_step_in_a_loop_gives(self):
+        self.edit("pay-a3", lambda d: d["entity"].update(work_outputs=[{"label": "Match result", "allowed_values": ["waived"]}]))
+        self.plan_test("equal", "waived", keep_allowed=True)
+        self.expect("outcome Agree tests for waived, which Match result cannot be")
+        self.lead("pay-a3", "followed-by", "pay-d1")
+        self.assertFalse([p for p in self.problems() if "tests" in p])
+
+    def test_break_before_a_split_is_not_reported_for_its_tests(self):
+        self.lead("pay-e1", "followed-by", "pay-a2")
+        self.expect("PAY-A1 cannot be reached from a start event")
+        self.assertFalse([p for p in self.problems() if "tests" in p])
 
     def test_work_output_that_several_steps_give(self):
         self.edit("pay", lambda d: d["entity"].update(flow_style="constrained"))

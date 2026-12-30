@@ -334,7 +334,7 @@ entity_types:
                   input:
                     type: string
                     minLength: 1
-                    description: "Label of a work output of an earlier activity in the same process, or of any activity in it where flow_style is constrained or mixed. Where several activities give an output with that label, the one given last counts. An activity that the flow reaches only through this split does not count"
+                    description: "Label of a work output of an earlier activity in the same process, or of any activity in it where flow_style is constrained or mixed. An activity in a loop back to the split counts as earlier. Several activities may give an output with that label, and the one given last counts. So activities that run at the same time must not give the same one. The checks do not find that, nor an output that is missing when the split is reached the first time"
                   operator:
                     type: string
                     enum: [equal, not-equal, less, greater, between, one-of]
@@ -370,8 +370,9 @@ entity_types:
                           anyOf:
                             - {items: {type: number}}
                             - {items: {type: boolean}}
-                            - {items: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', format: date}}
+                            - {items: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}}
                             - {items: {type: string, minLength: 1, not: {pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}}}
+                          items: {if: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}, then: {format: date}}
               target_id:
                 type: string
                 description: "entity_id of the element that follows; a followed-by link must point to the same element"
