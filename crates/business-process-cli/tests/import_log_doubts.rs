@@ -10,6 +10,8 @@ mod import_log_doubts {
 
     use serde_json::{Value, json};
 
+    const ONTOLOGIES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.mif/ontologies");
+
     const UNSURE: &str = "1 event where the log does not show whether the decision was made";
     const AGAIN: &str = "1 event whose value was given again before the decision";
 
@@ -133,11 +135,14 @@ mod import_log_doubts {
         // Its counts fit together, and fit the process
         let record = std::fs::read_to_string(folder.join("run.md")).unwrap();
         std::fs::rename(folder.join("run.md"), folder.join("records/run.md")).unwrap();
-        let (checked, _) = run(&["check", "records"]);
-        assert!(
-            checked.contains("records") && !checked.contains("run.md"),
-            "{checked}"
-        );
+        let (checked, _) = run(&["check", "--ontologies", ONTOLOGIES, "records"]);
+        // The sketch names no ontology, so the run names none. The Python tests check the same runs with one
+        let of_run = checked.lines().filter(|line| line.contains("run.md: "));
+        let of_run: Vec<_> = of_run
+            .filter(|line| !line.ends_with("ontology nothing is not loaded"))
+            .collect();
+        assert!(checked.contains("records"), "{checked}");
+        assert!(of_run.is_empty(), "{of_run:?}");
         Ok((serde_json::from_str(&out).unwrap(), record))
     }
 

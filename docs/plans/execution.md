@@ -92,8 +92,8 @@ The orchestrating session runs this. Each stack moves through these states, and 
 1. **`ontologies` 155.** Merged. The published copies change only with the next release.
 2. **`MIF` 424.** Merged. Each merge there makes `mif-spec.dev` build again, with all that is merged in `.github` and `doc-site`.
 3. **`business-process` 7, first parts,** with the process rules in Rust. Merged, and so is ontology 0.2.0.
-4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from `main` of `MIF`. They include those of `MIF` 431 to 435, which came after 424. It builds on the crate `mif-resolve` from `mif-rs` 332, which is merged. The release of `mif-rs` v0.22.0 waits for this work.
-5. **`business-process` 7, the check of each record against its ontology in Rust,** after `mif-rs` 325 is merged. The shared cases for the Python checker are merged, in a stack of their own. So are the 16 cases of `MIF` 433 to 435, which followed in one pull request.
+4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from `main` of `MIF`. They include those of `MIF` 431 to 435, which came after 424. It builds on the crate `mif-resolve` from `mif-rs` 332, which is merged. This work is merged too.
+5. **`business-process` 7, the check of each record against its ontology in Rust,** in one pull request. It uses the crates of `mif-rs` 325 from one pinned commit, until a release holds them. The shared cases for the Python checker are merged, in a stack of their own. So are the 16 cases of `MIF` 433 to 435, which followed in one pull request.
 
 **The first two stacks of Phase 2,** the log import and the extraction, wait for none of these. The log import merges after the pull request that gives the ontology its fields for the figures of a run summary. The Phase 2 stacks in `mif-docs-plugin` and `obsidian-plugin` start when `mif-rs` 325 is merged.
 

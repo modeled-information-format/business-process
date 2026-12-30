@@ -16,6 +16,8 @@ workspace = true
 [dependencies]
 jiff.workspace = true
 mif-frontmatter.workspace = true
+mif-ontology.workspace = true
+mif-resolve.workspace = true
 roxmltree.workspace = true
 serde_json.workspace = true
 serde_norway.workspace = true

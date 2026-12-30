@@ -62,8 +62,8 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 2. **Process rules in Rust** (merged)**:** every element is reachable, every outcome has its link, and every activity has a performer, and evidence once it is past draft.
 3. **Closed splits** (merged)**:** every branch reaches a join or an end, and branches that run at the same time meet only at a join. No join can wait for a branch that never comes. The Rust command checks this; the Python checker does not.
 4. **Ontology 0.2.0** (merged)**:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside the text condition of each outcome that one comparison can decide.
-5. **Record check in Rust:** each record is held to its ontology in strict mode by the Rust command too. This waits for `mif-rs` 325.
-6. **Shared cases** (merged)**:** the Python checker runs the shared cases of `MIF`. Its rules for links to entities (`MIF` 433 and 434) and for a second conflict on one field (`MIF` 435) brought 16 more, which are merged too. With them, there are 122 cases, and the checker gives the expected result on 120. The other two follow links into another bundle. Here a process is one complete set of records, so such a target counts as missing. [The list](../../../tests/shared_cases.yaml) says so, and which rules the checker adds. One of them is about entities: a file in `.mif/entities/` can stand for a role or a system, but not for a step, evidence, or another part whose content the process rules read.
+5. **Record check in Rust:** each record is held to its ontology in strict mode by the Rust command too. It uses the check of `mif-rs` 325, which is merged, and has no copy of its rules. No release of `mif-rs` holds that check yet, so the crates are pinned to one commit. They change to the published crates when these are out. The [README](../../../README.md#check-everything) says where the two checkers still differ.
+6. **Shared cases** (merged)**:** the Python checker runs the shared cases of `MIF`. Its rules for links to entities (`MIF` 433 and 434) and for a second conflict on one field (`MIF` 435) brought 16 more, which are merged too. With them, there are 122 cases, and both checkers give the expected result on 120. The other two follow links into another bundle. Here a process is one complete set of records, so such a target counts as missing. [The list](../../../tests/shared_cases.yaml) says so, and which rules the checker adds. One of them is about entities: a file in `.mif/entities/` can stand for a role or a system, but not for a step, evidence, or another part whose content the process rules read.
 
 **Tests**
 - One case or more for each inheritance rule above, each defect in the research's test table, and each problem code. Each has a matching case that must pass.
@@ -223,8 +223,8 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 ## Where one track waits for the other
 
-- **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`, which is merged. The check of each record against its ontology in Rust needs the `mif-rs` check, and that check needs the `MIF` rules and the crate from `mif-rs` 332. Both are merged.
-- **Phase 1:** the shared cases in `MIF` come before `mif-rs` 325, which is tested against them. They are merged.
+- **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`, which is merged. The check of each record against its ontology in Rust needs the `mif-rs` check, and that check needs the `MIF` rules and the crate from `mif-rs` 332. All of these are merged.
+- **Phase 1:** the shared cases in `MIF` come before `mif-rs` 325, which is tested against them. Both are merged.
 - **Phase 2:** the extraction waits for nothing. The log import merges after the fields for its figures. The records of both are held to the two checkers of Phase 1 that are merged. The comparison and the capture of the real process need both the import and the extraction. The skill in `mif-docs-plugin` and the diagram in `obsidian-plugin` start when `mif-rs` 325 is merged.
 - **Phase 3:** the process graph needs the `MIF` and `mif-rs` work.
 - **Phase 4:** the DMN export needs the structured conditions from Phase 1.

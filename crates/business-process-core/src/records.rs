@@ -54,6 +54,11 @@ impl Record {
         &self.data["entity"]
     }
 
+    /// The front matter.
+    pub(crate) const fn data(&self) -> &Value {
+        &self.data
+    }
+
     /// The reference to the ontology that the record follows, or null.
     pub(crate) fn ontology(&self) -> &Value {
         &self.data["ontology"]
@@ -110,6 +115,7 @@ impl Record {
 /// The records of a folder and its subfolders, in the order of their paths.
 #[derive(Debug)]
 pub struct Records {
+    folder: PathBuf,
     all: Vec<Record>,
     by_urn: BTreeMap<String, usize>,
     by_id: BTreeMap<String, usize>,
@@ -154,6 +160,7 @@ impl Records {
                 .collect()
         };
         Ok(Self {
+            folder: folder.to_path_buf(),
             by_urn: (all.iter().enumerate())
                 .map(|(i, r)| (r.address(), i))
                 .collect(),
@@ -164,6 +171,11 @@ impl Records {
             entities,
             all,
         })
+    }
+
+    /// The folder that they were read from.
+    pub(crate) fn folder(&self) -> &Path {
+        &self.folder
     }
 
     /// How many records there are.

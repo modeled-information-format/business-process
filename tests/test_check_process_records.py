@@ -32,12 +32,22 @@ class PlantedErrors(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         self.docs = self.tmp / "docs"
         shutil.copytree(EXAMPLE, self.docs)
+        # Where the two differ about the ontology, as README.md says: what only one of them reports, and why Rust stops
+        self.only_one_says, self.stops = set(), None
 
     def problems(self, ontologies=ROOT / ".mif" / "ontologies"):
-        """What the Python checker finds. The Rust command must find the same in the process."""
-        with mock.patch.object(check, "check_processes", wraps=check.check_processes) as whole:
+        """What the Python checker finds. The Rust command must find the same in the process, and by the rules of MIF."""
+        with mock.patch.object(check, "check_processes", wraps=check.check_processes) as whole, \
+                mock.patch.object(check, "against_ontologies", wraps=check.against_ontologies) as alone:
             found = check.run(ontologies, self.docs)[0]
         in_process = check.check_processes(*whole.call_args.args)
+        by_ontology = {problem[:3] for problem in check.against_ontologies(*alone.call_args.args) if problem[1]}
+        if self.stops:
+            with self.assertRaisesRegex(RuntimeError, self.stops):
+                rust.problems(self.docs, ontologies)
+        else:
+            differs = rust.coded(rust.problems(self.docs, ontologies)) ^ by_ontology
+            self.assertEqual({(Path(where).name, code, place) for where, code, place in differs}, self.only_one_says)
         self.assertCountEqual(rust.without_splits(rust.process_problems(self.docs)), in_process)
         return found
 
@@ -281,8 +291,11 @@ class PlantedErrors(unittest.TestCase):
                 self.expect(f"outcome Agree tests {text}, which no allowed value of Match result meets")
         for date in ("2026-13-45", "2026-02-29", "2026-04-31", "0000-01-01"):
             with self.subTest(date):
+                # There is a year 0 for the JSON Schema library of Rust, and none for that of Python
+                self.only_one_says = {("pay-d1.md", "wrong-value", "entity.outcomes")} if date.startswith("0000") else set()
                 self.plan_test("greater", date, name="Due", keep_allowed=True)
                 self.assertFalse([p for p in self.problems() if "tests" in p])  # only the schema check reports it
+        self.only_one_says = set()
         self.plan_test("greater", "2028-02-29", name="Due", keep_allowed=True)
         self.expect("greater than 2028-02-29, which no allowed value of Due meets")
         self.plan_test("one-of", ["2026-01-01", "2026-13-45"])
@@ -537,11 +550,11 @@ class PlantedErrors(unittest.TestCase):
         """PAY and PAY2 share the activity PAY-A1 and the split PAY-D1. Only PAY has PAY-A2, and only PAY2 has PAY-A3."""
         other = rust.front(self.docs / "pay.md")
         elements = {name: {"type": "has-element", "target": self.address(name)} for name in ("pay-a1", "pay-d1", "pay-a3")}
-        other.update(id="other", relationships=list(elements.values()))
+        other.update(id="5d0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b2c", relationships=list(elements.values()))
         other["entity"].update(entity_id="PAY2", flow_style="mixed")
         (self.docs / "other.md").write_text(f"---\n{yaml.safe_dump(other)}---\nOther.\n")
         self.edit("pay", lambda d: d["relationships"].remove(elements["pay-a3"]))
-        both, shared = [self.address("pay"), "urn:mif:other"], [self.address("pay-a1")]
+        both, shared = [self.address("pay"), self.address("other")], [self.address("pay-a1")]
 
         def unknown(*names):
             return [f"counts activity {name}, which is no activity of the process" for name in names]
@@ -656,6 +669,7 @@ class PlantedErrors(unittest.TestCase):
             kinds["process-rule"]["schema"]["required"].remove("statements")
             kinds["process-measure"]["schema"]["properties"]["unit"]["type"] = "no-such-kind"
 
+        self.stops = "failed ontology schema validation"
         found = "\n".join(self.problems(self.changed_ontology(change)))
         for text in ("parent type no-such-parent is not defined",
                      "type process-rule: must require statements, as constraint does",
@@ -851,6 +865,8 @@ class PlantedErrors(unittest.TestCase):
         (self.docs / "pay-a1.md").symlink_to(kept / "pay-a1.md")
         self.edit("pay-a1", lambda d: d["relationships"].append({"type": "uses", "target": "pay-d1.md"}))
         self.assertTrue((self.docs / "pay-a1.md").is_symlink())
+        # MIF follows no symbolic link out of the bundle, so it does not find the record there
+        self.only_one_says = {(f"{name}.md", "missing-target", "relationships[0]") for name in ("asm-1", "auto-1")}
         self.assertEqual(self.problems(), [])
         (self.docs / "linked").symlink_to(self.docs)
         for target in ("PAY-D1.md", "linked/pay-d1.md"):
@@ -859,15 +875,16 @@ class PlantedErrors(unittest.TestCase):
 
     def test_step_that_is_named_by_its_address(self):
         """An id with capitals keeps them in every name."""
+        step = "7B0C2A52-6F0E-4B7E-9D58-0C1F3E0A1B2C"
         old = f"urn:mif:{rust.front(self.docs / 'pay-a2.md')['id']}"
-        self.edit("pay-a2", lambda d: (d.update(id="Step-X"), d["entity"].pop("entity_id")))
+        self.edit("pay-a2", lambda d: (d.update(id=step), d["entity"].pop("entity_id")))
         for path in self.docs.glob("*.md"):
-            path.write_text(path.read_text().replace(old, "urn:mif:Step-X"))
-        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="urn:mif:step-x"))
+            path.write_text(path.read_text().replace(old, f"urn:mif:{step}"))
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id=f"urn:mif:{step.lower()}"))
         found = self.problems()
         self.assertFalse([p for p in found if "outcome" in p], found)
         self.edit("pay-d1", lambda d: d["entity"]["outcomes"].pop(0))
-        self.expect("followed-by link to urn:mif:Step-X has no outcome")
+        self.expect(f"followed-by link to urn:mif:{step} has no outcome")
         self.edit("pay-d1", lambda d: d["entity"]["outcomes"][0].update(target_id="URN:mif:Gone"))
         self.expect("outcome target URN:mif:Gone has no followed-by link")
 

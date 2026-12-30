@@ -25,6 +25,9 @@ and checks:
   and its level for each element past draft, a level that the evidence can bear, a run whose version the process has or had, and whose counts fit together and name its
   activities, splits and outcomes, a log name that belongs to one activity, an automation made from the current version, and an assessment and owner behind each approved automation.
 
+The Rust command `business-process check` holds the records to the same rules. README.md says where the two differ: only that
+command finds splits that do not close.
+
 The Rust command `business-process read` reads the records, so this needs cargo, PyYAML and jsonschema. It changes no record. Exit status: 0 no problems, 1 problems,
 2 wrong use or the check could not run, 5 writing the result failed.
 """

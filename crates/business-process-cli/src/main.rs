@@ -7,7 +7,7 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use business_process_core::{CheckError, Records, check_processes, evidence_strength};
+use business_process_core::{CheckError, Records, check_records, evidence_strength};
 use clap::{Parser, Subcommand};
 
 /// Works with business processes that are recorded as MIF documents.
@@ -20,15 +20,18 @@ struct Arguments {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Checks the records of a folder as a process: owners, evidence, order, tests of
-    /// outcomes, the counts of runs, names from logs, and splits that close. It reads only. It does
-    /// not check a record against its ontology.
+    /// Checks the records of a folder against their ontology, strictly, and as a process: owners,
+    /// evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that
+    /// close. It reads only.
     ///
     /// Exit status: 0 no problems, 1 problems, 2 wrong use, 4 the check could not run,
     /// 5 writing the result failed, for example to a closed pipe.
     Check {
         /// The folder with the records. Its subfolders are read too
         folder: PathBuf,
+        /// The folder with the ontologies that the records name, and all that these extend
+        #[arg(long, value_name = "FOLDER", default_value = ".mif/ontologies")]
+        ontologies: PathBuf,
     },
     /// Says how strong the evidence of each element is: its name, the level that its record states,
     /// and the number of separate sources, counted from its evidence links. Tabs separate the three.
@@ -97,7 +100,7 @@ impl From<CheckError> for Stopped {
 
 fn main() -> ExitCode {
     let result = match Arguments::parse().command {
-        Command::Check { folder } => check(&folder).map_err(Stopped::from),
+        Command::Check { folder, ontologies } => check(&folder, &ontologies).map_err(Stopped::from),
         Command::Evidence { folder } => {
             let records = Records::read(&folder).map_err(Stopped::from);
             records.map(|records| (evidence(&records), 0))
@@ -115,9 +118,9 @@ fn main() -> ExitCode {
     }
 }
 
-fn check(folder: &Path) -> Result<(String, u8), CheckError> {
+fn check(folder: &Path, ontologies: &Path) -> Result<(String, u8), CheckError> {
     let records = Records::read(folder)?;
-    let problems = check_processes(&records);
+    let problems = check_records(&records, ontologies)?;
     let mut lines = problems.clone();
     lines.push(format!(
         "{} documents checked, {} problems\n",
@@ -158,6 +161,9 @@ fn fix(error: &CheckError) -> &'static str {
     match error {
         CheckError::NoRecords { .. } => "name a folder that holds MIF documents",
         CheckError::Read { source, .. } if is_not_text(source) => "save the file as UTF-8",
+        CheckError::Ontology(_) => {
+            "name the folder of the ontologies with --ontologies, and correct what the message names"
+        },
         CheckError::Id { .. } => "write the id as text, in quotes if it is a number",
         CheckError::Read { .. } => "check that the folder is there and that you may read it",
         _ => "correct the front matter; `mif-cli validate <file>` says more",

@@ -1,0 +1,3 @@
+# Makes this folder a MIF bundle of its own, because it uses some of the identifiers of examples/supplier-invoice.
+# It links to no other bundle.
+linked_bundles: []

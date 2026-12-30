@@ -7,10 +7,10 @@
 commit: 91818596efa44ea381b3b300473fdf1fefef05e8
 sha256: 422e28e488438a040c87d8c2773e61968e378441dd9c9f5513e9a884cf50fed4
 
-# The Python checker has one mode, the strict one, and no warnings: each problem fails the check. So the severity of a
-# problem is not compared.
+# Both checkers, `business-process check` and the one in Python, are held to these cases and to the lists below. Each has
+# one mode, the strict one, and no warnings: each problem fails the check. So the severity of a problem is not compared.
 
-# The checker has rules of its own beyond the cases. Each record of a process has to name an ontology, its version, a
+# The Python checker has rules of its own beyond the cases. Each record of a process has to name an ontology, its version, a
 # namespace and an entity type; the test leaves this rule out. The test does apply those for an ontology: it may not name
 # what nothing defines, nothing in it extends itself, each schema in it is valid, and a subtype requires all that its
 # parent requires. An entity in .mif/entities cannot stand for a type whose content the rules for a process read. No case

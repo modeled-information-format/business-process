@@ -48,6 +48,9 @@ pub enum CheckError {
         /// The file.
         path: String,
     },
+    /// The ontologies, or the configuration of a bundle, cannot be used.
+    #[error("the records cannot be held to their ontology: {0}")]
+    Ontology(#[from] mif_ontology::OntologyError),
     /// The folder holds no record.
     #[error("no MIF documents in '{folder}'")]
     NoRecords {
