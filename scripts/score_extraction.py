@@ -45,6 +45,10 @@ class Score:
     drafts: int = 0
     accepted: int = 0
     optional: int = 0
+    wholes: int = 0  # texts whose marks say what names the process
+    named: int = 0
+    purposes: int = 0
+    purposes_right: int = 0
     notes: tuple[str, ...] = field(default=())
 
     def __add__(self, other: Score) -> Score:
@@ -95,10 +99,27 @@ def fits(case: cases.Case, mark: cases.Mark, element: dict, places: Iterable[tup
     performer = drafts.named(element.get("performer")).lower()
     if mark.by and performer not in [who.lower() for who in mark.by]:
         return False
+    return shows(case, mark.at, places)
+
+
+def shows(case: cases.Case, passages: Iterable[str], places: Iterable[tuple[str, int, int]]) -> bool:
+    """Whether one of the quotes shows one of the passages."""
     return any(end - start <= stop - begin + TOO_LONG and len(case.texts[text][start:end].split()) > 1
                and 2 * (min(end, stop) - max(start, begin)) >= min(end - start, stop - begin)
-               for text, start, end in places for passage in mark.at
+               for text, start, end in places for passage in passages
                for begin, stop in ranges(case.texts[text], passage))
+
+
+def of_the_process(case: cases.Case, process: dict, places: list[tuple[str, int, int]]) -> tuple[int, int, list[str]]:
+    """Whether the quotes of the process name it, whether its purpose is that of the text, and what is wrong."""
+    named = shows(case, case.whole, places)
+    given = drafts.is_text(process.get("purpose"))
+    wrong = [] if named else ["no quote of the process names it"]
+    if case.purpose is None and given:
+        wrong.append(f"no text gives a purpose, but the draft does: {process['purpose']!r}")
+    elif case.purpose is not None and not (given and shows(case, case.purpose, places)):
+        wrong.append("the purpose is not given with the passage that states it")
+    return int(named), int(len(wrong) == int(not named)), wrong
 
 
 def pair_up(options: Sequence[Sequence[int]]) -> dict[int, int]:
@@ -132,12 +153,13 @@ def score(case: cases.Case, draft: dict | None) -> Score:
     """Compare one draft with the marks of its text. No draft has found nothing and kept nothing."""
     if draft is None:
         return Score(marked=len(case.marks), pairs=len(case.before), changes=int(case.kept is not None), drafts=1,
+                     wholes=int(bool(case.whole)), purposes=int(bool(case.whole)),
                      notes=(f"{case.id}: there is no draft that can be read",))
     elements = [e for e in drafts.elements_of(draft) if e.get("type") != "merge"]  # it only helps to draw the flow
     merges = [quote_places(case, draft, e) for e in drafts.elements_of(draft) if e.get("type") == "merge"]
     placed = [quote_places(case, draft, element) for element in elements]
-    process = draft.get("process")
-    own = quote_places(case, draft, process if isinstance(process, dict) else {})
+    process = p if isinstance(p := draft.get("process"), dict) else {}
+    own = quote_places(case, draft, process)
     options = [[i for i, element in enumerate(elements) if fits(case, mark, element, placed[i][0])]
                for mark in (*case.marks, *case.optional)]
     needed = pair_up(options[:len(case.marks)])
@@ -166,10 +188,13 @@ def score(case: cases.Case, draft: dict | None) -> Score:
     exact = len(own[0]) + sum(len(places) for places, _ in placed + merges)
     if exact < quotes:
         notes.append(f"{case.id}: {quotes - exact} quotes are not exact")
+    named, right, wrong = of_the_process(case, process, own[0]) if case.whole else (0, 0, [])
+    notes += [f"{case.id}: {line}" for line in wrong]
     problems = problems_of(case, draft)
     notes += [f"{case.id}: the draft has a problem: {line}" for line in problems]
     return Score(len(case.marks), len(needed), len(elements) - len(allowed), len(needed), quotes, exact, len(case.before),
-                 len(case.before) - len(lost), int(case.kept is not None), kept, 1, int(not problems), len(allowed), tuple(notes))
+                 len(case.before) - len(lost), int(case.kept is not None), kept, 1, int(not problems), len(allowed),
+                 int(bool(case.whole)), named, int(bool(case.whole)), right, tuple(notes))
 
 
 def problems_of(case: cases.Case, draft: dict) -> list[str]:
@@ -213,6 +238,7 @@ class Recorded:
     about: dict
     runs: tuple[tuple[Score, Score], ...]  # for each run: the texts as they were written, and the changed versions
     texts: tuple[tuple[str, Score], ...] = ()  # each text of each run by itself
+    same_cases: bool = True  # whether the texts and marks are those that the runs were made for
 
 
 def read_targets() -> dict:
@@ -266,7 +292,8 @@ def read_recorded(folder: Path, all_cases: list[cases.Case]) -> Recorded:
         runs.append((plain, altered))
     if not runs:
         raise cases.BadCase(f"{folder}: has no runs")
-    return Recorded(folder.name, about, tuple(runs), tuple(single))
+    same = about.get("cases_digest") in (None, cases.digest_of(chosen))  # the first recordings do not have it
+    return Recorded(folder.name, about, tuple(runs), tuple(single), same)
 
 
 def meets(recorded: Recorded, targets: dict) -> bool:
@@ -278,13 +305,15 @@ def meets(recorded: Recorded, targets: dict) -> bool:
 
 
 def verdict(recorded: Recorded, targets: dict, skill_digest: str) -> str:
+    if not recorded.same_cases:
+        return "No proof of the target: the texts or their marks have changed since these runs"
     if recorded.about["skill_digest"] is None:
         return "Without the skill, for comparison"
+    result = "Target reached" if meets(recorded, targets) else "Target missed"
     if recorded.about["skill_digest"] != skill_digest:
-        return "No proof of the target: the skill has changed since these runs"
-    if recorded.about["set"] != "reported":
-        return "With the skill"
-    return "Target reached" if meets(recorded, targets) else "Target missed"
+        earlier = f"{result} by an earlier version of the skill. " if recorded.about["set"] in cases.PROOFS else ""
+        return f"{earlier}No proof of the target: the skill has changed since these runs"
+    return result if recorded.about["set"] in cases.PROOFS else "With the skill"
 
 
 def percent(value: float) -> str:
@@ -303,7 +332,8 @@ def report(all_recorded: list[Recorded], targets: dict, skill_digest: str) -> st
         out += ["", note.read_text(encoding="utf-8").strip()]
     for name in cases.SETS[::-1]:
         group = [r for r in all_recorded if r.about["set"] == name]
-        title = "Reported result" if name == "reported" else "Tuning set: no result, because the skill was improved with it"
+        title = ("Tuning set: no result, because the skill was improved with it" if name not in cases.PROOFS
+                 else "Reported result" if name == cases.PROOFS[-1] else f"Earlier result, with the texts of the set {name}")
         out += ["", f"## {title}"]
         if not group:
             out += ["", "No runs are recorded."]
@@ -315,18 +345,20 @@ def report(all_recorded: list[Recorded], targets: dict, skill_digest: str) -> st
                 scores = [run[part] for run in recorded.runs]
                 if not any(s.marked for s in scores):
                     continue
+                whole = any(s.wholes for s in scores)
                 out += ["", (f"| {label} | Found | Correct | Optional, not counted | Quotes exact | Changes kept "
-                             "| Pairs in order | Drafts without problems |"),
-                        "|---|---|---|---|---|---|---|---|"]
+                             f"| Pairs in order | Drafts without problems |{' Process quoted | Purpose right |' if whole else ''}"),
+                        "|---|---|---|---|---|---|---|---|" + "---|---|" * whole]
                 for number, s in enumerate(scores, 1):
                     out.append(f"| Run {number} | {s.found} of {s.marked}, {percent(s.share_found)} "
                                f"| {s.correct} of {s.extracted}, {percent(s.share_correct)} | {s.optional} | {s.exact} of {s.quotes} "
                                f"| {f'{s.kept} of {s.changes}' if s.changes else 'none'} | {s.in_order} of {s.pairs} "
-                               f"| {s.accepted} of {s.drafts} |")
+                               f"| {s.accepted} of {s.drafts} |"
+                               + f" {s.named} of {s.wholes} | {s.purposes_right} of {s.purposes} |" * whole)
                 found, correct = [s.share_found for s in scores], [s.share_correct for s in scores]
-                out.append(f"| **Worst** | {percent(min(found))} | {percent(min(correct))} | | | | | |")
+                out.append(f"| **Worst** | {percent(min(found))} | {percent(min(correct))} | | | | | |" + " | |" * whole)
                 out.append(f"| **Average** | {percent(sum(found) / len(found))} "
-                           f"| {percent(sum(correct) / len(correct))} | | | | | |")
+                           f"| {percent(sum(correct) / len(correct))} | | | | | |" + " | |" * whole)
             if recorded.texts:
                 low = min(recorded.texts, key=lambda row: (row[1].share_found, row[1].share_correct))
                 wrong = min(recorded.texts, key=lambda row: row[1].share_correct)

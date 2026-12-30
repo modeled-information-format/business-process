@@ -13,6 +13,12 @@
 | `rule` | A limit on the work that is not a step itself | "must", "never", "only", "no one may" |
 | `exception` | A departure from the usual way: a failure, a workaround, a habit | "sometimes", "now and then", "in practice" |
 
+## The process itself
+
+- **Its quotes** show which process the text describes. From each source, quote the title or the sentence that names the process. Quote the sentence that gives its purpose, and the one that names its owner, as well.
+- **Its purpose** is why the process exists: what it is good for, or what goes wrong without it. Take it from the source, also if it stands at the end or in passing. The reason for a single step is not the purpose of the process, and neither is a title that only names it.
+- **If no source gives the purpose, write `null`.** Do not make one up from the name or the steps. `gaps` then lists it, and a person can say it later.
+
 ## Activities
 
 - **Go by results.** "The baker weighs the flour and lights the oven" is two activities. Verbs that make one result together are one activity: "picks up the phone and calls the supplier". Take the verb that names the result.
@@ -44,10 +50,13 @@ These are no activities: background, purpose, reasons, examples, history, what h
 
 ## Rules and exceptions
 
-- A `rule` holds whatever step is under way, or forbids something. The condition of a choice is not a rule as well.
+- A `rule` holds whatever step is under way, forbids something, or sets a limit that has to be met.
+- **A limit can be a rule and a choice.** "Every loaf has to weigh a pound. The baker puts a lighter one aside" gives the rule `Every loaf shall weigh at least a pound.` and the choice `Does the loaf weigh a pound?`. Write both. A bare condition, such as "if the customer wants a copy", states no limit and is only a choice.
 - Write each rule as one sentence with "shall": `Nobody shall leave a lit oven alone.`
 - An instruction in the order of the steps is an activity, even with "must" in it.
-- An `exception` is what the source calls unusual, or what people do although the procedure does not say it. A failure for which the ordinary steps give a way on is a `choice`, not an exception. Say in `handling` what people do, and do not add activities for it. Set `handled_by` only if an activity that is in the draft anyway handles it. Otherwise write `null`.
+- An `exception` is a fault, work that has to be done again, what the source calls unusual, or what people do although the procedure does not say it.
+- **An exception can be a choice as well.** If something goes wrong and the source says how the process goes on, as in "If the dough is too dry, the baker adds water and the machine kneads it again", write the `choice` with its ways, its activities, and the `exception` too. An ordinary answer is no exception, only a choice: a request that is refused, a large order that goes to the manager, a customer who wants no copy. The same holds for what a check is there to find, such as a missing paper or a damaged box, unless work has to be done again because of it.
+- Say in `handling` what people do. If the case changes nothing in the order of the steps, do not add activities for it. Set `handled_by` only if an activity that is in the draft anyway handles it. Otherwise write `null`.
 - If a source shows that a rule is not kept, record both: the rule and the exception.
 
 ## Several sources
@@ -61,3 +70,5 @@ Take the process as one draft. Make separate accounts only if you are asked to c
 3. Does every element rest on what its quote says, not on what you know?
 4. Is every performer named in the source?
 5. Does every "if" have its choice, and every "must" or "never" its rule?
+6. Look at each choice again: does the source also state a limit there, or a fault or work done again? Then the rule or the exception belongs in the draft too.
+7. Is the purpose in a source, and quoted, or is it `null`?

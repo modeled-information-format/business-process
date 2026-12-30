@@ -213,6 +213,8 @@ class Check(Command):
         self.finds(draft, "process: ownr is no field of a process")
         del draft["process"]["owner"]
         self.finds(draft, "process: has no owner")
+        del draft["process"]["purpose"]
+        self.finds(draft, "process: has no purpose. Give null if no source gives one")
         draft["process"]["name"] = "Lend\na boat"
         self.finds(draft, "process: name has a line break")
         draft["process"].update(key="a b", purpose="", owner=3, quotes=[])
@@ -222,6 +224,13 @@ class Check(Command):
             self.finds(draft, words)
         self.finds({"sources": draft["sources"]}, "the draft has no process")
         self.finds({**fresh(), "elements": []}, "the draft has no elements")
+
+    def test_a_purpose_that_no_source_gives_is_null_and_shows_as_a_gap(self):
+        draft = fresh()
+        self.assertNotIn("why the process exists", self.run_it("gaps", save(self.folder, draft))[1])
+        draft["process"]["purpose"] = None
+        self.assertEqual(self.check(draft)[0], 0)
+        self.assertIn("  why the process exists\n", self.run_it("gaps", save(self.folder, draft))[1])
 
     def test_what_cannot_be_read_ends_with_2(self):
         for sources in ([], [{"id": "S1", "path": "gone.md", "kind": "document"}], [{"id": "S1", "path": "boat.md"}],
@@ -388,6 +397,19 @@ class Compare(Command):
         self.assertIn("  draft 1: The guest shall not row after dark.\n  draft 2: The guest shall not row after dark unless", out)
         self.assertIn("1 differences, 2 other wordings", out)
 
+    def test_a_purpose_in_one_draft_only_is_a_difference_and_another_wording_is_for_the_reader(self):
+        other = fresh()
+        other["process"]["purpose"] = None
+        out = self.compare(other)[1]
+        self.assertIn("the purpose of the process is Guests can row in draft 1, Not stated in the sources in draft 2", out)
+        self.assertIn("1 differences, 0 other wordings", out)
+        other["process"]["purpose"] = "Boats earn money"
+        out = self.compare(other)[1]
+        self.assertIn("the purpose of the process:\n  draft 1: Guests can row\n  draft 2: Boats earn money\n", out)
+        self.assertIn("0 differences, 1 other wordings", out)
+        other["process"]["purpose"] = "guests  can row"
+        self.assertEqual(self.compare(other)[0], 0)
+
     def test_another_handling_is_given_to_the_reader(self):
         other = fresh()
         element(other, "X1")["handling"] = "The clerk calls the police"
@@ -462,7 +484,10 @@ class Records(Command):
         item = next(d["entity"] for d in found.values() if d["entity"].get("exact_quote", "").startswith("The clerk checks"))
         self.assertEqual((item["exact_quote"], item["locator"]), ("The clerk checks the\nguest's licence.", "lines 5-6"))
         self.assertEqual(found["BOAT-ROLE-not-stated-in-the-sources"]["entity"]["responsibilities"], ["Hand over the oars"])
-        self.assertIn("known_ambiguities", found["BOAT-A5"]["entity"])
+        self.assertEqual([found[f"BOAT-A{n}"]["entity"]["activity_type"] for n in (1, 4, 5)], ["manual", "service", "not-stated"])
+        self.assertNotIn("known_ambiguities", found["BOAT-A5"]["entity"])
+        ontology = yaml.safe_load((ROOT / ".mif" / "ontologies" / "business-process.ontology.yaml").read_text())["ontology"]
+        self.assertEqual({doc["ontology"]["version"] for doc in found.values()}, {ontology["version"]})
         self.assertEqual(found["BOAT-D1"]["summary"], "Is there a licence? A draft taken from the sources.")
         self.assertEqual(found["BOAT-SYS-pump"]["entity"]["entity_type"], "component")
 
@@ -616,9 +641,12 @@ class Records(Command):
 
     def test_what_is_assumed_or_missing_can_be_seen_in_the_records(self):
         draft = fresh()
-        draft["process"]["owner"] = None
+        draft["process"].update(owner=None, purpose=None)
         self.make(draft)
         found = self.entities()
+        self.assertEqual(records_check.run(ROOT / ".mif" / "ontologies", self.folder / "out")[0], [])
+        self.assertNotIn("purpose", found["BOAT"]["entity"])
+        self.assertEqual(found["BOAT"]["summary"], "Lend a boat. The sources do not say why.")
         self.assertIn("works in a system", found["BOAT-A1"]["entity"]["known_ambiguities"][0])
         self.assertEqual(found["BOAT"]["entity"]["process_key"], "boat-lending")
         self.assertTrue([d for d in found.values() if d["summary"].startswith("The sources do not say who this is.")])

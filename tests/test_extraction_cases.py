@@ -38,9 +38,9 @@ class TheCases(unittest.TestCase):
         self.assertEqual({kind for case in self.cases.values() for m in case.marks for kind in m.types}, set(cases.TYPES))
 
     def test_no_text_is_in_both_sets(self):
-        used = {name: {text for case in self.cases.values() if case.set == name for text in case.texts.values()}
-                for name in cases.SETS}
-        self.assertFalse(used["tuning"] & used["reported"])
+        used = [text for name in cases.SETS
+                for text in {text for case in self.cases.values() if case.set == name for text in case.texts.values()}]
+        self.assertEqual(len(used), len(set(used)))
 
     def test_a_changed_version_differs_from_its_text_and_from_the_marks_of_its_text(self):
         for case in self.cases.values():
@@ -136,6 +136,28 @@ class PlantedFaults(unittest.TestCase):
         self.fails("does not say how to see that the change was kept")
         del self.marks["kept"]
         self.fails("has a change without what shows it")
+
+    def test_marks_of_the_process(self):
+        self.tags = ["skill-creator", cases.PROOFS[-1]]
+        self.fails("process: has no passage that says which process this is")
+        self.marks["process"] = {"at": "Kim opens", "purpose": None}
+        self.assertEqual(self.check(), (0, ""))
+        self.assertIsNone(cases.load_cases(self.folder)[0].purpose)
+        self.marks["process"]["purpose"] = "Nobody waits outside"
+        self.fails("process: a passage of purpose is not in the text")
+        self.marks["process"]["purpose"] = []
+        self.fails("process: purpose is empty")
+        self.marks["process"] = {"at": "Kim opens", "purpose": None, "owner": "Kim"}
+        self.fails("unknown field owner")
+
+    def test_the_digest_changes_with_a_mark_and_with_a_text(self):
+        def digest():
+            self.assertEqual(self.check(), (0, ""))
+            return cases.digest_of(cases.load_cases(self.folder))
+        first = digest()
+        self.assertEqual(digest(), first)
+        self.marks["elements"][0]["words"] = ["open", "unlock"]
+        self.assertNotEqual(digest(), first)
 
     def test_an_unknown_kind_of_change(self):
         self.marks["change"] = "improved"

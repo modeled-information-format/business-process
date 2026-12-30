@@ -2,7 +2,7 @@
 
 One JSON object with four fields.
 
-- `process`: `key` and `process_key` (short names in letters, digits, `-` and `_`), `name`, `purpose`, `owner` (or `null`), `quotes`
+- `process`: `key` and `process_key` (short names in letters, digits, `-` and `_`), `name`, `purpose` (or `null`), `owner` (or `null`), `quotes`
 - `sources`: a list of `id`, `path` (such as `sources/procedure.md`), and `kind` (`document`, `interview` or `workshop`)
 - `elements`: a list. Each has `id`, `type`, `name`, `quotes`, and the fields of its type
 - `open_questions`: a list of sentences
