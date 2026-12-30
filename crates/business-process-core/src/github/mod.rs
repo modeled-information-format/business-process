@@ -5,7 +5,7 @@ mod log;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
 
 pub use error::GitHubError;
@@ -17,6 +17,10 @@ const PAGE: usize = 100;
 
 /// The most commits of a pull request that GitHub gives, on all pages together.
 const COMMITS: usize = 250;
+
+/// The longest time from the start of a run to its last change for which the list of runs is
+/// believed.
+const BELIEVED: SignedDuration = SignedDuration::from_hours(1);
 
 /// What GitHub answers.
 #[derive(Clone, Debug)]
@@ -498,16 +502,35 @@ impl Reader<'_> {
             objects.extend(of_commit.filter(|o| !is_other(o)).chain(of_tag).cloned());
             let last = run["run_attempt"].as_u64().unwrap_or(1);
             for number in 1..last {
-                let path = format!("repos/{object}/attempts/{number}");
-                let attempt = match self.github.get(&path) {
-                    Err(GitHubError::NotFound { .. }) => Value::Null,
-                    answer => answer?.body,
-                };
+                let attempt = self.attempt_of(&object, number)?;
                 self.attempt(&activity, &run, (number, &attempt), &objects, log);
             }
-            self.attempt(&activity, &run, (last, &run), &objects, log);
+            let attempt = self.last_attempt(&object, &run, last)?;
+            self.attempt(&activity, &run, (last, &attempt), &objects, log);
         }
         Ok(())
+    }
+
+    /// The last attempt of a run: the run as the list gives it, if its time can be believed.
+    fn last_attempt(&self, object: &str, run: &Value, number: u64) -> Result<Value, GitHubError> {
+        if !is_changed_late(run) {
+            return Ok(run.clone());
+        }
+        let mut attempt = self.attempt_of(object, number)?;
+        if attempt.is_null() {
+            // It ran, but nothing says when it ended
+            attempt.clone_from(run);
+            attempt["updated_at"] = Value::Null;
+        }
+        Ok(attempt)
+    }
+
+    /// What GitHub says about one attempt of a run, or nothing if it no longer has it.
+    fn attempt_of(&self, run: &str, number: u64) -> Result<Value, GitHubError> {
+        match self.github.get(&format!("repos/{run}/attempts/{number}")) {
+            Err(GitHubError::NotFound { .. }) => Ok(Value::Null),
+            answer => Ok(answer?.body),
+        }
     }
 
     /// One attempt of a run: the first one, or a later one if a person or program ran it again.
@@ -571,6 +594,14 @@ fn follow(
         }
     }
     awaited
+}
+
+/// Whether a run that ended was last changed so long after its start that the change may not be its
+/// end. GitHub sometimes changes old runs. The attempt itself then still has the right time.
+fn is_changed_late(run: &Value) -> bool {
+    let times = time(&run["run_started_at"]).zip(time(&run["updated_at"]));
+    text(run, "status") == "completed"
+        && times.is_some_and(|(start, change)| change.duration_since(start) > BELIEVED)
 }
 
 /// Whether GitHub no longer has the account with this id. It gives none, or the account `ghost`.

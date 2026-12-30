@@ -39,7 +39,7 @@ An object can be there without an event, for example a run that has not finished
 | `Review the pull request` | Submitted review | `submitted_at` | `result`, `by`, `by_author` |
 | `Merge the pull request` | Merged pull request | `merged_at` | |
 | `Close the pull request without a merge` | Pull request that is closed now and was not merged | `closed_at` | |
-| `Run the workflow <name>` | Attempt of a run whose `status` is `completed` | `updated_at` of the attempt, its last change | `result`, `trigger`, `attempt`, `started` |
+| `Run the workflow <name>` | Attempt of a run whose `status` is `completed` | The end of the attempt, see [the time of a workflow run](#the-time-of-a-workflow-run) | `result`, `trigger`, `attempt`, `started` |
 | `Publish the release` | Release | `published_at` | `prerelease` |
 
 `<name>` is the name of the workflow. If it has none (`null`, blank, or the path of its file), or GitHub no longer has the workflow, it is the name of its file, without the folder. The name of the single run is not used, because it can hold titles and logins.
@@ -68,6 +68,15 @@ All attributes are text:
 | `prerelease` | `true` or `false` |
 
 Times are in UTC. The events stand in the order of their times. Events of the same moment stand in the order of the work: open, run, review, merge or close, publish. After that, the `id` of the event decides. The numbers in it are compared as numbers, so review `9` comes before review `10`. `import-log` keeps this order for events of the same moment.
+
+### The time of a workflow run
+
+GitHub gives no field for the end of an attempt. The nearest one is `updated_at`, its last change. GitHub gives it in two places:
+
+- **In the list of runs**, for the last attempt of each run. GitHub sometimes changes a run again months after it ended. Then this time is far too late.
+- **In the answer about a single attempt.** This time stayed right for the runs that were compared with the end of their jobs.
+
+So the command believes the list only if the run last changed at most one hour after its start (`run_started_at`). If the change was later, it asks for the attempt and takes the time from there. A run that really took over an hour costs one more request too. If GitHub no longer has that attempt, the event is left out and counted as an `event without a time`.
 
 ## Which objects an event belongs to
 
@@ -118,7 +127,7 @@ The command prints how many events and objects it wrote, and how many requests i
 | `left out: … x review that is not submitted` | Reviews with the `state` `PENDING` |
 | `left out: … x workflow run that has not finished` | Attempts whose `status` is not `completed` |
 | `left out: … x earlier attempt that GitHub no longer has` | Attempts before the last one that GitHub does not find |
-| `left out: … x event without a time` | Events whose time GitHub does not give |
+| `left out: … x event without a time` | Events whose time GitHub does not give, or gives only in a way that cannot be trusted. See [the time of a workflow run](#the-time-of-a-workflow-run) |
 | `left out: … x link to a release, of a run that a push to the name of its tag started on another commit` | See [what a workflow run is linked to](#what-a-workflow-run-is-linked-to) |
 | `…: GitHub gives no more than 250 commits of a pull request, so runs on its other commits may lack their link to it` | A pull request for which GitHub lists 250 commits or more |
 | `…: GitHub counts … workflow runs, but gave only … of them` | The list of runs ended before the first day was reached, and has fewer runs than its `total_count` says |
@@ -143,7 +152,7 @@ The log also lacks the following, and the command does not say so:
 The command uses the [`gh` program](https://cli.github.com) and the account that it is signed in with, and only reads. For each repository it sends:
 
 - one request for the repository, and one for each 100 of its releases, pull requests, runs and workflows. Pull requests and runs are read from the newest back to the first day;
-- at least two for each pull request in the log, for its reviews and its commits, and one for each earlier attempt of a run;
+- at least two for each pull request in the log, for its reviews and its commits, one for each earlier attempt of a run, and one for each run that last changed over an hour after its start. If GitHub has changed the old runs, that is one for each of them;
 - at least one for each release, also those from before the first day. The commits are read 100 at a time, from the newest back, until only commits that an earlier release holds are left. So a long history takes many requests.
 
 A request is sent up to three times if the connection or the server of GitHub fails. After every 50 requests, the command says on standard error how many it has sent. GitHub allows an account a limited number for an hour. If they are used up, the command stops and writes no log.
@@ -157,4 +166,4 @@ A request is sent up to three times if the connection or the server of GitHub fa
 | 2 | Wrong use, for example a day that has not come yet |
 | 3 | The file is already there. It is not replaced |
 | 4 | `gh` could not be started |
-| 5 | GitHub refused or failed, for example because the account has used up its requests for the hour. No log is written, because its counts would be wrong. Two things do not stop the command, but are named: commits of a tag that GitHub does not give, and earlier attempts that it no longer has. Or writing failed. If that was only the output, for example to a closed pipe, the log is there |
+| 5 | GitHub refused or failed, for example because the account has used up its requests for the hour. No log is written, because its counts would be wrong. Two things do not stop the command, but are named: commits of a tag that GitHub does not give, and attempts that it no longer has. Or writing failed. If that was only the output, for example to a closed pipe, the log is there |
