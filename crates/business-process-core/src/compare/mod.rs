@@ -82,6 +82,12 @@ impl<'a> Difference<'a> {
         by_name(self.ours.iter().chain(&self.theirs).copied())
     }
 
+    /// Whether it is about what an automation did.
+    fn of_automation(&self) -> bool {
+        let mut runs = self.they_say.iter().map(|(source, _)| *source);
+        runs.all(|run| !run.entity()["automation_id"].is_null())
+    }
+
     /// What decides whether two differences are the same one.
     fn key(&self) -> (&'static str, String, Vec<&'a str>) {
         let ours = self.ours.iter().map(|one| one.path.as_str()).collect();

@@ -93,6 +93,15 @@ mod replay {
         run(&arguments)
     }
 
+    /// Only the run is behind what the automation did, and a source only behind the step.
+    fn claims_are_true(disagreement: &Value) {
+        for claim in disagreement["claims"].as_array().unwrap() {
+            let is_run = claim["evidence_id"] == "RUN-02";
+            let text = claim["claim"].as_str().unwrap();
+            assert_eq!(text.contains("AUTO-1"), is_run, "{text}");
+        }
+    }
+
     /// Copies the files of a folder to others.
     fn add(from: &Path, to: &Path) {
         for file in std::fs::read_dir(from).unwrap() {
@@ -155,7 +164,7 @@ mod replay {
                 one["name"]
                     .as_str()
                     .unwrap()
-                    .contains("go beyond its approval")
+                    .starts_with("Why did this happen in AUTO-1")
             };
             let ours = compared["disagreements"]
                 .as_array()
@@ -163,6 +172,15 @@ mod replay {
                 .iter()
                 .filter(is_ours);
             assert_eq!(ours.count(), departures, "{name}: {compared:#}");
+            for one in compared["disagreements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(is_ours)
+            {
+                assert_eq!(one["suspected_cause"], "unknown", "{name}");
+                claims_are_true(one);
+            }
             let not_sure = compared["not_sure"].to_string();
             assert_eq!(
                 not_sure.contains("have no end yet"),

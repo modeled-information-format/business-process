@@ -51,7 +51,7 @@ fn departure(reason: &str) -> (&'static str, &'static str) {
         "forbidden" => (EXTRA, "although it is forbidden"),
         "not-permitted" => (EXTRA, "although no rule permits it"),
         "out-of-order" => (ORDER, "when it was not the next step"),
-        "unfinished" => (MISSING, "left out of a finished case"),
+        "unfinished" => (MISSING, "left out of a case that was finished"),
         "approval-needed" => (PERFORMER, "without the approval that it needs"),
         "stopped" => (CONDITION, "after a person stopped it"),
         "case-ended" => (CONDITION, "after the case was over"),
@@ -137,7 +137,8 @@ impl<'a> Run<'a, '_> {
         }
     }
 
-    /// Adds a difference, unless the runs followed another version. `theirs` goes on after "in".
+    /// Adds a difference, unless the runs followed another version. `ours` is what the sources of each step
+    /// say, or empty if they only say that there is this step. `theirs` goes on after "in".
     fn differ(
         &self,
         found: &mut Found<'a>,
@@ -166,7 +167,8 @@ impl<'a> Run<'a, '_> {
         };
         let mut we_say = Said::default();
         for step in steps {
-            let said = with_quotes(self.records, step, &ours, "");
+            let ours = if ours.is_empty() { &has(step) } else { &ours };
+            let said = with_quotes(self.records, step, ours, "");
             we_say.claims.extend(said.claims);
             we_say.evidence.extend(said.evidence);
         }
@@ -221,14 +223,14 @@ impl<'a> Run<'a, '_> {
         for row in self.record.list("departures") {
             let (reason, operation) = (shown(&row["reason"]), shown(&row["operation"]));
             let (kind, words) = departure(&reason);
-            let ours = format!("{id} is approved without that: {operation} {words}");
+            // The sources tell of the work. Only the control sheet says what the automation may do
             let theirs = format!(
-                "{} of {all} cases, {id} did not keep to that",
+                "{} of {all} cases, {id} did this, which its approved specification does not allow: {operation}, {words}",
                 shown(&row["case_count"])
             );
-            let name = format!("Why did {id} go beyond its approval: {operation} {words}?");
+            let name = format!("Why did this happen in {id}: {operation}, {words}?");
             let topic = format!("of an automation: {reason}, {operation}");
-            self.differ(found, &work, (kind, &topic), name, [ours, theirs]);
+            self.differ(found, &work, (kind, &topic), name, [String::new(), theirs]);
         }
     }
 
