@@ -144,6 +144,16 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-a1", lambda d: d["entity"].update(activity_type="robot"))
         self.expect("activity_type: 'robot' is not one of")
 
+    def test_activity_whose_sources_do_not_say_how_it_is_done(self):
+        self.edit("pay-a1", lambda d: d["entity"].update(activity_type="not-stated"))
+        self.assertEqual(self.problems(), [])
+
+    def test_removed_fields_of_a_confirmation(self):
+        for name, value in (("confirmed_by_role", "Clerk"), ("last_confirmed", "2026-12-30")):
+            with self.subTest(name):
+                self.edit("pay", lambda d, name=name, value=value: d["entity"].update({name: value}))
+                self.expect(f"attribute {name} is not defined")
+
     def test_missing_attribute(self):
         self.edit("ev-01", lambda d: d["entity"].pop("source_ref"))
         self.expect("'source_ref' is a required property")
@@ -213,10 +223,63 @@ class PlantedErrors(unittest.TestCase):
         self.assertFalse([p for p in self.problems() if "exact_quote" in p])
 
     def test_levels_that_the_links_cannot_show(self):
-        for level in ("extracted", "confirmed-by-one-person", "confirmed-by-two-roles"):
-            with self.subTest(level):
-                self.edit("pay-d1", lambda d, level=level: d["entity"].update(evidence_level=level))
-                self.assertEqual(self.problems(), [])
+        self.edit("pay-d1", lambda d: d["entity"].update(evidence_level="extracted"))
+        self.assertEqual(self.problems(), [])
+
+    def test_confirmed_levels_need_confirmations(self):
+        self.entity("role/auditor.yaml", "id: auditor\ntype: role\n")
+        self.entity("goal/aim.yaml", "id: aim\ntype: goal\n")
+        one = "is confirmed-by-one-person but has no confirmation by a role of the set"
+        two = "is confirmed-by-two-roles but has no confirmations by two different roles of the set"
+        clerk, manager, auditor, goal = "ROLE-AC", "ROLE-FM", "auditor", "GOAL-1"
+        for roles, wrong, enough in (([], [], 0), ([clerk], [], 1), ([clerk, clerk], [], 1), ([clerk, manager], [], 2),
+                                     ([clerk, auditor], [], 2), ([auditor], [], 1),
+                                     ([goal], ["is confirmed by GOAL-1, which is no role"], 0),
+                                     ([clerk, "gone"], ["is confirmed by role gone, which is not in the set"], 1),
+                                     (["aim"], ["is confirmed by role aim, which is not in the set"], 0)):
+            for level, line, needed in (("confirmed-by-one-person", one, 1), ("confirmed-by-two-roles", two, 2),
+                                        ("extracted", "", 0)):
+                with self.subTest(level, roles=roles):
+                    listed = [{"role_id": role, "confirmed_on": f"2026-12-{day}"} for day, role in enumerate(roles, 10)]
+                    self.edit("pay-d1", lambda d, level=level, listed=listed: d["entity"].update(
+                        evidence_level=level, confirmations=listed))
+                    if not listed:
+                        self.edit("pay-d1", lambda d: d["entity"].pop("confirmations"))
+                    expected = wrong + ([line] if enough < needed else [])
+                    self.assertEqual(self.problems(), [f"{self.docs / 'pay-d1.md'}: {text}" for text in expected])
+
+    def test_role_that_several_files_claim_confirms_nothing(self):
+        for name in ("a", "b"):
+            self.entity(f"role/{name}.yaml", "id: auditor\ntype: role\n")
+        self.edit("pay-d1", lambda d: d["entity"].update(confirmations=[{"role_id": "auditor", "confirmed_on": "2026-12-30"}]))
+        self.expect("pay-d1.md: is confirmed by role auditor, which is not in the set")
+
+    def test_confirmation_of_the_wrong_shape(self):
+        for wrong, text in (({"role_id": "ROLE-AC"}, "'confirmed_on' is a required property"),
+                            ({"role_id": "ROLE-AC", "confirmed_on": "yesterday"}, "'yesterday' is not a 'date'"),
+                            ({"role_id": "ROLE-AC", "confirmed_on": "2026-12-30", "name": "Kim"}, "'name' was unexpected")):
+            with self.subTest(text):
+                self.edit("pay-d1", lambda d, wrong=wrong: d["entity"].update(confirmations=[wrong]))
+                self.expect(text)
+
+    def test_skipped_counts_fit_the_process_and_the_run(self):
+        def row(ref, *counts):
+            names = ("case_count", "without_count", "late_count", "unclear_count")
+            return {"activity_id": ref, **dict(zip(names, counts, strict=True))}
+
+        cases = rust.front(self.docs / "run-01.md")["entity"]["case_count"]
+        sums = "the skipped, late and unclear cases of PAY-A1 add up to 4, more than its case_count 3"
+        for listed, expected in (([row("PAY-A1", 3, 1, 1, 1)], []), ([row("PAY-A1", 0, 0, 0, 0)], []),
+                                 ([row("PAY-A1", 3, 2, 1, 1)], [sums]),
+                                 ([row("PAY-A1", cases + 1, 0, 0, 0)],
+                                  [f"the skips of PAY-A1 have the case_count {cases + 1}, more than the {cases} of the run"]),
+                                 ([row("PAY-A1", 1, 0, 0, 0)] * 2, ["counts the skips of activity PAY-A1 more than once"]),
+                                 ([row("PAY-D1", 1, 0, 0, 0)],
+                                  ["counts the skips of activity PAY-D1, which is no activity of the process"])):
+            with self.subTest(listed):
+                self.assertEqual(self.count(skipped_counts=listed), expected)
+        self.edit("run-01", lambda d: d["entity"].update(skipped_counts=[{"activity_id": "PAY-A1", "case_count": 1}]))
+        self.expect("'without_count' is a required property")
 
     def plan_test(self, operator, value, name="Match result", keep_allowed=False):
         """Gives the first outcome of the decision this test. Any value is allowed, unless `keep_allowed`."""

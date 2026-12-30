@@ -116,7 +116,23 @@ entity_types:
         evidence_level:
           type: string
           enum: [extracted, quote-verified, confirmed-by-one-person, confirmed-by-two-roles, observed-in-practice]
-          description: "How strong the evidence is: the last of these that holds. Extracted: taken from a source, and not yet compared with it. Quote verified: the exact quote was found at its place in the source. Confirmed by one person, or by two roles: people who know the work said that the record is right. Observed in practice: a log or an observation shows it. No tool can check the two confirmed levels yet: confirmed_by_role, which only a process definition has, holds one role, and nothing records each confirmation. How many separate sources there are is counted from the evidenced-by links, so it is not written here"
+          description: "How strong the evidence is: the last of these that holds. Extracted: taken from a source, and not yet compared with it. Quote verified: the exact quote was found at its place in the source. Confirmed by one person, or by two roles: people who know the work said that the record is right. Observed in practice: a log or an observation shows it. The two confirmed levels need entries in confirmations: one for the first, and two with different roles for the second. How many separate sources there are is counted from the evidenced-by links, so it is not written here"
+        confirmations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [role_id, confirmed_on]
+            additionalProperties: false
+            properties:
+              role_id:
+                type: string
+                minLength: 1
+                description: "entity_id of the role in which the person confirmed the record. Never the name of the person"
+              confirmed_on:
+                type: string
+                format: date
+          description: "One entry for each time that someone who knows the work said that this record is right, for example after its read-back. If the record changes in its meaning, remove the entries: the checks cannot tell that it changed after it was confirmed"
         purpose:
           type: string
           description: "Why the process exists"
@@ -165,11 +181,6 @@ entity_types:
               element_id:
                 type: string
           description: "References into an outside classification. Store the identifier only, never licensed text"
-        last_confirmed:
-          type: string
-          format: date
-        confirmed_by_role:
-          type: string
         next_review:
           type: string
           format: date
@@ -200,14 +211,30 @@ entity_types:
           description: "Verb and object"
         activity_type:
           type: string
-          enum: [manual, user, service, rule, model-call, agent, subprocess]
-          description: "How the work is done in this definition. Manual: by a person without a system. User: by a person in a system. Service: by code. Rule: by a decision table. Model call: one bounded request to a model. Agent: a model that chooses its own steps. Subprocess: described by another definition"
+          enum: [manual, user, service, rule, model-call, agent, subprocess, not-stated]
+          description: "How the work is done in this definition. Manual: by a person without a system. User: by a person in a system. Service: by code. Rule: by a decision table. Model call: one bounded request to a model. Agent: a model that chooses its own steps. Subprocess: described by another definition. Not stated: the sources do not say it, so a person has to find out"
         status:
           type: string
           enum: [draft, confirmed, disputed, retired]
         evidence_level:
           type: string
           enum: [extracted, quote-verified, confirmed-by-one-person, confirmed-by-two-roles, observed-in-practice]
+          description: "As on process-definition"
+        confirmations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [role_id, confirmed_on]
+            additionalProperties: false
+            properties:
+              role_id:
+                type: string
+                minLength: 1
+                description: "entity_id of the role in which the person confirmed the record. Never the name of the person"
+              confirmed_on:
+                type: string
+                format: date
           description: "As on process-definition"
         log_names:
           type: array
@@ -319,6 +346,22 @@ entity_types:
           type: string
           enum: [extracted, quote-verified, confirmed-by-one-person, confirmed-by-two-roles, observed-in-practice]
           description: "As on process-definition"
+        confirmations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [role_id, confirmed_on]
+            additionalProperties: false
+            properties:
+              role_id:
+                type: string
+                minLength: 1
+                description: "entity_id of the role in which the person confirmed the record. Never the name of the person"
+              confirmed_on:
+                type: string
+                format: date
+          description: "As on process-definition"
         question:
           type: string
         outcomes:
@@ -422,6 +465,22 @@ entity_types:
           type: string
           enum: [extracted, quote-verified, confirmed-by-one-person, confirmed-by-two-roles, observed-in-practice]
           description: "As on process-definition"
+        confirmations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [role_id, confirmed_on]
+            additionalProperties: false
+            properties:
+              role_id:
+                type: string
+                minLength: 1
+                description: "entity_id of the role in which the person confirmed the record. Never the name of the person"
+              confirmed_on:
+                type: string
+                format: date
+          description: "As on process-definition"
         timing:
           type: string
           description: "For a timer: the schedule or delay"
@@ -473,6 +532,22 @@ entity_types:
           type: string
           enum: [extracted, quote-verified, confirmed-by-one-person, confirmed-by-two-roles, observed-in-practice]
           description: "As on process-definition"
+        confirmations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [role_id, confirmed_on]
+            additionalProperties: false
+            properties:
+              role_id:
+                type: string
+                minLength: 1
+                description: "entity_id of the role in which the person confirmed the record. Never the name of the person"
+              confirmed_on:
+                type: string
+                format: date
+          description: "As on process-definition"
         authority:
           type: string
           description: "The law, contract, policy, or decision the rule rests on"
@@ -518,6 +593,22 @@ entity_types:
         evidence_level:
           type: string
           enum: [extracted, quote-verified, confirmed-by-one-person, confirmed-by-two-roles, observed-in-practice]
+          description: "As on process-definition"
+        confirmations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [role_id, confirmed_on]
+            additionalProperties: false
+            properties:
+              role_id:
+                type: string
+                minLength: 1
+                description: "entity_id of the role in which the person confirmed the record. Never the name of the person"
+              confirmed_on:
+                type: string
+                format: date
           description: "As on process-definition"
         detected_when:
           type: string
@@ -657,6 +748,33 @@ entity_types:
                       minimum: 0
                 description: "How often each outcome was taken. Name every outcome of the split, also one that was never taken"
           description: "How often each decision came up, and how often each outcome was taken, in this run or summary. A decision that is not listed was not counted. The clear times are the count without the unclear ones. For an exclusive or event-based split, the outcomes add up to the clear times. For a parallel split, each outcome has exactly the clear times. For an inclusive one, the outcomes add up to at least the clear times, and none is higher. The share of an outcome is calculated from these numbers, so it is not written here"
+        skipped_counts:
+          type: array
+          items:
+            type: object
+            required: [activity_id, case_count, without_count, late_count, unclear_count]
+            additionalProperties: false
+            properties:
+              activity_id:
+                type: string
+                description: "entity_id of an activity of the process, without which no way through the process leads to some later activity"
+              case_count:
+                type: integer
+                minimum: 0
+                description: "Number of cases that have an event of such a later activity"
+              without_count:
+                type: integer
+                minimum: 0
+                description: "How many of these cases have no event of the activity at all"
+              late_count:
+                type: integer
+                minimum: 0
+                description: "How many of these cases have the activity only after a later one"
+              unclear_count:
+                type: integer
+                minimum: 0
+                description: "In how many of these cases the log does not show for certain whether the activity was done in time"
+          description: "In how many cases an activity was skipped, or came too late, although the process requires it before a later one that the case has. The cases of the three counts are different ones, so together they are not more than case_count. In the other cases the activity was done in time. A case is unclear rather than counted as skipped or late if the log leaves a doubt. An activity that is not listed was not counted"
         unmatched_activities:
           type: array
           items:

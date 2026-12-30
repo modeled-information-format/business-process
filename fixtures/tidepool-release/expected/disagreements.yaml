@@ -1,0 +1,9 @@
+# What `compare` has to find when dis-1.md and dis-2.md are taken away, worked out by hand.
+- kind: missing-element
+  elements: [REL-A4]
+  evidence: [EV-15, EV-17, RUN-1]   # the maintainer, the procedure, and the log: 2 of 9
+  recorded: DIS-1
+- kind: missing-element
+  elements: [REL-A8]
+  evidence: [EV-09, RUN-1]          # the procedure, and the log: 1 of 9
+  recorded: DIS-2

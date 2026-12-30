@@ -22,7 +22,7 @@ and checks:
 - process: start and end events, every element reachable, every outcome of a split
   matched by a link, a test of an outcome that names one work output of an
   earlier step and a value it can have, no two outcomes with the same test where only one is taken, one performer or more for each activity, an owner, evidence
-  and its level for each element past draft, a level that the evidence can bear, a run whose version the process has or had, and whose counts fit together and name its
+  and its level for each element past draft, a level that the evidence or the confirmations can bear, roles of the set behind each confirmation, a run whose version the process has or had, and whose counts fit together and name its
   activities, splits and outcomes, a log name that belongs to one activity, an automation made from the current version, and an assessment and owner behind each approved automation.
 
 The Rust command `business-process check` holds the records to the same rules. docs/reference/two-checkers.md lists where the two differ.
@@ -745,7 +745,8 @@ def wrong_counts(entity, processes):
     """What is wrong with the version and the counts of a run. `processes` has those that it is of: the entity of each,
     the entities of its elements, and whether the run names it directly."""
     version, activities, decisions = entity.get("definition_version"), rows(entity, "activity_counts"), rows(entity, "decision_counts")
-    if version is None and not activities and not decisions:
+    skipped = rows(entity, "skipped_counts")
+    if version is None and not activities and not decisions and not skipped:
         return []
     if not processes:
         return ["has counts or a version, but no run-of link that leads to a process"]
@@ -770,10 +771,12 @@ def wrong_counts(entity, processes):
         # An element of a process that has moved on may have changed with it
         return None if any(map(is_it, changed)) else next(filter(is_it, held), None)
 
-    counted = [shown(row.get("activity_id")) for row in activities]
-    out += [f"counts activity {ref} more than once" for ref in repeated(counted)]
-    out += [f"counts activity {ref}, which is no activity of the process" for ref in sorted(set(counted))
-            if whole and part("process-activity", ref) is None]
+    for listed, counts in ((activities, "counts activity"), (skipped, "counts the skips of activity")):
+        counted = [shown(row.get("activity_id")) for row in listed]
+        out += [f"{counts} {ref} more than once" for ref in repeated(counted)]
+        out += [f"{counts} {ref}, which is no activity of the process" for ref in sorted(set(counted))
+                if whole and part("process-activity", ref) is None]
+    out += [line for row in skipped for line in wrong_skips(row, entity.get("case_count"))]
     out += [f"counts decision {ref} more than once" for ref in repeated(shown(row.get("decision_id")) for row in decisions)]
     for row in decisions:
         ref = shown(row.get("decision_id"))
@@ -784,6 +787,31 @@ def wrong_counts(entity, processes):
         else:
             out += wrong_decision(ref, row, split)
     return out
+
+
+def is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def plain(number):
+    """A number as the Rust command writes it."""
+    return f"{Decimal(repr(number)):f}".removesuffix(".0").replace("Infinity", "inf")
+
+
+def wrong_skips(row, cases):
+    """What is wrong with the counts of the cases that lack an activity, in a run of this many cases."""
+    ref, count = shown(row.get("activity_id")), row.get("case_count")
+    if not is_number(count):  # the check against the ontology reports it
+        return []
+    count = float(count) + 0.0
+    if is_number(cases) and count > float(cases):
+        return [f"the skips of {ref} have the case_count {plain(count)}, more than the {plain(float(cases) + 0.0)} of the run"]
+    numbers = [row.get(name) for name in ("without_count", "late_count", "unclear_count")]
+    if not all(map(is_number, numbers)):
+        return []
+    total = functools.reduce(operator.add, map(float, numbers), 0.0)
+    return [f"the skipped, late and unclear cases of {ref} add up to {plain(total)}, more than its case_count {plain(count)}"
+            ] if total > count else []
 
 
 def wrong_decision(ref, row, split):
@@ -798,7 +826,7 @@ def wrong_decision(ref, row, split):
     unclear = 0 if row.get("unclear_count") is None else row["unclear_count"]
     numbers = [row.get("count"), unclear, *(one.get("count") for one in taken)]
     # The check against the ontology reports a number that is missing or of the wrong kind
-    if out or not all(isinstance(one, (int, float)) and not isinstance(one, bool) for one in numbers):
+    if out or not all(map(is_number, numbers)):
         return out
     count, unclear, *numbers = (float(one) + 0.0 for one in numbers)  # as the Rust command reads them, with 0 for -0
     return wrong_sums(ref, text_of(split or {}, "gateway_kind"), count, unclear, dict(zip(labels, numbers, strict=True)))
@@ -806,9 +834,6 @@ def wrong_decision(ref, row, split):
 
 def wrong_sums(ref, kind, count, unclear, taken):
     """Whether the counts of the outcomes fit how often the decision came up."""
-    def plain(number):
-        return f"{Decimal(repr(number)):f}".removesuffix(".0").replace("Infinity", "inf")  # as the Rust command writes it
-
     clear, total = count - unclear, functools.reduce(operator.add, taken.values(), 0.0)  # sum() rounds in another way than Rust
     if clear < 0:
         return [f"{ref} has the count {plain(count)}, but the higher unclear_count {plain(unclear)}"]
@@ -837,8 +862,9 @@ def shared_log_names(activities):
             for name in sorted(listed) if len(names[name]) > 1]
 
 
-def check_processes(docs, entity_problems=()):
-    """Rules that need the whole set of records, not one document. The reader finds the problems of the entities."""
+def check_processes(docs, entity_problems=(), roles=()):
+    """Rules that need the whole set of records, not one document. The reader finds the problems of the entities, and the
+    `roles` that no record describes, by their id."""
     out = list(entity_problems)
     ends = docs | {link["_to"]: link["_end"] for doc in docs.values() for link in doc["relationships"] if link["_to"]}
     links = defaultdict(list)
@@ -971,6 +997,19 @@ def check_processes(docs, entity_problems=()):
         level = entity.get("evidence_level")
         if needs_evidence and entity.get("status") not in ("draft", "proposed") and level is None:
             bad("is past draft but has no evidence_level")
+        confirming = {shown(one.get("role_id")) for one in rows(entity, "confirmations")}
+        for ref in sorted(confirming):
+            if ref not in by_id and ref not in roles:
+                bad(f"is confirmed by role {ref}, which is not in the set")
+            elif ref in by_id and text_of(by_id[ref].get("entity") or {}, "entity_type") != "role":
+                bad(f"is confirmed by {ref}, which is no role")
+            else:
+                continue
+            confirming.remove(ref)
+        if level == "confirmed-by-one-person" and not confirming:
+            bad("is confirmed-by-one-person but has no confirmation by a role of the set")
+        if level == "confirmed-by-two-roles" and len(confirming) < 2:
+            bad("is confirmed-by-two-roles but has no confirmations by two different roles of the set")
         behind = [ends[p].get("entity") or {} for p in links[(path, "evidenced-by")]]
         if level == "observed-in-practice" and not any(e.get("entity_type") == "process-run" or e.get("source_kind") in OBSERVED
                                                        for e in behind):
@@ -1024,7 +1063,8 @@ def against_ontologies(onts, docs):
 
 
 def read_set(folder):
-    """What is wrong with the shape of the records of a folder, the records by file, and what is wrong with the entities."""
+    """What is wrong with the shape of the records of a folder, the records by file, what is wrong with the entities, and
+    the ids of the roles that no record describes."""
     whole = read_folder(folder)
     problems, docs = [], {record["path"]: record["data"] for record in whole["records"]}
     entities = {one["path"]: {"_urn": one["id"], "entity": {"entity_type": one["type"]}} for one in whole["entities"]}
@@ -1032,14 +1072,18 @@ def read_set(folder):
         path, doc = record["path"], record["data"]
         doc["_urn"] = f"urn:mif:{doc['id']}"
         problems += [f"{path}: {line}" for line in tidy(doc, record["targets"], docs | entities) + demands(doc)]
-    return problems, docs, whole["problems"]
+    prefix = "urn:mif:entity:role:"
+    claimed_twice = {one["id"] for one in whole["entities"] if not one["type"]}
+    roles = {one["id"].removeprefix(prefix) for one in whole["entities"]
+             if one["id"].startswith(prefix) and one["id"] not in claimed_twice}
+    return problems, docs, whole["problems"], roles
 
 
 def run(ontology_dir, folder):
     onts = Ontologies(ontology_dir)
-    problems, docs, entity_problems = read_set(folder)
+    problems, docs, entity_problems, roles = read_set(folder)
     problems += [f"{where}: {text}" for where, _, _, text in against_ontologies(onts, docs)]
-    return problems + check_processes(docs, entity_problems), len(docs)
+    return problems + check_processes(docs, entity_problems, roles), len(docs)
 
 
 def say(text, stream):

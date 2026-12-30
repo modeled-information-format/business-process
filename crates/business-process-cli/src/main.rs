@@ -1,7 +1,9 @@
 //! The `business-process` command.
 
+mod compare;
 mod export_github;
 mod import_log;
+mod read_back;
 
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -60,6 +62,21 @@ enum Command {
     /// 2 wrong use, 3 the file for the record is already there, 4 the log or a record could not be
     /// used, 5 writing the result failed. If that was the output only, the record is there.
     ImportLog(Box<import_log::ImportLog>),
+    /// Compares the records of a process, as one source states it, with its other definitions and with
+    /// the summaries of its runs. Prints the disagreements, what is not sure, what a record
+    /// holds already, and what it did not compare, as JSON. A last line on the
+    /// error output has the numbers. With --out it also writes the new disagreements as records.
+    ///
+    /// Exit status: 0 nothing to look at, 1 something to look at, 2 wrong use, 3 the folder for the
+    /// records is already there, 4 a record or an option could not be used, 5 writing failed. If that
+    /// was the output only, the records are there.
+    Compare(compare::Compare),
+    /// Tells the records of a process in plain sentences, as Markdown, for the people who do the work to
+    /// correct. It ends with questions about what the records leave open. It reads only.
+    ///
+    /// Exit status: 0 done, 2 wrong use, 4 the process is not clear or a record could not be read,
+    /// 5 writing the result failed.
+    ReadBack(read_back::ReadBack),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -110,6 +127,16 @@ fn main() -> ExitCode {
             records.map(|records| (format!("{}\n", records.to_json()), 0))
         },
         Command::ImportLog(import) => import.run(),
+        Command::Compare(compare) => match compare.run() {
+            Ok((text, summary, code)) => {
+                let code = written(&mut std::io::stdout(), &text, code);
+                // Beside the result, so that a program can still read that
+                let _ = writeln!(std::io::stderr(), "{summary}");
+                return code;
+            },
+            Err(stopped) => Err(stopped),
+        },
+        Command::ReadBack(read_back) => read_back.run(),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {
@@ -169,6 +196,12 @@ fn fix(error: &CheckError) -> &'static str {
         CheckError::Read { .. } => "check that the folder is there and that you may read it",
         _ => "correct the front matter; `mif-cli validate <file>` says more",
     }
+}
+
+/// The values of an option that takes two, two by two.
+fn pairs(values: &[String]) -> Vec<(String, String)> {
+    let (pairs, _) = values.as_chunks::<2>();
+    pairs.iter().cloned().map(Into::into).collect()
 }
 
 /// Writes a file that is not there yet.

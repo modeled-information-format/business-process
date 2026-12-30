@@ -13,16 +13,18 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
-| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, and what [`export-github`](docs/reference/export-github.md) writes, and how. Also [where the two checkers differ](docs/reference/two-checkers.md) |
+| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, what [`compare`](docs/reference/compare.md) finds, what [`read-back`](docs/reference/read-back.md) tells, and what [`export-github`](docs/reference/export-github.md) writes, and how. Also [where the two checkers differ](docs/reference/two-checkers.md) |
 | `findings/` | The 15 main findings, one MIF document each |
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `processes/mif-release/` | The first real process: [how MIF work gets released](processes/mif-release/README.md), taken from two sets of documents, with the counts of twelve releases. Drafts that nobody has confirmed |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
-| `fixtures/event-logs/` | Two small invented logs with gaps, and [their counts made by hand](fixtures/event-logs/expected.yaml) |
+| `fixtures/event-logs/` | Small invented logs: two with gaps and [their counts made by hand](fixtures/event-logs/expected.yaml), and short cases for doubtful decisions and skipped activities |
+| `fixtures/comparison/` | Invented pairs of sources that agree or differ, each with the exact answer that `compare` has to give, and one new record |
+| `fixtures/readback/` | An invented process with odd cases, and the texts that `read-back` has to give for it and for the supplier invoice |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
 | `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub, and the log that they have to give |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), and [makes such a log from GitHub records](#make-an-event-log-from-github-records) |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), [makes such a log from GitHub records](#make-an-event-log-from-github-records), [compares sources](#compare-what-the-sources-say), and [tells a process in plain sentences](#read-a-process-back-to-the-people-who-do-it) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from [a list of differences](docs/reference/two-checkers.md), and both to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
 | `research_notes/` | The notes behind the report, with sources and gaps |
@@ -49,7 +51,7 @@ Both hold each record to the ontology that it names, strictly: what MIF only war
 
 Both take the ontologies from `.mif/ontologies` in the folder where you start them, not from the folder that you check. Name another folder with `--ontologies`.
 
-Both check each `process-run`: the version it states, and its counts, which have to fit together and name activities and outcomes of the process. Both also check that a name from a log belongs to one activity only. For a run of an older version, they check less, because the set no longer holds that version. The rules are in the [ontology](ontologies/business-process.ontology.yaml): `definition_version`, `activity_counts` and `decision_counts` under `process-run`, and `log_names` under `process-activity`.
+Both check each `process-run`: the version it states, and its counts, which have to fit together and name activities and outcomes of the process. Both also check that a name from a log belongs to one activity only. For a run of an older version, they check less, because the set no longer holds that version. The rules are in the [ontology](ontologies/business-process.ontology.yaml): `definition_version`, `activity_counts`, `decision_counts` and `skipped_counts` under `process-run`, and `log_names` under `process-activity`.
 
 The two agree on the [shared cases of MIF](tests/shared_cases.yaml), and on the faults that the tests plant, apart from [a list of differences](docs/reference/two-checkers.md). They were written separately, so each can show a mistake in the other. The Rust command uses the check of [`mif-rs`](https://github.com/modeled-information-format/mif-rs). Only that command finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
 
@@ -80,7 +82,15 @@ Every element past draft has to state its `evidence_level`. From weak to strong:
 | `confirmed-by-two-roles` | People in two roles said so |
 | `observed-in-practice` | A log or an observation shows it |
 
-State the last one that holds. The checks ask for an exact quote behind `quote-verified`, and for a run, a log or an observation behind `observed-in-practice`. They cannot tell whether somebody confirmed a record, so for the other levels no problem does not mean that the level is right.
+State the last one that holds. The checks ask for an exact quote behind `quote-verified`, and for a run, a log or an observation behind `observed-in-practice`. For `confirmed-by-one-person` they ask for an entry in the `confirmations` of the record, and for `confirmed-by-two-roles` for entries of two different roles:
+
+```yaml
+  confirmations:
+  - role_id: ROLE-AC
+    confirmed_on: '2026-12-30'
+```
+
+`role_id` names a role in the folder, never a person. The checks cannot tell whether that person really said so, or whether the record changed since. So if you change what a record says, remove its confirmations. For `extracted`, there is nothing to check.
 
 The command shows `nothing` where the record states no level. It ends with status 0, or as in the Rust column below if it cannot read the records or write the result.
 
@@ -148,6 +158,7 @@ It reads OCEL 2.0 in JSON, and XES. It does not read OCEL 2.0 as XML or SQLite, 
 | `activity_counts` | How often each activity of the process ran |
 | `decision_counts` | For each `--decision`: how often each outcome was taken, and how often the decision came up |
 | `unclear_counts` | How many of these times the log does not tell what was decided |
+| `skipped_counts` | For each activity that a later one needs: in how many cases it was left out or came too late, and in how many the log does not tell |
 | `unmatched_activities` | Names of events that belong to no activity of the process. Capitals count |
 | `without` | For each `--without`: the cases that have the first activity but not the second, in whatever order, and in `of` how many have the first |
 | `log_digest` | The digest of the log file |
@@ -162,6 +173,37 @@ To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `proc
 **How the outcome of a decision is read.** `--decision REL-D2 decision` says that the attribute `decision` of an event holds the value that shows the outcome of the split `REL-D2`. The tests of the outcomes choose which one was taken, or their labels if they have no tests. A value counts if the split was reached with it, so one that was given again before the split counts only once. Only logged values are counted, not decisions that nobody wrote down: in the example, `notes` says that two releases went on without one.
 
 The command ends with status 0, or with 1 if `notes` names something that was left out or looks wrong. [What import-log counts, and how](docs/reference/import-log.md) has the exact rule for each figure, every option, and the other statuses.
+
+## Compare what the sources say
+
+`business-process compare` holds the records of a process, as one source states it, against other definitions of the same process and against the summaries of its runs:
+
+```bash
+cargo run --quiet -- compare <folder> --process <entity_id> --out <new folder>
+```
+
+Without `--with`, the other definitions are those with the same `process_key`. The runs are the `process-run` records with a `run-of` link to the first definition. The result is JSON with four lists:
+
+| Name | What it holds |
+|---|---|
+| `disagreements` | Differences that are sure: a step that one source does not have or the log lacks, another order, another performer, another condition |
+| `not_sure` | What may be a difference, and why that is open, such as two steps that may be the same under other names |
+| `already_recorded` | Differences that a record in the folder holds already. If one was settled, and newer runs still show it, they are named |
+| `not_compared` | What the command passed over, with the reason and the number. Without it, empty lists would look like agreement. The last line on the screen has the numbers of all four |
+
+With `--out`, each new disagreement is also written as a `source-disagreement` record, with what each source says and its evidence. Move these into the folder with the records, so that the next comparison knows them. The command does not say which source is right: [a person settles it](docs/reference/compare.md#keep-and-settle-the-new-records). What is not sure never becomes a record.
+
+If two records are the same step, role or rule under different names, say so with `--same <entity_id> <entity_id>`. The new records then say that a person matched them. The command ends with status 0 if there is nothing to look at, and with 1 if there is. [What compare finds, and how](docs/reference/compare.md) has every rule and the other statuses.
+
+## Read a process back to the people who do it
+
+`business-process read-back` tells the records of a process in short plain sentences, as Markdown:
+
+```bash
+cargo run --quiet -- read-back <folder> --process <entity_id>
+```
+
+`--process` is needed only if the folder holds several definitions. The text goes through the steps in order: who does each one, how, what comes next, and what can go wrong. It ends with questions about what the records leave open, and says who has confirmed what. No model writes any of it. Give it to the people who do the work, correct the records, and add an entry to `confirmations` for what they say is right. [What read-back writes, and what to do with the answers](docs/reference/read-back.md) has every part and question.
 
 ## Make an event log from GitHub records
 

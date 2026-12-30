@@ -6,7 +6,7 @@ use business_process_core::{EventLog, LogError, Question, Records, RunRecord, Su
 use clap::Args;
 use jiff::Timestamp;
 
-use crate::{Stopped, write_new};
+use crate::{Stopped, pairs, write_new};
 
 #[derive(Debug, Args)]
 pub struct ImportLog {
@@ -75,9 +75,4 @@ impl ImportLog {
         let code = u8::from(!summary.notes().is_empty());
         Ok((format!("{:#}\n", summary.to_json()), code))
     }
-}
-
-fn pairs(values: &[String]) -> Vec<(String, String)> {
-    let (pairs, _) = values.as_chunks::<2>();
-    pairs.iter().cloned().map(Into::into).collect()
 }
