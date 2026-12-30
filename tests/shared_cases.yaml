@@ -2,6 +2,8 @@
 # https://github.com/modeled-information-format/MIF: the folder cases and codes.yaml. Its README.md, which explains them,
 # and its own pending list stay there. To take a newer copy, replace both, then correct the commit and the checksum here.
 # test_shared_cases.py says how the checksum is made.
+# tests/shared-cases/.mif/config.yaml is not part of the copy. It keeps the identifiers that the cases repeat on purpose
+# out of the bundle of this repository.
 commit: 91818596efa44ea381b3b300473fdf1fefef05e8
 sha256: 422e28e488438a040c87d8c2773e61968e378441dd9c9f5513e9a884cf50fed4
 
