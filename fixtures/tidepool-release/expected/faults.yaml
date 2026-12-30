@@ -33,6 +33,10 @@
   record: rel-d1
   set: {evidence_level: observed-in-practice}
   expect: "is observed-in-practice but links to no run, log or observation"
+- fault: A step said to be confirmed by two roles, with only one that did
+  record: rel-a2
+  set: {evidence_level: confirmed-by-two-roles, confirmations: [{role_id: ROLE-RM, confirmed_on: '2026-12-29'}]}
+  expect: "is confirmed-by-two-roles but has no confirmations by two different roles of the set"
 - fault: An activity that leads nowhere
   record: rel-a9
   drop_links: followed-by
@@ -73,6 +77,10 @@
   record: run-1
   set: {decision_counts: [{decision_id: REL-D3, count: 9, outcome_counts: [{outcome_label: Package, count: 9}, {outcome_label: Downloads, count: 8}]}]}
   expect: "outcome Downloads of REL-D3 has the count 8, less than 9"
+- fault: More skipped cases than reached a later step
+  record: run-1
+  set: {skipped_counts: [{activity_id: REL-A4, case_count: 1, without_count: 2, late_count: 0, unclear_count: 0}]}
+  expect: "the skipped, late and unclear cases of REL-A4 add up to 2, more than its case_count 1"
 - fault: A log name that belongs to another activity
   record: rel-a3
   set: {log_names: [Correct the fault, Run the release check]}

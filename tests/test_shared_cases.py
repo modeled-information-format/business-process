@@ -27,7 +27,7 @@ def answer(case):
     """What the checker finds, as (code, id of the record or ontology, place). Two messages about one value count once."""
     try:
         onts = check.Ontologies(case / "ontologies")
-        _, docs, of_entities = check.read_set(case / "records")
+        _, docs, of_entities, _ = check.read_set(case / "records")
     except check.Unreadable as error:  # the check stops with status 2
         for folder, text in (("ontologies", "no ontologies in"), ("records", "no MIF documents in")):
             if text in str(error):

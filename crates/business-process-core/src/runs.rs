@@ -13,7 +13,12 @@ pub(crate) fn run<'a>(records: &'a Records, record: &Record) -> Vec<String> {
     let version = &record.entity()["definition_version"];
     let activities = record.list("activity_counts");
     let decisions = record.list("decision_counts");
-    if version.is_null() && activities.is_empty() && decisions.is_empty() {
+    let skipped = record.list("skipped_counts");
+    if version.is_null()
+        && [activities, decisions, skipped]
+            .iter()
+            .all(|l| l.is_empty())
+    {
         return Vec::new();
     }
     let followed = processes(records, record);
@@ -57,16 +62,23 @@ pub(crate) fn run<'a>(records: &'a Records, record: &Record) -> Vec<String> {
         let mut parts = parts.iter().filter(|_| !is_changed);
         parts.find(is_it).copied()
     };
-    let counted = named(activities, "activity_id");
-    let twice = repeated(&counted).into_iter();
-    found.extend(twice.map(|id| format!("counts activity {id} more than once")));
-    let counted: BTreeSet<String> = counted.into_iter().collect();
-    let unknown = counted
-        .iter()
-        .filter(|id| is_whole && part("process-activity", id).is_none());
-    found.extend(
-        unknown.map(|id| format!("counts activity {id}, which is no activity of the process")),
-    );
+    for (rows, counts) in [
+        (activities, "counts activity"),
+        (skipped, "counts the skips of activity"),
+    ] {
+        let counted = named(rows, "activity_id");
+        let twice = repeated(&counted).into_iter();
+        found.extend(twice.map(|id| format!("{counts} {id} more than once")));
+        let counted: BTreeSet<String> = counted.into_iter().collect();
+        let unknown = counted
+            .iter()
+            .filter(|id| is_whole && part("process-activity", id).is_none());
+        found.extend(
+            unknown.map(|id| format!("{counts} {id}, which is no activity of the process")),
+        );
+    }
+    let cases = number(&record.entity()["case_count"]);
+    found.extend(skipped.iter().filter_map(|row| skips(row, cases)));
     let twice = repeated(&named(decisions, "decision_id")).into_iter();
     found.extend(twice.map(|id| format!("counts decision {id} more than once")));
     for row in decisions {
@@ -96,6 +108,25 @@ fn processes<'a>(records: &'a Records, run: &Record) -> Vec<&'a Record> {
     };
     let all = records.iter().filter(|r| r.kind() == "process-definition");
     all.filter(is_of).collect()
+}
+
+/// What is wrong with the counts of the cases that lack an activity, in a run of this many cases.
+fn skips(row: &Value, cases: Option<f64>) -> Option<String> {
+    let id = shown(&row["activity_id"]);
+    let count = number(&row["case_count"])?;
+    if let Some(cases) = cases.filter(|cases| count > *cases) {
+        return Some(format!(
+            "the skips of {id} have the case_count {count}, more than the {cases} of the run"
+        ));
+    }
+    let names = ["without_count", "late_count", "unclear_count"];
+    let numbers: Option<Vec<f64>> = names.iter().map(|name| number(&row[*name])).collect();
+    let sum = numbers?.iter().fold(0.0, |sum, number| sum + number);
+    (sum > count).then(|| {
+        format!(
+            "the skipped, late and unclear cases of {id} add up to {sum}, more than its case_count {count}"
+        )
+    })
 }
 
 /// What is wrong with the counts of one decision. Without its split, only what holds for every kind.

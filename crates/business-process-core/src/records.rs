@@ -198,6 +198,11 @@ impl Records {
         found.and_then(|&i| self.all.get(i))
     }
 
+    /// What has this `entity_id`: a record, or else a role that no MIF record describes.
+    pub(crate) fn by_id_or_role(&self, id: &str) -> Option<&Record> {
+        self.by_id(id).or_else(|| self.entities.role(id))
+    }
+
     /// The record that `target` names in a link of `from`: by address, by the identifier of the
     /// entity that it describes, or by a path from the root of the bundle or from the folder of `from` (section 5.3 of the MIF specification).
     /// A path is compared as it is written: capitals count, and linked folders are not followed.
