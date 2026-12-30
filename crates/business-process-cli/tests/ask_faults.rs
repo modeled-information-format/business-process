@@ -293,6 +293,57 @@ mod ask_faults {
     }
 
     #[test]
+    fn a_path_can_pass_a_shared_subprocess_once_for_each_activity() {
+        let folder = sketched(
+            "shared",
+            &json!({
+                "P0": {"type": "process-definition", "has-element": ["X", "Y", "Z"]},
+                "P1": {"type": "process-definition", "has-element": ["S1", "S2"]},
+                "X": step(&json!({"decomposed-as": ["P1"], "followed-by": ["Y"]})),
+                "Y": step(&json!({"decomposed-as": ["P1"], "followed-by": ["Z"]})),
+                "Z": step(&json!({})),
+                "S1": step(&json!({"followed-by": ["S2"]})),
+                "S2": step(&json!({})),
+            }),
+        );
+        let told = doubtful(&folder, &["paths", "--from", "S1", "--to", "Z"]);
+        assert_eq!(paths(&told), ["S1 S2 Z", "S1 S2 Y S1 S2 Z"]);
+        // It is the same for both activities, so it is told once
+        let told = doubtful(&folder, &["paths", "--from", "S1", "--to", "S2"]);
+        assert_eq!(paths(&told), ["S1 S2"]);
+    }
+
+    #[test]
+    fn an_entity_that_nothing_uses_makes_no_question_unclear() {
+        let folder = invoice(
+            "unused",
+            "role-ac.md",
+            "name: Accounts clerk",
+            "name: Accounts clerk",
+        );
+        let entities = folder.join(".mif/entities");
+        std::fs::create_dir_all(&entities).unwrap();
+        for (file, id, kind) in [
+            ("clerk", "clerk", "role"),
+            ("billing", "billing", "process-definition"),
+            ("one", "auditor", "role"),
+            ("two", "auditor", "role"),
+        ] {
+            let text = format!("id: {id}\ntype: {kind}\nname: Accounts clerk\n");
+            std::fs::write(entities.join(format!("{file}.yaml")), text).unwrap();
+        }
+        let told: Value =
+            serde_json::from_slice(&run(&folder, &["steps", "--by", "Accounts clerk"]).stdout)
+                .unwrap();
+        assert_eq!(named(&told), ["PAY-A1", "PAY-D1"]);
+        let claimed = run(
+            &folder,
+            &["affects", "--element", "urn:mif:entity:role:auditor"],
+        );
+        assert_eq!(claimed.status.code(), Some(4), "{claimed:?}");
+    }
+
+    #[test]
     fn a_question_about_all_that_follows_ends() {
         let folder = root().join("examples/supplier-invoice");
         let ask = |steps: &str| run(&folder, &["next", "--element", "PAY-A1", "--steps", steps]);

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};
 use serde_json::{Value, json};
 
 use super::map::{Map, Place};
-use super::ways::{Spot, Way, join, ways};
+use super::ways::{Spot, Way, join, spots, ways};
 
 /// The ways from a step, and on from there, for as many steps as asked. Each step is told once.
 pub(super) fn next(map: &Map<'_>, first: Vec<Way>, start: Place, steps: usize) -> Vec<Value> {
@@ -63,14 +63,13 @@ impl Walk<'_, '_> {
     /// How many steps it takes from a spot to the goal without a spot of `taken`.
     fn distance(&mut self, from: &Spot, taken: &[Spot]) -> Option<usize> {
         let goal = self.goal;
-        let mut seen = BTreeSet::new();
+        let mut seen: BTreeSet<Spot> = taken.iter().cloned().collect();
         let mut todo = VecDeque::from([(from.clone(), 0)]);
         while let Some((spot, steps)) = todo.pop_front() {
             if spot.step == goal {
                 return Some(steps);
             }
-            let is_taken = taken.iter().any(|one| one.is_same(&spot));
-            if !is_taken && seen.insert(spot.clone()) {
+            if seen.insert(spot.clone()) {
                 let next = self.ways(&spot).iter();
                 todo.extend(next.map(|(to, _)| (to.clone(), steps + 1)));
             }
@@ -98,18 +97,26 @@ pub(super) fn paths(map: &Map<'_>, from: Place, to: Place, limit: usize) -> (Vec
         goal: to,
     };
     let mut found = Vec::new();
-    let mut started = BinaryHeap::from([Reverse(Started {
-        length: 0,
-        turns: Vec::new(),
-        spots: vec![Spot::at(from)],
-    })]);
+    let start = |spot| {
+        Reverse(Started {
+            length: 0,
+            turns: Vec::new(),
+            spots: vec![spot],
+        })
+    };
+    // Inside a subprocess, the way on depends on the activity that led there
+    let mut started: BinaryHeap<_> = spots(map, from).into_iter().map(start).collect();
     while let Some(Reverse(Started { turns, spots, .. })) = started.pop() {
         let Some(here) = spots.last() else { continue };
         if here.step == to && !turns.is_empty() {
+            let told = walk.told(&turns, &spots);
+            if found.contains(&told) {
+                continue;
+            }
             if found.len() == limit {
                 return (found, true);
             }
-            found.push(walk.told(&turns, &spots));
+            found.push(told);
             continue;
         }
         let next = walk.ways(here).to_vec();

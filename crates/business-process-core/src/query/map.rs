@@ -51,8 +51,8 @@ impl<'a> Map<'a> {
             map.out.push(ends);
         }
         // Without a link to it, a role can still stand in an attribute
-        for entity in records.others() {
-            map.place_or_new(entity);
+        for role in records.roles() {
+            map.place_or_new(role);
         }
         map.into = vec![Vec::new(); map.all.len()];
         let all = map.out.iter().enumerate();
@@ -184,7 +184,13 @@ impl<'a> Map<'a> {
             !own.is_empty() && own == plain
         };
         let named = self.iter().filter(|(_, one)| is_named(one));
-        let named: Vec<Place> = named.map(|(place, _)| place).collect();
+        let mut named: Vec<Place> = named.map(|(place, _)| place).collect();
+        // A role that nothing links to does not make the name of a record unclear
+        let is_used =
+            |place: &Place| *place < self.records.len() || !self.links_in(*place).is_empty();
+        if named.iter().any(is_used) {
+            named.retain(is_used);
+        }
         match named.as_slice() {
             [one] => Ok(*one),
             [] => Err(QueryError::Unknown {

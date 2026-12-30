@@ -33,6 +33,36 @@ impl Spot {
     }
 }
 
+/// The spots at which work can be in a step: one for each chain of activities that leads into its process.
+pub(super) fn spots(map: &Map<'_>, step: Place) -> BTreeSet<Spot> {
+    let mut found = BTreeSet::new();
+    let mut todo = vec![(step, Vec::new())];
+    while let Some((inner, calls)) = todo.pop() {
+        let processes = map.from(inner, "has-element");
+        let around = processes
+            .iter()
+            .map(|process| map.from(*process, "decomposed-as"));
+        let around: Vec<Vec<Place>> = around.collect();
+        if around.iter().any(Vec::is_empty) || around.is_empty() {
+            let calls = calls.clone();
+            found.insert(Spot { step, calls });
+        }
+        for caller in around
+            .into_iter()
+            .flatten()
+            .filter(|one| !calls.contains(one))
+        {
+            let mut outer = vec![caller];
+            outer.extend(&calls);
+            todo.push((caller, outer));
+        }
+    }
+    if found.is_empty() {
+        found.insert(Spot::at(step));
+    }
+    found
+}
+
 /// One way from a step.
 #[derive(Debug, Clone)]
 pub(super) struct Way {
