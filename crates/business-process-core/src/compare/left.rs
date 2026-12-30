@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
-use super::sides::{Match, Matches, Side, definitions};
+use super::sides::{Match, Matches, PERFORMERS, Side, definitions};
 use super::{by_name, is_run, plain};
 use crate::Records;
 use crate::parts::{Parts, governed};
@@ -37,6 +37,9 @@ const LINKS: [&str; 7] = [
     "has-element",
     "variant-of",
 ];
+
+/// The rules whose `applies_to_ids` name two steps in their order.
+const ORDERED: [&str; 3] = ["precedence", "response", "succession"];
 
 /// The records that were passed over, in groups with the reason. One thing can be several records,
 /// such as the two of a pair.
@@ -75,10 +78,12 @@ impl<'a> Left<'a> {
 
     /// The records of one definition that are not compared at all.
     pub(super) fn of_side(&mut self, side: &Side<'a>) {
+        self.each(
+            "they no longer hold, or are only about what no longer holds",
+            side.past.iter().copied(),
+        );
         for one in &side.left {
-            let why = if !one.is_current() {
-                "they no longer hold".to_owned()
-            } else if one.kind() == "decision-point" {
+            let why = if one.kind() == "decision-point" {
                 "joins, and parallel and inclusive splits, count only for the order".to_owned()
             } else {
                 format!("records of the type {} are not compared", one.kind())
@@ -153,7 +158,9 @@ impl<'a> Fields<'a, '_> {
         let fields = pair.map(|one| one.entity().as_object().unwrap_or(&empty));
         let names: BTreeSet<&String> = fields.iter().flat_map(|one| one.keys()).collect();
         let is_known = |name: &str| {
-            FIELDS.contains(&name) || (name == "outcomes" && ours.kind() == "decision-point")
+            // What the process is called decides nothing, so it can only be named
+            (FIELDS.contains(&name) && !(name == "name" && kind == "the process"))
+                || (name == "outcomes" && ours.kind() == "decision-point")
         };
         let links = pair.map(|one| self.links(one));
         let differ = names.into_iter().filter(|name| {
@@ -172,6 +179,11 @@ impl<'a> Fields<'a, '_> {
         let about = pair.map(|rule| self.keys(governed(self.records, rule)));
         if ours.kind() == "process-rule" && about[0] != about[1] {
             left.add("what a rule is about is not the same", pair);
+        } else if ORDERED.contains(&ours.text("order_template")) {
+            let [ours, theirs] = pair.map(|rule| self.in_order(rule));
+            if ours != theirs {
+                left.add("what a rule is about is not in the same order", pair);
+            }
         }
     }
 
@@ -184,24 +196,35 @@ impl<'a> Fields<'a, '_> {
             .collect()
     }
 
-    /// The records in a form that is the same for what is the same on both sides.
+    /// The steps in the list of a rule, in its order.
+    fn in_order(&self, rule: &Record) -> Vec<String> {
+        let ids = rule.list("applies_to_ids").iter();
+        let steps = ids.filter_map(|id| self.records.by_id(id.as_str()?));
+        steps.map(|step| self.key(step)).collect()
+    }
+
     fn keys(&self, all: Vec<&Record>) -> BTreeSet<String> {
-        let key = |one: &Record| {
-            let mut both = self.matches.both.iter();
-            let is_one = |record: &Record| record.path == one.path;
-            if self.definitions.iter().any(|definition| is_one(definition)) {
-                "the process".to_owned()
-            } else if let Some(same) = both.find(|m| is_one(m.ours) || is_one(m.theirs)) {
-                same.ours.path.clone()
-            } else {
-                format!(
-                    "{} {}",
-                    one.kind(),
-                    self.matches.canonical(one.text("name"))
-                )
-            }
+        all.into_iter().map(|one| self.key(one)).collect()
+    }
+
+    /// A record in a form that is the same for what is the same on both sides.
+    fn key(&self, one: &Record) -> String {
+        let is_one = |record: &Record| record.path == one.path;
+        if self.definitions.iter().any(|definition| is_one(definition)) {
+            return "the process".to_owned();
+        }
+        let mut both = self.matches.both.iter();
+        if let Some(same) = both.find(|m| is_one(m.ours) || is_one(m.theirs)) {
+            return same.ours.path.clone();
+        }
+        // A role and an organization unit can be the same under one name
+        let is_performer = PERFORMERS.contains(&one.kind());
+        let kind = if is_performer {
+            "performer"
+        } else {
+            one.kind()
         };
-        all.into_iter().map(key).collect()
+        format!("{kind} {}", self.matches.canonical(one.text("name")))
     }
 }
 

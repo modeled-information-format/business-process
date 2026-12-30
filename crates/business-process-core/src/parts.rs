@@ -15,7 +15,7 @@ pub(crate) struct Parts<'a> {
     pub(crate) exceptions: Vec<(&'a Record, Vec<&'a str>)>,
     /// The rules that still hold.
     pub(crate) rules: Vec<&'a Record>,
-    /// The exceptions and rules that no longer hold.
+    /// The exceptions and rules that no longer hold, and the rules that are only about these.
     pub(crate) past: Vec<&'a Record>,
 }
 
@@ -67,13 +67,20 @@ impl<'a> Parts<'a> {
             let mut about = governed(records, rule).into_iter();
             own.contains(rule.path.as_str()) || about.any(|one| own.contains(one.path.as_str()))
         });
-        let (rules, past_rules): (Vec<_>, Vec<_>) = rules.partition(|one| one.is_current());
         let past = past.into_iter().map(|(one, _)| one);
+        let past: Vec<&Record> = past.collect();
+        let is_past = |one: &Record| past.iter().any(|past| past.path == one.path);
+        let (rules, past_rules): (Vec<_>, Vec<_>) = rules.partition(|rule| {
+            let mut about = governed(records, rule).into_iter();
+            let mut holds = about.any(|one| own.contains(one.path.as_str()) && !is_past(one));
+            holds |= named.iter().any(|one| one.path == rule.path);
+            rule.is_current() && holds
+        });
         Self {
             named,
             exceptions,
             rules,
-            past: past.chain(past_rules).collect(),
+            past: past.into_iter().chain(past_rules).collect(),
         }
     }
 }

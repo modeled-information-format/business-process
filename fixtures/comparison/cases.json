@@ -2037,7 +2037,7 @@
     },
     {"why": "these runs follow another definition than the first one", "count": 1, "elements": ["RUN2"]},
     {"why": "they belong to no process definition", "count": 1, "elements": ["R9"]},
-    {"why": "they no longer hold", "count": 1, "elements": ["P-O"]}
+    {"why": "they no longer hold, or are only about what no longer holds", "count": 1, "elements": ["P-O"]}
    ]
   },
   {
@@ -2058,6 +2058,121 @@
     {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
     {"why": "an outcome leads to a step that has no match or is not compared", "count": 1, "elements": ["P-D", "Q-D"]},
     {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]}
+   ]
+  },
+  {
+   "name": "same-in-a-row",
+   "why": "If B is M and M is Z, then B is Z, whatever their types",
+   "change": {
+    "M": {"entity_type": "role", "name": "M"},
+    "Z": {"entity_type": "organization-unit", "name": "Z"},
+    "BB": {"entity_type": "role", "name": "B"},
+    "P": {"links": {"process-owned-by": ["Z"]}},
+    "Q": {"links": {"process-owned-by": ["M"]}},
+    "P-B": {"links": {"activity-performed-by": ["BB"]}},
+    "Q-B": {"links": {"activity-performed-by": ["Z"]}}
+   },
+   "options": ["--same", "M", "BB", "--same", "M", "Z"],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]}
+   ]
+  },
+  {
+   "name": "open-in-part",
+   "why": "One side names somebody, but leaves open who else does it",
+   "change": {
+    "NS": {"entity_type": "role", "name": "Not stated in the sources"},
+    "Q-B": {"links": {"activity-performed-by": ["CLERK", "NS"]}}
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "one side leaves open who else does it", "count": 1, "elements": ["P-B", "Q-B"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]}
+   ]
+  },
+  {
+   "name": "rule-order",
+   "why": "Rules about an order name its two steps in that order",
+   "change": {
+    "P-R": {
+     "entity_type": "process-rule",
+     "name": "Two people",
+     "statements": ["Two people shall look at it"],
+     "applies_to_ids": ["P-A", "P-B"],
+     "links": {"evidenced-by": ["EP-B"]},
+     "order_template": "response"
+    },
+    "Q-R": {
+     "entity_type": "process-rule",
+     "name": "Two people",
+     "statements": ["Two people shall look at it"],
+     "applies_to_ids": ["Q-B", "Q-A"],
+     "links": {"evidenced-by": ["EQ-B"]},
+     "order_template": "response"
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 5, "elements": ["P-D", "P-E", "P-N", "P-R", "P-S"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]},
+    {"why": "what a rule is about is not in the same order", "count": 1, "elements": ["P-R", "Q-R"]}
+   ]
+  },
+  {
+   "name": "name-of-all",
+   "why": "Two names of the process are no difference, but are named",
+   "change": {"Q": {"name": "Sell"}},
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "`name` of the process is not the same, or only one side states it", "count": 1, "elements": ["P", "Q"]},
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]}
+   ]
+  },
+  {
+   "name": "rule-of-the-past",
+   "why": "A rule that is only about a retired exception",
+   "change": {
+    "P-X": {
+     "entity_type": "process-exception",
+     "name": "No manager is there",
+     "links": {"exception-of": ["P-B"], "evidenced-by": ["EP-B"]},
+     "status": "retired"
+    },
+    "P-R": {
+     "entity_type": "process-rule",
+     "name": "Two people",
+     "statements": ["Two people shall look at it"],
+     "links": {"governs-work": ["P-X"], "evidenced-by": ["EP-B"]}
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]},
+    {"why": "they no longer hold, or are only about what no longer holds", "count": 2, "elements": ["P-R", "P-X"]}
    ]
   }
  ]

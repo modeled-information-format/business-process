@@ -62,7 +62,7 @@ A record that both definitions name is the same on both sides. Two records are t
 | `performer` | Who does an activity (`activity-performed-by`) or takes a decision (`decided-by`) |
 | `condition` | The outcomes of a decision |
 
-**Performer.** The names are compared as above. A role or system is the same if it is one record, has the same name, or was named with `--same`. If one side names nobody, or its name is `Not stated in the sources`, there is no difference, but an entry in `not_compared`. A difference is sure if one side knows both names, for any of its work, or if one side names only roles and the other only systems. Otherwise it is not sure, because one role can have two names.
+**Performer.** The names are compared as above. A role or system is the same if it is one record, has the same name, or was named with `--same`, also over several pairs: if A is B, and B is C, then A is C. If one side names nobody, or its name is `Not stated in the sources`, there is no difference, but an entry in `not_compared`. A difference is sure if one side knows both names, for any of its work, or if one side names only roles and the other only systems. Otherwise it is not sure, because one role can have two names.
 
 **Condition.** Outcomes are the same if their labels are. Labels that only one side has are a disagreement. If both sides have labels left, that is not sure. For the same outcome:
 
@@ -108,13 +108,15 @@ Empty lists do not mean that the sources agree in everything. `not_compared` nam
 |---|---|
 | `` `<name>` of <kind> is not the same, or only one side states it `` | A field or a link that no rule on this page covers, such as `handling` of an exception, or `purpose` of the process. The `count` is the number of pairs |
 | what a rule is about is not the same | Two rules that match, but are about other steps |
+| what a rule is about is not in the same order | The same steps, but turned around, in a rule whose `order_template` says which one comes first |
 | only one side says who does it | The other side names nobody |
+| one side leaves open who else does it | It names somebody, and also has `Not stated in the sources` |
 | the two sides do not say in the same way when an outcome applies | One side has no condition, or has words where the other has a `test` or calls it the default |
 | an outcome leads to a step that has no match or is not compared | Where it leads cannot be held against the other side |
 | an outcome does not say where it leads | It has no `target_id` that a `followed-by` link of the decision leads to |
 | at least one of the two has no fixed order … | See [the order](#the-order) |
 | joins, and parallel and inclusive splits, count only for the order | These records themselves |
-| they no longer hold | Records with the status `retired` or `superseded` |
+| they no longer hold, … | Records with the status `retired` or `superseded`, and rules that are only about a retired exception |
 | records of the type … are not compared | Something else that a definition names with `has-element` |
 | a log shows only whether and when an activity was done | The decisions, events, exceptions and rules of the first definition, if there is a run |
 | the summary of a run has no row in `skipped_counts` for them | Activities that the import did not judge |
@@ -123,7 +125,7 @@ Empty lists do not mean that the sources agree in everything. `not_compared` nam
 | these runs follow another definition than the first one | Runs that were not looked at |
 | they belong to no process definition | Exceptions and rules that no definition in the folder has |
 
-These fields never count, because they are about the record and not about the process: `entity_id`, `process_key`, `definition_version`, `model_state`, `display_order`, `evidence_level`, `status`, `confirmations` and `log_names`.
+The `name` of a record other than the process is never listed: it decides which records match, or a person matched them. These fields never count either, because they are about the record and not about the process: `entity_id`, `process_key`, `definition_version`, `model_state`, `display_order`, `evidence_level`, `status`, `confirmations` and `log_names`.
 
 ## What a disagreement needs
 

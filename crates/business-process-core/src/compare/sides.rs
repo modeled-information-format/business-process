@@ -16,7 +16,7 @@ pub(super) const GROUPS: [&[&str]; 3] = [
 ];
 
 /// What does work, and can be the same under two names.
-const PERFORMERS: [&str; 4] = ["role", "organization-unit", "component", "technology"];
+pub(super) const PERFORMERS: [&str; 4] = ["role", "organization-unit", "component", "technology"];
 
 /// What the extraction skill writes where the sources name nobody.
 const NOT_STATED: &str = "not stated in the sources";
@@ -34,6 +34,8 @@ pub(super) struct Side<'a> {
     pub(super) parts: Vec<&'a Record>,
     /// Those that are not.
     pub(super) left: Vec<&'a Record>,
+    /// Those that no longer hold.
+    pub(super) past: Vec<&'a Record>,
     /// The order of its steps, if it has one.
     pub(super) order: Option<Order<'a>>,
     /// Everybody that it names for some work, as they are compared.
@@ -51,9 +53,10 @@ impl<'a> Side<'a> {
         let all = named
             .into_iter()
             .chain(exceptions.into_iter().map(|(one, _)| one));
-        let all = all.chain(rules).chain(past);
+        let (all, old): (Vec<&Record>, Vec<&Record>) =
+            all.chain(rules).partition(|one| one.is_current());
         let (parts, left): (Vec<&Record>, Vec<&Record>) =
-            all.partition(|one| one.is_current() && is_compared(one));
+            all.into_iter().partition(|one| is_compared(one));
         let parts = by_name(parts.into_iter());
         let is_ordered = matches!(definition.text("flow_style"), "" | "ordered");
         let work = ["activity-performed-by", "decided-by"];
@@ -66,6 +69,7 @@ impl<'a> Side<'a> {
             definition,
             parts,
             left,
+            past: past.into_iter().chain(old).collect(),
             order: is_ordered.then(|| Order::new(records)),
             known,
         }
@@ -343,18 +347,26 @@ impl<'a> Matches<'a> {
         format!(" (a person said that {} are the same)", all.join(", and "))
     }
 
-    /// The name that stands for all that a person says are the same.
+    /// The name that stands for all that a person says are the same, one after the other.
     pub(super) fn canonical(&self, name: &str) -> String {
-        let name = plain(name);
-        let pairs = self.aliases.iter().map(|pair| pair.map(plain));
-        let same = pairs.filter(|pair| pair.contains(&name)).flatten().min();
-        same.unwrap_or(name)
+        let pairs: Vec<[String; 2]> = self.aliases.iter().map(|pair| pair.map(plain)).collect();
+        let mut same = BTreeSet::from([plain(name)]);
+        loop {
+            let near = pairs
+                .iter()
+                .filter(|pair| pair.iter().any(|one| same.contains(one)));
+            let more: BTreeSet<String> = near.flatten().cloned().collect();
+            let before = same.len();
+            same.extend(more);
+            if same.len() == before {
+                return same.pop_first().unwrap_or_default();
+            }
+        }
     }
 
     /// Whether two names stand for one role or system.
     fn is_same(&self, one: &str, other: &str) -> bool {
-        let mut aliases = self.aliases.iter().map(|pair| pair.map(plain));
-        one == other || aliases.any(|[a, b]| (a == one && b == other) || (a == other && b == one))
+        self.canonical(one) == self.canonical(other)
     }
 
     /// Whether two sides name other people or systems, and whether that is sure. `None` if they do not

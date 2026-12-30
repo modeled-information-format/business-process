@@ -166,6 +166,9 @@ impl<'a> Pair<'a, '_> {
             if named[0] != named[1] {
                 let why = "only one side says who does it";
                 found.left.add(why, [both.ours, both.theirs]);
+            } else if self.known_names(ours) != self.known_names(theirs) {
+                let why = "one side leaves open who else does it";
+                found.left.add(why, [both.ours, both.theirs]);
             }
             return;
         };
@@ -197,6 +200,13 @@ impl<'a> Pair<'a, '_> {
         let more = format!("{}{same}", self.matches.stated(&[both.theirs]));
         let kind = (PERFORMER, String::new());
         self.differ(found, both, kind, name, [&ours, &theirs, &more]);
+    }
+
+    /// The names of those that are somebody, in a form that is the same for the same one.
+    fn known_names(&self, of: &[&Record]) -> BTreeSet<String> {
+        let known = of.iter().filter(|one| !names_nobody(one));
+        let names = known.map(|one| self.matches.canonical(one.text("name")));
+        names.collect()
     }
 
     /// Adds a difference in what both say about one record. `more` ends the claim of the other one.
