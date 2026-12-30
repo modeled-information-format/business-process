@@ -35,7 +35,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 
 ## Check everything
 
-You need [just](https://just.systems), [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org) 20 or newer, Rust 1.95 and a current Rust from [rustup](https://rustup.rs) with `cargo-llvm-cov` and `cargo-deny`, `mif-cli` 0.21.0 from the [releases of `mif-rs`](https://github.com/modeled-information-format/mif-rs/releases), `actionlint` and ShellCheck. The first run also needs the network, to fetch the official schemas of BPMN and DMN. To check one folder, uv and Rust are enough.
+You need [just](https://just.systems), [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org) 20.12 or newer, Rust 1.95 and a current Rust from [rustup](https://rustup.rs) with `cargo-llvm-cov` and `cargo-deny`, `mif-cli` 0.21.0 from the [releases of `mif-rs`](https://github.com/modeled-information-format/mif-rs/releases), `actionlint` and ShellCheck. The first run also needs the network, to fetch the official schemas of BPMN and DMN. To check one folder, uv and Rust are enough.
 
 ```bash
 just check

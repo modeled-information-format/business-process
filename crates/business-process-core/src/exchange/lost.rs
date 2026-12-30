@@ -40,7 +40,13 @@ pub(super) const DMN: Carried = Carried {
         ("process-definition", &[]),
         (
             "decision-point",
-            &["question", "gateway_kind", "direction", "outcomes"],
+            &[
+                "question",
+                "gateway_kind",
+                "direction",
+                "outcomes",
+                "judgment_needed",
+            ],
         ),
         (
             "process-rule",

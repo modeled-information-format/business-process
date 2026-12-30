@@ -74,6 +74,18 @@
           <text>Hand it out (A2)</text>
         </annotationEntry>
       </rule>
+      <rule id="D1_answer_missing">
+        <description>The value of Age is missing, so the table gives no answer</description>
+        <inputEntry>
+          <text>null</text>
+        </inputEntry>
+        <outputEntry>
+          <text>null</text>
+        </outputEntry>
+        <annotationEntry>
+          <text></text>
+        </annotationEntry>
+      </rule>
     </decisionTable>
   </decision>
   <decision id="D2" name="What does it need?" mif:record="urn:mif:D2">
@@ -203,7 +215,7 @@
       </rule>
       <rule id="D3_answer_2">
         <inputEntry>
-          <text>not(0)</text>
+          <text>not(null, 0)</text>
         </inputEntry>
         <outputEntry>
           <text>"Not free"</text>
@@ -215,13 +227,15 @@
     </decisionTable>
   </decision>
   <decision id="D4" name="Is it worth _ 5_ _EUR_?" label="Is it worth &gt; 5% (EUR)?" mif:record="urn:mif:D4">
-    <description>Yes: The reader is glad. Next step: Hand it out (A2)
+    <description>A person has to judge this. The conditions alone do not settle it.
+Yes: The reader is glad. Next step: Hand it out (A2)
 No: if no other outcome applies. Next step: Write it down (A3)</description>
     <allowedAnswers>Yes, No</allowedAnswers>
     <variable id="D4_variable" name="Is it worth _ 5_ _EUR_?" typeRef="string"/>
   </decision>
   <decision id="D7" name="When is it back?" mif:record="urn:mif:D7">
-    <description>Never: no condition is stated. Next step: Write it down (A3)
+    <description>A person has to judge this. The conditions alone do not settle it.
+Never: no condition is stated. Next step: Write it down (A3)
 Later: if no other outcome applies. Next step: Hand it out (A2)</description>
     <allowedAnswers>2027-03-31, Dear, Never, Later</allowedAnswers>
     <variable id="D7_variable" name="When is it back?" typeRef="string"/>
@@ -281,6 +295,132 @@ Later: if no other outcome applies. Next step: Hand it out (A2)</description>
       </rule>
     </decisionTable>
   </decision>
+  <decision id="D8" name="When is it back?_" label="When is it back?" mif:record="urn:mif:D8">
+    <description>Same: if no other outcome applies. Next step: Write it down (A3)
+Broken: The card is damaged. Next step: Write it down (A3)</description>
+    <allowedAnswers>Same, Same, Broken</allowedAnswers>
+    <variable id="D8_variable" name="When is it back?_" typeRef="string"/>
+    <informationRequirement id="D8_needs_P_input_1">
+      <requiredInput href="#P_input_1"/>
+    </informationRequirement>
+    <decisionTable id="D8_table" hitPolicy="UNIQUE">
+      <input id="D8_tests_P_input_1" label="Age">
+        <inputExpression typeRef="number">
+          <text>Age</text>
+        </inputExpression>
+      </input>
+      <output id="D8_answer" typeRef="string">
+        <outputValues>
+          <text>"Same", "Same", "Broken"</text>
+        </outputValues>
+      </output>
+      <annotation name="Next step"/>
+      <rule id="D8_answer_1">
+        <inputEntry>
+          <text>&lt; 5</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Same"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Hand it out (A2)</text>
+        </annotationEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="D9" name="Who carries it?" mif:record="urn:mif:D9">
+    <description>Desk: if no other outcome applies. Next step: Hand it out (A2)</description>
+    <allowedAnswers>Parent, Reader, Desk</allowedAnswers>
+    <variable id="D9_variable" name="Who carries it?" typeRef="string"/>
+    <informationRequirement id="D9_needs_P_input_1">
+      <requiredInput href="#P_input_1"/>
+    </informationRequirement>
+    <informationRequirement id="D9_needs_P_input_2">
+      <requiredInput href="#P_input_2"/>
+    </informationRequirement>
+    <decisionTable id="D9_table" hitPolicy="UNIQUE">
+      <input id="D9_tests_P_input_1" label="Age">
+        <inputExpression typeRef="number">
+          <text>Age</text>
+        </inputExpression>
+      </input>
+      <input id="D9_tests_P_input_2" label="Kind">
+        <inputExpression typeRef="string">
+          <text>Kind</text>
+        </inputExpression>
+        <inputValues>
+          <text>"novel", "map", "\"rare\""</text>
+        </inputValues>
+      </input>
+      <output id="D9_answer" typeRef="string">
+        <outputValues>
+          <text>"Parent", "Reader", "Desk"</text>
+        </outputValues>
+      </output>
+      <annotation name="Next step"/>
+      <rule id="D9_answer_1">
+        <inputEntry>
+          <text>&lt; 3</text>
+        </inputEntry>
+        <inputEntry>
+          <text>-</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Parent"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Hand it out (A2)</text>
+        </annotationEntry>
+      </rule>
+      <rule id="D9_answer_2">
+        <inputEntry>
+          <text>-</text>
+        </inputEntry>
+        <inputEntry>
+          <text>"map"</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Reader"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Write it down (A3)</text>
+        </annotationEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="E1" name="Is it too hard?" mif:record="urn:mif:E1">
+    <description>A person has to judge this. The conditions alone do not settle it.
+Fine: if no other outcome applies. Next step: Write it down (A3)</description>
+    <allowedAnswers>Too hard, Fine</allowedAnswers>
+    <variable id="E1_variable" name="Is it too hard?" typeRef="string"/>
+    <informationRequirement id="E1_needs_P_input_1">
+      <requiredInput href="#P_input_1"/>
+    </informationRequirement>
+    <decisionTable id="E1_table" hitPolicy="UNIQUE">
+      <input id="E1_tests_P_input_1" label="Age">
+        <inputExpression typeRef="number">
+          <text>Age</text>
+        </inputExpression>
+      </input>
+      <output id="E1_answer" typeRef="string">
+        <outputValues>
+          <text>"Too hard", "Fine"</text>
+        </outputValues>
+      </output>
+      <annotation name="Next step"/>
+      <rule id="E1_answer_1">
+        <inputEntry>
+          <text>&lt; 1</text>
+        </inputEntry>
+        <outputEntry>
+          <text>"Too hard"</text>
+        </outputEntry>
+        <annotationEntry>
+          <text>Hand it out (A2)</text>
+        </annotationEntry>
+      </rule>
+    </decisionTable>
+  </decision>
   <knowledgeSource id="R1" name="Children first" mif:record="urn:mif:R1">
     <description>Children shall wait less.
 Nobody shall wait long.</description>
@@ -312,6 +452,15 @@ Nobody shall wait long.</description>
       </dmndi:DMNShape>
       <dmndi:DMNShape id="D7_shape" dmnElementRef="D7">
         <dc:Bounds x="1040" y="223" width="180" height="80"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="D8_shape" dmnElementRef="D8">
+        <dc:Bounds x="1260" y="223" width="180" height="80"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="D9_shape" dmnElementRef="D9">
+        <dc:Bounds x="1480" y="223" width="180" height="80"/>
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="E1_shape" dmnElementRef="E1">
+        <dc:Bounds x="1700" y="223" width="180" height="80"/>
       </dmndi:DMNShape>
       <dmndi:DMNShape id="P_input_1_shape" dmnElementRef="P_input_1">
         <dc:Bounds x="188" y="383" width="124" height="45"/>
@@ -369,6 +518,22 @@ Nobody shall wait long.</description>
       <dmndi:DMNEdge id="D7_needs_P_input_7_edge" dmnElementRef="D7_needs_P_input_7">
         <di:waypoint x="1570" y="383"/>
         <di:waypoint x="1130" y="303"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="D8_needs_P_input_1_edge" dmnElementRef="D8_needs_P_input_1">
+        <di:waypoint x="250" y="383"/>
+        <di:waypoint x="1350" y="303"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="D9_needs_P_input_1_edge" dmnElementRef="D9_needs_P_input_1">
+        <di:waypoint x="250" y="383"/>
+        <di:waypoint x="1570" y="303"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="D9_needs_P_input_2_edge" dmnElementRef="D9_needs_P_input_2">
+        <di:waypoint x="470" y="383"/>
+        <di:waypoint x="1570" y="303"/>
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="E1_needs_P_input_1_edge" dmnElementRef="E1_needs_P_input_1">
+        <di:waypoint x="250" y="383"/>
+        <di:waypoint x="1790" y="303"/>
       </dmndi:DMNEdge>
     </dmndi:DMNDiagram>
   </dmndi:DMNDI>

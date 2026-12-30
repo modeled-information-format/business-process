@@ -131,7 +131,8 @@ pub(super) fn cell(test: &Value) -> Option<String> {
     let given = &test["value"];
     match test["operator"].as_str()? {
         "equal" => value(given),
-        "not-equal" => Some(format!("not({})", value(given)?)),
+        // A value that is missing would meet `not(v)`
+        "not-equal" => Some(format!("not(null, {})", value(given)?)),
         "less" => Some(format!("< {}", value(given)?)),
         "greater" => Some(format!("> {}", value(given)?)),
         "between" => range(given),

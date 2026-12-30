@@ -3,6 +3,7 @@
  "drawn": {"decisions": 1, "tables": 1, "rows": 2, "inputs": 1, "rules": 0, "roles": 1},
  "shown_otherwise": [],
  "lost": [
+  {"what": "`judgment_needed` of a decision-point, where it is false", "elements": ["PAY-D1"]},
   {"what": "`definition_version` of a process-definition", "elements": ["PAY"]},
   {"what": "`end_states` of a process-definition", "elements": ["PAY"]},
   {"what": "`evidence_level` of a process-definition", "elements": ["PAY"]},
@@ -18,7 +19,6 @@
   {"what": "`status` of a process-definition", "elements": ["PAY"]},
   {"what": "`trigger` of a process-definition", "elements": ["PAY"]},
   {"what": "`evidence_level` of a decision-point", "elements": ["PAY-D1"]},
-  {"what": "`judgment_needed` of a decision-point", "elements": ["PAY-D1"]},
   {"what": "`status` of a decision-point", "elements": ["PAY-D1"]},
   {"what": "`responsibilities` of a role", "elements": ["ROLE-AC"]},
   {"what": "The links `evidenced-by`", "elements": ["PAY", "PAY-D1"]},

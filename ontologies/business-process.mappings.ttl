@@ -23,11 +23,11 @@ type:process-definition skos:closeMatch pplan:Plan, pko:Procedure ;
 type:process-activity skos:closeMatch pplan:Step ;
     skos:note "BPMN: Activity (Task or Sub-Process). With decomposed-as it corresponds to pplan:MultiStep." .
 type:decision-point skos:note "BPMN: Gateway. DMN: the decision behind it is a Decision. PKO has no gateway class; its transition between two steps is nearer to followed-by." ;
-    skos:note """DMN: a split whose outcomes have a test is a decision table. The input of a test is an input column, each outcome is a row with its label as the output, and is_default is the default output. The operator and value are the cell, a unary test in FEEL:
-equal: v. not-equal: not(v). less: < v. greater: > v. between: [low..high], both ends included. one-of: a, b.
+    skos:note """DMN: a split whose outcomes have a test is a decision table. The input of a test is an input column, each outcome with a test is a row with its label as the output, and is_default is the default output. Leave the default out of the table, and state it in words, if it could be wrong where no row fits: if another outcome has no row, if judgment_needed is true, or if the table has several inputs, of which one can be missing. If it has one input, a row for null gives null. The operator and value are the cell, a unary test in FEEL:
+equal: v. not-equal: not(null, v), because a missing value would meet not(v). less: < v. greater: > v. between: [low..high], both ends included. one-of: a, b.
 A number and true or false are written as they are, a text in quotes, and a date as date("2026-12-29"). A text of the form 2026-12-29 is always a date.
 Hit policy: Unique for an exclusive split, so its tests must not overlap, and Collect for an inclusive one. The checkers report equal tests, not every overlap.
-Every form was tried on 2026-12-29 with feelin, an open-source FEEL engine. DMN 1.6 itself was not read for this.""" .
+The tests try every form with feelin, an open-source FEEL engine, and hold the files to the schema of DMN 1.6.""" .
 type:process-event skos:note "BPMN: Start, Intermediate, and End Event. An OCEL event is an occurrence, so it belongs to a process run, not here." .
 type:process-run skos:closeMatch pko:ProcedureExecution ;
     skos:broadMatch prov:Activity ;

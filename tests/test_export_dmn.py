@@ -26,6 +26,8 @@ NAMES = {"dmn": "https://www.omg.org/spec/DMN/20240513/MODEL/", "dmndi": "https:
 def meets(test, value):
     """What the ontology says about a test, without FEEL."""
     given = test["value"]
+    if value is None:
+        return False
     match test["operator"]:
         case "equal":
             return value == given
@@ -111,16 +113,32 @@ class ExportDmn(unittest.TestCase):
                 inputs = decision.findall(".//dmn:inputExpression/dmn:text", NAMES)
                 for row in decision.iterfind(".//dmn:rule", NAMES):
                     label = json.loads(row.findtext("dmn:outputEntry/dmn:text", None, NAMES))
+                    if label is None:
+                        continue
                     cells = [one.text for one in row.iterfind("dmn:inputEntry/dmn:text", NAMES)]
                     (place, cell), = [(place, cell) for place, cell in enumerate(cells) if cell != "-"]
                     limits = tests[label]["value"]
                     for limit in limits if isinstance(limits, list) else [limits]:
-                        for value in around(limit):
+                        for value in [*around(limit), None]:
                             questions.append([inputs[place].text, cell, asked(value)])
                             wanted.append(meets(tests[label], value))
         self.assertGreater(len(questions), 20)
         found = other_tools.ask(feel=questions)["feel"]
         self.assertEqual(list(zip(questions, found, strict=True)), list(zip(questions, wanted, strict=True)))
+
+    def test_a_table_gives_its_default_only_if_that_is_right(self):
+        file, _, decisions = self.made["odd-decisions"]
+        given = {}
+        for decision in etree.parse(str(file)).iterfind("dmn:decision[dmn:decisionTable]", NAMES):
+            rows = [json.loads(one.text) for one in decision.iterfind(".//dmn:outputEntry/dmn:text", NAMES)]
+            cells = [one.text for one in decision.iterfind(".//dmn:rule[last()]/dmn:inputEntry/dmn:text", NAMES)]
+            default = decision.findtext(".//dmn:defaultOutputEntry/dmn:text", None, NAMES)
+            self.assertEqual((None in rows, cells == ["null"]), (default is not None,) * 2, "a missing value would give the default")
+            if default:
+                given[decision.get("id")] = json.loads(default)
+        self.assertEqual(given, {"D1": "Else"}, "D7 and D8 have an outcome without a row, D9 two inputs, and E1 needs a person")
+        self.assertTrue({"D7", "D8", "D9", "E1"} <= decisions.keys())
+        self.assertEqual(other_tools.ask(feel=[["Age", "null", None], ["Age", "null", 0]])["feel"], [True, False])
 
     def test_nothing_in_a_diagram_hides_anything_else(self):
         for name, (file, _, _) in self.made.items():

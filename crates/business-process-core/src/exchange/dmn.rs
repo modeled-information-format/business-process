@@ -1,6 +1,6 @@
 //! Writes the decisions of a process as DMN 1.6, with a diagram of what each one needs.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
@@ -46,8 +46,8 @@ struct Decision<'a> {
     /// The outcomes that are rows of the table: the outcome, its input, and the cell.
     rows: Vec<(&'a Value, usize, String)>,
     default: Option<&'a Value>,
-    /// Whether another outcome than the default has no row.
-    is_open: bool,
+    /// Whether the table gives the default if no row fits.
+    gives_default: bool,
     /// Its rules and people, by their places.
     rules: Vec<usize>,
     people: Vec<usize>,
@@ -144,31 +144,7 @@ impl<'a> Decisions<'a> {
                 self.notes.lost(what, step);
             }
         }
-        if outcomes
-            .iter()
-            .filter(|one| one["is_default"] == true)
-            .count()
-            > 1
-        {
-            let what = "`is_default` of every outcome but the first that has it";
-            self.notes.lost(what, step);
-        }
-        let is_open = |one: &&Value| {
-            let has_row = rows.iter().any(|(row, _, _)| std::ptr::eq(*row, *one));
-            !has_row && one["is_default"] != true
-        };
-        let is_open = outcomes.iter().any(|one| is_open(&one));
-        if rows.is_empty() {
-            let what = "No outcome has a `test` that a table could hold, so there is no table. The outcomes stand in the description";
-            self.notes.shown(what, step);
-        } else if is_open {
-            let what = "An outcome without a `test` has no row in the table. It stands in the description, so the table alone does not decide";
-            self.notes.shown(what, step);
-        }
-        if default.is_some() && is_open && !rows.is_empty() {
-            let what = "An outcome without a row can apply where no row fits. So the table does not give the default, which stands in the description";
-            self.notes.shown(what, step);
-        }
+        let gives_default = self.note_answers(step, default, &rows);
         self.note_next(records, step);
         let about = rules.iter().copied().filter(|rule| {
             governed(records, rule)
@@ -189,10 +165,67 @@ impl<'a> Decisions<'a> {
             name: String::new(),
             rows,
             default,
-            is_open,
+            gives_default,
             rules,
             people,
         });
+    }
+
+    /// Notes what the table does not answer. Returns whether it can give the default: only if that
+    /// is right whenever no row fits.
+    fn note_answers(
+        &mut self,
+        step: &'a Record,
+        default: Option<&Value>,
+        rows: &[(&Value, usize, String)],
+    ) -> bool {
+        let outcomes = step.list("outcomes");
+        let defaults = outcomes.iter().filter(|one| one["is_default"] == true);
+        if defaults.count() > 1 {
+            let what = "`is_default` of every outcome but the first that has it";
+            self.notes.lost(what, step);
+        }
+        let judged = &step.entity()["judgment_needed"];
+        if *judged == true {
+            let what = "A person has to judge this decision. The description says so, and the table does not give the default";
+            self.notes.shown(what, step);
+        } else if !judged.is_null() {
+            let what = "`judgment_needed` of a decision-point, where it is false";
+            self.notes.lost(what, step);
+        }
+        if rows.is_empty() {
+            let what = "No outcome has a `test` that a table could hold, so there is no table. The outcomes stand in the description";
+            self.notes.shown(what, step);
+            return false;
+        }
+        let mut labels = BTreeSet::new();
+        if !outcomes
+            .iter()
+            .all(|one| labels.insert(one["label"].as_str()))
+        {
+            let what = "Several outcomes have the same label, so the answer of the table does not say which one it is";
+            self.notes.shown(what, step);
+        }
+        let has_row = |one: &Value| rows.iter().any(|(row, _, _)| std::ptr::eq(*row, one));
+        let is_chosen = |one: &Value| default.is_some_and(|default| std::ptr::eq(default, one));
+        let is_open = outcomes.iter().any(|one| !has_row(one) && !is_chosen(one));
+        if is_open {
+            let what = "An outcome without a `test` has no row in the table. It stands in the description, so the table alone does not decide";
+            self.notes.shown(what, step);
+        }
+        if default.is_none() {
+            return false;
+        }
+        let first = rows.first().map(|(_, input, _)| input);
+        let has_several = rows.iter().any(|(_, input, _)| Some(input) != first);
+        if is_open {
+            let what = "An outcome without a row can apply where no row fits. So the table does not give the default, which stands in the description";
+            self.notes.shown(what, step);
+        } else if has_several && *judged != true {
+            let what = "The table compares several inputs. If one is missing, no row may fit, so the table does not give the default, which stands in the description";
+            self.notes.shown(what, step);
+        }
+        !is_open && !has_several && *judged != true
     }
 
     /// Notes what the file does not say about the steps after a decision.
@@ -221,12 +254,16 @@ impl<'a> Decisions<'a> {
         for decision in &mut self.all {
             let given = decision.record.text("name");
             let mut name = feel::title(given);
+            if name != given {
+                let what = "The name of the decision has signs that FEEL does not allow there. They are `_`, or left out at an end. Its `label` has the name";
+                self.notes.shown(what, decision.record);
+            }
+            if used.contains(&name) {
+                let what = "Another name in the file is the same, so that of the decision has a `_` more. Its `label` has the name";
+                self.notes.shown(what, decision.record);
+            }
             while used.contains(&name) {
                 name.push('_');
-            }
-            if name != given {
-                let what = "The name of the decision has signs that FEEL does not allow, so they are `_`. Its `label` has the name";
-                self.notes.shown(what, decision.record);
             }
             used.push(name.clone());
             decision.name = name;
@@ -328,7 +365,7 @@ impl<'a> Decisions<'a> {
         serde_json::json!({
             "decisions": self.all.len(),
             "tables": self.all.iter().filter(|one| !one.rows.is_empty()).count(),
-            "rows": self.all.iter().map(|one| one.rows.len()).sum::<usize>(),
+            "rows": self.all.iter().map(|one| one.rows.len() + usize::from(one.gives_default)).sum::<usize>(),
             "inputs": self.inputs.len(),
             "rules": self.rules.len(),
             "roles": self.people.len(),
@@ -532,6 +569,10 @@ impl Decision<'_> {
         if !self.record.is_current() {
             lines.push("The record of this decision is retired.".to_owned());
         }
+        if self.record.entity()["judgment_needed"] == true {
+            let line = "A person has to judge this. The conditions alone do not settle it.";
+            lines.push(line.to_owned());
+        }
         for outcome in self.record.list("outcomes") {
             if self
                 .rows
@@ -600,7 +641,7 @@ fn table(
     // A label is always a text, also if it looks like a date
     let labels: Vec<String> = labels.map(feel::text).collect();
     entry(xml, "outputValues", &labels.join(", "));
-    if let Some(default) = decision.default.filter(|_| !decision.is_open) {
+    if let Some(default) = decision.default.filter(|_| decision.gives_default) {
         entry(
             xml,
             "defaultOutputEntry",
@@ -627,6 +668,21 @@ fn table(
         );
         let next = next_step(records, record, outcome);
         entry(xml, "annotationEntry", &next.unwrap_or_default());
+        xml.close();
+    }
+    // Else the table would give the default for a value that nobody knows
+    let missing = inputs.first().and_then(|place| all.get(*place));
+    if let Some(input) = missing.filter(|_| decision.gives_default) {
+        let id = ids.of(&format!("{of}_answer_missing"));
+        xml.open("rule", &[("id", &id)]);
+        let what = format!(
+            "The value of {} is missing, so the table gives no answer",
+            input.label
+        );
+        tell(xml, "description", &what);
+        entry(xml, "inputEntry", "null");
+        entry(xml, "outputEntry", "null");
+        entry(xml, "annotationEntry", "");
         xml.close();
     }
     xml.close();
