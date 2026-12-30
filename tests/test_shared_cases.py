@@ -31,8 +31,10 @@ def answer(case):
             if text in str(error):
                 return [(f"no-{folder}", None, folder)]
         raise
+    problems = [problem[:3] for problem in check.against_ontologies(onts, docs)]
+    values = dict.fromkeys(problem for problem in problems if problem[1] == "wrong-value")
     found = [(code, docs[where]["id"] if where in docs else where.removeprefix("ontology "), place)
-             for where, code, place in dict.fromkeys(p[:3] for p in check.against_ontologies(onts, docs))]
+             for where, code, place in [*(problem for problem in problems if problem not in values), *values]]
     # The rules for a process demand every target, in both checkers. The other process rules are not about the ontology.
     for path, kind, target in (match.groups() for match in map(MISSING.fullmatch, dict.fromkeys(check.check_processes(docs))) if match):
         links = docs[path]["relationships"]
