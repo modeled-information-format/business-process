@@ -7,7 +7,7 @@ title: "Close the other MIF gaps the research found"
 
 # Close the other MIF gaps the research found
 
-**Status:** draft, still being worked on. One small part is done, and nothing else has been started. Last changed 2026-12-29.
+**Status:** draft, still being worked on. Two small parts are done, and nothing else has been started. Last changed 2026-12-29.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
@@ -18,7 +18,7 @@ The rules under "What governs development" in the main plan apply here too: case
 ## Format (`MIF`)
 
 1. **Inverse names and weights:** complete ADR-023, which is still "proposed", and add both fields to the schema.
-2. **Discovery patterns:** the specification does not say whether they are inherited. State that they are, and that the child's pattern wins, as the corpus README already says.
+2. **Discovery patterns** (merged with `MIF` 432, not released)**:** they are inherited, and of two with the same text, the one in the extending ontology holds. Still open: two unrelated ontologies that have the same pattern with different suggestions. The test below is still to be written.
 3. **Search routes:** complete ADR-024, which is still "proposed". `mif-docs` already uses `discovery.strategies`, but no schema defines it and the converter drops it.
 4. **When a link is valid:** complete ADR-027, which is still "proposed", so that a link can state from when and until when it holds.
 
@@ -32,7 +32,7 @@ The rules under "What governs development" in the main plan apply here too: case
 
 1. **Link names:** 14 ontologies have names with underscores, which no document can use. Rename them with hyphens, as ADR-023 says. This needs ADR-023 to be accepted.
 2. **Example** (done with `ontologies` 155)**:** `resolved_by` in `docs/how-to/add-a-domain-ontology.md` is now `resolved-by`.
-3. **Corpus check:** report trait conflicts, unknown keys, and link names that documents cannot use.
+3. **Corpus check:** report conflicts between traits, relationships and namespace type hints, unknown keys, and link names that documents cannot use.
 
 **Tests:** one planted fault for each kind of problem, each with a correct twin that passes. These extend `scripts/tests/test_ontology_validation.py`.
 
@@ -70,8 +70,9 @@ This builds on the shared cases of [MIF 424](https://github.com/modeled-informat
 
 1. **Attribute values:** check them, including trait fields. Today the plugin checks only that required ones are present.
 2. **Strict mode:** an optional setting that refuses to save a faulty record through the plugin's own commands. Warnings are only advice today.
+3. **Inheritance rules:** follow what `MIF` 432 settled for discovery patterns and for the type hints of namespaces, once it is published.
 
-**Tests:** the shared cases for ontology checks give the same result here as in `mif-rs`.
+**Tests:** the shared cases for ontology checks give the same result here as in `mif-rs`. Discovery patterns have no shared cases yet, so the plugin needs a test of its own for them.
 
 **Validations:** the plugin's own example files still give the same result, apart from the new problems expected.
 
