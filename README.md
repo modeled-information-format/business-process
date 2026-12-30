@@ -49,7 +49,7 @@ examples/supplier-invoice/pay-a1.md: is past draft but has no evidence_level
 24 documents checked, 1 problems
 ```
 
-A Markdown file without front matter or without an `id` is not a record, and linked folders are not opened. Neither is counted, so compare the count in the last line with the number of records you expect. A link whose name ends in `.md` has to lead to a file, or the check stops.
+A Markdown file without front matter or without an `id` is not a record, and folders that are symbolic links are not opened. Neither is counted, so compare the count in the last line with the number of records you expect. A symbolic link whose name ends in `.md` has to lead to a file, or the check stops.
 
 To see how strong the evidence of each element is:
 
@@ -85,4 +85,4 @@ The two checks end with one of these statuses:
 
 The Python checker builds the Rust command and lets it read the records (`business-process read`), so both work with the same values.
 
-A link names its target by address (`urn:mif:` and the `id`) or by path. A path is compared as it is written: capitals count, and linked folders are not followed.
+A relationship names its target by address (`urn:mif:` and the `id`) or by path. The target has to be in the folder that you check, so that folder has to hold the whole process. A path is compared as it is written: capitals count, and symbolic links are not followed.
