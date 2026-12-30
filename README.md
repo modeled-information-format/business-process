@@ -13,7 +13,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
-| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, and how |
+| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, and what [`export-github`](docs/reference/export-github.md) writes, and how |
 | `findings/` | The 15 main findings, one MIF document each |
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
@@ -167,33 +167,16 @@ The command ends with status 0, or with 1 if `notes` names something that was le
 cargo run --quiet -- export-github --repo OWNER/NAME --since 2026-12-01 --out <file>
 ```
 
-It needs the [`gh` program](https://cli.github.com), and uses the account that `gh` is signed in with. It only reads from GitHub. Repeat `--repo` for more repositories. Choose where the log goes with care: it shows how a private repository is worked on.
+It needs the [`gh` program](https://cli.github.com), and uses the account that `gh` is signed in with. It only reads from GitHub. Repeat `--repo` for more repositories.
 
-`--since` is a day, from midnight UTC. The log holds the pull requests that changed since then, with all their events, and the workflow runs that were created and the releases that were published since then. To see everything that went into a release, choose a day before the work on it began.
+`--since` is a day, from midnight UTC. The log holds the pull requests that changed since then, with all their events, and the workflow runs that were created and the releases that were published since then. To see everything that went into a release, choose a day before the work on it began. GitHub keeps workflow runs for a limited time only, so export the log before that time is over.
 
-| Activity | Its time | What the event says besides |
-|---|---|---|
-| `Open the pull request` | When it was opened | `by` |
-| `Review the pull request` | When the review was submitted | `result`, `by`, `by_author` |
-| `Merge the pull request` | When it was merged | |
-| `Close the pull request without a merge` | When it was closed | |
-| `Run the workflow <name>`, or the name of its file if the workflow has no name or GitHub no longer has it | The last change of the run, which is when it ended. One event for each attempt | `result`, `trigger`, `attempt`, `started` |
-| `Publish the release` | When it was published | `prerelease` |
+The events are: a pull request was opened, reviewed, merged, or closed without a merge; a workflow ran; a release was published. Each has the address of the page that shows it, so that evidence can point there. The objects are of the types `pull request`, `workflow run` and `release`. Use one of them as the case:
 
-Each event also has its `repository`, and in `source` the address of the page that shows it, so that evidence can point there.
+```bash
+cargo run --quiet -- import-log <file> --records <folder> --case-type release
+```
 
-The objects are pull requests, workflow runs and releases. Use one of them as the case, for example `import-log <file> --case-type release`. A pull request belongs to the first published release that holds its merge. A workflow run belongs to a pull request if it ran on its last commit or on its merge, and to a release if its publication started the run, or a push of its tag on the commit that the tag has now. Otherwise it belongs to the release of its pull request.
+**Before you share a log:** it has no logins, titles, or names of branches. But it shows how a repository is worked on, also a private one, and its addresses hold the name of the owner and lead to pages that show names.
 
-**Names stay out.** The log has no logins, names, titles, or names of branches. `by` says only `person`, `program` or `unknown`, and `by_author` whether the author reviewed their own pull request, or `unknown` if GitHub no longer has one of the accounts. An address still holds the name of the owner of the repository, which can be a person, and leads to a page that shows names.
-
-**What the log leaves out.** The command names what it met and left out, and then the exit status is 1, otherwise 0: draft releases, reviews that are not submitted, runs that have not finished, earlier attempts that GitHub no longer has, events without a time, releases whose commits are not known, because the tag is gone or was moved after the release was published, and runs that a push to the name of a tag started on another commit, because the tag was moved or a branch has the same name. It does not name these, because it never reads them:
-
-- Who merged or closed a pull request.
-- Comments, single commits, issues and labels.
-- That a pull request was closed and opened again, or that a review was dismissed later. Such a review has the result `dismissed`, at the time when it was submitted.
-- Approvals of deployments, and the jobs inside a run.
-- Runs that were created before `--since` and ran again later.
-- Runs that GitHub has already deleted. It keeps them for a limited time, so export the log before that time is over.
-- What changes while the command reads.
-
-If GitHub refuses a request, for example because the account has used up its requests for the hour, the command stops with status 5 and writes no log, because its counts would be wrong. Each repository takes about one request for every 100 pull requests, runs and releases, one for each pull request and each earlier attempt, and at least one for each release. For each release, also those from before `--since`, the commits are read 100 at a time, from the newest back to the oldest one that no earlier release has. So a long history takes many requests. A request is sent up to three times if the connection or the server of GitHub fails. Status 5 also means that writing failed. If only the output could not be written, for example to a closed pipe, the log is there all the same. Status 2 means wrong use, 3 that the file is already there, and 4 that `gh` could not be started.
+The command names what it met and left out, and then ends with status 1, otherwise with 0. If GitHub refuses a request, it writes no log. [What export-github writes, and how](docs/reference/export-github.md) says where each event and link comes from, what the log cannot show, such as an approval by a person, and what the other statuses mean.
