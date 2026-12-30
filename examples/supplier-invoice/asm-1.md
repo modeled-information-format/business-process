@@ -9,7 +9,7 @@ namespace: _episodic/assessments
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.1.0
+  version: 0.2.0
 entity:
   name: Should matching be automated?
   entity_type: automation-assessment

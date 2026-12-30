@@ -9,7 +9,7 @@ namespace: _semantic/process-rules
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.1.0
+  version: 0.2.0
 entity:
   name: Second approval above the limit
   entity_type: process-rule

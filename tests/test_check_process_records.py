@@ -51,6 +51,11 @@ class PlantedErrors(unittest.TestCase):
         found = self.problems()
         self.assertTrue(any(re.search(pattern, p) for p in found), f"{pattern!r} not in {found}")
 
+    def link(self, name, kind):
+        """The target of the first link of this kind."""
+        links = rust.front(self.docs / f"{name}.md")["relationships"]
+        return next(link["target"] for link in links if link["type"] == kind)
+
     def unlink(self, name, kind):
         self.edit(name, lambda d: d.update(relationships=[r for r in d["relationships"] if r["type"] != kind]))
 
@@ -76,6 +81,20 @@ class PlantedErrors(unittest.TestCase):
     def test_wrong_trait_value(self):
         self.edit("pay-a1", lambda d: d["entity"].update(status_history="none"))
         self.expect("status_history: 'none' is not of type 'array'")
+
+    def test_purchased_system_may_support_or_perform_an_activity(self):
+        system = self.link("pay-a1", "supported-by-system")
+        self.edit("pay-a3", lambda d: d["relationships"].append({"type": "activity-performed-by", "target": system}))
+        self.assertEqual(self.problems(), [])
+
+    def test_purchased_system_has_no_responsibility(self):
+        self.edit("sys-fin", lambda d: d["entity"].update(responsibility="Pay"))
+        self.expect("attribute responsibility is not defined for technology")
+
+    def test_role_is_no_system(self):
+        role = self.link("pay-a1", "activity-performed-by")
+        self.edit("pay-a1", lambda d: d["relationships"].append({"type": "supported-by-system", "target": role}))
+        self.expect("supported-by-system: to may not be role; allowed: component, technology")
 
     def test_wrong_base_type(self):
         self.edit("pay-a1", lambda d: d.update(type="semantic"))
