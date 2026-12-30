@@ -139,9 +139,9 @@ The code is a short digest of the waiting action, so nobody can approve somethin
 
 | Part | Where | What it does |
 |---|---|---|
-| Gate | `automation/gate.rs` in the core crate | The only code that can use a tool. Checks, writes `begun`, uses the tool, writes the end |
-| Loop | `automation/runner.rs` in the core crate | Chooses the case and the step, asks the worker, counts tries, ends cases |
-| Log | `automation/journal.rs` in the core crate | Reads and adds lines, locks, and moves an incomplete last line away |
+| Gate | `automation/runner/gate.rs` in the core crate | The only code that can use a tool. Checks, writes `begun`, uses the tool, writes the end |
+| Loop | `automation/runner/mod.rs` in the core crate | Chooses the case and the step, asks the worker, counts tries, ends cases |
+| Log | `automation/runner/journal.rs` in the core crate | Reads and adds lines, locks, and moves an incomplete last line away |
 | Commands | `runner.rs` in the command crate | Arguments, files, messages |
 
 The tools are private to the gate, and it has one function that uses them:
@@ -200,11 +200,12 @@ Then release the lock, use the tool, and write the end. So a stop that is writte
 | After `begun`, before or after the tool did its work | `begun` without an end | A reading is repeated. A change goes to a person |
 | After the end is written | The end | The next step |
 
-The format of the log changes in three places. `check-action`, `replay` and the reference page change with it:
+The format of the log changes in four places. `check-action`, `replay` and the reference page change with it:
 
 - **`asked`** is new: an action that waits for a person. `replay` counts such a case as open.
 - **`stopped` and `handed-over`** can say `why`.
-- **`refused`** can have the `why` `no-proposal`, if the worker's answer could not be used.
+- **`refused`** can have the `why` `no-proposal`, if the worker's answer could not be used. It also has `then`, so that only proposals of the worker count for 2.5.
+- **`started`** has `automation`, so that the log of another automation is refused.
 
 If the clock goes back, an event gets the time of the one before it. The file is readable only for its owner, because it can hold data about people.
 
@@ -213,7 +214,7 @@ If the clock goes back, an event gets the time of the one before it. The file is
 | Status | When |
 |---|---|
 | 0 | Every case has finished |
-| 1 | A person is needed: a case waits, was handed over or denied, or the automation is stopped |
+| 1 | A person is needed: a case waits, was handed over or denied, the automation is stopped, or the run broke off in the middle |
 | 2 | Wrong use |
 | 4 | Nothing was done: the workflow is out of date, the records or a file cannot be used, another runner works with this log, or a code or role does not fit |
 | 5 | Writing failed. The runner stopped at once |
@@ -252,17 +253,17 @@ Each part ends in a gate. If it fails, the work stops and is reported.
 
 **Part 1: the gate and the log** (1, 5.1, 6, 7)
 
-- [ ] Write the cases first: refusals, crashes, stops
-- [ ] Log with locks, incomplete last line, and the new event `asked` (3.1, 6.4 to 6.6, 7)
-- [ ] Gate with simulated tools (1.1 to 1.3, 1.5, 1.6, 2.6, 6.1)
-- [ ] **Gate:** a killed runner makes no change twice, and with the check taken out, a test fails
+- [x] Write the cases first: refusals, crashes, stops
+- [x] Log with locks, incomplete last line, and the new event `asked` (3.1, 6.4 to 6.6, 7)
+- [x] Gate with simulated tools (1.1 to 1.3, 1.5, 1.6, 2.6, 6.1)
+- [x] **Gate:** a killed runner makes no change twice, and with the check taken out, a test fails
 
 **Part 2: the loop and the commands** (2, 3, 4, 5)
 
-- [ ] Loop with a worker that reads from a file (1.4, 2, 4)
-- [ ] `go`, `show`, `approve`, `deny`, `stop`, `resume` (3, 5)
-- [ ] The invoice and the Tidepool example from beginning to end, with an approval. The runner in the tests of today is removed
-- [ ] Reference page, README and plan
+- [x] Loop with a worker that reads from a file (1.4, 2, 4)
+- [x] `go`, `show`, `approve`, `deny`, `stop`, `resume` (3, 5)
+- [x] The invoice and the Tidepool example from beginning to end, with an approval. The runner in the tests of today is removed
+- [x] Reference page, README and plan
 - [ ] **Gate:** full `just check`, and the real output goes to the owner
 
 **Part 3: agent runs** (8)

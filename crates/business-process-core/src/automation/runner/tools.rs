@@ -1,6 +1,5 @@
 //! Simulated tools. The program holds no way to a real one.
 
-use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -8,6 +7,7 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 
 use super::RunError;
+use super::journal::private;
 use crate::automation::sheet::is_operation;
 
 /// What a tool answers.
@@ -105,10 +105,7 @@ impl Simulated {
     }
 
     fn note(&self, action: &Value) -> std::io::Result<()> {
-        let mut file = OpenOptions::new()
-            .append(true)
-            .create(true)
-            .open(&self.uses)?;
+        let mut file = private().create(true).open(&self.uses)?;
         file.write_all(format!("{action}\n").as_bytes())?;
         file.sync_data()
     }

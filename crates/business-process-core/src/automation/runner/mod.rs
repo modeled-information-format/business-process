@@ -20,7 +20,7 @@ pub use person::Person;
 pub use tools::Simulated;
 pub use worker::{Answers, Request, Worker};
 
-use super::controls::{is_empty, known};
+use super::controls::{half_finished, is_empty, known};
 use super::generate;
 use super::sheet::Sheet;
 use gate::{Gate, end};
@@ -32,8 +32,6 @@ use worker::{Proposal, read};
 const TRIES: usize = 3;
 /// How many proposals for one step may be refused.
 const REFUSALS: usize = 3;
-/// How many readings a worker may ask for beside the steps, before the next step is done.
-const BESIDE: usize = 10;
 
 /// Carries out the cases of one log.
 #[derive(Debug)]
@@ -86,7 +84,7 @@ impl<W: Worker> Runner<W> {
         })?;
         Ok(Self {
             _only: only(log)?,
-            journal: Journal::open(log, true)?,
+            journal: opened(log, true, &source)?,
             gate: Gate::new(source.clone(), tools),
             source,
             worker,
@@ -101,11 +99,15 @@ impl<W: Worker> Runner<W> {
     /// Fails if one has a wrong form, or if the log has it with other content. None has begun then.
     pub fn begin(&mut self, starts: &[Value]) -> Result<(), RunError> {
         let made_from = self.source.with(|sheet, _| Ok(sheet.made_from()))?;
+        let automation = &self.source.automation;
         self.journal.locked(|log| {
+            let new = new_cases(log.events(), starts)?;
             if stopped(log.events(), None).is_some() {
+                log.note_left_out(&new);
                 return Ok(());
             }
-            for (case, mut start) in new_cases(log.events(), starts)? {
+            for (case, mut start) in new {
+                start.insert("automation".to_owned(), json!(automation));
                 start.insert("made_from".to_owned(), json!(made_from));
                 log.add("started", Some(case), &start)?;
             }
@@ -115,11 +117,24 @@ impl<W: Worker> Runner<W> {
 
     /// Goes on with every case until each has ended, waits for a person, or is stopped.
     ///
+    /// If the records cannot be used any more, it stops everything, and [`Self::show`] says why.
+    ///
     /// # Errors
     ///
-    /// Fails if the log cannot be written, or if the records cannot be read any more. The log shows what
-    /// was done until then.
+    /// Fails if the log cannot be written or read. The log shows what was done until then.
     pub fn go(&mut self) -> Result<(), RunError> {
+        let done = self.go_on_with_all();
+        let Err(error) = done else { return Ok(()) };
+        // Only the records can be put right while the log waits
+        if self.source.with(|_, _| Ok(())).is_ok() {
+            return Err(error);
+        }
+        let mut more = reason("faulty-records");
+        more.insert("says".to_owned(), json!(error.to_string()));
+        self.journal.locked(|log| log.add("stopped", None, &more))
+    }
+
+    fn go_on_with_all(&mut self) -> Result<(), RunError> {
         loop {
             let before = self.journal.events().len();
             for case in cases(self.journal.events()) {
@@ -155,7 +170,9 @@ impl<W: Worker> Runner<W> {
             State::Again(action) => self.source.with(|sheet, _| {
                 let steps = sheet.record.list("workflow_steps");
                 let tries = Since::of(steps, log, case).tries(&action);
-                Ok(if tries >= TRIES {
+                // The gate hands over a change that may have been made, and says so
+                let is_known = half_finished(Some(sheet), log, case).is_none();
+                Ok(if tries >= TRIES && is_known {
                     Turn::End("handed-over", "it did not work in three tries")
                 } else {
                     Turn::Act(action)
@@ -199,6 +216,7 @@ impl<W: Worker> Runner<W> {
             Err(says) => {
                 let mut more = reason("no-proposal");
                 more.insert("says".to_owned(), json!(says));
+                more.insert("then".to_owned(), json!("leave-out"));
                 end(&mut self.journal, case, "refused", &more)
             },
         }
@@ -225,15 +243,20 @@ fn merge(action: &mut Value, mut parts: Map<String, Value>) {
 fn next(sheet: &Sheet<'_>, log: &[Value], case: &str, instructions: &str) -> Turn {
     let steps = sheet.record.list("workflow_steps");
     let Some(step) = super::controls::open_step(sheet, log, case) else {
-        return Turn::End("finished", "every step is done");
+        // A step that the case began with may be missing now
+        let mut all = log.iter();
+        let start = all.find(|one| one["event"] == "started" && one["case"] == case);
+        let is_same = start.is_some_and(|one| one["made_from"] == json!(sheet.made_from()));
+        return if is_same {
+            Turn::End("finished", "every step is done")
+        } else {
+            Turn::End("handed-over", "out-of-date")
+        };
     };
     let since = Since::of(steps, log, case);
     let refusals = since.refusals();
     if refusals.len() >= REFUSALS {
         return Turn::End("handed-over", "three proposals were refused");
-    }
-    if since.beside() >= BESIDE {
-        return Turn::End("handed-over", "ten readings did not lead to the next step");
     }
     let known = known(sheet, log.iter().filter(|one| one["case"] == case));
     let names = step["inputs"].as_array().into_iter().flatten();
@@ -274,6 +297,18 @@ fn next(sheet: &Sheet<'_>, log: &[Value], case: &str, instructions: &str) -> Tur
 
 fn reason(why: &str) -> Map<String, Value> {
     Map::from_iter([("why".to_owned(), json!(why))])
+}
+
+/// Opens a log, unless it is of another automation, whose cases this one would end.
+fn opened(path: &Path, is_new: bool, source: &Source) -> Result<Journal, RunError> {
+    let journal = Journal::open(path, is_new)?;
+    let of = journal.events().iter().map(|one| &one["automation"]);
+    let mut other = of.filter(|one| !one.is_null() && **one != json!(source.automation));
+    if let Some(other) = other.next() {
+        let reason = format!("is of the automation {other}, not of {}", source.automation);
+        return Err(RunError::unusable("the log", &reason));
+    }
+    Ok(journal)
 }
 
 /// The cases that the log does not have yet, each with what is known at its start.

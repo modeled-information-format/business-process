@@ -83,6 +83,15 @@ impl Answers {
             return Err(RunError::unusable("the worker", &reason));
         }
         let answers = from["steps"].as_array().cloned().unwrap_or_default();
+        let is_right = |one: &Value| {
+            let own = one["answers"].as_array().map_or(&[][..], Vec::as_slice);
+            let is_whole = !own.is_empty() && own.iter().all(|one| !one["says"].is_null());
+            is_whole && one["operation"].is_string()
+        };
+        if answers.is_empty() || !answers.iter().all(is_right) {
+            let reason = "needs `steps`, each with `operation` and `answers`: [{\"says\": ...}]";
+            return Err(RunError::unusable("the worker", reason));
+        }
         Ok(Self { answers })
     }
 }

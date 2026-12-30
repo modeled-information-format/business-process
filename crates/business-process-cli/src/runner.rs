@@ -115,6 +115,15 @@ impl From<RunError> for Stopped {
     }
 }
 
+/// An error in the middle of a run. What was done until then is in the log, and a person is needed.
+fn halted(error: RunError) -> Stopped {
+    let code = if error.is_write() { 5 } else { 1 };
+    Stopped {
+        code,
+        ..error.into()
+    }
+}
+
 impl Place {
     fn source(&self) -> Source {
         Source {
@@ -168,8 +177,9 @@ impl Run {
                 let mut runner =
                     Runner::open(place.source(), &workflow, &place.log, tools, worker)?;
                 runner.begin(&starts.unwrap_or_default())?;
-                runner.go()?;
-                Ok(shown(&runner.show()?))
+                // From here on, something may have been done
+                runner.go().map_err(halted)?;
+                Ok(shown(&runner.show().map_err(halted)?))
             },
             What::Show { place, case } => place.after(case.as_deref(), |_| Ok(())),
             What::Approve(decision) => decision.write(true),

@@ -16,8 +16,8 @@ pub(super) enum State {
     Denied,
     /// Nothing is done until a person starts it again.
     Stopped(String),
-    /// A person has to decide on this action.
-    Waiting(Value),
+    /// A person has to decide on an action.
+    Waiting,
     /// This action was approved, or it began and was not done.
     Again(Value),
     /// The next step.
@@ -62,16 +62,27 @@ pub(super) fn state(log: &[Value], case: &str) -> State {
     if let Some(why) = stopped(log, None).or_else(|| stopped(log, Some(case))) {
         return State::Stopped(why);
     }
-    let last = of_case(log, case)
-        .rev()
-        .find(|one| !is(one, &["stopped", "resumed"]));
-    match last {
-        Some(one) if is(one, &["asked"]) => State::Waiting(one.clone()),
+    match last(log, case) {
+        Some(one) if is(one, &["asked"]) => State::Waiting,
         Some(one) if is(one, &["approved", "begun", "failed", "timed-out"]) => {
             State::Again(action(one))
         },
         _ => State::Next,
     }
+}
+
+/// The last event of a case that says where it stands. An action that was refused because everything
+/// had to stop is still the one to do.
+fn last<'a>(log: &'a [Value], case: &'a str) -> Option<&'a Value> {
+    let is_stop = |one: &Value| {
+        is(one, &["stopped", "resumed"]) || (is(one, &["refused"]) && one["then"] == "stop")
+    };
+    of_case(log, case).rev().find(|one| !is_stop(one))
+}
+
+/// The action that waits for a person, also while everything is stopped.
+pub(super) fn waiting<'a>(log: &'a [Value], case: &'a str) -> Option<&'a Value> {
+    last(log, case).filter(|one| is(one, &["asked"]))
 }
 
 /// The action of an event, without what else the event says.
@@ -105,16 +116,21 @@ impl<'a> Since<'a> {
         Self(found)
     }
 
-    /// How often this operation began.
+    /// How often this operation began since it was last done.
     pub fn tries(&self, action: &Value) -> usize {
-        let begun = self.0.iter().filter(|one| is(one, &["begun"]));
-        begun.filter(|one| is_operation(one, action)).count()
+        let mine = self.0.iter().filter(|one| is_operation(one, action));
+        mine.fold(0, |tries, one| match one["event"].as_str() {
+            Some("begun") => tries + 1,
+            Some("done") => 0,
+            _ => tries,
+        })
     }
 
-    /// The reasons of the refusals.
+    /// The reasons of the refusals after which the worker may propose something else.
     pub fn refusals(&self) -> Vec<&'a str> {
         let refused = self.0.iter().filter(|one| is(one, &["refused"]));
         refused
+            .filter(|one| one["then"] == "leave-out")
             .map(|one| one["why"].as_str().unwrap_or_default())
             .collect()
     }
@@ -122,5 +138,41 @@ impl<'a> Since<'a> {
     /// How many other operations were done beside the steps.
     pub fn beside(&self) -> usize {
         self.0.iter().filter(|one| is(one, &["done"])).count()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn event(kind: &str) -> Value {
+        json!({"case": "1", "event": kind, "tool": "T", "operation": "Read", "inputs": {}})
+    }
+
+    #[test]
+    fn a_reading_that_was_done_begins_the_count_of_tries_again() {
+        let kinds = ["begun", "done", "begun", "done", "begun", "failed"];
+        let log: Vec<Value> = kinds.into_iter().map(event).collect();
+        let since = Since::of(&[], &log, "1");
+        assert_eq!((since.tries(&event("begun")), since.beside()), (1, 2));
+    }
+
+    #[test]
+    fn an_approved_action_stays_the_one_to_do_after_a_stop() {
+        let mut refused = event("refused");
+        refused["then"] = json!("stop");
+        let stop = |kind: &str| json!({"event": kind});
+        let mut log = vec![event("asked"), event("approved"), refused, stop("stopped")];
+        assert_eq!(
+            state(&log, "1"),
+            State::Stopped("a person stopped it".to_owned())
+        );
+        log.push(stop("resumed"));
+        assert_eq!(state(&log, "1"), State::Again(action(&event("approved"))));
+        // After any other refusal, the worker proposes something else
+        log[2]["then"] = json!("leave-out");
+        assert_eq!(state(&log, "1"), State::Next);
+        assert_eq!(Since::of(&[], &log, "1").refusals().len(), 1);
     }
 }

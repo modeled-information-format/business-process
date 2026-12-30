@@ -9,10 +9,13 @@ use super::RunError;
 use super::journal::{Journal, Locked};
 use super::state::{Since, State, state};
 use super::tools::{Answer, Simulated};
-use crate::automation::controls::known;
+use crate::automation::controls::{known, open_step};
 use crate::automation::sheet::is_operation;
 use crate::automation::{Sheet, check_action};
 use crate::{Records, check_records};
+
+/// How many readings a worker may ask for beside the steps, before the next step is done.
+const BESIDE: usize = 10;
 
 /// Where the approved records are. They are read again for each action.
 #[derive(Debug, Clone)]
@@ -54,16 +57,17 @@ impl Gate {
     pub fn act(&self, journal: &mut Journal, proposed: &Value) -> Result<(), RunError> {
         let case = proposed["case"].as_str().unwrap_or_default();
         let begun = journal.locked(|log| self.begin(log, case, proposed))?;
-        let Some((action, earlier)) = begun else {
+        let Some(begun) = begun else {
             return Ok(());
         };
-        // Without the lock, so that a person can stop the rest while the tool works
-        let answer = self.tools.use_it(&action, earlier);
+        // Without the lock, so that a person can stop the rest while the tool works. From here to the
+        // end nothing may fail but the log, because the tool may have changed something
+        let answer = self.tools.use_it(&begun.action, begun.earlier);
         let mut end = proposed.as_object().cloned().unwrap_or_default();
         let kind = match answer {
             Answer::Gives(gives) => {
-                let outputs = self.kept(journal, &action, gives)?;
-                end.insert("outputs".to_owned(), Value::Object(outputs));
+                let kept = gives.into_iter().filter(|(name, _)| begun.keeps.has(name));
+                end.insert("outputs".to_owned(), Value::Object(kept.collect()));
                 "done"
             },
             Answer::Failed => "failed",
@@ -72,56 +76,75 @@ impl Gate {
         journal.locked(|log| log.add(kind, Some(case), &end))
     }
 
-    /// Checks the action, and writes that it begins. Gives it with the number of its earlier tries.
+    /// Checks the action, and writes that it begins.
     fn begin(
         &self,
         log: &mut Locked<'_>,
         case: &str,
         proposed: &Value,
-    ) -> Result<Option<(Value, usize)>, RunError> {
+    ) -> Result<Option<Begun>, RunError> {
         let mut action = proposed.clone();
         action["at"] = json!(log.now().to_string());
-        let (verdict, earlier) = self.source.with(|sheet, problems| {
+        let (verdict, earlier, keeps, is_too_much) = self.source.with(|sheet, problems| {
             let steps = sheet.record.list("workflow_steps");
-            let earlier = Since::of(steps, log.events(), case).tries(&action);
+            let since = Since::of(steps, log.events(), case);
             let verdict = check_action(sheet, problems, log.events(), &action)?;
-            Ok((verdict.to_json(), earlier))
+            let keeps = Keeps::of(sheet, log.events(), case, &action);
+            let is_too_much = matches!(keeps, Keeps::New(_)) && since.beside() >= BESIDE;
+            Ok((verdict.to_json(), since.tries(&action), keeps, is_too_much))
         })?;
         let parts = action.as_object().cloned().unwrap_or_default();
-        if verdict["allowed"] == true {
-            log.add("begun", Some(case), &parts)?;
-            return Ok(Some((action, earlier)));
+        if verdict["allowed"] != true {
+            refuse(log, case, &parts, &verdict)?;
+            return Ok(None);
         }
-        refuse(log, case, &parts, &verdict)?;
-        Ok(None)
+        if is_too_much {
+            let why = super::reason("ten readings did not lead to the next step");
+            log.add("handed-over", Some(case), &why)?;
+            return Ok(None);
+        }
+        log.add("begun", Some(case), &parts)?;
+        Ok(Some(Begun {
+            action,
+            earlier,
+            keeps,
+        }))
+    }
+}
+
+/// An action that the log shows as begun.
+struct Begun {
+    action: Value,
+    /// How often it was tried before.
+    earlier: usize,
+    keeps: Keeps,
+}
+
+/// Which outputs of a tool the case keeps.
+enum Keeps {
+    /// Those that the next step promises.
+    Promised(Vec<String>),
+    /// Those of an operation beside the steps. It can add to a case, but change nothing that it knows.
+    New(Vec<String>),
+}
+
+impl Keeps {
+    fn of(sheet: &Sheet<'_>, log: &[Value], case: &str, action: &Value) -> Self {
+        let step = open_step(sheet, log, case).filter(|step| is_operation(step, action));
+        if let Some(step) = step {
+            let gives = step["gives"].as_array().into_iter().flatten();
+            let gives = gives.filter_map(Value::as_str).map(ToOwned::to_owned);
+            return Self::Promised(gives.collect());
+        }
+        let known = known(sheet, log.iter().filter(|one| one["case"] == case));
+        Self::New(known.into_iter().map(|(name, _)| name).collect())
     }
 
-    /// The outputs that the step promises. What is no step can add to a case, but change nothing in it.
-    fn kept(
-        &self,
-        journal: &Journal,
-        action: &Value,
-        gives: Map<String, Value>,
-    ) -> Result<Map<String, Value>, RunError> {
-        self.source.with(|sheet, _| {
-            let mut steps = sheet.record.list("workflow_steps").iter();
-            let step = steps.find(|step| is_operation(step, action));
-            let of_case = journal.events().iter();
-            let known = known(sheet, of_case.filter(|one| one["case"] == action["case"]));
-            let promised = step.and_then(|step| step["gives"].as_array());
-            let is_promised = |name: &String| {
-                let mut promised = promised.into_iter().flatten();
-                promised.any(|one| one.as_str() == Some(name))
-            };
-            let is_kept = |name: &String| match step {
-                Some(_) => is_promised(name),
-                None => !known.contains_key(name),
-            };
-            Ok(gives
-                .into_iter()
-                .filter(|(name, _)| is_kept(name))
-                .collect())
-        })
+    fn has(&self, name: &str) -> bool {
+        match self {
+            Self::Promised(names) => names.iter().any(|one| one == name),
+            Self::New(known) => !known.iter().any(|one| one == name),
+        }
     }
 }
 
@@ -148,6 +171,7 @@ fn refuse(
         .collect();
     let mut refused = action.clone();
     refused.extend(reason.clone());
+    refused.insert("then".to_owned(), json!(then));
     log.add("refused", Some(case), &refused)?;
     match then {
         "hand-over" => log.add("handed-over", Some(case), &reason),

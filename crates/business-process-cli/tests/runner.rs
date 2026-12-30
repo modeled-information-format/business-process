@@ -525,6 +525,16 @@ mod runner {
                 "only `answers`",
             ),
             ("worker.json", "{".to_owned(), "is no JSON"),
+            (
+                "worker.json",
+                r#"{"kind": "answers", "step": []}"#.to_owned(),
+                "needs `steps`",
+            ),
+            (
+                "worker.json",
+                read("worker.json").replace("says", "say"),
+                "needs `steps`",
+            ),
             ("start.jsonl", "[]".to_owned(), "is no JSON object"),
             (
                 "start.jsonl",
@@ -605,6 +615,156 @@ mod runner {
             assert_eq!(desk.uses(), [READ], "{name}");
             let found = shown(&desk.runner("show", &[]).output().unwrap());
             assert_eq!(found["stopped"], why, "{found:#}");
+        }
+    }
+
+    #[test]
+    fn records_that_cannot_be_read_stop_everything_after_the_tool_has_ended() {
+        let desk = Desk::new("unreadable", &json!({}));
+        desk.tools(&json!({WRITE: [{"gives": {}, "waits_after": 3}]}));
+        desk.starts(&[
+            json!({"case": "I-1"}),
+            json!({"case": "I-2", "known": {"Invoice number": "4712"}}),
+        ]);
+        let mut child = desk.go_until("log.jsonl.uses", WRITE);
+        let record = desk.path("records/com-1.md");
+        let whole = std::fs::read_to_string(&record).unwrap();
+        std::fs::write(&record, "---\nid: [\n---\n").unwrap();
+        assert_eq!(child.wait().unwrap().code(), Some(1));
+        // The change is in the log as done, and nothing began after it
+        let events = desk.events();
+        assert_eq!(events[events.len() - 3..], ["begun", "done", "stopped"]);
+        assert_eq!(desk.uses(), [READ, ORDER, WRITE]);
+        // A person can look and stop, but not resume before the records are right
+        let found = shown(&desk.runner("show", &[]).output().unwrap());
+        assert_eq!(found["stopped"], "faulty-records", "{found:#}");
+        assert!(
+            found["notes"][0]
+                .as_str()
+                .unwrap()
+                .contains("cannot be used"),
+            "{found:#}"
+        );
+        assert_eq!(status(desk.runner("stop", &["--case", "I-2"])).0, Some(1));
+        let before = desk.events();
+        assert_eq!(status(desk.runner("resume", &[])).0, Some(4));
+        assert_eq!(desk.events(), before);
+        std::fs::write(&record, whole).unwrap();
+        assert_eq!(status(desk.runner("resume", &[])).0, Some(1));
+        assert_eq!(status(desk.runner("resume", &["--case", "I-2"])).0, Some(1));
+        desk.tools(&json!({}));
+        assert_eq!(status(desk.go()).0, Some(0));
+        assert_eq!(desk.uses(), [READ, ORDER, WRITE, READ, ORDER, WRITE]);
+        desk.is_as_approved("unreadable");
+    }
+
+    #[test]
+    fn a_case_does_not_finish_under_records_with_fewer_steps() {
+        let desk = Desk::new("fewer", &json!({}));
+        desk.tools(&json!({ORDER: [{"gives": {}, "waits_after": 3}]}));
+        let mut child = desk.go_until("log.jsonl.uses", ORDER);
+        assert_eq!(status(desk.runner("stop", &[])).0, Some(1));
+        child.wait().unwrap();
+        desk.records(&json!({"workflow_steps": [
+            {"tool": "Mailbox", "operation": READ, "inputs": ["Invoice number"], "gives": ["Order number"]},
+            {"tool": "Finance system", "operation": ORDER, "inputs": ["Order number"]},
+        ]}));
+        let made = desk.generate();
+        assert!(made.status.success(), "{made:?}");
+        assert_eq!(status(desk.runner("resume", &[])).0, Some(1));
+        assert_eq!(desk.went(), (json!("handed over"), json!("out-of-date")));
+    }
+
+    #[test]
+    fn a_stop_rule_is_no_refused_proposal() {
+        let sheet = json!({"stop_rules": [{"label": "Large invoice", "then": "stop",
+            "test": {"input": "Invoice amount", "operator": "greater", "value": 800}}]});
+        let desk = Desk::new("rule", &sheet);
+        for _ in 0..4 {
+            assert_eq!(desk.went(), (json!("stopped"), json!("stop-rule")));
+            assert_eq!(status(desk.runner("resume", &[])).0, Some(1));
+        }
+        assert_eq!(desk.went(), (json!("stopped"), json!("stop-rule")));
+        assert_eq!(desk.uses(), [READ]);
+    }
+
+    #[test]
+    fn whoever_takes_a_case_learns_what_may_have_been_done() {
+        let desk = Desk::new("take", &json!({}));
+        desk.tools(&json!({WRITE: [{"gives": {}, "waits_after": 60}]}));
+        let mut child = desk.go_until("log.jsonl.uses", WRITE);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let expected = "Write match result in Finance system began and gave no answer, so nobody knows whether it was done";
+        for what in ["show", "take", "show"] {
+            let found = shown(&desk.runner(what, &["--case", "I-1"]).output().unwrap());
+            assert_eq!(
+                found["cases"][0]["half_finished"], expected,
+                "{what}: {found:#}"
+            );
+        }
+        assert_eq!(desk.lines("log.jsonl").last().unwrap()["says"], expected);
+    }
+
+    #[test]
+    fn a_log_of_another_automation_is_left_alone() {
+        let desk = Desk::new("other", &asks());
+        desk.go().output().unwrap();
+        let log = desk.path("log.jsonl");
+        let text = std::fs::read_to_string(&log).unwrap();
+        let other = text.replace("\"automation\":\"AUTO-1\"", "\"automation\":\"AUTO-2\"");
+        assert_ne!(text, other);
+        std::fs::write(&log, &other).unwrap();
+        for command in [
+            desk.go(),
+            desk.runner("resume", &[]),
+            desk.runner("stop", &[]),
+            desk.runner("show", &[]),
+        ] {
+            let (code, told) = status(command);
+            assert_eq!(code, Some(4), "{told}");
+            assert!(told.contains("is of the automation"), "{told}");
+        }
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), other);
+    }
+
+    #[test]
+    fn a_stop_hides_neither_new_cases_nor_what_waits() {
+        let desk = Desk::new("hidden", &asks());
+        desk.go().output().unwrap();
+        assert_eq!(status(desk.runner("stop", &[])).0, Some(1));
+        desk.starts(&[
+            json!({"case": "I-1"}),
+            json!({"case": "I-2"}),
+            json!({"case": "I-3"}),
+        ]);
+        let found = shown(&desk.go().output().unwrap());
+        let note = "everything is stopped, so these cases did not begin: I-2, I-3";
+        assert_eq!(found["notes"], json!([note]));
+        assert_eq!(found["cases"][0]["state"], "stopped");
+        assert_eq!(found["cases"][0]["approver_sees"]["Match result"], "agrees");
+        let code = found["cases"][0]["code"].as_str().unwrap();
+        let more = ["--case", "I-1", "--code", code, "--role", "Accounts clerk"];
+        assert_eq!(status(desk.runner("approve", &more)).0, Some(1));
+        assert_eq!(desk.uses(), [READ, ORDER]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_the_owner_can_read_what_the_runner_writes() {
+        use std::os::unix::fs::PermissionsExt;
+        let desk = Desk::new("private", &json!({}));
+        desk.go().output().unwrap();
+        let log = desk.path("log.jsonl");
+        let text = std::fs::read_to_string(&log).unwrap();
+        std::fs::write(&log, format!("{text}{{\"torn")).unwrap();
+        desk.go().output().unwrap();
+        for name in ["log.jsonl", "log.jsonl.uses", "log.jsonl.torn"] {
+            let mode = std::fs::metadata(desk.path(name))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o600, "{name}");
         }
     }
 

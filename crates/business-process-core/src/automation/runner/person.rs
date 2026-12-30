@@ -7,8 +7,8 @@ use serde_json::{Map, Value, json};
 use super::RunError;
 use super::gate::Source;
 use super::journal::{Journal, Locked};
-use super::state::{State, action, cases, code, state, stopped};
-use crate::automation::controls::known;
+use super::state::{State, action, cases, code, state, stopped, waiting};
+use crate::automation::controls::{half_finished, known};
 use crate::automation::sheet::Sheet;
 
 /// A person who looks at the log of a runner, or writes a decision into it. The runner may work at
@@ -26,7 +26,7 @@ impl Person {
     ///
     /// Fails if it is not there or cannot be used.
     pub fn open(source: Source, log: &Path) -> Result<Self, RunError> {
-        let journal = Journal::open(log, false)?;
+        let journal = super::opened(log, false, &source)?;
         Ok(Self { source, journal })
     }
 
@@ -35,7 +35,8 @@ impl Person {
     ///
     /// # Errors
     ///
-    /// Fails if the log does not have the case, or if the records cannot be read.
+    /// Fails if the log does not have the case. If the records cannot be used, `notes` says why, and what
+    /// only they know is missing.
     pub fn show(&self, case: Option<&str>) -> Result<Value, RunError> {
         show(&self.source, &self.journal, case)
     }
@@ -56,10 +57,7 @@ impl Person {
         self.journal.locked(|log| {
             has_case(log, case)?;
             // Also while everything is stopped, because nothing is done before it is resumed
-            let last = log.events().iter().rev().find(|one| {
-                one["case"] == case && one["event"] != "stopped" && one["event"] != "resumed"
-            });
-            let asked = last.filter(|one| one["event"] == "asked").cloned();
+            let asked = waiting(log.events(), case).cloned();
             let asked = asked.ok_or_else(|| no_fit(format!("the case {case} does not wait")))?;
             if code(&asked) != code_of {
                 let reason = format!("{code_of} is not the code of the action that waits");
@@ -89,8 +87,9 @@ impl Person {
     ///
     /// # Errors
     ///
-    /// Fails if the log does not have the case.
+    /// Fails if the log does not have the case, or if the records cannot be used.
     pub fn resume(&mut self, case: Option<&str>) -> Result<(), RunError> {
+        self.source.with(|_, _| Ok(()))?;
         self.turn(case, true)
     }
 
@@ -114,6 +113,7 @@ impl Person {
     ///
     /// Fails if the log does not have the case, or if it is over.
     pub fn take(&mut self, case: &str) -> Result<(), RunError> {
+        let source = self.source.clone();
         self.journal.locked(|log| {
             has_case(log, case)?;
             let place = state(log.events(), case);
@@ -123,11 +123,12 @@ impl Person {
             ) {
                 return Err(no_fit(format!("the case {case} is over")));
             }
-            log.add(
-                "handed-over",
-                Some(case),
-                &super::reason("a person took it"),
-            )
+            let mut more = super::reason("a person took it");
+            // Also with faulty records, because a person may take a case for that reason
+            let says = source.with(|sheet, _| Ok(half_finished(Some(sheet), log.events(), case)));
+            let says = says.unwrap_or_else(|_| half_finished(None, log.events(), case));
+            more.extend(says.map(|says| ("says".to_owned(), json!(says))));
+            log.add("handed-over", Some(case), &more)
         })
     }
 }
@@ -159,54 +160,72 @@ pub(super) fn show(
     if let Some(case) = only.filter(|_| all.is_empty()) {
         return Err(no_fit(format!("the log has no case {case}")));
     }
-    source.with(|sheet, _| {
+    let stop = stopped(log, None);
+    let view = |sheet: Option<&Sheet<'_>>, note: Option<String>| {
         let found: Vec<Value> = all.iter().map(|case| one(sheet, log, case)).collect();
         let is_finished = found.iter().all(|one| one["state"] == "finished");
-        let stop = stopped(log, None);
-        Ok(json!({
+        let notes: Vec<&String> = journal.notes().iter().chain(&note).collect();
+        json!({
             "all_finished": is_finished && stop.is_none(),
             "stopped": stop,
             "cases": found,
-            "notes": journal.notes(),
-        }))
-    })
+            "notes": notes,
+        })
+    };
+    match source.with(|sheet, _| Ok(view(Some(sheet), None))) {
+        // Without a case or a stop there is nothing to show, and the automation may not exist
+        Err(error) if all.is_empty() && stop.is_none() => Err(error),
+        Err(error) => Ok(view(
+            None,
+            Some(format!("the records cannot be used: {error}")),
+        )),
+        shown => shown,
+    }
 }
 
-fn one(sheet: &Sheet<'_>, log: &[Value], case: &str) -> Value {
+fn one(sheet: Option<&Sheet<'_>>, log: &[Value], case: &str) -> Value {
     let mut found = json!({"case": case});
-    let fallback = sheet.record.text("fallback");
-    match state(log, case) {
+    let fallback = sheet.map(|sheet| sheet.record.text("fallback"));
+    let mut hand_over = |why: &str| {
+        found["state"] = json!("handed over");
+        found["why"] = json!(why);
+        found["fallback"] = json!(fallback);
+    };
+    let place = state(log, case);
+    match &place {
         State::Finished => found["state"] = json!("finished"),
-        State::Denied => {
-            found["state"] = json!("handed over");
-            found["why"] = json!("the approval was refused");
-            found["fallback"] = json!(fallback);
-        },
-        State::HandedOver(why) => {
-            found["state"] = json!("handed over");
-            found["why"] = json!(why);
-            found["fallback"] = json!(fallback);
-        },
+        State::Denied => hand_over("the approval was refused"),
+        State::HandedOver(why) => hand_over(why),
         State::Stopped(why) => {
             found["state"] = json!("stopped");
             found["why"] = json!(why);
         },
-        State::Waiting(asked) => {
-            let known = known(sheet, log.iter().filter(|one| one["case"] == case));
-            let sees = sheet.record.entity()["approval"]["approver_sees"].as_array();
-            let sees = sees.into_iter().flatten().filter_map(Value::as_str);
-            let sees = sees.map(|name| {
-                let own = &asked["inputs"][name];
-                let value = known.get(name).filter(|_| own.is_null()).unwrap_or(own);
-                (name.to_owned(), value.clone())
-            });
-            found["state"] = json!("waits for an approval");
-            found["role"] = json!(approver(sheet));
-            found["code"] = json!(code(&asked));
-            found["action"] = action(&asked);
-            found["approver_sees"] = Value::Object(sees.collect());
-        },
+        State::Waiting => found["state"] = json!("waits for an approval"),
         State::Again(_) | State::Next => found["state"] = json!("open"),
     }
+    if let Some(says) = half_finished(sheet, log, case) {
+        found["half_finished"] = json!(says);
+    }
+    // A person can decide while everything is stopped
+    let is_open = matches!(place, State::Waiting | State::Stopped(_));
+    if let Some(asked) = waiting(log, case).filter(|_| is_open) {
+        found["role"] = json!(sheet.map(approver));
+        found["code"] = json!(code(asked));
+        found["action"] = action(asked);
+        found["approver_sees"] = json!(sheet.map(|sheet| sees(sheet, log, asked)));
+    }
     found
+}
+
+/// What the approver has to see. A value that nobody knows is null.
+fn sees(sheet: &Sheet<'_>, log: &[Value], asked: &Value) -> Map<String, Value> {
+    let known = known(sheet, log.iter().filter(|one| one["case"] == asked["case"]));
+    let names = sheet.record.entity()["approval"]["approver_sees"].as_array();
+    let names = names.into_iter().flatten().filter_map(Value::as_str);
+    let sees = names.map(|name| {
+        let own = &asked["inputs"][name];
+        let value = known.get(name).filter(|_| own.is_null()).unwrap_or(own);
+        (name.to_owned(), value.clone())
+    });
+    sees.collect()
 }

@@ -25,6 +25,18 @@ pub(super) struct Journal {
 /// The log while no other program can change it. Only so can an event be added.
 pub(super) struct Locked<'a>(&'a mut Journal);
 
+/// How a file is opened that can hold data about people: only its owner can read it, and it only grows.
+pub(super) fn private() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    options.append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options
+}
+
 impl Journal {
     /// Opens the log. A new one is made only if `is_new` allows it.
     pub fn open(path: &Path, is_new: bool) -> Result<Self, RunError> {
@@ -33,16 +45,11 @@ impl Journal {
             let source = std::io::ErrorKind::NotFound.into();
             return Err(RunError::read(path)(source));
         }
-        let mut options = OpenOptions::new();
-        options.read(true).append(true).create(is_new);
-        #[cfg(unix)]
-        {
-            // It can hold data about people
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let file = options.open(path).map_err(RunError::write(path))?;
-        if !was_there && let Some(folder) = path.parent().filter(|one| one.is_dir()) {
+        let file = private().read(true).create(is_new).open(path);
+        let file = file.map_err(RunError::write(path))?;
+        if !was_there {
+            let folder = path.parent().filter(|one| !one.as_os_str().is_empty());
+            let folder = folder.unwrap_or_else(|| Path::new("."));
             // Not every system can do this for a folder
             let _ = File::open(folder).and_then(|folder| folder.sync_all());
         }
@@ -131,7 +138,7 @@ impl Journal {
         let mut torn = self.path.clone().into_os_string();
         torn.push(".torn");
         let torn = PathBuf::from(torn);
-        let file = OpenOptions::new().append(true).create(true).open(&torn);
+        let file = private().create(true).open(&torn);
         let saved = file.and_then(|mut file| {
             file.write_all(rest)?;
             file.write_all(b"\n")?;
@@ -158,6 +165,16 @@ impl Journal {
 impl Locked<'_> {
     pub fn events(&self) -> &[Value] {
         &self.0.events
+    }
+
+    /// Tells the person which cases did not begin.
+    pub fn note_left_out(&mut self, cases: &[(&str, Map<String, Value>)]) {
+        let names: Vec<&str> = cases.iter().map(|one| one.0).collect();
+        if !names.is_empty() {
+            let names = names.join(", ");
+            let note = format!("everything is stopped, so these cases did not begin: {names}");
+            self.0.notes.push(note);
+        }
     }
 
     /// The time now, or that of the last event if the clock went back.

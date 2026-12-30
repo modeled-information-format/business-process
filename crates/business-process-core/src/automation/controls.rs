@@ -192,6 +192,30 @@ pub(super) fn without_end(log: &[Value]) -> impl Iterator<Item = (usize, &Value)
     })
 }
 
+/// What is not known about a change that a case began. Without the control sheet, each operation may
+/// be a change.
+pub(super) fn half_finished(
+    sheet: Option<&Sheet<'_>>,
+    log: &[Value],
+    case: &str,
+) -> Option<String> {
+    let is_change = |one: &&Value| {
+        sheet.is_none_or(|sheet| {
+            let mut rules = sheet.record.list("tool_rules").iter();
+            rules.any(|rule| is_operation(rule, one) && changes(rule))
+        })
+    };
+    let is_of_case = |one: &&Value| one["case"].as_str() == Some(case);
+    let mut late = log.iter().filter(|one| is(one, &["timed-out"]));
+    let late = late.find(|one| is_of_case(one) && is_change(one));
+    let mut open = without_end(log).map(|(_, one)| one);
+    let one = late.or_else(|| open.find(|one| is_of_case(one) && is_change(one)))?;
+    Some(format!(
+        "{} began and gave no answer, so nobody knows whether it was done",
+        title(one)
+    ))
+}
+
 /// The next step of a case, unless all are done.
 pub(super) fn open_step<'a>(sheet: &Sheet<'a>, log: &[Value], case: &str) -> Option<&'a Value> {
     let mut next = sheet.record.list("workflow_steps").iter().peekable();
@@ -407,24 +431,9 @@ impl<'a> Check<'a> {
     }
 
     fn not_half_finished(&self) -> Result<(), Refusal> {
-        let is_change = |one: &&Value| {
-            let rules = self.rules("tool_rules").iter();
-            let mut rules = rules.filter(|rule| is_operation(rule, one));
-            rules.any(changes)
-        };
-        let mut open = without_end(self.log).map(|(_, one)| one);
-        let mut open = open
-            .by_ref()
-            .filter(|one| one["case"] == self.action["case"]);
-        let mut late = self.of_case().filter(|one| is(one, &["timed-out"]));
-        if let Some(one) = late.find(is_change).or_else(|| open.find(is_change)) {
-            let says = format!(
-                "{} began and gave no answer, so nobody knows whether it was done",
-                title(one)
-            );
-            return Err(("half-finished", says, Then::HandOver));
-        }
-        Ok(())
+        let case = self.action["case"].as_str().unwrap_or_default();
+        half_finished(Some(self.sheet), self.log, case)
+            .map_or(Ok(()), |says| Err(("half-finished", says, Then::HandOver)))
     }
 
     /// A step only if it is the next one. What is no step may change nothing.
