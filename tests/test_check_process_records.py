@@ -436,18 +436,25 @@ class PlantedErrors(unittest.TestCase):
 
     def test_ontology_with_a_broken_type(self):
         def change(data):
-            data["ontology"]["extends"].append("no-such-ontology")
             kinds = {t["name"]: t for t in data["entity_types"]}
             kinds["process-definition"]["subtype_of"].append("no-such-parent")
             kinds["process-rule"]["schema"]["required"].remove("statements")
             kinds["process-measure"]["schema"]["properties"]["unit"]["type"] = "no-such-kind"
 
         found = "\n".join(self.problems(self.changed_ontology(change)))
-        for text in ("extends no-such-ontology, which is not in the folder", "parent type no-such-parent is not defined",
+        for text in ("parent type no-such-parent is not defined",
                      "type process-rule: must require statements, as constraint does",
                      "type process-measure: schema is not valid",
                      "meas-1.md: the schema of process-measure is not valid, so its values are not checked"):
             self.assertIn(text, found)
+
+    def test_nothing_is_called_undefined_while_an_extended_ontology_is_missing(self):
+        def change(data):
+            data["ontology"]["extends"].append("no-such-ontology")
+            data["entity_types"][0]["subtype_of"] = ["no-such-parent"]
+
+        self.assertEqual(self.problems(self.changed_ontology(change)), [
+            "ontology business-process: extends no-such-ontology, which is not in the folder"])
 
     def test_process_without_a_start_or_an_end(self):
         self.edit("pay-e1", lambda d: d["entity"].update(event_position="intermediate"))
@@ -943,6 +950,72 @@ class HarborRecords(unittest.TestCase):
         self.assertEqual(self.problems(), ["bell.md: trait described needs summary"])
         self.record("bell", "buoy", summary="An invented buoy")
         self.assertEqual(self.problems(), [])
+
+    def buoy(self, *traits):
+        return [{"name": "buoy", "base": "semantic", "traits": list(traits), "schema": {"required": ["name"]}}]
+
+    def test_empty_list_is_a_value_and_null_is_none(self):
+        self.ontology("harbor", ["coast"], traits={"cited": {"requires": ["citations"]}}, entity_types=self.buoy("cited"))
+        self.record("bell", "buoy", citations=[])
+        self.assertEqual(self.problems(), [])
+        self.record("bell", "buoy", citations=None)
+        self.assertEqual(self.problems(), ["bell.md: trait cited needs citations"])
+
+    def test_field_that_two_traits_require_is_reported_once(self):
+        self.ontology("harbor", ["coast"], entity_types=self.buoy("cited", "sourced"), traits={
+            "cited": {"requires": ["citations"]}, "sourced": {"requires": ["citations"]}})
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), ["bell.md: trait cited needs citations"])
+
+    def test_each_record_names_its_ontology_namespace_and_entity_type(self):
+        self.ontology("harbor", ["coast"])
+        self.record("quay", None, oid=None, namespace=None)
+        self.assertEqual(self.problems(), [
+            "quay.md: ontology nothing is not loaded", "quay.md: namespace nothing is not declared",
+            "quay.md: entity type nothing is not defined"])
+
+    def test_traits_that_differ_are_a_conflict(self):
+        traits = {"lit": {"fields": {"side": {"type": "string"}}}, "marked": {"fields": {"side": {"type": "integer"}}}}
+        self.ontology("harbor", ["coast"], traits=traits, entity_types=self.buoy("marked", "lit"))
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), [
+            "ontology harbor: type buoy: the traits lit and marked define side differently; define it in the type"])
+
+    def test_type_hints_of_unrelated_parents_that_differ_are_a_conflict(self):
+        for name, hint in (("east", "semantic"), ("west", "episodic")):
+            self.ontology(name, ["coast"], namespaces={"semantic": {"children": {"tides": {"type_hint": hint}}}})
+        self.ontology("harbor", ["east", "west"])
+        self.record("quay", "berth")
+        self.assertEqual(self.problems(), [
+            "ontology harbor: namespace _semantic/tides: type_hint differs between east and west; state it here"])
+
+    def test_problem_of_an_extended_ontology_is_reported_there(self):
+        self.ontology("bay", ["coast"], **self.moors(to=["pier"]))
+        self.ontology("harbor", ["bay"])
+        self.record("quay", "berth")
+        self.assertEqual(self.problems(), ["ontology bay: relationship moors-at: to names pier, which is not defined"])
+
+    def test_what_extends_itself_is_reported_once(self):
+        traits = {"lit": {"extends": ["marked"], "fields": {"side": {"type": "string"}}},
+                  "marked": {"extends": ["lit"], "fields": {"side": {"type": "integer"}}}}
+        self.ontology("bay", ["coast"], traits=traits, entity_types=self.buoy("lit"))
+        self.ontology("harbor", ["bay"])
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), ["ontology bay: trait lit: extends itself", "ontology bay: trait marked: extends itself"])
+        self.ontology("bay", ["harbor", "coast"])
+        self.record("bell", "berth")
+        self.assertEqual(self.problems(), ["ontology bay: extends itself", "ontology harbor: extends itself"])
+
+    def test_trait_that_extends_an_unknown_one(self):
+        self.ontology("harbor", ["coast"], traits={"lit": {"extends": ["seen"]}})
+        self.record("quay", "berth")
+        self.assertEqual(self.problems(), ["ontology harbor: trait lit: extends seen, which is not defined"])
+
+    def test_source_of_a_link_is_judged_without_its_target(self):
+        self.ontology("harbor", ["coast"], **self.moors(**{"from": ["ferry"]}))
+        self.record("quay", "berth", ("moors-at", "gone"))
+        self.assertEqual(self.problems(), ["quay.md: moors-at: from may not be berth; allowed: ferry",
+                                           "quay.md: moors-at: target urn:mif:gone is not in the set"])
 
 
 if __name__ == "__main__":
