@@ -78,7 +78,9 @@ mod assess {
 
     #[test]
     fn the_record_passes_the_check_beside_the_others() {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("assess-record");
+        // Outside the repository: the check finds all of its records, and these are copies
+        let name = format!("business-process-assess-record-{}", std::process::id());
+        let folder = std::env::temp_dir().join(name);
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         for file in std::fs::read_dir(root().join("examples/supplier-invoice")).unwrap() {
@@ -98,6 +100,7 @@ mod assess {
         assert_eq!(again.status.code(), Some(4));
         let other = run(&folder, "PAY-A1", &["--out", out.to_str().unwrap()]);
         assert_eq!(other.status.code(), Some(3));
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
