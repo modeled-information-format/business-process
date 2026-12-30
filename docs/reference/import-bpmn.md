@@ -39,7 +39,7 @@ Then run `business-process check`. It names what BPMN does not say, for example 
 | BPMN | Records |
 |---|---|
 | A process | A process definition. Its documentation is the `purpose`. If it has no name, the name of its pool counts |
-| A lane | A role. In a file of ours, `mif:type` can say that it is a system or an organization unit |
+| A lane | A role. In a file of ours, `mif:type` can say that it is a system or an organization unit. The lane `Not stated` is nobody, unless somebody gave it another name |
 | User task, manual task, business rule task | An activity: `user`, `manual`, `rule` |
 | Service task, script task | An activity: `service` |
 | Any other task | An activity: `not-stated` |
@@ -54,9 +54,9 @@ Then run `business-process check`. It names what BPMN does not say, for example 
 | The condition of such a flow | The `test`, if it is one comparison in FEEL as `export-bpmn` writes it, and the ontology allows it. Else its text is the `condition` |
 | Documentation | The `instructions` of an activity, the `question` of a decision, the `handling` of an exception |
 
-The `entity_id` of a record is the `id` of its element. If the element names its record, as in our own files, that record returns with its `id` and its `entity_id`. If somebody copied such a step in a BPMN tool, the copy names the same record. Then the step that still has the `id` from the export keeps the record, or else the first one. Each other one becomes a new record, and the report says so.
+The `entity_id` of a record is the `id` of its element. If the element names its record, as in our own files, that record returns with its `id` and its `entity_id`. If somebody copied such a step in a BPMN tool, the copy names the same record. Then the step that still has the `id` from the export keeps the record, or else the first one. Each other one becomes a new record, and the report says so. An exception at the border of two activities stays one record, as the export draws it at both, unless somebody changed one of them.
 
-The file can come from a stranger. So the address of a record may only have letters, digits, `.`, `_`, `:` and `-`, and no text of the file is read as Markdown.
+The file can come from a stranger. So the address of a record may only have letters, digits, `.`, `_`, `:` and `-`, and no text of the file is read as Markdown. No name and no other attribute may have more than 2000 bytes.
 
 The drawing is not read. A new export makes a new one.
 

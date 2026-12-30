@@ -271,6 +271,127 @@ mod import_bpmn {
     }
 
     #[test]
+    fn a_copied_exception_never_takes_the_place_of_the_original() {
+        let task = |id: &str, own: &str| {
+            format!(
+                "<task id=\"{id}\" name=\"{id}\" mif:record=\"urn:mif:{own}\" mif:entity=\"{own}\"/>"
+            )
+        };
+        let event = |id: &str, at: &str, name: &str| {
+            format!(
+                "<boundaryEvent id=\"{id}\" name=\"{name}\" attachedToRef=\"{at}\" mif:record=\"urn:mif:X\" mif:entity=\"X\"/>"
+            )
+        };
+        // B is a copy of A with its exception, and a tool wrote it first. C has the exception too, as
+        // the export writes it. D got a copy that somebody changed
+        let steps = [
+            task("B", "A"),
+            event("Copy_1", "B", "Late"),
+            task("C", "C"),
+            event("X_2", "C", "Late"),
+            task("D", "D"),
+            event("Copy_2", "D", "Lost"),
+            task("A", "A"),
+            event("X", "A", "Late"),
+        ];
+        let (folder, report) = taken("borders", &steps.concat());
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+        let kept = read("x.md");
+        assert!(kept.contains("name: \"Late\"") && kept.contains("\nid: \"X\"\n"));
+        assert!(
+            kept.contains("- exception-of [A](urn:mif:A)") && kept.contains("- exception-of [C]")
+        );
+        assert!(!kept.contains("- exception-of [B]") && !kept.contains("- exception-of [D]"));
+        assert!(read("copy_1.md").contains("- exception-of [B]"));
+        assert!(read("copy_2.md").contains("name: \"Lost\""));
+        let copies = elements(&report, "read_otherwise", "as a copy does");
+        assert_eq!(copies, json!(["B", "Copy_1", "Copy_2"]));
+    }
+
+    #[test]
+    fn nothing_that_somebody_added_to_a_file_of_ours_is_lost_silently() {
+        let steps = r#"
+            <laneSet id="LS"><lane id="lane_1" name="Accountant" mif:type="nobody"><flowNodeRef><!-- checked -->T</flowNodeRef><flowNodeRef>gone</flowNodeRef></lane>
+              <lane id="lane_2" name="Not stated" mif:type="nobody"/></laneSet>
+            <task id="T" name="t"/>
+            <startEvent id="E" name="e" mif:record="urn:mif:E"><documentation id="E_timing">Every Monday</documentation>
+              <timerEventDefinition id="D"><timeDuration>PT1H</timeDuration></timerEventDefinition></startEvent>
+            <exclusiveGateway id="G" name="g" default="F9"/>
+            <boundaryEvent id="X" name="x" attachedToRef="T"/>
+            <sequenceFlow id="F1" sourceRef="G" targetRef="T"/><sequenceFlow id="F2" sourceRef="G" targetRef="E"/>
+            <sequenceFlow id="F3" sourceRef="T" targetRef="X"/>"#;
+        let (folder, report) = taken("added", steps);
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+        assert!(read("t.md").contains("- activity-performed-by [Accountant]"));
+        assert!(!read("t.md").contains("followed-by") && !folder.join("lane_2.md").exists());
+        assert!(read("e.md").contains("PT1H") && read("e.md").contains("Every Monday"));
+        let left = |what| elements(&report, "left_out", what);
+        assert_eq!(left("no step of the file"), json!(["lane_1"]));
+        assert_eq!(left("attribute `default`"), json!(["G"]));
+        assert_eq!(left("something that is no step"), json!(["F3"]));
+    }
+
+    #[test]
+    fn what_other_tools_add_is_not_taken_for_bpmn() {
+        let steps = r#"<extensionElements><x:data xmlns:x="urn:x" mif:record="urn:mif:T"/></extensionElements>
+            <task xmlns:x="urn:x" x:id="4711" x:name="internal" id="A" name="Check" mif:record="urn:mif:T"/>
+            <task id="B" name="b" mif:record="urn:mif:urn:mif:T"/>"#;
+        let (folder, report) = taken("vendor", steps);
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+        let task = read("a.md");
+        assert!(task.contains("name: \"Check\"") && task.contains("\nid: \"T\"\n"));
+        assert!(!read("b.md").contains("\nid: \"T\"\n"));
+        assert_eq!(elements(&report, "left_out", "no address"), json!(["B"]));
+    }
+
+    #[test]
+    fn long_names_neither_stop_the_import_nor_fill_the_memory() {
+        let (folder, _) = taken(
+            "long",
+            &format!("<task id=\"{}\" name=\"a\"/>", "a".repeat(300)),
+        );
+        assert!(folder.join(format!("{}.md", "a".repeat(100))).exists());
+        let folder = place("longer");
+        let text = format!(
+            "{START}<process id=\"P\" name=\"{}\"/></definitions>",
+            "a".repeat(2001)
+        );
+        let done = run(&folder, text.as_bytes(), "F", "x");
+        assert_eq!(done.status.code(), Some(4));
+        assert!(
+            String::from_utf8(done.stderr)
+                .unwrap()
+                .contains("'P' has a name")
+        );
+        let list = "1, ".repeat(300_000);
+        let flow = format!(
+            "<exclusiveGateway id=\"G\" name=\"g\"/><sequenceFlow id=\"F\" sourceRef=\"G\" targetRef=\"G\"><conditionExpression language=\"https://www.omg.org/spec/DMN/20240513/FEEL/\">x in ({list}2)</conditionExpression></sequenceFlow>"
+        );
+        let start = std::time::Instant::now();
+        taken(
+            "list",
+            &(flow + &"<documentation>a</documentation>".repeat(100_000)),
+        );
+        assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn no_sign_of_the_file_commands_the_terminal() {
+        let folder = place("terminal");
+        let text = format!(
+            "{START}<process id=\"P\" name=\"p\"><task id=\"a&#x9B;2J\"/></process></definitions>"
+        );
+        let done = run(&folder, text.as_bytes(), "FILE", "invented");
+        let report = String::from_utf8(done.stdout).unwrap();
+        assert!(!report.contains('\u{9b}') && report.contains("a\\u009b2J"));
+        let report: Value = serde_json::from_str(&report).unwrap();
+        assert_eq!(
+            elements(&report, "read_otherwise", "no name"),
+            json!(["a\u{9b}2J"])
+        );
+    }
+
+    #[test]
     fn pools_that_are_not_used_are_named() {
         let folder = place("pools");
         let pool = |id: &str, to: &str| {

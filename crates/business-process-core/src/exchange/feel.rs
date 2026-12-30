@@ -260,8 +260,12 @@ fn first(text: &str) -> Option<(Value, &str)> {
         return Some((Value::String(value), rest));
     }
     // A number can have a dot, but the two dots of a range end it
-    let ends = [", ", ".."].iter().filter_map(|end| text.find(end)).min();
-    let (value, rest) = text.split_at_checked(ends.unwrap_or(text.len()))?;
+    let is_end = |(place, sign): &(usize, char)| {
+        let after = text.get(*place..);
+        *sign == ',' || after.is_some_and(|after| after.starts_with(".."))
+    };
+    let end = text.char_indices().find(is_end).map(|(place, _)| place);
+    let (value, rest) = text.split_at_checked(end.unwrap_or(text.len()))?;
     let value: Value = serde_json::from_str(value).ok()?;
     (value.is_number() || value.is_boolean()).then_some((value, rest))
 }

@@ -44,7 +44,7 @@ pub(super) fn write(model: &mut Model<'_>) -> String {
     xml.finish()
 }
 
-/// Which record an element comes from. The `entity_id` is named if the identifier is not the same.
+/// Which record an element comes from. Its `entity_id` is named too, if it has one.
 pub(super) fn origin(record: &Record) -> Vec<(&'static str, &str)> {
     let entity = Some(("mif:entity", record.id())).filter(|(_, own)| !own.is_empty());
     std::iter::once(("mif:record", record.urn.as_str()))

@@ -41,6 +41,12 @@ pub enum ImportError {
         /// The identifier.
         id: String,
     },
+    /// A name or an identifier that would fill the records.
+    #[error("the element '{id}' has a name, an id or another attribute of more than 2000 bytes")]
+    Long {
+        /// The start of the identifier of the element.
+        id: String,
+    },
     /// The new evidence item cannot have this `entity_id`.
     #[error("--id '{id}' is empty, or an element of the file has it")]
     Id {
@@ -63,6 +69,9 @@ impl ImportError {
             Self::NoProcess => "name a file with a process; a pool alone holds none",
             Self::Again { .. } => {
                 "give each element an id of its own, and correct what refers to it"
+            },
+            Self::Long { .. } => {
+                "shorten it, or put a long text into the documentation of the element"
             },
             Self::Id { .. } => "choose another entity_id for the evidence item",
             Self::NoAddress => {
@@ -145,7 +154,11 @@ impl BpmnImport {
         for taken in ["index", "log"] {
             files.of(taken);
         }
-        let mut file = |id: &str| files.of(&name_of(id).to_lowercase());
+        let mut file = |id: &str| {
+            // File systems allow some 255 signs
+            let name: String = name_of(id).to_lowercase().chars().take(100).collect();
+            files.of(&name)
+        };
         let drafts = self.found.drafts.iter().chain([&evidence]);
         let names = drafts.map(|one| match one.kind {
             "evidence-item" => (one.urn.clone(), "The BPMN file".to_owned()),
@@ -227,7 +240,7 @@ fn record(
     let links = draft.links.iter();
     let links = links.map(|(kind, to)| json!({"type": kind, "target": to}));
     let mut front = json!({
-        "id": draft.urn.trim_start_matches("urn:mif:"),
+        "id": draft.urn.strip_prefix("urn:mif:").unwrap_or(&draft.urn),
         "type": sort,
         "created": created,
         "modified": created,

@@ -41,6 +41,13 @@ impl ImportBpmn {
         let created = Timestamp::from_second(Timestamp::now().as_second()).unwrap_or_default();
         let records = import.to_records(&self.id, &self.source_ref, created);
         write(&self.out, &records.map_err(stopped)?)?;
-        Ok((format!("{:#}\n", import.to_json()), 0))
+        // JSON allows these signs as they are, but a terminal may obey them
+        let shown = |sign: char| match sign {
+            '\u{7f}'..='\u{9f}' => format!("\\u{:04x}", u32::from(sign)),
+            _ => sign.to_string(),
+        };
+        let report = format!("{:#}\n", import.to_json());
+        let report: String = report.chars().map(shown).collect();
+        Ok((report, 0))
     }
 }
