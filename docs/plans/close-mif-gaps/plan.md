@@ -7,7 +7,7 @@ title: "Capture business processes in MIF, and close the tool gaps that stand in
 
 # Capture business processes in MIF, and close the tool gaps that stand in the way
 
-**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7, ontology 0.2.0, and the shared cases are merged, but not released. Phase 2 starts before Phase 1 is finished, with the log import and the extraction. Last changed 2026-12-30.
+**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7, ontology 0.2.0, the shared cases, and `mif-rs` 325 are merged, but not released. The record check in Rust is built, as the last part of `business-process` 7. Phase 2 starts before Phase 1 is finished, with the log import and the extraction. Last changed 2026-12-30.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
@@ -50,7 +50,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
   2. **Generated files:** all 30 JSON-LD files are made again with the current generator, in a part of their own. A test then notices an outdated file, and CI also checks the index.
   3. **Undefined names:** `validate-ontologies.py` reports a trait or link end that the chain does not define.
   4. **`mif-docs` traits:** it uses `documented` and `versioned` but does not extend `shared-traits`, which defines them. Without this, the new checker would report every document type that uses them.
-- **`mif-rs`:** the work builds on the crate `mif-resolve` (`mif-rs` 332, merged), which finds what an identifier names. This work is merged. No release holds it yet.
+- **`mif-rs`** (325, merged)**:** the work builds on the crate `mif-resolve` (`mif-rs` 332, merged), which finds what an identifier names. No release holds this work yet.
   1. **Model:** load traits and namespaces, and combine relationships by the rules above.
   2. **Document check:** type, values, trait fields, base type, namespace and ontology version. An undefined attribute is a warning, or an error in strict mode.
   3. **Link check** over a set of documents: undeclared links, forbidden ends and missing targets. A subtype is allowed wherever its parent is.
@@ -62,7 +62,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 2. **Process rules in Rust** (merged)**:** every element is reachable, every outcome has its link, and every activity has a performer, and evidence once it is past draft.
 3. **Closed splits** (merged)**:** every branch reaches a join or an end, and branches that run at the same time meet only at a join. No join can wait for a branch that never comes. The Rust command checks this; the Python checker does not.
 4. **Ontology 0.2.0** (merged)**:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside the text condition of each outcome that one comparison can decide.
-5. **Record check in Rust:** each record is held to its ontology in strict mode by the Rust command too. It uses the check of `mif-rs` 325, which is merged, and has no copy of its rules. No release of `mif-rs` holds that check yet, so the crates are pinned to one commit. They change to the published crates when these are out. A [reference page](../../reference/two-checkers.md) lists where the two checkers still differ, with the reasons.
+5. **Record check in Rust** (built)**:** each record is held to its ontology in strict mode by the Rust command too. It uses the check of `mif-rs` 325, which is merged, and has no copy of its rules. No release of `mif-rs` holds that check yet, so the crates are pinned to one commit. They change to the published crates when these are out. A [reference page](../../reference/two-checkers.md) lists where the two checkers still differ, with the reasons.
 6. **Shared cases** (merged)**:** the Python checker runs the shared cases of `MIF`. Its rules for links to entities (`MIF` 433 and 434) and for a second conflict on one field (`MIF` 435) brought 16 more, which are merged too. With them, there are 122 cases, and both checkers give the expected result on 120. The other two follow links into another bundle. Here a process is one complete set of records, so such a target counts as missing. [The list](../../../tests/shared_cases.yaml) says so, and which rules the checker adds. One of them is about entities: a file in `.mif/entities/` can stand for a role or a system, but not for a step, evidence, or another part whose content the process rules read.
 
 **Tests**
@@ -82,7 +82,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 
 **You can then:** turn interviews, documents, logs and desktop samples into records that show their evidence and where the sources disagree.
 
-**It starts before Phase 1 is finished** (Owner, 2026-12-29)**:** the log import and the extraction begin at the same time, each with a fork and a stack of its own. Neither needs the work that is left in `mif-rs`.
+**It starts before Phase 1 is finished** (Owner, 2026-12-29)**:** the log import and the extraction begin at the same time, each with a fork and a stack of its own. Neither needed the work that was then left in `mif-rs`.
 
 **The real process is how MIF work gets released,** from an idea to a published release in this organization. The organization's owner owns it. It starts here and stays through every later phase. It is captured from its documents and logs only, without interviews (Owner, 2026-12-29). These already exist, and the GitHub records are its logs.
 
@@ -225,7 +225,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 - **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`, which is merged. The check of each record against its ontology in Rust needs the `mif-rs` check, and that check needs the `MIF` rules and the crate from `mif-rs` 332. All of these are merged.
 - **Phase 1:** the shared cases in `MIF` come before `mif-rs` 325, which is tested against them. Both are merged.
-- **Phase 2:** the extraction waits for nothing. The log import merges after the fields for its figures. The records of both are held to the two checkers of Phase 1 that are merged. The comparison and the capture of the real process need both the import and the extraction. The skill in `mif-docs-plugin` and the diagram in `obsidian-plugin` waited for `mif-rs` 325, which is merged, so they can start.
+- **Phase 2:** the extraction waits for nothing. The log import merges after the fields for its figures. The records of both are held to the two checkers of Phase 1 that are merged. The comparison and the capture of the real process need both the import and the extraction. The skill in `mif-docs-plugin` and the diagram in `obsidian-plugin` waited for `mif-rs` 325, and have started since it was merged.
 - **Phase 3:** the process graph needs the `MIF` and `mif-rs` work.
 - **Phase 4:** the DMN export needs the structured conditions from Phase 1.
 - **Phase 5:** automation needs the structured conditions from Phase 1 and the index age from Phase 3.
@@ -261,7 +261,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 - **Log of the real process** (Owner, 2026-12-29)**:** the log import stack also exports GitHub records to OCEL 2.0. The export only reads, and is tested on invented records.
 - **Figures of a run summary** (Owner, 2026-12-30)**:** fields in the ontology for what the log import counts, and for the version of the process that the runs followed. Only counts are stored. A share is calculated from them, so `outcome_shares` is gone.
 - **Names in a log** (Owner, 2026-12-30)**:** an activity can list the names that its events have. They are compared exactly, and nothing is guessed. Without a list, the activity's own name counts.
-- **The other two stacks of Phase 2** (Owner, 2026-12-29)**:** `mif-docs-plugin` 321 and `obsidian-plugin` 41 start when `mif-rs` 325 is merged. It is.
+- **The other two stacks of Phase 2** (Owner, 2026-12-29)**:** `mif-docs-plugin` 321 and `obsidian-plugin` 41 start when `mif-rs` 325 is merged. They have started.
 - **Process diagram:** in Phase 2.
 - **`mif-release`:** experimental, so it is out of both plans, and nothing depends on it.
 

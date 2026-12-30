@@ -13,7 +13,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
-| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, and what [`export-github`](docs/reference/export-github.md) writes, and how |
+| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, and what [`export-github`](docs/reference/export-github.md) writes, and how. Also [where the two checkers differ](docs/reference/two-checkers.md) |
 | `findings/` | The 15 main findings, one MIF document each |
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
@@ -52,7 +52,7 @@ Both check each `process-run`: the version it states, and its counts, which have
 
 The two agree on the [shared cases of MIF](tests/shared_cases.yaml), and on the faults that the tests plant, apart from [a list of differences](docs/reference/two-checkers.md). They were written separately, so each can show a mistake in the other. The Rust command uses the check of [`mif-rs`](https://github.com/modeled-information-format/mif-rs). Only that command finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
 
-A problem is one line with its file, or with the ontology that it is in, and the last line has the counts. One cause can give several lines:
+A problem is one line with its file, or with the ontology that it is in, and the last line has the counts. One cause can give several lines. Two kinds of line from the Rust command begin otherwise: with the entity that several files claim, or with `the check is not complete`, if it could not check something. Both count as problems. An example:
 
 ```text
 examples/supplier-invoice/pay-a1.md: is past draft but has no evidence_level
