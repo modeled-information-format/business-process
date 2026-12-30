@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import check_process_records as check
 import official_schemas as official
+import other_tools
 
 NAMES = {"bpmn": "http://www.omg.org/spec/BPMN/20100524/MODEL", "di": "http://www.omg.org/spec/DD/20100524/DI",
          "bpmndi": "http://www.omg.org/spec/BPMN/20100524/DI", "dc": "http://www.omg.org/spec/DD/20100524/DC"}
@@ -214,6 +215,21 @@ class Export(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(official.problems(file), [])
                 self.assertEqual(list(broken_rules(etree.parse(str(file)), self.made[name][2])), [])
+
+    def test_an_independent_reader_opens_each_file_and_finds_all_that_is_drawn(self):
+        files = [file for _, file, _ in self.made.values()]
+        for file, found in zip(files, other_tools.ask(bpmn=[file.read_text() for file in files])["bpmn"], strict=True):
+            with self.subTest(file.name):
+                drawing = Drawing(etree.parse(str(file)))
+                self.assertEqual(found["warnings"], [])
+                self.assertCountEqual(found["drawn"], [*drawing.areas, *drawing.lines])
+
+    def test_the_conditions_of_the_flows_can_be_decided(self):
+        tree = etree.parse(str(self.made["odd-cases"][1]))
+        texts = [one.text for one in tree.iterfind(".//bpmn:conditionExpression", NAMES)]
+        inputs = {"Sent on": {"date": "2025-12-31"}, "Fee": 2.5, "Word": "c\\d", "Paid": False}
+        found = other_tools.ask(conditions=[[text, inputs] for text in texts])["conditions"]
+        self.assertEqual(found, [True] * 4)
 
     def test_each_step_is_drawn_once_or_reported(self):
         for name, (folder, file, report) in self.made.items():

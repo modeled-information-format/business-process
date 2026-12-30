@@ -33,7 +33,7 @@ pub use compare::{CompareError, Comparing, Comparison};
 pub use desktop::{DesktopError, DesktopImport, DesktopSample, Statement};
 pub use error::CheckError;
 pub use evidence::{Strength, evidence_strength};
-pub use exchange::{Exported, export_bpmn};
+pub use exchange::{Exported, export_bpmn, export_dmn};
 pub use flow::{Flow, Gateway, Step};
 pub use github::{Answer, GitHub, GitHubError, GitHubLog, Repository, export_github};
 pub use graph::{Graph, GraphError, graph, ontology_context};

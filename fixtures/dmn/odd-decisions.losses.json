@@ -1,0 +1,69 @@
+{
+ "process": "P",
+ "drawn": {"decisions": 8, "tables": 7, "rows": 14, "inputs": 7, "rules": 1, "roles": 2},
+ "shown_otherwise": [
+  {
+   "what": "A person has to judge this decision. The description says so, and the table does not give the default",
+   "elements": ["D4", "D7", "E1"]
+  },
+  {
+   "what": "An outcome without a `test` has no row in the table. It stands in the description, so the table alone does not decide",
+   "elements": ["D2", "D7", "D8"]
+  },
+  {
+   "what": "An outcome without a row can apply where no row fits. So the table does not give the default, which stands in the description",
+   "elements": ["D7", "D8"]
+  },
+  {
+   "what": "Another name in the file is the same, so that of the decision has a `_` more. Its `label` has the name",
+   "elements": ["D8"]
+  },
+  {
+   "what": "No outcome has a `test` that a table could hold, so there is no table. The outcomes stand in the description",
+   "elements": ["D4"]
+  },
+  {
+   "what": "Several outcomes have the same label, so the answer of the table does not say which one it is",
+   "elements": ["D8"]
+  },
+  {
+   "what": "The name of an input has signs that FEEL could read in another way, so it is written with `_`",
+   "elements": ["D3"]
+  },
+  {
+   "what": "The name of the decision has signs that FEEL does not allow there. They are `_`, or left out at an end. Its `label` has the name",
+   "elements": ["D4"]
+  },
+  {
+   "what": "The record of this decision is retired. It is there like any other, and its description says so",
+   "elements": ["D3"]
+  },
+  {
+   "what": "The table compares several inputs. If one is missing, no row may fit, so the table does not give the default, which stands in the description",
+   "elements": ["D9"]
+  },
+  {"what": "Two inputs would have one name in FEEL, so one has a `_` more", "elements": ["D7"]}
+ ],
+ "lost": [
+  {"what": "A link `followed-by` that no outcome leads along", "elements": ["D7"]},
+  {"what": "A link to a stand-in for somebody whom the sources do not name", "elements": ["D3"]},
+  {
+   "what": "Nobody chooses here: all ways are taken, the first event decides, or ways only meet. DMN has no decision for that",
+   "elements": ["D5", "D6"]
+  },
+  {"what": "The `test` of an outcome that is the default, or that FEEL has no way to write", "elements": ["D4"]},
+  {"what": "What a rule governs beside the decisions in the file", "elements": ["R1"]},
+  {"what": "`is_default` of every outcome but the first that has it", "elements": ["D8"]},
+  {"what": "`judgment_needed` of a decision-point, where it is false", "elements": ["D8"]},
+  {"what": "`status` of a decision-point", "elements": ["D3"]},
+  {"what": "`status` of a process-rule", "elements": ["R1"]},
+  {"what": "The links `has-element`", "elements": ["P"]},
+  {
+   "what": "The text of a record, and what its front matter has beside `entity` and `relationships`",
+   "elements": ["D1", "D2", "D3", "D4", "D7", "D8", "D9", "DESK", "E1", "HEAD", "P", "R1"]
+  },
+  {"what": "Records of the type decision-point", "elements": ["D5", "D6"]},
+  {"what": "Records of the type process-activity", "elements": ["A1", "A2", "A3"]},
+  {"what": "Records of the type role", "elements": ["NOBODY"]}
+ ]
+}

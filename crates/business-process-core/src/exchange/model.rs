@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::ids::Ids;
 use super::lost::Notes;
@@ -101,7 +101,7 @@ pub(super) struct Model<'a> {
 }
 
 /// Notes a link to a record that only says that nobody is known.
-fn note_stand_in<'a>(notes: &mut Notes<'a>, records: &'a Records, step: &'a Record) {
+pub(super) fn note_stand_in<'a>(notes: &mut Notes<'a>, records: &'a Records, step: &'a Record) {
     if everybody(records, step).into_iter().any(names_nobody) {
         let what = "A link to a stand-in for somebody whom the sources do not name";
         notes.lost(what, step);
@@ -109,7 +109,7 @@ fn note_stand_in<'a>(notes: &mut Notes<'a>, records: &'a Records, step: &'a Reco
 }
 
 /// Who does or decides it, without a stand-in for nobody.
-fn people<'a>(records: &'a Records, step: &Record) -> Vec<&'a Record> {
+pub(super) fn people<'a>(records: &'a Records, step: &Record) -> Vec<&'a Record> {
     let mut all = everybody(records, step);
     all.retain(|one| !names_nobody(one));
     all
@@ -286,6 +286,29 @@ impl<'a> Model<'a> {
                 "The records state no condition, and BPMN asks for one, so its name stands there";
             self.notes.shown(what, step);
         }
+    }
+
+    /// The records that the drawing shows.
+    pub(super) fn drawn(&self) -> Vec<&'a Record> {
+        let nodes = self.nodes.iter().map(|node| node.record);
+        let told = self.told.iter().map(|(one, _)| *one);
+        let lanes = self.lanes.iter().filter_map(|lane| lane.record);
+        let all = std::iter::once(self.definition).chain(nodes);
+        all.chain(told).chain(lanes).collect()
+    }
+
+    pub(super) fn count(&self) -> Value {
+        let count = |is_it: &dyn Fn(&Shape) -> bool| {
+            let nodes = self.nodes.iter();
+            nodes.filter(|node| is_it(&node.shape)).count()
+        };
+        json!({
+            "activities": count(&|shape| matches!(shape, Shape::Task(_))),
+            "decisions": count(&|shape| matches!(shape, Shape::Gateway(_))),
+            "events": count(&|shape| matches!(shape, Shape::Start | Shape::Between { .. } | Shape::End)),
+            "exceptions": count(&|shape| matches!(shape, Shape::Border(_))),
+            "flows": self.edges.len(),
+        })
     }
 
     fn note_shape(&mut self, step: &'a Record, shape: Shape) {

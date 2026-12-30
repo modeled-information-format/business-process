@@ -45,7 +45,7 @@ pub(super) fn write(model: &mut Model<'_>) -> String {
 }
 
 /// Which record an element comes from. The `entity_id` is named if the identifier is not the same.
-fn origin<'a>(record: &'a Record, id: &str) -> Vec<(&'static str, &'a str)> {
+pub(super) fn origin<'a>(record: &'a Record, id: &str) -> Vec<(&'static str, &'a str)> {
     let entity = Some(record.id()).filter(|own| !own.is_empty() && *own != id);
     let entity = entity.map(|own| ("mif:entity", own));
     std::iter::once(("mif:record", record.urn.as_str()))
@@ -271,7 +271,7 @@ fn flow(xml: &mut Xml, model: &mut Model<'_>, place: usize) {
     xml.close();
 }
 
-fn bounds(xml: &mut Xml, area: Area) {
+pub(super) fn bounds(xml: &mut Xml, area: Area) {
     let [x, y, width, height] =
         [area.x, area.y, area.width, area.height].map(|number| number.to_string());
     let attributes = [
