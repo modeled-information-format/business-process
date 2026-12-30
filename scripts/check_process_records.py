@@ -8,9 +8,9 @@ its ontology. This script loads the ontologies in DIR (default .mif/ontologies)
 and checks:
 
 - ontology, for each one that a document names and all that it extends: every trait, parent type, and relationship
-  end it names exists, each schema in it is valid, a subtype requires all that its parent requires, and nothing is in
-  conflict: two traits of a type that define one attribute, or two unrelated parents that state one relationship or
-  type hint.
+  end it names exists, each schema in it is valid (a pattern is tried only when a record needs it), a subtype
+  requires all that its parent requires, and nothing is in conflict: two traits of a type that define one attribute, or
+  two unrelated parents that state one relationship or type hint.
 - document: known entity type, right base type, declared namespace, right ontology
   version (`latest` is always right), unique entity_id, no unknown attribute, and values that fit the type's schema
   and its traits.
@@ -57,7 +57,9 @@ SYMMETRIC_CORE = {"relates-to", "conflicts-with"}
 # What nobody can tell of a record while an ontology that its own one extends is not there
 UNKNOWN = {"unknown-type", "undeclared-attribute", "undeclared-namespace", "undeclared-relationship"}
 FORMATS = Draft202012Validator.FORMAT_CHECKER
-NO_FORMATS = FormatChecker(formats=())
+# A pattern can be right for JavaScript and unknown to Python, so it is tried only when a record needs it.
+ALL_BUT_PATTERNS = FormatChecker(formats=())
+ALL_BUT_PATTERNS.checkers = {name: one for name, one in FORMATS.checkers.items() if name != "regex"}
 # What jsonschema raises for a schema that it cannot use: one with a reference to nothing, to itself or to a number, or
 # with a pattern that Python does not know
 UNUSABLE = (SchemaError, Unresolvable, re.error, RecursionError, TypeError, AttributeError, ValueError, LookupError,
@@ -497,18 +499,19 @@ def wrong_ends(onts, oid, name, rel, ends):
 
 
 def check_schema(schema):
-    """Raises SchemaError for one that is not valid. A pattern may be right for JavaScript and unknown to Python."""
-    Draft202012Validator.check_schema(schema, format_checker=NO_FORMATS)
+    """Raises SchemaError for one that is not valid. A pattern is not tried here."""
+    Draft202012Validator.check_schema(schema, format_checker=ALL_BUT_PATTERNS)
 
 
 def value_errors(schema, value):
-    """What the schema does not allow, or None if it cannot be used. Nothing is fetched: a reference to another place
-    leads nowhere, because the registry has only the schemas of JSON Schema itself."""
+    """(what the schema does not allow, None), or (None, the reason) if it cannot be used. Nothing is fetched: a reference
+    to another place leads nowhere, because the registry has only the schemas of JSON Schema itself."""
     try:
         check_schema(schema)
-        return list(Draft202012Validator(schema, registry=REGISTRY, format_checker=FORMATS).iter_errors(value))
-    except UNUSABLE:
-        return None
+        return list(Draft202012Validator(schema, registry=REGISTRY, format_checker=FORMATS).iter_errors(value)), None
+    except UNUSABLE as error:
+        reason = f"{type(error).__name__}: {error}"
+        return None, reason.split("\n")[0][:200]  # the text can hold a whole schema
 
 
 def check_values(entity, chain, kind):
@@ -523,9 +526,9 @@ def check_values(entity, chain, kind):
         (f"{field}, from a trait of {kind},", one, entity[field], [field])
         for field, one in found.items() if field in entity and field not in (own.get("properties") or {})]
     for name, schema, value, start in schemas:
-        errors = value_errors(schema, value)
+        errors, reason = value_errors(schema, value)
         if errors is None:
-            out.append((None, "", f"the schema of {name} cannot be used, so its values are not checked"))
+            out.append((None, "", f"the schema of {name} cannot be used, so its values are not checked ({reason})"))
             continue
         for error in errors:
             path = [*start, *error.absolute_path]
