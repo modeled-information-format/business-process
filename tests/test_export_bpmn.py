@@ -33,6 +33,11 @@ PROCESSES = {
 STEPS = ("process-activity", "decision-point", "process-event")
 
 
+def front(folder):
+    """The front matter of each record that has an entity."""
+    return [one["data"] for one in check.read_folder(folder)["records"] if one["data"].get("entity")]
+
+
 def sketched(folder, records):
     """Writes the records that a fixture sketches: each by its type, its fields, and its links by entity_id."""
     folder.mkdir()
@@ -214,9 +219,8 @@ class Export(unittest.TestCase):
         for name, (folder, file, report) in self.made.items():
             with self.subTest(name):
                 drawing = Drawing(etree.parse(str(file)))
-                records = [record for record in check.read_folder(folder)["records"]]
-                steps = {record["entity"]["entity_id"]: record["id"] for record in records
-                         if record.get("entity", {}).get("entity_type") in STEPS}
+                steps = {one["entity"]["entity_id"]: one["id"] for one in front(folder) if one["entity"]["entity_type"] in STEPS}
+                self.assertGreater(len(steps), 5)
                 shown = [one.get(RECORD).removeprefix("urn:mif:") for one in drawing.all("//bpmn:process/*[@id]")
                          if one.get(RECORD)]
                 self.assertEqual(len(shown), len(set(shown)))
