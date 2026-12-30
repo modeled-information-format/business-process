@@ -275,6 +275,16 @@ fn tally(events: &[&Event]) -> Vec<(String, usize)> {
     found
 }
 
+/// What a person calls a step: its `entity_id`, or else its name, or else its address.
+fn called(step: &Record) -> &str {
+    let name = step.text("name");
+    if step.id().is_empty() && !name.is_empty() {
+        name
+    } else {
+        step.name()
+    }
+}
+
 /// How often each activity ran, in the order of the process. Activities that share a name are left
 /// out, because its events do not say which one they show.
 fn by_activity(
@@ -285,7 +295,7 @@ fn by_activity(
     let mut owners: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for step in steps {
         for name in step.log_names() {
-            owners.entry(name).or_default().push(step.id());
+            owners.entry(name).or_default().push(called(step));
         }
     }
     owners.retain(|_, ids| ids.len() > 1);
@@ -293,6 +303,14 @@ fn by_activity(
         let ids = ids.join(", ");
         notes.push(format!(
             "the name '{name}' belongs to several activities, so these are not counted: {ids}"
+        ));
+    }
+    let unnamed = steps.iter().filter(|step| step.id().is_empty());
+    let unnamed: Vec<&str> = unnamed.map(|step| called(step)).collect();
+    if !unnamed.is_empty() {
+        let unnamed = unnamed.join(", ");
+        notes.push(format!(
+            "activities without an entity_id, which are not counted: {unnamed}"
         ));
     }
     let is_clear = |step: &&&Record| {

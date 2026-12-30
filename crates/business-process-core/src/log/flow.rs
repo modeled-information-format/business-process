@@ -272,13 +272,15 @@ impl<'a> Flow<'a> {
     }
 
     /// Whether the case can have reached the split after an event, if it did only the activities
-    /// with these names.
+    /// with these names. If several activities share the name of the event, one of them is enough.
     pub(super) fn is_reached(&self, from: &Event, done: &BTreeSet<&str>) -> bool {
-        let mut reached: Steps = self.places(from).iter().copied().collect();
-        let on_the_way: Steps = (reached.iter().filter_map(|step| self.leads.get(*step)))
-            .flatten()
-            .copied()
-            .collect();
+        let mut places = self.places(from).iter();
+        places.any(|from| self.is_reached_from(*from, done))
+    }
+
+    fn is_reached_from(&self, from: usize, done: &BTreeSet<&str>) -> bool {
+        let mut reached = Steps::from([from]);
+        let on_the_way = self.leads.get(from).cloned().unwrap_or_default();
         loop {
             let has = |step: usize| {
                 let is_done = |names: &Vec<&str>| names.iter().any(|name| done.contains(name));
@@ -315,7 +317,8 @@ impl Fork {
             // Nothing after the end belongs to the way, so not after its first step either
             reach(next, &[way], end)
         };
-        let whole: Vec<Steps> = ways.iter().map(|way| on_way(*way, step)).collect();
+        let end = meeting(next, step, ways).unwrap_or(step);
+        let whole: Vec<Steps> = ways.iter().map(|way| on_way(*way, end)).collect();
         let is_own = |place: usize, one: usize| {
             let mut others = whole
                 .iter()
@@ -364,6 +367,27 @@ fn reach(next: &[Vec<usize>], from: &[usize], end: usize) -> Steps {
         }
     }
     seen
+}
+
+/// The first step that every way from a fork has to pass, whether it goes on to an end of the
+/// process or back to the fork. `None` if there is none.
+fn meeting(next: &[Vec<usize>], fork: usize, ways: &[usize]) -> Option<usize> {
+    let is_last = |step: &usize| *step == fork || next.get(*step).is_none_or(Vec::is_empty);
+    let mut on_all = ways.iter().map(|way| reach(next, &[*way], fork));
+    let first = on_all.next()?;
+    let on_all = on_all.fold(first, |all, one| all.intersection(&one).copied().collect());
+    let has_to_be_passed = |step: &usize| {
+        let before = reach(next, ways, *step);
+        !before.iter().any(|one| one != step && is_last(one))
+    };
+    let passed: Steps = (on_all.into_iter())
+        .filter(|step| *step != fork && has_to_be_passed(step))
+        .collect();
+    let is_first = |step: &usize| {
+        let before = reach(next, ways, *step);
+        !before.iter().any(|one| one != step && passed.contains(one))
+    };
+    passed.iter().copied().find(is_first)
 }
 
 /// What all of these say, or `None` if they differ. Nothing says no.

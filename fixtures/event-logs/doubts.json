@@ -481,5 +481,19 @@
    0
   ],
   "notes": []
+ },
+ {
+  "name": "only-the-way-out",
+  "about": "No known start leads to the split, so nothing shows that the case passed it before",
+  "flow": "Check>D D>Go,Repair Repair>Check Go>end Alone>last",
+  "gives": "Check",
+  "log": "Go@1",
+  "taken": [
+   0,
+   0
+  ],
+  "notes": [
+   "D: no event shows an outcome"
+  ]
  }
 ]

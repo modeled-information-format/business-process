@@ -439,4 +439,112 @@ mod import_log_doubts {
         assert_eq!(notes.len(), 1, "{notes:?}");
         assert!(notes[0].contains("the way of another outcome"), "{notes:?}");
     }
+
+    /// An exception of a step, handled by another one.
+    fn write_exception(folder: &Path, of: &str, by: &str) {
+        let entity = json!({"entity_type": "process-exception", "entity_id": "X"});
+        let links = json!([
+            {"type": "exception-of", "target": format!("urn:mif:{of}")},
+            {"type": "handled-by-activity", "target": format!("urn:mif:{by}")},
+        ]);
+        let front = json!({"id": "X", "entity": entity, "relationships": links});
+        std::fs::write(folder.join("X.md"), format!("---\n{front}\n---\n")).unwrap();
+    }
+
+    #[test]
+    fn a_way_ends_where_all_ways_meet() {
+        // The exception of the repair leads back into one of the two ways
+        let write = |flow: &'static str, gives: &'static str| {
+            move |folder: &Path| {
+                let outcomes = [outcome("Yes", "ok"), outcome("No", "bad")];
+                write_process(folder, flow, gives, &json!({"label": "Result"}), &outcomes);
+                write_exception(folder, "Repair", "A");
+            }
+        };
+        let two = "start>P P>A,B A>J B>J J>D D>Go,Repair Go>end Repair>end";
+        for log in ["A@1=ok B@2=ok Go@3", "B@1=ok A@2=ok Go@3"] {
+            let (taken, notes) = count("exception-to-one", write(two, "A B"), log);
+            assert_eq!(taken["Yes"], 1, "{log}: {notes:?}");
+            assert!(
+                notes[0].contains("was given again before the decision"),
+                "{notes:?}"
+            );
+        }
+        let before = "start>Check Check>P P>A,B A>J B>J J>D D>Go,Repair Go>end Repair>end";
+        let log = "Check@1=ok B@2 A@3 Go@4";
+        let (taken, notes) = count("exception-to-way", write(before, "Check"), log);
+        assert_eq!((taken["Yes"], notes), (1, Vec::new()));
+    }
+
+    #[test]
+    fn the_split_is_reached_from_one_activity_with_the_name() {
+        let write = |folder: &Path| {
+            let flow = "start>C C>P P>A,B A>J B>J J>D D>Go,Stop Go>end Stop>end";
+            let outcomes = [outcome("Yes", "ok"), outcome("No", "bad")];
+            write_process(folder, flow, "C A", &json!({"label": "Result"}), &outcomes);
+            change(folder, "A", r#""name":"A""#, r#""name":"C""#);
+        };
+        let (taken, notes) = count("one-of-a-name", write, "C@1=ok B@2 C@3=ok");
+        assert_eq!(taken["Yes"], 1);
+        assert!(
+            !notes
+                .iter()
+                .any(|note| note.contains("came to the decision")),
+            "{notes:?}"
+        );
+    }
+
+    #[test]
+    fn an_activity_without_an_id_is_named_as_not_counted() {
+        let write = |folder: &Path| {
+            write_loop(folder);
+            for step in ["Go", "Repair"] {
+                change(folder, step, &format!(r#""entity_id":"{step}","#), "");
+            }
+            change(folder, "Repair", r#""name":"Repair""#, r#""name":"Go""#);
+            change(
+                folder,
+                "D",
+                r#""target_id":"Go""#,
+                r#""target_id":"urn:mif:Go""#,
+            );
+            change(
+                folder,
+                "D",
+                r#""target_id":"Repair""#,
+                r#""target_id":"urn:mif:Repair""#,
+            );
+        };
+        let log = "Check@1=ok Go@2 Check/d@3=ok Go/d@4";
+        let (found, _) = import("no-id", write, log, &[]).unwrap();
+        assert_eq!(found["activity_counts"], json!({"Check": 2}));
+        let notes = json!([
+            "the name 'Go' belongs to several activities, so these are not counted: Go, Go",
+            "activities without an entity_id, which are not counted: Go, Go",
+        ]);
+        assert_eq!(found["notes"], notes);
+    }
+
+    #[test]
+    fn a_shared_name_allows_what_one_of_its_activities_allows() {
+        let write = |folder: &Path| {
+            let flow = "start>A A>B B>D D>Go,Stop Go>end Stop>end";
+            let output = json!({"label": "Result", "allowed_values": ["ok", "bad"]});
+            let outcomes = [outcome("Yes", "ok"), outcome("No", "bad")];
+            write_process(folder, flow, "A B", &output, &outcomes);
+            change(folder, "B", r#""name":"B""#, r#""name":"A""#);
+        };
+        let (_, notes) = count("allowed", write, "A@1=odd");
+        assert!(notes[0].contains("the records do not allow"), "{notes:?}");
+        // B allows any value now, so the event may be right
+        let free = |folder: &Path| {
+            write(folder);
+            change(folder, "B", r#","allowed_values":["ok","bad"]"#, "");
+        };
+        let (_, notes) = count("allowed-by-one", free, "A@1=odd");
+        assert!(
+            notes[0].contains("stands for no single outcome"),
+            "{notes:?}"
+        );
+    }
 }
