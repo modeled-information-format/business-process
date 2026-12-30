@@ -1,0 +1,149 @@
+{
+  "note": "An invented complaint, written by hand before the code: three levels of processes, one of them with two callers, and work by others. `records` holds each record by its `entity_id`, with its links by `entity_id`.",
+  "problems": ["C-A4.md: is a subprocess with no decomposed-as link"],
+  "records": {
+    "CMP": {"type": "process-definition", "name": "Handle a complaint", "process_key": "complaint", "model_state": "as-described", "has-element": ["C-E1", "C-A1", "C-D1", "C-A2", "C-A3", "C-A4", "C-E2"], "process-owned-by": ["CLERK"], "status": "draft"},
+    "C-E1": {"type": "process-event", "name": "A customer complains", "event_position": "start", "followed-by": ["C-A1"], "status": "draft"},
+    "C-A1": {"type": "process-activity", "name": "Read the complaint", "activity_type": "user", "activity-performed-by": ["CLERK"], "followed-by": ["C-D1"], "status": "draft"},
+    "C-D1": {"type": "decision-point", "name": "Is money owed?", "question": "Is money owed?", "gateway_kind": "exclusive", "direction": "split", "decided-by": ["CLERK"], "outcomes": [{"label": "No", "condition": "The customer has not overpaid", "target_id": "C-A3"}, {"label": "Yes", "condition": "The customer has overpaid", "target_id": "C-A2"}], "followed-by": ["C-A2", "C-A3"], "status": "draft"},
+    "C-A2": {"type": "process-activity", "name": "Give the money back", "activity_type": "subprocess", "activity-performed-by": ["ACCOUNTS"], "decomposed-as": ["REF"], "followed-by": ["C-A3"], "status": "draft"},
+    "C-A3": {"type": "process-activity", "name": "Write to the customer", "activity_type": "user", "activity-performed-by": ["NOBODY"], "followed-by": ["C-A4"], "status": "draft"},
+    "C-A4": {"type": "process-activity", "name": "Report the complaint", "activity_type": "subprocess", "activity-performed-by": ["CLERK"], "followed-by": ["C-E2"], "status": "draft"},
+    "C-E2": {"type": "process-event", "name": "The complaint is closed", "event_position": "end", "status": "draft"},
+    "RET": {"type": "process-definition", "name": "Take goods back", "process_key": "return", "model_state": "as-described", "has-element": ["R-E1", "R-A1", "R-A2", "R-E2"], "process-owned-by": ["STORE"], "status": "draft"},
+    "R-E1": {"type": "process-event", "name": "Goods come back", "event_position": "start", "followed-by": ["R-A1"], "status": "draft"},
+    "R-A1": {"type": "process-activity", "name": "Repay the price", "activity_type": "subprocess", "activity-performed-by": ["ACCOUNTS"], "decomposed-as": ["REF"], "followed-by": ["R-A2"], "status": "draft"},
+    "R-A2": {"type": "process-activity", "name": "Put the goods on the shelf", "activity_type": "manual", "activity-performed-by": ["STORE"], "followed-by": ["R-E2"], "status": "draft"},
+    "R-E2": {"type": "process-event", "name": "The goods can be sold", "event_position": "end", "status": "draft"},
+    "REF": {"type": "process-definition", "name": "Refund", "process_key": "refund", "model_state": "as-described", "has-element": ["F-E1", "F-A1", "F-D1", "F-A2", "F-A3", "F-E2", "F-X1"], "process-owned-by": ["ACCOUNTS"], "status": "draft"},
+    "F-E1": {"type": "process-event", "name": "A refund is asked for", "event_position": "start", "followed-by": ["F-A1"], "status": "draft"},
+    "F-A1": {"type": "process-activity", "name": "Check the amount", "activity_type": "user", "activity-performed-by": ["ACCOUNTS"], "followed-by": ["F-D1"], "status": "draft"},
+    "F-D1": {"type": "decision-point", "name": "Is it a large amount?", "question": "Is it more than 500 dollars?", "gateway_kind": "exclusive", "direction": "split", "outcomes": [{"label": "Small", "condition": "500 dollars or less", "target_id": "F-A2"}, {"label": "Large", "condition": "More than 500 dollars", "target_id": "F-A3"}], "followed-by": ["F-A3", "F-A2"], "status": "draft"},
+    "F-A2": {"type": "process-activity", "name": "Pay", "activity_type": "service", "activity-performed-by": ["BANK"], "followed-by": ["F-E2"], "status": "draft"},
+    "F-A3": {"type": "process-activity", "name": "Get approval", "activity_type": "subprocess", "activity-performed-by": ["DIRECTOR"], "decomposed-as": ["APP"], "followed-by": ["F-A2"], "status": "draft"},
+    "F-E2": {"type": "process-event", "name": "The money is back", "event_position": "end", "status": "draft"},
+    "F-X1": {"type": "process-exception", "name": "The bank refuses the payment", "exception_kind": "exception", "detected_when": "The bank sends the payment back", "handling": "Accounts asks the customer for other details", "exception-of": ["F-A2"], "status": "draft"},
+    "APP": {"type": "process-definition", "name": "Approve an amount", "process_key": "approve", "model_state": "as-described", "has-element": ["P-E1", "P-A1", "P-E2"], "process-owned-by": ["DIRECTOR"], "status": "draft"},
+    "P-E1": {"type": "process-event", "name": "Approval is asked for", "event_position": "start", "followed-by": ["P-A1"], "status": "draft"},
+    "P-A1": {"type": "process-activity", "name": "Decide on the amount", "activity_type": "manual", "activity-performed-by": ["DIRECTOR"], "followed-by": ["P-E2"], "status": "draft"},
+    "P-E2": {"type": "process-event", "name": "The amount is decided", "event_position": "end", "status": "draft"},
+    "CLERK": {"type": "role", "name": "Service clerk"},
+    "ACCOUNTS": {"type": "role", "name": "Accounts"},
+    "DIRECTOR": {"type": "role", "name": "Director"},
+    "BANK": {"type": "organization-unit", "name": "Bank"},
+    "STORE": {"type": "role", "name": "Storekeeper"},
+    "NOBODY": {"type": "role", "name": "Not stated in the sources"}
+  },
+  "questions": [
+    {
+      "question": "What comes next at a step that is a process of its own?",
+      "ask": ["next", "--element", "C-A2"],
+      "answer": [
+        {"step": 1, "from": "C-A2", "to": "F-E1", "kind": "into", "subprocess": "REF"},
+        {"step": 1, "from": "C-A2", "to": "C-A3", "kind": "flow", "after": ["REF"]}
+      ]
+    },
+    {
+      "question": "Where does the work go on when the refund is done? It has two callers.",
+      "ask": ["next", "--element", "F-E2"],
+      "answer": [
+        {"step": 1, "from": "F-E2", "to": "C-A3", "kind": "return", "activity": "C-A2"},
+        {"step": 1, "from": "F-E2", "to": "R-A2", "kind": "return", "activity": "R-A1"}
+      ]
+    },
+    {
+      "question": "What can go wrong at the bank? Nobody recorded the activity that handles it.",
+      "ask": ["next", "--element", "F-A2"],
+      "answer": [
+        {"step": 1, "from": "F-A2", "to": "F-E2", "kind": "flow"},
+        {"step": 1, "from": "F-A2", "to": null, "kind": "exception", "exception": "F-X1", "condition": "The bank sends the payment back", "handling": "Accounts asks the customer for other details"}
+      ]
+    },
+    {
+      "question": "Which ways lead from the decision to the end?",
+      "ask": ["paths", "--from", "C-D1", "--to", "C-E2"],
+      "answer": [
+        {"steps": ["C-D1", "C-A3", "C-A4", "C-E2"], "ways": [{"from": "C-D1", "to": "C-A3", "kind": "flow", "outcome": "No", "condition": "The customer has not overpaid"}, {"from": "C-A3", "to": "C-A4", "kind": "flow"}, {"from": "C-A4", "to": "C-E2", "kind": "flow"}]},
+        {"steps": ["C-D1", "C-A2", "F-E1", "F-A1", "F-D1", "F-A2", "F-E2", "C-A3", "C-A4", "C-E2"], "ways": [{"from": "C-D1", "to": "C-A2", "kind": "flow", "outcome": "Yes", "condition": "The customer has overpaid"}, {"from": "C-A2", "to": "F-E1", "kind": "into", "subprocess": "REF"}, {"from": "F-E1", "to": "F-A1", "kind": "flow"}, {"from": "F-A1", "to": "F-D1", "kind": "flow"}, {"from": "F-D1", "to": "F-A2", "kind": "flow", "outcome": "Small", "condition": "500 dollars or less"}, {"from": "F-A2", "to": "F-E2", "kind": "flow"}, {"from": "F-E2", "to": "C-A3", "kind": "return", "activity": "C-A2"}, {"from": "C-A3", "to": "C-A4", "kind": "flow"}, {"from": "C-A4", "to": "C-E2", "kind": "flow"}]},
+        {"steps": ["C-D1", "C-A2", "F-E1", "F-A1", "F-D1", "F-A3", "P-E1", "P-A1", "P-E2", "F-A2", "F-E2", "C-A3", "C-A4", "C-E2"], "ways": [{"from": "C-D1", "to": "C-A2", "kind": "flow", "outcome": "Yes", "condition": "The customer has overpaid"}, {"from": "C-A2", "to": "F-E1", "kind": "into", "subprocess": "REF"}, {"from": "F-E1", "to": "F-A1", "kind": "flow"}, {"from": "F-A1", "to": "F-D1", "kind": "flow"}, {"from": "F-D1", "to": "F-A3", "kind": "flow", "outcome": "Large", "condition": "More than 500 dollars"}, {"from": "F-A3", "to": "P-E1", "kind": "into", "subprocess": "APP"}, {"from": "P-E1", "to": "P-A1", "kind": "flow"}, {"from": "P-A1", "to": "P-E2", "kind": "flow"}, {"from": "P-E2", "to": "F-A2", "kind": "return", "activity": "F-A3"}, {"from": "F-A2", "to": "F-E2", "kind": "flow"}, {"from": "F-E2", "to": "C-A3", "kind": "return", "activity": "C-A2"}, {"from": "C-A3", "to": "C-A4", "kind": "flow"}, {"from": "C-A4", "to": "C-E2", "kind": "flow"}]}
+      ]
+    },
+    {
+      "question": "Does the way into a refund come out at the other caller? It must not.",
+      "ask": ["paths", "--from", "C-A2", "--to", "R-A2"],
+      "answer": [],
+      "status": 1,
+      "notes": ["no path leads from C-A2 to R-A2"]
+    },
+    {
+      "question": "What are all the steps of a complaint, with those of other processes?",
+      "ask": ["steps", "--process", "CMP"],
+      "answer": [
+        {"element": "C-E1", "process": "CMP", "depth": 0},
+        {"element": "C-A1", "process": "CMP", "depth": 0, "by": ["CLERK"]},
+        {"element": "C-D1", "process": "CMP", "depth": 0, "by": ["CLERK"]},
+        {"element": "C-A2", "process": "CMP", "depth": 0, "by": ["ACCOUNTS"]},
+        {"element": "F-E1", "process": "REF", "depth": 1, "within": "C-A2"},
+        {"element": "F-A1", "process": "REF", "depth": 1, "by": ["ACCOUNTS"], "within": "C-A2"},
+        {"element": "F-D1", "process": "REF", "depth": 1, "within": "C-A2"},
+        {"element": "F-A3", "process": "REF", "depth": 1, "by": ["DIRECTOR"], "within": "C-A2"},
+        {"element": "P-E1", "process": "APP", "depth": 2, "within": "F-A3"},
+        {"element": "P-A1", "process": "APP", "depth": 2, "by": ["DIRECTOR"], "within": "F-A3"},
+        {"element": "P-E2", "process": "APP", "depth": 2, "within": "F-A3"},
+        {"element": "F-A2", "process": "REF", "depth": 1, "by": ["BANK"], "within": "C-A2"},
+        {"element": "F-E2", "process": "REF", "depth": 1, "within": "C-A2"},
+        {"element": "C-A3", "process": "CMP", "depth": 0, "by": ["NOBODY"]},
+        {"element": "C-A4", "process": "CMP", "depth": 0, "by": ["CLERK"]},
+        {"element": "C-E2", "process": "CMP", "depth": 0}
+      ],
+      "status": 1,
+      "notes": ["C-A4 is a subprocess, but no record describes it"]
+    },
+    {
+      "question": "Which steps does the service clerk not do?",
+      "ask": ["steps", "--process", "CMP", "--not-by", "CLERK"],
+      "answer": [
+        {"element": "C-A2", "process": "CMP", "depth": 0, "by": ["ACCOUNTS"]},
+        {"element": "F-A1", "process": "REF", "depth": 1, "by": ["ACCOUNTS"], "within": "C-A2"},
+        {"element": "F-A3", "process": "REF", "depth": 1, "by": ["DIRECTOR"], "within": "C-A2"},
+        {"element": "P-A1", "process": "APP", "depth": 2, "by": ["DIRECTOR"], "within": "F-A3"},
+        {"element": "F-A2", "process": "REF", "depth": 1, "by": ["BANK"], "within": "C-A2"},
+        {"element": "C-A3", "process": "CMP", "depth": 0, "by": ["NOBODY"], "is_not_stated": true}
+      ],
+      "status": 1,
+      "notes": ["for 1 step the records do not say who does it: C-A3", "C-A4 is a subprocess, but no record describes it"]
+    },
+    {
+      "question": "Which processes are inside the complaint?",
+      "ask": ["nested", "--process", "CMP"],
+      "answer": [
+        {"activity": "C-A2", "process": "CMP", "depth": 1, "subprocess": "REF", "starts": ["F-E1"], "ends": ["F-E2"], "steps": ["F-E1", "F-A1", "F-D1", "F-A3", "F-A2", "F-E2"]},
+        {"activity": "F-A3", "process": "REF", "depth": 2, "subprocess": "APP", "starts": ["P-E1"], "ends": ["P-E2"], "steps": ["P-E1", "P-A1", "P-E2"]}
+      ],
+      "status": 1,
+      "notes": ["C-A4 is a subprocess, but no record describes it"]
+    },
+    {
+      "question": "What does it affect if the bank changes?",
+      "ask": ["affects", "--element", "BANK"],
+      "answer": [
+        {"element": "F-A2", "distance": 1, "because": [{"from": "F-A2", "link": "activity-performed-by", "to": "BANK"}]},
+        {"element": "F-X1", "distance": 2, "because": [{"from": "F-X1", "link": "exception-of", "to": "F-A2"}]},
+        {"element": "REF", "distance": 2, "because": [{"from": "REF", "link": "has-element", "to": "F-A2"}]},
+        {"element": "C-A2", "distance": 3, "because": [{"from": "C-A2", "link": "decomposed-as", "to": "REF"}]},
+        {"element": "R-A1", "distance": 3, "because": [{"from": "R-A1", "link": "decomposed-as", "to": "REF"}]},
+        {"element": "CMP", "distance": 4, "because": [{"from": "CMP", "link": "has-element", "to": "C-A2"}]},
+        {"element": "RET", "distance": 4, "because": [{"from": "RET", "link": "has-element", "to": "R-A1"}]}
+      ]
+    },
+    {
+      "question": "Which evidence supports a step without any?",
+      "ask": ["evidence", "--element", "F-A2"],
+      "answer": [
+        {"element": "F-A2", "status": "draft", "sources": 0, "evidence": []}
+      ],
+      "status": 1,
+      "notes": ["no evidence supports F-A2"]
+    }
+  ]
+}

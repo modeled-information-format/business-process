@@ -1,0 +1,159 @@
+{
+  "note": "Written by hand from the records in examples/supplier-invoice, before the code. `answer` is the whole answer of `business-process ask`, and `because` in words says how it follows from the records.",
+  "questions": [
+    {
+      "question": "What comes next when the clerk has matched the invoice, and what can go wrong there?",
+      "ask": ["next", "--element", "PAY-A1"],
+      "answer": [
+        {"step": 1, "from": "PAY-A1", "to": "PAY-D1", "kind": "flow"},
+        {"step": 1, "from": "PAY-A1", "to": "PAY-A1", "kind": "exception", "exception": "PAY-X1", "condition": "The clerk cannot find the number on the invoice", "handling": "The clerk phones the buyer and writes the number on the invoice"}
+      ]
+    },
+    {
+      "question": "When is an invoice paid, and when is it rejected?",
+      "ask": ["next", "--element", "Do the invoice and the purchase order agree?"],
+      "answer": [
+        {"step": 1, "from": "PAY-D1", "to": "PAY-A2", "kind": "flow", "outcome": "Agree", "condition": "The supplier and the items match, and the amounts differ by 2 percent or less", "test": {"input": "Match result", "operator": "equal", "value": "agrees"}},
+        {"step": 1, "from": "PAY-D1", "to": "PAY-E3", "kind": "flow", "outcome": "Differ", "condition": "The supplier or an item does not match, or the amounts differ by more than 2 percent", "test": {"input": "Match result", "operator": "equal", "value": "differs"}}
+      ]
+    },
+    {
+      "question": "What are the next three steps when they agree?",
+      "ask": ["next", "--element", "PAY-D1", "--outcome", "Agree", "--steps", "3"],
+      "answer": [
+        {"step": 1, "from": "PAY-D1", "to": "PAY-A2", "kind": "flow", "outcome": "Agree", "condition": "The supplier and the items match, and the amounts differ by 2 percent or less", "test": {"input": "Match result", "operator": "equal", "value": "agrees"}},
+        {"step": 2, "from": "PAY-A2", "to": "PAY-A3", "kind": "flow"},
+        {"step": 3, "from": "PAY-A3", "to": "PAY-E2", "kind": "flow"}
+      ]
+    },
+    {
+      "question": "What comes after the end?",
+      "ask": ["next", "--element", "PAY-E2"],
+      "answer": [],
+      "status": 1,
+      "notes": ["PAY-E2 is an end of the process, and nothing follows it"]
+    },
+    {
+      "question": "How does an invoice get rejected?",
+      "ask": ["paths", "--from", "PAY-E1", "--to", "PAY-E3"],
+      "answer": [
+        {
+          "steps": ["PAY-E1", "PAY-A1", "PAY-D1", "PAY-E3"],
+          "ways": [
+            {"from": "PAY-E1", "to": "PAY-A1", "kind": "flow"},
+            {"from": "PAY-A1", "to": "PAY-D1", "kind": "flow"},
+            {"from": "PAY-D1", "to": "PAY-E3", "kind": "flow", "outcome": "Differ", "condition": "The supplier or an item does not match, or the amounts differ by more than 2 percent", "test": {"input": "Match result", "operator": "equal", "value": "differs"}}
+          ]
+        }
+      ]
+    },
+    {
+      "question": "Can a rejected invoice still be paid?",
+      "ask": ["paths", "--from", "PAY-E3", "--to", "PAY-E2"],
+      "answer": [],
+      "status": 1,
+      "notes": ["no path leads from PAY-E3 to PAY-E2"]
+    },
+    {
+      "question": "What are the steps, and who does them?",
+      "ask": ["steps"],
+      "answer": [
+        {"element": "PAY-E1", "process": "PAY", "depth": 0},
+        {"element": "PAY-A1", "process": "PAY", "depth": 0, "by": ["ROLE-AC"]},
+        {"element": "PAY-D1", "process": "PAY", "depth": 0, "by": ["ROLE-AC"]},
+        {"element": "PAY-A2", "process": "PAY", "depth": 0, "by": ["ROLE-FM"]},
+        {"element": "PAY-A3", "process": "PAY", "depth": 0, "by": ["SYS-FIN"]},
+        {"element": "PAY-E2", "process": "PAY", "depth": 0},
+        {"element": "PAY-E3", "process": "PAY", "depth": 0}
+      ]
+    },
+    {
+      "question": "What does the accounts clerk do?",
+      "ask": ["steps", "--by", "Accounts clerk"],
+      "answer": [
+        {"element": "PAY-A1", "process": "PAY", "depth": 0, "by": ["ROLE-AC"]},
+        {"element": "PAY-D1", "process": "PAY", "depth": 0, "by": ["ROLE-AC"]}
+      ]
+    },
+    {
+      "question": "Which steps does the clerk wait for others to do?",
+      "ask": ["steps", "--not-by", "ROLE-AC"],
+      "answer": [
+        {"element": "PAY-A2", "process": "PAY", "depth": 0, "by": ["ROLE-FM"]},
+        {"element": "PAY-A3", "process": "PAY", "depth": 0, "by": ["SYS-FIN"]}
+      ]
+    },
+    {
+      "question": "Which steps are described by a process of their own?",
+      "ask": ["nested"],
+      "answer": [],
+      "status": 1,
+      "notes": ["no activity of PAY has a subprocess"]
+    },
+    {
+      "question": "What does a change to the matching step affect?",
+      "ask": ["affects", "--element", "PAY-A1"],
+      "answer": [
+        {"element": "ASM-1", "distance": 1, "because": [{"from": "ASM-1", "link": "assesses", "to": "PAY-A1"}]},
+        {"element": "AUTO-1", "distance": 1, "because": [{"from": "AUTO-1", "field": "test_cases.expected_path", "to": "PAY-A1"}, {"from": "AUTO-1", "link": "automates", "to": "PAY-A1"}]},
+        {"element": "MEAS-2", "distance": 1, "because": [{"from": "PAY-A1", "link": "measured-by", "to": "MEAS-2"}]},
+        {"element": "PAY", "distance": 1, "because": [{"from": "PAY", "link": "has-element", "to": "PAY-A1"}]},
+        {"element": "PAY-D1", "distance": 1, "because": [{"from": "PAY-A1", "link": "followed-by", "to": "PAY-D1"}, {"from": "PAY-D1", "field": "outcomes.test.input", "to": "PAY-A1", "value": "Match result"}]},
+        {"element": "PAY-E1", "distance": 1, "because": [{"from": "PAY-E1", "link": "followed-by", "to": "PAY-A1"}]},
+        {"element": "PAY-X1", "distance": 1, "because": [{"from": "PAY-X1", "link": "exception-of", "to": "PAY-A1"}, {"from": "PAY-X1", "link": "handled-by-activity", "to": "PAY-A1"}]},
+        {"element": "COM-1", "distance": 2, "because": [{"from": "COM-1", "link": "commitment-under", "to": "PAY"}]}
+      ]
+    },
+    {
+      "question": "What does a new approval limit affect?",
+      "ask": ["affects", "--element", "RULE-1"],
+      "answer": [
+        {"element": "DIS-1", "distance": 1, "because": [{"from": "DIS-1", "link": "disputes", "to": "RULE-1"}]},
+        {"element": "PAY-A2", "distance": 1, "because": [{"from": "RULE-1", "link": "governs-work", "to": "PAY-A2"}]},
+        {"element": "PAY", "distance": 2, "because": [{"from": "PAY", "link": "has-element", "to": "PAY-A2"}]},
+        {"element": "AUTO-1", "distance": 3, "because": [{"from": "AUTO-1", "field": "source_definition_id", "to": "PAY"}]},
+        {"element": "COM-1", "distance": 3, "because": [{"from": "COM-1", "link": "commitment-under", "to": "PAY"}]}
+      ]
+    },
+    {
+      "question": "What does it affect if the clerk's work is given to another role?",
+      "ask": ["affects", "--element", "ROLE-AC"],
+      "answer": [
+        {"element": "AUTO-1", "distance": 1, "because": [{"from": "AUTO-1", "field": "approval.approver_role", "to": "ROLE-AC", "value": "Accounts clerk"}]},
+        {"element": "PAY-A1", "distance": 1, "because": [{"from": "PAY-A1", "link": "activity-performed-by", "to": "ROLE-AC"}]},
+        {"element": "PAY-D1", "distance": 1, "because": [{"from": "PAY-D1", "link": "decided-by", "to": "ROLE-AC"}]},
+        {"element": "ASM-1", "distance": 2, "because": [{"from": "ASM-1", "link": "assesses", "to": "PAY-A1"}]},
+        {"element": "PAY", "distance": 2, "because": [{"from": "PAY", "link": "has-element", "to": "PAY-A1"}, {"from": "PAY", "link": "has-element", "to": "PAY-D1"}]},
+        {"element": "PAY-X1", "distance": 2, "because": [{"from": "PAY-X1", "link": "exception-of", "to": "PAY-A1"}]},
+        {"element": "COM-1", "distance": 3, "because": [{"from": "COM-1", "link": "commitment-under", "to": "PAY"}]}
+      ]
+    },
+    {
+      "question": "What does it affect if the finance system is replaced?",
+      "ask": ["affects", "--element", "Finance system"],
+      "answer": [
+        {"element": "AUTO-1", "distance": 1, "because": [{"from": "AUTO-1", "field": "tool_rules.tool", "to": "SYS-FIN", "value": "Finance system"}, {"from": "AUTO-1", "field": "workflow_steps.tool", "to": "SYS-FIN", "value": "Finance system"}]},
+        {"element": "PAY-A1", "distance": 1, "because": [{"from": "PAY-A1", "field": "tool_bindings.tool", "to": "SYS-FIN", "value": "Finance system"}, {"from": "PAY-A1", "field": "work_inputs.source_system", "to": "SYS-FIN", "value": "Finance system"}, {"from": "PAY-A1", "link": "supported-by-system", "to": "SYS-FIN"}]},
+        {"element": "PAY-A3", "distance": 1, "because": [{"from": "PAY-A3", "link": "activity-performed-by", "to": "SYS-FIN"}]},
+        {"element": "ASM-1", "distance": 2, "because": [{"from": "ASM-1", "link": "assesses", "to": "PAY-A1"}]},
+        {"element": "PAY", "distance": 2, "because": [{"from": "PAY", "link": "has-element", "to": "PAY-A1"}, {"from": "PAY", "link": "has-element", "to": "PAY-A3"}]},
+        {"element": "PAY-X1", "distance": 2, "because": [{"from": "PAY-X1", "link": "exception-of", "to": "PAY-A1"}]},
+        {"element": "COM-1", "distance": 3, "because": [{"from": "COM-1", "link": "commitment-under", "to": "PAY"}]}
+      ]
+    },
+    {
+      "question": "Which evidence supports the approval, and does any source disagree?",
+      "ask": ["evidence", "--element", "PAY-A2"],
+      "answer": [
+        {"element": "PAY-A2", "status": "disputed", "evidence_level": "quote-verified", "sources": 2, "evidence": ["EV-01", "EV-02"], "disagreements": ["DIS-1"]}
+      ]
+    },
+    {
+      "question": "Which evidence supports the decision, and did anyone count it?",
+      "ask": ["evidence", "--element", "PAY-D1"],
+      "answer": [
+        {"element": "PAY-D1", "status": "confirmed", "evidence_level": "quote-verified", "sources": 2, "evidence": ["EV-01", "EV-02"], "counts": [{"run": "RUN-01", "decision_id": "PAY-D1", "count": 1204, "outcome_counts": [{"outcome_label": "Agree", "count": 1108}, {"outcome_label": "Differ", "count": 96}]}]}
+      ]
+    }
+  ]
+}
