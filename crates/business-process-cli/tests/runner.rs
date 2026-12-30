@@ -529,7 +529,7 @@ mod runner {
             (
                 "worker.json",
                 r#"{"kind": "agent"}"#.to_owned(),
-                "only `answers`",
+                "only `answers` and `command`",
             ),
             ("worker.json", "{".to_owned(), "is no JSON"),
             (

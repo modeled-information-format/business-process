@@ -23,6 +23,12 @@ pub trait Worker {
     fn propose(&mut self, request: &Request) -> Result<String, String>;
 }
 
+impl<W: Worker + ?Sized> Worker for Box<W> {
+    fn propose(&mut self, request: &Request) -> Result<String, String> {
+        (**self).propose(request)
+    }
+}
+
 /// A proposal that has the right form.
 #[derive(Debug)]
 pub(super) enum Proposal {
@@ -79,7 +85,8 @@ impl Answers {
     pub fn new(from: &Value) -> Result<Self, RunError> {
         let kind = from["kind"].as_str().unwrap_or("nothing");
         if kind != "answers" {
-            let reason = format!("has the kind {kind}, and only `answers` can be used");
+            let reason =
+                format!("has the kind {kind}, and only `answers` and `command` can be used");
             return Err(RunError::unusable("the worker", &reason));
         }
         let answers = from["steps"].as_array().cloned().unwrap_or_default();

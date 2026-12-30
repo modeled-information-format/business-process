@@ -152,7 +152,16 @@ The log is the only state. Only its owner can read it: the runner takes the acce
 {"kind": "answers", "steps": [{"operation": "Write match result", "answers": [{"says": {"inputs": {"Match result": "agrees"}}}]}]}
 ```
 
-A tool can answer `gives`, `failed` or `nothing`. For tests, `waits_before` and `waits_after` hold it up, for some seconds or until the file with this name is there. A worker can also say `{"hand_over": "why"}`. A worker that asks a model is not built yet.
+A tool can answer `gives`, `failed` or `nothing`. For tests, `waits_before` and `waits_after` hold it up, for some seconds or until the file with this name is there. A worker can also say `{"hand_over": "why"}`. 
+A worker can also be a program, for example one that asks a model:
+
+```json
+{"kind": "command", "command": ["python3", "ask.py"], "environment": ["HOME"], "seconds": 120}
+```
+
+The runner starts it for each question, in an empty folder. It gets the question as JSON on the standard input: the instructions, the step, what is `known`, what is `wanted` with its allowed values, and why earlier proposals were refused. It prints one JSON object: `{"inputs": {...}}`, `{"hand_over": "why"}`, or, for an `agent`, also `tool` and `operation`. If it fails, prints something else, or takes longer than `seconds` (at most 120), that counts as a refused proposal.
+
+It gets only `PATH` and the variables that `environment` names. **The runner cannot see whether the program gives a model tools of its own.** Whoever sets it up has to make sure that it does not. [`scripts/ask_model.py`](../../scripts/ask_model.py) asks Claude without any.
 
 ## Hold a run against the records
 

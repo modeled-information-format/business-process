@@ -1,6 +1,7 @@
 //! Carries out the generated workflow of an approved automation. A worker only proposes. The gate
 //! checks each action, and nothing else has a way to a tool.
 
+mod asked;
 mod error;
 mod gate;
 mod journal;
@@ -14,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
+pub use asked::Asked;
 pub use error::RunError;
 pub use gate::Source;
 pub use person::Person;
