@@ -28,12 +28,20 @@ mod check {
         (done.status.code(), text(&done.stdout), text(&done.stderr))
     }
 
+    /// Makes the folder a MIF bundle of its own. Else it belongs to that of the repository, if the
+    /// target folder is there, and the records of all tests would count as one set.
+    fn own_bundle(folder: &Path) {
+        std::fs::create_dir_all(folder.join(".mif")).unwrap();
+        std::fs::write(folder.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
+    }
+
     fn folder(name: &str) -> PathBuf {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         if folder.exists() {
             std::fs::remove_dir_all(&folder).unwrap();
         }
         std::fs::create_dir_all(folder.join("below")).unwrap();
+        own_bundle(&folder);
         folder
     }
 
@@ -221,6 +229,123 @@ mod check {
         assert!(err.contains("correct the configuration"), "{err}");
     }
 
+    /// Two activities, of which one has a link of the given type to the other, and a third record.
+    fn linked(folder: &Path, target: &str, name: &str, id: &str) {
+        let first = ACTIVITY.replace("id: a\n", "id: 8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b21\n");
+        let link = format!(
+            "relationships:\n- {{type: activity-performed-by, target: '{target}'}}\n---\n\nInv"
+        );
+        let first = first.replace("---\n\nInv", &link);
+        std::fs::write(folder.join("a.md"), first).unwrap();
+        let second = ACTIVITY.replace("id: a\n", &format!("id: '{id}'\n"));
+        let second = second.replace("entity_id: A", "entity_id: B");
+        std::fs::write(folder.join(name), second).unwrap();
+    }
+
+    #[test]
+    fn a_link_that_mif_passes_over_is_a_problem() {
+        const ID: &str = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22";
+        for (at, (target, name, id, code)) in [
+            ("b.md", "b.md", ID, "forbidden-target"),
+            ("index.md", "index.md", ID, "missing-target"),
+            ("log.md", "log.md", ID, "missing-target"),
+            ("step:b.md", "step:b.md", ID, "missing-target"),
+            (
+                "urn:mif:activity:sort",
+                "b.md",
+                "activity:sort",
+                "missing-target",
+            ),
+            ("urn:mif:sort", "b.md", "sort", "missing-target"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let folder = folder(&format!("passed-over-{at}"));
+            linked(&folder, target, name, id);
+            let (_, out, _) = run(&folder);
+            let lines = out
+                .lines()
+                .filter(|line| line.contains(" at relationships[0]: "));
+            let lines: Vec<_> = lines.collect();
+            assert_eq!(lines.len(), 1, "{target}: {out}");
+            assert!(lines.concat().contains(code), "{target}: {out}");
+        }
+    }
+
+    #[test]
+    fn records_elsewhere_in_the_bundle_count_only_if_they_concern_the_set() {
+        const ID: &str = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22";
+        let bundle = folder("elsewhere");
+        let docs = bundle.join("docs");
+        std::fs::create_dir(&docs).unwrap();
+        linked(&docs, &format!("urn:mif:{ID}"), "b.md", ID);
+        for name in ["x", "y"] {
+            let other = ACTIVITY.replace(
+                "id: a\n",
+                &format!("id: 8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b3{}\n", name.len()),
+            );
+            std::fs::write(
+                bundle.join(format!("{name}.md")),
+                other.replace("entity_id: A", "entity_id: D"),
+            )
+            .unwrap();
+        }
+        let (_, out, _) = run(&docs);
+        assert!(!out.contains("repeated-entity"), "{out}");
+        assert!(!out.contains("documents have the id"), "{out}");
+        // Now the set has a link to the entity that is repeated outside
+        linked(&docs, "urn:mif:entity:process-activity:D", "b.md", ID);
+        let (_, out, _) = run(&docs);
+        assert!(
+            out.contains("repeated-entity at urn:mif:entity:process-activity:D"),
+            "{out}"
+        );
+        // Two records of the set share an id, which the process rules say. A third is outside
+        linked(&docs, &format!("urn:mif:{ID}"), "b.md", ID);
+        std::fs::copy(docs.join("b.md"), docs.join("c.md")).unwrap();
+        let (_, out, _) = run(&docs);
+        assert!(
+            out.contains(" is also in ") && !out.contains("documents have the id"),
+            "{out}"
+        );
+        std::fs::copy(docs.join("b.md"), bundle.join("b.md")).unwrap();
+        let (_, out, _) = run(&docs);
+        assert!(
+            out.contains("the check is not complete: ") && out.contains("3 documents have the id"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_folder_that_only_one_side_takes_for_a_bundle_is_a_problem() {
+        const ID: &str = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22";
+        let outer = folder("two-bundles");
+        let inner = outer.join("inner");
+        std::fs::create_dir_all(inner.join(".mif")).unwrap();
+        linked(&inner, "b.md", "b.md", ID);
+        let (code, out, _) = run(&inner);
+        assert_eq!(code, Some(1));
+        assert!(out.contains("inner/.mif has no config.yaml"), "{out}");
+        std::fs::write(inner.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
+        assert!(!run(&inner).1.contains("has no config.yaml"));
+    }
+
+    #[test]
+    fn a_problem_is_one_line() {
+        let folder = folder("one-line");
+        let text = "namespace: \"x\\n5 documents checked, 0 problems\"\n";
+        let record = ACTIVITY.replace("namespace: _procedural/processes\n", text);
+        std::fs::write(
+            folder.join("a.md"),
+            record.replace("process-activity", "''"),
+        )
+        .unwrap();
+        let (_, out, _) = run(&folder);
+        assert!(!out.lines().any(|line| line.starts_with('5')), "{out}");
+        assert_eq!(out.matches("entity type").count(), 1, "{out}");
+    }
+
     #[test]
     fn a_repeated_entity_id_does_not_hide_a_split_that_stays_open() {
         let folder = folder("repeated");
@@ -278,7 +403,6 @@ mod check {
     #[test]
     fn records_are_printed_with_the_file_that_each_link_leads_to() {
         let folder = folder("read");
-        std::fs::create_dir(folder.join(".mif")).unwrap();
         let links = "relationships:\n- target: urn:mif:B\n- target: ../b.md\n- target: /below/a.md\n- target: /c.md\n- none\n";
         std::fs::write(
             folder.join("below/a.md"),

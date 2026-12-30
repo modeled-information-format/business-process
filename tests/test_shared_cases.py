@@ -29,7 +29,7 @@ def answer(case):
         onts = check.Ontologies(case / "ontologies")
         _, docs, of_entities = check.read_set(case / "records")
     except check.Unreadable as error:  # the check stops with status 2
-        for folder, text in (("ontologies", "no *.ontology.yaml in"), ("records", "no MIF documents in")):
+        for folder, text in (("ontologies", "no ontologies in"), ("records", "no MIF documents in")):
             if text in str(error):
                 return [(f"no-{folder}", None, folder)]
         raise

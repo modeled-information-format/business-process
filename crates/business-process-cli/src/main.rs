@@ -121,7 +121,7 @@ fn main() -> ExitCode {
 fn check(folder: &Path, ontologies: &Path) -> Result<(String, u8), CheckError> {
     let records = Records::read(folder)?;
     let problems = check_records(&records, ontologies)?;
-    let mut lines = problems.clone();
+    let mut lines: Vec<_> = problems.iter().map(|line| one_field(line)).collect();
     lines.push(format!(
         "{} documents checked, {} problems\n",
         records.len(),
@@ -148,7 +148,7 @@ fn evidence(records: &Records) -> String {
     lines.map(line).collect()
 }
 
-/// The text without tabs and line ends, which would be read as the end of the field.
+/// The text without tabs and line ends, which would be read as the end of the field or the line.
 fn one_field(text: &str) -> String {
     text.replace(char::is_control, " ")
 }

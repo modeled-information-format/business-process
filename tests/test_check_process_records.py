@@ -688,7 +688,7 @@ class PlantedErrors(unittest.TestCase):
             with self.subTest(other):
                 self.assertIn(name, before)
                 path.write_text(before.replace(name, other))
-                self.expect(f"relationship {other} is not declared")
+                self.expect(f"relationship {other}, which is not in lowercase with hyphens, is not declared")
 
     def test_ontology_with_a_broken_type(self):
         def change(data):

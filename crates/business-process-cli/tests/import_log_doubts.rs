@@ -99,6 +99,9 @@ mod import_log_doubts {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("doubts-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join("records")).unwrap();
+        std::fs::create_dir_all(folder.join(".mif")).unwrap();
+        // A bundle of its own, or the records of all tests would count as one set
+        std::fs::write(folder.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
         write(&folder.join("records"));
         let mut events = String::new();
         for (place, event) in log.split_whitespace().enumerate() {

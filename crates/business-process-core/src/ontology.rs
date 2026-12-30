@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use mif_ontology::{OntologyCheck, ProblemCode};
-use mif_resolve::{CheckFinding, RecordSetCheck};
+use mif_resolve::{CheckFinding, Identifier, RecordSetCheck, is_path};
 use serde_json::Value;
 
 use crate::entities::token;
@@ -50,14 +50,17 @@ pub fn check_records(records: &Records, ontologies: &Path) -> Result<Vec<String>
     let in_process = check_processes(records);
     let report = set.finish();
     let problems = report.problems.iter();
-    let new = problems.filter(|problem| !is_told(problem, records, &in_process));
+    let new = problems.filter(|problem| {
+        !is_told(problem, records, &in_process) && !is_elsewhere(problem, records)
+    });
     found.extend(new.map(line));
     for record in records.iter() {
         let own = report.problems.iter();
         let own = own.filter(|p| p.file.as_deref() == Some(record.path.as_str()));
-        let lines = passed_over(record, &own.collect::<Vec<_>>()).into_iter();
+        let lines = passed_over(record, records, &own.collect::<Vec<_>>()).into_iter();
         found.extend(lines.map(|line| format!("{}: {line}", record.path)));
     }
+    found.extend(two_bundles(records));
     let entities = records.entity_problems();
     let unused: BTreeSet<_> = (entities.iter())
         .filter_map(|line| line.split_once(": is not used, "))
@@ -67,11 +70,7 @@ pub fn check_records(records: &Records, ontologies: &Path) -> Result<Vec<String>
         let file = note.split_once(" is not used: the record of an entity is ");
         // Before the file stands the root of the bundle
         let file = file.map(|(file, _)| file.rsplit_once(": ").map_or(file, |(_, file)| file));
-        let shared = note.split_once(" documents have the id 'urn:mif:");
-        let shared = shared.and_then(|(_, rest)| rest.split_once('\''));
-        let shared = shared.map(|(id, _)| format!(": id {id} is also in "));
-        !file.is_some_and(|file| unused.contains(&place(file)))
-            && !shared.is_some_and(|told| in_process.iter().any(|line| line.contains(&told)))
+        !file.is_some_and(|file| unused.contains(&place(file))) && !is_shared_here(note, records)
     });
     found.extend(notes.map(|note| format!("the check is not complete: {note}")));
     found.extend(in_process);
@@ -121,9 +120,9 @@ fn demands(record: &Record) -> Vec<String> {
 }
 
 /// What MIF accepts, or does not look at, though a process cannot use it: a version or a type that
-/// is no text, and a link type that is not spelled as the ontology spells it. The rules for a
-/// process look for the exact name. `own` has the problems of the record that are known.
-fn passed_over(record: &Record, own: &[&CheckFinding]) -> Vec<String> {
+/// is no text, a link type that is not spelled as the ontology spells it, and a link to a record
+/// that MIF does not look for. The rules for a process look for the exact name. `own` has the problems of the record that are known.
+fn passed_over(record: &Record, records: &Records, own: &[&CheckFinding]) -> Vec<String> {
     let known = |code| own.iter().any(|problem| problem.code == code);
     let mut found = Vec::new();
     let ontology = record.ontology();
@@ -147,20 +146,89 @@ fn passed_over(record: &Record, own: &[&CheckFinding]) -> Vec<String> {
     let links = record.data()["relationships"].as_array();
     for (at, link) in links.into_iter().flatten().enumerate() {
         let place = format!("relationships[{at}]");
-        let is_known = (own.iter()).any(|problem| {
-            problem.code == ProblemCode::UndeclaredRelationship && problem.place == place
-        });
-        let (Some(name), Some(_)) = (link["type"].as_str(), link["target"].as_str()) else {
+        let is_known = |code| (own.iter()).any(|one| one.code == code && one.place == place);
+        let (Some(name), Some(target)) = (link["type"].as_str(), link["target"].as_str()) else {
             continue;
         };
-        if token(name) != name && !is_known {
+        if token(name) != name && !is_known(ProblemCode::UndeclaredRelationship) {
             found.push(format!(
-                "undeclared-relationship at {place}: '{name}' has to be written '{}'",
-                token(name)
+                "undeclared-relationship at {place}: '{name}' has to be written in lowercase with hyphens"));
+        }
+        if !is_judged(record, target, records) && !is_known(ProblemCode::MissingTarget) {
+            found.push(format!(
+                "missing-target at {place}: MIF tools do not look for the record that '{target}' names"
             ));
         }
     }
     found
+}
+
+/// Whether MIF looks for the target, if that is a record of the set. It passes over an address with
+/// a word that MIF reserves, a path that reads as a web address, and the pages `index.md` and `log.md`.
+fn is_judged(record: &Record, target: &str, records: &Records) -> bool {
+    let Some(end) = records.follow(record, target) else {
+        return true;
+    };
+    match Identifier::parse(target).identifier {
+        Ok(Identifier::Concept(_) | Identifier::Entity { .. }) => true,
+        Ok(Identifier::NotAUrn) => {
+            let file = Path::new(&end.path).file_name();
+            is_path(target) && !file.is_some_and(|name| name == "index.md" || name == "log.md")
+        },
+        _ => false,
+    }
+}
+
+/// Whether a problem is about an entity that no record of the set claims or links to: one that is
+/// repeated somewhere else in the bundle.
+fn is_elsewhere(problem: &CheckFinding, records: &Records) -> bool {
+    if problem.code != ProblemCode::RepeatedEntity {
+        return false;
+    }
+    let files = files_after(&problem.message, "not judged: ").unwrap_or_default();
+    let is_claimed = records
+        .iter()
+        .any(|record| files.contains(&place(&record.path)));
+    let is_linked = records.iter().any(|record| {
+        let links = record.data()["relationships"].as_array();
+        let mut links = links.into_iter().flatten();
+        links.any(|link| link["target"].as_str() == Some(problem.place.as_str()))
+    });
+    !is_claimed && !is_linked
+}
+
+/// Whether a note is about records with one `id` that are all in the set. The rules for a process
+/// name these.
+fn is_shared_here(note: &str, records: &Records) -> bool {
+    let Some((count, rest)) = note.split_once(" documents have the id '") else {
+        return false;
+    };
+    let Some((urn, _)) = rest.split_once('\'') else {
+        return false;
+    };
+    let urn = urn.to_lowercase();
+    let here = records.iter().filter(|record| record.address() == urn);
+    count.parse() == Ok(here.count())
+}
+
+/// The bundles whose folder `.mif` has no `config.yaml`, inside one that has it. MIF tools take the
+/// outer one for the bundle, and the rules for a process the inner one.
+fn two_bundles(records: &Records) -> Vec<String> {
+    let has_config = |root: &Path| root.join(".mif/config.yaml").is_file();
+    let roots: BTreeSet<_> = records.iter().map(|record| &record.root).collect();
+    let inner = roots.into_iter().filter_map(|root| {
+        let is_open = root.join(".mif").is_dir() && !has_config(root);
+        let outer = root.ancestors().skip(1).find(|above| has_config(above));
+        outer.filter(|_| is_open).map(|outer| (root, outer))
+    });
+    let lines = inner.map(|(root, outer)| {
+        format!(
+            "the check is not complete: {}/.mif has no config.yaml, so MIF tools take {} for the bundle",
+            root.display(),
+            outer.display()
+        )
+    });
+    lines.collect()
 }
 
 /// The place of a file, by which two spellings of it are compared.
@@ -208,6 +276,10 @@ fn is_told(problem: &CheckFinding, records: &Records, told: &[String]) -> bool {
                 "{file}: {kind}: target {target} is not in the set"
             ))
         }),
+        // `demands` asks for a type
+        ProblemCode::UnknownType => {
+            (records.iter()).any(|record| record.path == file && record.kind().is_empty())
+        },
         _ => false,
     }
 }

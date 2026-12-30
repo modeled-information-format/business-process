@@ -201,7 +201,7 @@ impl Records {
     /// The record that `target` names in a link of `from`: by address, by the identifier of the
     /// entity that it describes, or by a path from the root of the bundle or from the folder of `from` (section 5.3 of the MIF specification).
     /// A path is compared as it is written: capitals count, and linked folders are not followed.
-    fn follow(&self, from: &Record, target: &str) -> Option<&Record> {
+    pub(crate) fn follow(&self, from: &Record, target: &str) -> Option<&Record> {
         if target.starts_with(ENTITY) {
             return self.entities.find(&from.root, target, &self.all);
         }
