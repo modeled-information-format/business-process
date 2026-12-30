@@ -7,7 +7,7 @@ title: "What export-github writes, and how"
 
 # What export-github writes, and how
 
-`business-process export-github` reads the pull requests, workflow runs and releases of GitHub repositories, and writes them as an event log in the JSON form of OCEL 2.0 (Object-Centric Event Log). [`import-log`](import-log.md) can count that log. This page says for each event and each link where it comes from, so that you can make the log again by other means. The [README](../../README.md#make-an-event-log-from-github-records) shows the first use.
+`business-process export-github` reads the pull requests, workflow runs and releases of GitHub repositories, and writes them as an event log in the JSON form of OCEL 2.0 (Object-Centric Event Log). [`import-log`](import-log.md) can count that log. It finds an activity of the process only if the record has exactly the name in this page. This page says for each event and each link where it comes from, so that you can make the log again by other means. The [README](../../README.md#make-an-event-log-from-github-records) shows the first use.
 
 ```text
 business-process export-github --repo <OWNER/NAME> --since <DATE> --out <FILE>
@@ -44,12 +44,21 @@ An object can be there without an event, for example a run that has not finished
 
 `<name>` is the name of the workflow. If it has none, or GitHub no longer has the workflow, it is the name of its file, without the folder. The name of the single run is not used, because it can hold titles and logins.
 
+The `id` of an event begins with the id of the pull request, run or release that it is about:
+
+| Event | The end of its `id` | Example |
+|---|---|---|
+| Opened, merged, closed | `/opened`, `/merged`, `/closed` | `OWNER/NAME#12/merged` |
+| Review | `/review/` and the `id` that GitHub gives the review | `OWNER/NAME#12/review/678` |
+| Attempt of a run | `/attempts/` and its number | `OWNER/NAME/actions/runs/345/attempts/1` |
+| Release | `/published` | `OWNER/NAME@v1.0.0/published` |
+
 All attributes are text:
 
 | Attribute | What it holds |
 |---|---|
 | `repository` | `OWNER/NAME` |
-| `source` | The address of the page that shows the pull request, the review, the attempt or the release, so that evidence can point there |
+| `source` | The address of the page that shows it, so that evidence can point there: the `html_url` of the pull request, the review or the release. For an attempt it is the `html_url` of the run with `/attempts/` and the number after it, also if there is only one |
 | `by` | `person` for an account of the type `User`, `program` for `Bot`, otherwise `unknown`. Also `unknown` if GitHub no longer has the account: it gives none then, or the account `ghost` |
 | `by_author` | `true` if the reviewer opened the pull request, `false` if not, and `unknown` if GitHub no longer has one of the two accounts |
 | `result` | Of a review, its `state` in small letters, such as `approved`. Of an attempt, its `conclusion`, such as `success` |
@@ -58,11 +67,11 @@ All attributes are text:
 | `started` | `run_started_at` of the attempt. It is left out if GitHub gives none |
 | `prerelease` | `true` or `false` |
 
-Times are in UTC. The events stand in the order of their times. Events of the same moment stand in the order of the work: open, run, review, merge or close, publish. After that, the id of the event decides, compared as text. `import-log` needs this order for events of the same moment.
+Times are in UTC. The events stand in the order of their times. Events of the same moment stand in the order of the work: open, run, review, merge or close, publish. After that, the `id` of the event decides. It is compared as text, so review `10` comes before review `9`. `import-log` needs this order for events of the same moment.
 
 ## Which objects an event belongs to
 
-An event of a pull request, also of a review, belongs to the pull request and to its release. An event of a release belongs to that release only. Each attempt of a run belongs to the run and to what the run is linked to. Only objects in the log are linked.
+An event of a pull request, also of a review, belongs to the pull request and to its release. An event of a release belongs to that release only. Each attempt of a run belongs to the run and to what the run is linked to. Only objects in the log are linked. The `qualifier` of each link is the type of its object, such as `pull request`.
 
 ### The release of a pull request
 
@@ -105,8 +114,10 @@ The command prints how many events and objects it wrote. Then it has one line fo
 | `left out: … x link to a release, of a run that a push to the name of its tag started on another commit` | See [what a workflow run is linked to](#what-a-workflow-run-is-linked-to) |
 | `…, so its pull requests are not known, and a later release may have them` | See [the release of a pull request](#the-release-of-a-pull-request) |
 
-It never reads the following, and does not name them:
+The log also lacks the following, and the command does not say so:
 
+- Pull requests that last changed before the first day, also if a release in the log holds them. So a release can seem to have fewer pull requests and reviews than it had.
+- The link of a run to a pull request, if it ran on an earlier commit than the last one. So the log does not show that no check of a pull request ever failed.
 - Who merged or closed a pull request.
 - Comments, single commits, issues and labels.
 - That a pull request was closed and opened again, or that a review was dismissed later. Such a review has the result `dismissed`, at the time when it was submitted.
@@ -115,7 +126,7 @@ It never reads the following, and does not name them:
 - Runs that GitHub has already deleted. It keeps them for a limited time, so export the log before that time is over.
 - What changes while the command reads.
 
-**Names stay out.** The log has no logins, names of people, titles, or names of branches. An address still holds the name of the owner of the repository, which can be a person, and leads to a page that shows names. The names of workflows and tags are in the log as they are.
+**Names stay out.** The log has no logins, names of people, titles, or names of branches. But every id, address and `repository` holds the name of the owner of the repository, which can be a person, and an address leads to a page that shows names. The names of workflows and tags are in the log as they are.
 
 ## How much it asks of GitHub
 

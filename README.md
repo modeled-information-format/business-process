@@ -177,6 +177,6 @@ The events are: a pull request was opened, reviewed, merged, or closed without a
 cargo run --quiet -- import-log <file> --records <folder> --case-type release
 ```
 
-**Before you share a log:** it has no logins, titles, or names of branches. But it shows how a repository is worked on, also a private one, and its addresses hold the name of the owner and lead to pages that show names.
+**Before you share a log:** it has no logins, titles, or names of branches. But it shows how a repository is worked on, also a private one, and it holds the name of the owner of the repository throughout. Its addresses lead to pages that show names.
 
-The command names what it met and left out, and then ends with status 1, otherwise with 0. If GitHub refuses a request, it writes no log. [What export-github writes, and how](docs/reference/export-github.md) says where each event and link comes from, what the log cannot show, such as an approval by a person, and what the other statuses mean.
+The command names what it met and left out, and then ends with status 1, otherwise with 0. If GitHub refuses a request, it writes no log. [What export-github writes, and how](docs/reference/export-github.md) says where each event and link comes from, what the log cannot show, such as who approved a deployment, and what the other statuses mean.
