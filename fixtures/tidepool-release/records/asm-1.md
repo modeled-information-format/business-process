@@ -9,7 +9,7 @@ namespace: _episodic/assessments
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.2.0
+  version: 0.3.0
 entity:
   name: Should code run the release check?
   entity_type: automation-assessment

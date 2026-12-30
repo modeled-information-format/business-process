@@ -13,7 +13,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
-| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, what [`compare`](docs/reference/compare.md) finds, what [`read-back`](docs/reference/read-back.md) tells, what [`ask`](docs/reference/ask.md) answers, what [`graph`](docs/reference/graph.md) writes, what [`export-bpmn`](docs/reference/export-bpmn.md) draws, what [`export-dmn`](docs/reference/export-dmn.md) writes for decisions, what [`import-bpmn`](docs/reference/import-bpmn.md) reads, and what [`export-github`](docs/reference/export-github.md) writes, and how. What [`import-desktop`](docs/reference/import-desktop.md) reads, refuses and writes. Also [where the two checkers differ](docs/reference/two-checkers.md) |
+| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, what [`compare`](docs/reference/compare.md) finds, what [`read-back`](docs/reference/read-back.md) tells, what [`ask`](docs/reference/ask.md) answers, what [`graph`](docs/reference/graph.md) writes, what [`export-bpmn`](docs/reference/export-bpmn.md) draws, what [`export-dmn`](docs/reference/export-dmn.md) writes for decisions, what [`import-bpmn`](docs/reference/import-bpmn.md) reads, and what [`export-github`](docs/reference/export-github.md) writes, and how. What [`import-desktop`](docs/reference/import-desktop.md) reads, refuses and writes, and [how an activity is automated](docs/reference/automate.md). Also [where the two checkers differ](docs/reference/two-checkers.md) |
 | `findings/` | The 15 main findings, one MIF document each |
 | `ontologies/` | The draft `business-process` ontology, its mappings to outside vocabularies, and the JSON-LD contexts that give its names an address |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
@@ -25,11 +25,12 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `fixtures/readback/` | Two invented processes, one with odd cases and one with many steps, and the texts that `read-back` has to give for them and for the supplier invoice |
 | `fixtures/dmn/` | The DMN and the lists of losses that `export-dmn` has to give for the supplier invoice, and for invented decisions with odd cases |
 | `fixtures/bpmn/` | An invented file as another tool writes it, with the records that `import-bpmn` has to take from it. The BPMN and the lists of losses that `export-bpmn` has to give for the supplier invoice, and for an invented process with odd cases |
+| `fixtures/automation/` | Cases for the assessment, for each control of an automation, and for what it did, each with the answer written by hand |
 | `fixtures/queries/` | Questions about three invented processes, with the answers written by hand that `ask` has to give |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
 | `evals/process-search/` | [How well `mif-retrieval` finds what stands in process records](evals/process-search/README.md): 300 questions about some 4,100 invented records |
 | `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub, and the log that they have to give |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), [makes such a log from GitHub records](#make-an-event-log-from-github-records), [turns short desktop samples into evidence](#use-a-desktop-sample-as-evidence), [compares sources](#compare-what-the-sources-say), [tells a process in plain sentences](#read-a-process-back-to-the-people-who-do-it), [answers questions about it](#ask-a-question-about-a-process), [turns it into a graph](#turn-the-records-into-a-graph), [writes it for BPMN and DMN tools](#open-a-process-in-a-bpmn-tool), and [takes in BPMN files](#take-in-a-bpmn-file) |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), [makes such a log from GitHub records](#make-an-event-log-from-github-records), [turns short desktop samples into evidence](#use-a-desktop-sample-as-evidence), [compares sources](#compare-what-the-sources-say), [tells a process in plain sentences](#read-a-process-back-to-the-people-who-do-it), [answers questions about it](#ask-a-question-about-a-process), [turns it into a graph](#turn-the-records-into-a-graph), [writes it for BPMN and DMN tools](#open-a-process-in-a-bpmn-tool), [takes in BPMN files](#take-in-a-bpmn-file), and [controls automations](#automate-an-activity-from-its-record) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from [a list of differences](docs/reference/two-checkers.md), and both to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text, and one that holds BPMN and DMN files to the official schemas |
 | `research_notes/` | The notes behind the report, with sources and gaps |
@@ -233,6 +234,23 @@ cargo run --quiet -- read-back <folder> --process <entity_id> --short
 `--short` gives about one page: the way through the process, and the first ten questions. Leave it out for the full text.
 
 `--process` is needed only if the folder holds several definitions. The text goes through the steps in order: who does each one, how, what comes next, and what can go wrong. It ends with questions about what the records leave open, and says who has confirmed what. No model writes any of it. Give it to the people who do the work, correct the records, and add an entry to `confirmations` for what they say is right. [What read-back writes, and what to do with the answers](docs/reference/read-back.md) has every part and question.
+
+## Automate an activity from its record
+
+Four commands go from the record of an activity to a controlled automation. This one refuses an action, because the control sheet of the example forbids it:
+
+```bash
+echo '{"at": "2026-12-30T10:00:00Z", "case": "2.4.0", "tool": "Repository", "operation": "Push tag"}' > action.json
+touch log.jsonl
+cargo run --quiet -- check-action fixtures/tidepool-release/records --automation AUTO-1 --log log.jsonl --action action.json
+```
+
+- **`assess`** says whether to automate an activity, assist it, simplify it first, or leave it with a person, and why.
+- **`generate`** makes instructions, a workflow and tests from an approved control sheet, and says later whether they are out of date.
+- **`check-action`** says before each action whether the automation may do it: permissions, order, approvals, stop rules, and repeated work.
+- **`replay`** finds what an automation did that was not approved. `compare` makes a disagreement record of each.
+
+None of them carries out the work. A runner that does is planned, and not built yet. [How an activity is automated from its record](docs/reference/automate.md) has the control sheet, the form of the log, every reason for a refusal, and the statuses.
 
 ## Ask a question about a process
 

@@ -72,7 +72,7 @@ The gaps come from the [report](<../../reports/Business process capture and mode
 
 | Gap | What is covered | What is not |
 |---|---|---|
-| No tool runs or monitors a process | A workflow is generated, and runs are compared with the record ([business-process 11](https://github.com/modeled-information-format/business-process/issues/11)) | Which program carries out the workflow. Settled with you before Phase 5 |
+| No tool runs or monitors a process | A workflow is generated, and runs are compared with the record ([business-process 11](https://github.com/modeled-information-format/business-process/issues/11)) | The runner that carries out the workflow. You chose one of our own (2026-12-30), and it is not built yet |
 
 ## Noted in the research, with no work planned
 

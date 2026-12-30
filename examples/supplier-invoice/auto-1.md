@@ -9,7 +9,7 @@ namespace: _procedural/automations
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.2.0
+  version: 0.3.0
 entity:
   name: Match invoices automatically
   entity_type: automation-specification
@@ -34,6 +34,57 @@ entity:
     - Invoice
     - Purchase order
     - Match result
+  tool_rules:
+  - action: Read invoices
+    tool: Mailbox
+    operation: Read invoice
+    rule: permit
+    effect: read
+  - action: Read purchase orders
+    tool: Finance system
+    operation: Read purchase order
+    rule: permit
+    effect: read
+  - action: Write a match result
+    tool: Finance system
+    operation: Write match result
+    rule: permit
+    effect: commit
+  - action: Approve or send a payment
+    tool: Finance system
+    operation: Approve payment
+    rule: forbid
+  - action: Approve or send a payment
+    tool: Finance system
+    operation: Send payment
+    rule: forbid
+  workflow_steps:
+  - tool: Mailbox
+    operation: Read invoice
+    inputs:
+    - Invoice number
+    gives:
+    - Order number
+    - Invoice amount
+  - tool: Finance system
+    operation: Read purchase order
+    inputs:
+    - Order number
+    gives:
+    - Order amount
+  - tool: Finance system
+    operation: Write match result
+    inputs:
+    - Invoice number
+    - Match result
+  stop_rules:
+  - label: 20 failed matches in one hour
+    count_of: failed
+    at_least: 20
+    within_minutes: 60
+    then: stop
+  duplicate_key:
+  - Invoice number
   stop_method: The finance manager turns off the scheduled job
   fallback: The clerk matches by hand
   duplicate_protection: One result for each invoice number

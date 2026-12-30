@@ -1,0 +1,45 @@
+{
+  "about": "Written by hand before the code. Each case changes the settled activity below. `points` names the factors that speak against automation. Each rule has a case that it stops and one that it lets through.",
+  "base": {
+    "P": {"type": "process-definition", "name": "Sort the post", "definition_version": "1", "has-element": ["A", "D"]},
+    "A": {"type": "process-activity", "name": "Read the address", "activity_type": "user", "status": "confirmed", "evidence_level": "quote-verified", "side_effect": "commit", "reversible": true,
+          "work_outputs": [{"label": "District", "allowed_values": ["north", "south"]}], "tool_bindings": [{"tool": "Post system", "operation": "Write the district"}], "followed-by": ["D"], "activity-performed-by": ["R"]},
+    "D": {"type": "decision-point", "name": "Which district?", "gateway_kind": "exclusive", "direction": "split", "status": "confirmed", "judgment_needed": false},
+    "R": {"type": "role", "name": "Sorter"}
+  },
+  "cases": [
+    {"case": "A settled activity with a testable output", "set": {}, "recommendation": "automate", "execution": "code", "points": []},
+    {"case": "A rule from a decision table", "set": {"A": {"activity_type": "rule"}}, "recommendation": "automate", "execution": "decision-table", "points": []},
+    {"case": "One bounded request to a model", "set": {"A": {"activity_type": "model-call"}}, "recommendation": "automate", "execution": "model-call", "points": []},
+
+    {"case": "Work without a system", "set": {"A": {"activity_type": "manual"}}, "recommendation": "keep-with-person", "execution": "person", "points": ["Kind of work"]},
+    {"case": "A decision after it needs judgment, but the activity does not", "set": {"D": {"judgment_needed": true}}, "recommendation": "automate", "execution": "code", "points": []},
+    {"case": "A decision that needs judgment", "of": "D", "set": {"D": {"judgment_needed": true}}, "recommendation": "keep-with-person", "execution": "person", "points": ["Judgment", "Testable result"]},
+    {"case": "A decision whose outcomes all have a test", "of": "D", "set": {"D": {"outcomes": [{"label": "North", "test": {"input": "District", "operator": "equal", "value": "north"}}, {"label": "South", "test": {"input": "District", "operator": "equal", "value": "south"}}]}}, "recommendation": "automate", "execution": "decision-table", "points": []},
+    {"case": "A decision with an outcome that no program can test", "of": "D", "set": {"D": {"outcomes": [{"label": "North", "test": {"input": "District", "operator": "equal", "value": "north"}}, {"label": "South", "condition": "It looks southern"}]}}, "recommendation": "assist", "execution": "person", "points": ["Testable result"]},
+    {"case": "A rule that two persons have to do it", "set": {"S": {"type": "process-rule", "status": "active", "order_template": "separation-of-duties", "applies_to_ids": ["A", "D"]}}, "recommendation": "keep-with-person", "execution": "person", "points": ["Separation of duties"]},
+    {"case": "The same rule, but retired", "set": {"S": {"type": "process-rule", "status": "retired", "order_template": "separation-of-duties", "applies_to_ids": ["A", "D"]}}, "recommendation": "automate", "execution": "code", "points": []},
+
+    {"case": "The record is disputed", "set": {"A": {"status": "disputed"}}, "recommendation": "simplify-first", "execution": "person", "points": ["Settled record"]},
+    {"case": "The record is a draft", "set": {"A": {"status": "draft"}}, "recommendation": "simplify-first", "execution": "person", "points": ["Settled record"]},
+    {"case": "An open disagreement", "set": {"X": {"type": "source-disagreement", "resolution_state": "open", "disputes": ["A"]}}, "recommendation": "simplify-first", "execution": "person", "points": ["Disagreements"]},
+    {"case": "A settled disagreement", "set": {"X": {"type": "source-disagreement", "resolution_state": "resolved", "disputes": ["A"]}}, "recommendation": "automate", "execution": "code", "points": []},
+    {"case": "Terms that are not settled", "set": {"A": {"known_ambiguities": ["What counts as north"]}}, "recommendation": "simplify-first", "execution": "person", "points": ["Settled terms"]},
+    {"case": "The sources do not say how it is done", "set": {"A": {"activity_type": "not-stated"}}, "recommendation": "simplify-first", "execution": "person", "points": ["Kind of work"]},
+    {"case": "A way around that the owner does not accept", "set": {"X": {"type": "process-exception", "exception_kind": "workaround", "status": "confirmed", "sanctioned": "no", "exception-of": ["A"]}}, "recommendation": "simplify-first", "execution": "person", "points": ["Exceptions"]},
+    {"case": "A way around that the owner accepts", "set": {"X": {"type": "process-exception", "exception_kind": "workaround", "status": "confirmed", "sanctioned": "yes", "exception-of": ["A"]}}, "recommendation": "automate", "execution": "code", "points": []},
+
+    {"case": "It cannot be undone", "set": {"A": {"reversible": false}}, "recommendation": "assist", "execution": "person", "points": ["Undoing it"]},
+    {"case": "Nobody says whether it can be undone", "set": {"A": {"reversible": null}}, "recommendation": "assist", "execution": "person", "points": ["Undoing it"]},
+    {"case": "It cannot be undone, but it only reads", "set": {"A": {"reversible": false, "side_effect": "read"}}, "recommendation": "automate", "execution": "code", "points": []},
+    {"case": "Nobody says what it changes", "set": {"A": {"side_effect": null}}, "recommendation": "assist", "execution": "person", "points": ["Undoing it"]},
+    {"case": "No output", "set": {"A": {"work_outputs": null}}, "recommendation": "assist", "execution": "person", "points": ["Testable result"]},
+    {"case": "An output without a test", "set": {"A": {"work_outputs": [{"label": "District"}]}}, "recommendation": "assist", "execution": "person", "points": ["Testable result"]},
+
+    {"case": "The strongest reason decides, and all are told", "set": {"A": {"status": "disputed", "activity_type": "manual", "work_outputs": null}}, "recommendation": "keep-with-person", "execution": "person", "points": ["Kind of work", "Settled record", "Testable result"]}
+  ],
+  "examples": {
+    "examples/supplier-invoice": {"PAY-A1": "automate", "PAY-A2": "simplify-first", "PAY-A3": "assist", "PAY-D1": "automate"},
+    "fixtures/tidepool-release/records": {"REL-A1": "keep-with-person", "REL-A2": "automate", "REL-A3": "assist", "REL-A8": "simplify-first", "REL-A9": "assist"}
+  }
+}

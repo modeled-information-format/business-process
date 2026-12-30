@@ -5,7 +5,8 @@ use serde_json::Value;
 use super::against::has;
 use super::sides::{Side, with_quotes};
 use super::{
-    Claim, Difference, Found, MISSING, ORDER, Open, Said, by_name, in_list, is_run, named, plain,
+    CONDITION, Claim, Difference, EXTRA, Found, MISSING, ORDER, Open, PERFORMER, Said, by_name,
+    in_list, is_run, named, plain,
 };
 use crate::Records;
 use crate::records::Record;
@@ -23,6 +24,10 @@ pub(super) fn compare<'a>(records: &'a Records, first: &Side<'a>, found: &mut Fo
             first,
             record: run,
         };
+        if !run.record.entity()["automation_id"].is_null() {
+            run.departures(found);
+            continue;
+        }
         for part in &first.parts {
             if part.kind() != "process-activity" {
                 let why = "a log shows only whether and when an activity was done";
@@ -38,6 +43,29 @@ struct Run<'a, 'c> {
     records: &'a Records,
     first: &'c Side<'a>,
     record: &'a Record,
+}
+
+/// The kind of disagreement that a departure is, and the departure in words, after the operation.
+fn departure(reason: &str) -> (&'static str, &'static str) {
+    match reason {
+        "forbidden" => (EXTRA, "although it is forbidden"),
+        "not-permitted" => (EXTRA, "although no rule permits it"),
+        "out-of-order" => (ORDER, "when it was not the next step"),
+        "unfinished" => (MISSING, "left out of a case that was finished"),
+        "approval-needed" => (PERFORMER, "without the approval that it needs"),
+        "stopped" => (CONDITION, "after a person stopped it"),
+        "case-ended" => (CONDITION, "after the case was over"),
+        "not-started" => (CONDITION, "in a case that was not started"),
+        "wrong-start" => (CONDITION, "in a case that came from the wrong place"),
+        "half-finished" => (CONDITION, "after a change that gave no answer"),
+        "missing-input" => (CONDITION, "without an input that it needs"),
+        "other-value" => (CONDITION, "with another value than the case has"),
+        "unknown-input" => (CONDITION, "with a value that nothing in the case gave"),
+        "not-allowed-value" => (CONDITION, "with a value that the process does not allow"),
+        "stop-rule" => (CONDITION, "although a stop rule held"),
+        "duplicate" => (CONDITION, "for work that was done before"),
+        _ => (CONDITION, "for a reason that this version does not know"),
+    }
 }
 
 /// In how many cases a row of `skipped_counts` has this, if in any.
@@ -87,13 +115,19 @@ impl<'a> Run<'a, '_> {
             if let Some(cases) = cases(row, "without_count") {
                 let theirs = format!("{cases}, the log has no {name}");
                 let question = format!("Is {name} always done?");
-                self.differ(found, step, MISSING, question, [has(step), theirs]);
+                self.differ(found, &[step], (MISSING, ""), question, [has(step), theirs]);
             }
             if let Some(cases) = cases(row, "late_count") {
                 let ours = format!("{name} comes before every step that needs it");
                 let theirs = format!("{cases}, the log has {name} only after a later step");
                 let question = format!("Is {name} done in time?");
-                self.differ(found, step, ORDER, question, [ours, theirs]);
+                self.differ(
+                    found,
+                    &[step],
+                    (ORDER, "of a run"),
+                    question,
+                    [ours, theirs],
+                );
             }
             if let Some(cases) = cases(row, "unclear_count") {
                 let why = format!(
@@ -104,12 +138,13 @@ impl<'a> Run<'a, '_> {
         }
     }
 
-    /// Adds a difference, unless the runs followed another version. `theirs` goes on after "in".
+    /// Adds a difference, unless the runs followed another version. `ours` is what the sources of each step
+    /// say, or empty if they only say that there is this step. `theirs` goes on after "in".
     fn differ(
         &self,
         found: &mut Found<'a>,
-        step: &'a Record,
-        kind: &'static str,
+        steps: &[&'a Record],
+        (kind, topic): (&'static str, &str),
         name: String,
         [ours, theirs]: [String; 2],
     ) {
@@ -121,7 +156,7 @@ impl<'a> Run<'a, '_> {
                 self.record.name(),
                 shown(followed)
             );
-            found.unsure([step, self.record], why);
+            found.unsure(steps.iter().copied().chain([self.record]), why);
             return;
         }
         let said = Said {
@@ -131,20 +166,73 @@ impl<'a> Run<'a, '_> {
             }],
             evidence: vec![self.record],
         };
-        let topic = if kind == ORDER { "of a run" } else { "" };
+        let mut we_say = Said::default();
+        for step in steps {
+            let ours = if ours.is_empty() { &has(step) } else { &ours };
+            let said = with_quotes(self.records, step, ours, "");
+            we_say.claims.extend(said.claims);
+            we_say.evidence.extend(said.evidence);
+        }
         let difference = Difference {
             kind,
             topic: topic.to_owned(),
             name,
-            ours: vec![step],
+            ours: steps.to_vec(),
             theirs: Vec::new(),
-            we_say: with_quotes(self.records, step, &ours, ""),
+            we_say,
             they_say: vec![(self.record, said)],
         };
         found.add(
             difference,
             [self.first.title(), self.record.name().to_owned()],
         );
+    }
+
+    /// What an automation did that its approved specification does not allow.
+    fn departures(&self, found: &mut Found<'a>) {
+        let run = self.record.name();
+        let id = self.record.text("automation_id");
+        let sheet = self.records.by_id(id);
+        let work = sheet.map(|sheet| self.records.targets(sheet, "automates"));
+        let mut work = by_name(work.unwrap_or_default().into_iter());
+        work.retain(|one| self.first.parts.iter().any(|part| part.path == one.path));
+        let is_work = |part: &&&Record| work.iter().any(|one| one.path == part.path);
+        for part in self.first.parts.iter().filter(|part| !is_work(part)) {
+            let why = "the log of an automation shows only the work that it does";
+            found.left.add(why, [*part]);
+        }
+        if work.is_empty() {
+            let why =
+                format!("{run} is of the automation {id}, which does no work of this process");
+            found.unsure([self.record], why);
+            return;
+        }
+        let all = shown(&self.record.entity()["case_count"]);
+        for (field, words) in [
+            ("open_case_count", "have no end yet"),
+            (
+                "other_records_count",
+                "began with other records, so nothing else is known about them",
+            ),
+        ] {
+            let count = self.record.entity()[field].as_u64().unwrap_or_default();
+            if count > 0 {
+                let why = format!("{run}: {count} of {all} cases {words}");
+                found.unsure([self.record], why);
+            }
+        }
+        for row in self.record.list("departures") {
+            let (reason, operation) = (shown(&row["reason"]), shown(&row["operation"]));
+            let (kind, words) = departure(&reason);
+            // The sources tell of the work. Only the control sheet says what the automation may do
+            let theirs = format!(
+                "{} of {all} cases, {id} did this, which its approved specification does not allow: {operation}, {words}",
+                shown(&row["case_count"])
+            );
+            let name = format!("Why did this happen in {id}: {operation}, {words}?");
+            let topic = format!("of the automation {id}: {reason}, {operation}");
+            self.differ(found, &work, (kind, &topic), name, [String::new(), theirs]);
+        }
     }
 
     /// What the import left open.

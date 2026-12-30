@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::evidence::evidence;
-use crate::outcomes::wrong_tests;
+use crate::outcomes::{empty_range, wrong_tests};
 use crate::records::Record;
 use crate::runs::{run, shared_log_names};
 use crate::{Flow, Gateway, Records, Step, check_splits};
@@ -313,6 +313,16 @@ fn automation(records: &Records, record: &Record) -> Vec<String> {
         .flatten();
     let line = |step| format!("a test case passes through {step}, which is not in the set");
     found.extend(unknown(records, steps).into_iter().map(line));
+    found.extend(exact_actions(record));
+    found.extend(unclear_results(records, record));
+    if let Some(definition) = records.by_id(source) {
+        let parts = records.targets(definition, "has-element");
+        let work = records.targets(record, "automates").into_iter();
+        let work = work.filter(|one| !parts.iter().any(|part| part.path == one.path));
+        found.extend(
+            work.map(|one| format!("automates {}, which is no element of {source}", one.name())),
+        );
+    }
     let status = record.text("status");
     if !matches!(status, "approved" | "running") {
         return found;
@@ -322,8 +332,174 @@ fn automation(records: &Records, record: &Record) -> Vec<String> {
             found.push(format!("is {status} but has no {need} link"));
         }
     }
+    if has(records, record, "based-on-assessment") {
+        let line = |id| format!("is {status} but no assessment that it is based on is of {id}");
+        found.extend(not_assessed(records, record).into_iter().map(line));
+    }
     if record.list("test_cases").is_empty() {
         found.push(format!("is {status} but has no test cases"));
     }
+    found.extend(unfinished(record).map(|lack| format!("is {status} but {lack}")));
     found
+}
+
+/// Where the exact form of the actions of an automation contradicts itself or the text for people.
+/// Whether an operation with this rule changes anything. One that does not say it counts as a change.
+pub(crate) fn changes(rule: &Value) -> bool {
+    !matches!(rule["effect"].as_str(), Some("none" | "read"))
+}
+
+/// Whether an operation with this rule makes a change that counts, and not only a draft.
+pub(crate) fn commits(rule: &Value) -> bool {
+    changes(rule) && rule["effect"].as_str() != Some("draft")
+}
+
+/// What the work of an automation gives, with the values that the process allows. The result of a
+/// decision has the name of the decision, and its values are the labels of the outcomes.
+pub(crate) fn results(records: &Records, sheet: &Record) -> Vec<(String, Option<Vec<Value>>)> {
+    let mut found = Vec::new();
+    for work in records.targets(sheet, "automates") {
+        if work.text("direction") == "split" {
+            let labels = work.list("outcomes").iter();
+            let labels = labels.map(|one| one["label"].clone()).collect();
+            found.push((work.text("name").to_owned(), Some(labels)));
+        }
+        for output in work.list("work_outputs") {
+            let allowed = output["allowed_values"].as_array().cloned();
+            found.push((shown(&output["label"]), allowed));
+        }
+    }
+    found
+}
+
+/// The results that two pieces of the automated work give with other values, so that nobody can tell
+/// which ones a step may use.
+fn unclear_results(records: &Records, sheet: &Record) -> BTreeSet<String> {
+    let mut values: BTreeMap<String, Option<BTreeSet<String>>> = BTreeMap::new();
+    let mut found = BTreeSet::new();
+    for (label, allowed) in results(records, sheet) {
+        let allowed = allowed.map(|all| all.iter().map(shown).collect());
+        if values.get(&label).is_some_and(|before| *before != allowed) {
+            found.insert(format!(
+                "automates work that gives {label} with different allowed values"
+            ));
+        }
+        values.entry(label).or_insert(allowed);
+    }
+    found
+}
+
+/// The automated work that no assessment behind the automation is of.
+pub(crate) fn not_assessed(records: &Records, sheet: &Record) -> Vec<String> {
+    let assessments = records.targets(sheet, "based-on-assessment").into_iter();
+    let assessed: Vec<&Record> = assessments
+        .flat_map(|one| records.targets(one, "assesses"))
+        .collect();
+    let work = records.targets(sheet, "automates").into_iter();
+    let work = work.filter(|one| !assessed.iter().any(|other| other.path == one.path));
+    work.map(|one| one.name().to_owned()).collect()
+}
+
+/// Where the exact form of the actions of an automation contradicts itself or the text for people.
+fn exact_actions(record: &Record) -> Vec<String> {
+    let limit = &record.entity()["approval"]["threshold_test"];
+    let limit = empty_range(limit).map(|line| format!("the threshold_test tests {line}"));
+    let mut found: Vec<String> = limit.into_iter().collect();
+    for rule in record.list("stop_rules") {
+        let line = empty_range(&rule["test"]);
+        found.extend(
+            line.map(|line| format!("the stop rule {} tests {line}", shown(&rule["label"]))),
+        );
+    }
+    for rule in record.list("tool_rules") {
+        let list = match rule["rule"].as_str() {
+            Some("permit") => "permitted_actions",
+            Some("forbid") => "forbidden_actions",
+            _ => continue,
+        };
+        if !record.list(list).contains(&rule["action"]) {
+            let action = shown(&rule["action"]);
+            found.push(format!(
+                "has a tool rule for {action}, which is not in {list}"
+            ));
+        }
+    }
+    for (number, one) in record.list("tool_rules").iter().enumerate() {
+        let is_same = |other: &&Value| {
+            other["rule"].as_str() == Some("permit")
+                && other["tool"] == one["tool"]
+                && other["operation"] == one["operation"]
+        };
+        let mut before = record
+            .list("tool_rules")
+            .iter()
+            .take(number)
+            .filter(is_same);
+        let differs = |other: &Value| other["effect"] != one["effect"];
+        if one["rule"].as_str() == Some("permit") && before.any(differs) {
+            found.push(format!(
+                "has two rules for {} in {} with different effects",
+                shown(&one["operation"]),
+                shown(&one["tool"])
+            ));
+        }
+    }
+    let keys = record.list("duplicate_key");
+    for step in record.list("workflow_steps") {
+        let rules = record.list("tool_rules").iter();
+        let rules = rules
+            .filter(|one| one["tool"] == step["tool"] && one["operation"] == step["operation"]);
+        let rules: Vec<&Value> = rules.collect();
+        let is = |rule: &str| rules.iter().any(|one| one["rule"].as_str() == Some(rule));
+        let name = format!("{} in {}", shown(&step["operation"]), shown(&step["tool"]));
+        if is("forbid") || !is("permit") {
+            found.push(format!(
+                "has the step {name}, which its tool rules do not permit"
+            ));
+        }
+        let commits = rules
+            .iter()
+            .any(|one| one["rule"].as_str() == Some("permit") && commits(one));
+        let inputs = step["inputs"].as_array().map_or(&[][..], Vec::as_slice);
+        let missing = keys.iter().filter(|key| commits && !inputs.contains(key));
+        found.extend(missing.map(|key| {
+            format!(
+                "the step {name} commits, but {} of the duplicate_key is none of its inputs",
+                shown(key)
+            )
+        }));
+    }
+    found
+}
+
+/// What an automation still lacks before code can control it.
+fn unfinished(record: &Record) -> impl Iterator<Item = String> {
+    let mut found = Vec::new();
+    for (list, rule) in [
+        ("permitted_actions", "permit"),
+        ("forbidden_actions", "forbid"),
+    ] {
+        for action in record.list(list) {
+            let mut rules = record.list("tool_rules").iter();
+            if !rules.any(|one| &one["action"] == action && one["rule"].as_str() == Some(rule)) {
+                found.push(format!("has no tool rule to {rule} {}", shown(action)));
+            }
+        }
+    }
+    let mut rules = record.list("tool_rules").iter();
+    if rules.any(|one| one["rule"].as_str() == Some("permit") && one["effect"].is_null()) {
+        found.push("has a tool rule that permits without an effect".to_owned());
+    }
+    if record.list("workflow_steps").is_empty() {
+        found.push("has no workflow_steps".to_owned());
+    }
+    let approval = &record.entity()["approval"];
+    let needed = approval["needed"].as_str().unwrap_or_default();
+    if needed != "none" && shown(&approval["approver_role"]) == "nothing" {
+        found.push("does not say which role approves".to_owned());
+    }
+    if needed == "above-threshold" && approval["threshold_test"].is_null() {
+        found.push("has no threshold_test".to_owned());
+    }
+    found.into_iter()
 }

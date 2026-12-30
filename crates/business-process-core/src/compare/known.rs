@@ -33,6 +33,12 @@ pub(super) fn find<'a>(
     address: &str,
 ) -> Option<Known<'a>> {
     let sources: BTreeSet<String> = one.evidence().into_iter().map(source).collect();
+    // What an automation did is no matter of the sources of its work, even if they are in dispute
+    let mut runs = one
+        .they_say
+        .iter()
+        .map(|(run, _)| run.text("automation_id"));
+    let automation = runs.find(|id| !id.is_empty());
     let may_hold = |record: &Record| {
         let disputed = records.targets(record, "disputes");
         let is_disputed = |element: &&Record| disputed.iter().any(|d| d.path == element.path);
@@ -49,7 +55,12 @@ pub(super) fn find<'a>(
         is_asked
             && record.text("disagreement_kind") == one.kind
             && is_about
-            && evidence.any(|behind| sources.contains(&source(behind)))
+            && evidence.any(|behind| {
+                automation.map_or_else(
+                    || sources.contains(&source(behind)),
+                    |id| behind.text("automation_id") == id,
+                )
+            })
     };
     let is_made = |record: &Record| record.address() == address;
     let day = |text: &str| text.get(..10).unwrap_or_default().to_owned();

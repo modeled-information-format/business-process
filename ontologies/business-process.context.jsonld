@@ -112,6 +112,9 @@
         "auto_renew": {
           "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/auto_renew"
         },
+        "automation_id": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/automation_id"
+        },
         "baseline_period": {
           "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/baseline_period"
         },
@@ -316,6 +319,10 @@
         "delete_after": {
           "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/delete_after"
         },
+        "departures": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/departures",
+          "@type": "@json"
+        },
         "dependencies": {
           "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/dependencies",
           "@container": "@list"
@@ -356,6 +363,10 @@
         },
         "due": {
           "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/due"
+        },
+        "duplicate_key": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/duplicate_key",
+          "@container": "@list"
         },
         "duplicate_protection": {
           "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/duplicate_protection"
@@ -704,11 +715,17 @@
         "obligations_summary": {
           "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/obligations_summary"
         },
+        "open_case_count": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/open_case_count"
+        },
         "order_template": {
           "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/order_template"
         },
         "origin": {
           "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/origin"
+        },
+        "other_records_count": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/other_records_count"
         },
         "outcome": {
           "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/outcome"
@@ -1080,6 +1097,10 @@
         "stop_method": {
           "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/stop_method"
         },
+        "stop_rules": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/stop_rules",
+          "@type": "@json"
+        },
         "strategic_classification": {
           "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/strategic_classification"
         },
@@ -1150,6 +1171,10 @@
           "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/tool_bindings",
           "@type": "@json"
         },
+        "tool_rules": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/tool_rules",
+          "@type": "@json"
+        },
         "transactions": {
           "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/transactions",
           "@type": "@json"
@@ -1204,6 +1229,10 @@
         },
         "work_outputs": {
           "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/work_outputs",
+          "@type": "@json"
+        },
+        "workflow_steps": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/workflow_steps",
           "@type": "@json"
         }
       }
