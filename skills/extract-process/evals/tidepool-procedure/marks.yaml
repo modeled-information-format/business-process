@@ -19,6 +19,7 @@ elements:
   - {id: A9, type: activity, at: withdraws the release, words: [withdraw], by: [release manager]}
   - {id: A10, type: activity, at: warns users not to install it, words: [warn], by: [release manager]}
   - {id: A11, type: activity, at: announces the version, words: [announc], by: [release manager]}
+  - {id: X9, type: exception, at: [If the check fails, the check runs again]}
 optional:
   - {id: O1, type: activity, at: downloads the files, words: [download], by: [release manager]}
   - {id: O2, type: end, at: warns users not to install it}

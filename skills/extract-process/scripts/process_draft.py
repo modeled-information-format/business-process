@@ -335,10 +335,16 @@ def flow_problems(elements: list[dict]) -> Iterator[str]:
 
 
 def handlers(elements: list[dict]) -> dict[str, list[str]]:
-    """The activities that handle the exceptions of each step."""
+    """The activities that only an exception leads to, by the step that it departs from.
+
+    A handler that the usual ways reach already, such as the correction after a choice, has its place in the order there.
+    """
+    flow = {str(e.get("id")): leads_to(e) for e in elements if e.get("type") not in NOT_A_STEP}
+    usual = reached(flow, [str(e.get("id")) for e in elements if e.get("type") == "start"])
     out: dict[str, list[str]] = {}
     for e in elements:
-        if e.get("type") == "exception" and isinstance(e.get("at"), str) and isinstance(e.get("handled_by"), str):
+        if e.get("type") == "exception" and isinstance(e.get("at"), str) and isinstance(e.get("handled_by"), str) \
+                and e["handled_by"] not in usual:
             out.setdefault(e["at"], []).append(e["handled_by"])
     return out
 

@@ -147,6 +147,9 @@ class PlantedFaults(unittest.TestCase):
         self.fails("process: a passage of purpose is not in the text")
         self.marks["process"]["purpose"] = []
         self.fails("process: purpose is empty")
+        self.marks["process"] = {"at": None, "purpose": "Kim opens"}
+        self.tags = ["skill-creator", "tuning"]
+        self.fails("process: has a purpose, but no passage")
         self.marks["process"] = {"at": "Kim opens", "purpose": None, "owner": "Kim"}
         self.fails("unknown field owner")
 
@@ -158,6 +161,7 @@ class PlantedFaults(unittest.TestCase):
         self.assertEqual(digest(), first)
         self.marks["elements"][0]["words"] = ["open", "unlock"]
         self.assertNotEqual(digest(), first)
+        self.assertEqual(first, "sha256:889b3d5f2bf7f291e0ce35638768324104e3b9dd9ac91d2c5f5a3a8e076c42b9", "a change of this script must not change the digest of what it reads")
 
     def test_an_unknown_kind_of_change(self):
         self.marks["change"] = "improved"

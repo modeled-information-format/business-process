@@ -68,7 +68,7 @@ class TheSkill(Folder):
         (self.folder / "sources" / "bread.md").write_text("".join(line[4:] + "\n" for line in source.splitlines()))
         draft = self.folder / "draft.json"
         draft.write_text(re.search(r"```json\n(.*?)```", text, re.DOTALL)[1])
-        for command, words in (("check", "10 elements checked, 0 problems"), ("gaps", "Passages that no element quotes: 0 of 7")):
+        for command, words in (("check", "10 elements checked, 0 problems"), ("gaps", "Passages that no element quotes: 0 of 8")):
             done = subprocess.run([sys.executable, SKILL / "scripts" / "process_draft.py", command, draft],
                                   capture_output=True, text=True, check=False)
             self.assertEqual(done.returncode, 0, done.stdout)

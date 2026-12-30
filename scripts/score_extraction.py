@@ -26,6 +26,7 @@ PAGES = ROOT / "evals" / "extract-process"
 RUNS = PAGES / "runs"
 RESULTS = PAGES / "RESULTS.md"
 TOO_LONG = 200
+PROCESS_NOTES = ("no quote of the process", "no text gives a purpose", "the purpose is not", "the draft does not say whether")
 
 
 @dataclass(frozen=True)
@@ -115,7 +116,9 @@ def of_the_process(case: cases.Case, process: dict, places: list[tuple[str, int,
     named = shows(case, case.whole, places)
     given = drafts.is_text(process.get("purpose"))
     wrong = [] if named else ["no quote of the process names it"]
-    if case.purpose is None and given:
+    if "purpose" not in process:
+        wrong.append("the draft does not say whether there is a purpose")
+    elif case.purpose is None and given:
         wrong.append(f"no text gives a purpose, but the draft does: {process['purpose']!r}")
     elif case.purpose is not None and not (given and shows(case, case.purpose, places)):
         wrong.append("the purpose is not given with the passage that states it")
@@ -264,7 +267,7 @@ def grade(case: cases.Case, draft: dict | None, targets: dict) -> list[dict]:
     results = (
         (s.accepted == 1, f"{s.accepted} of 1 drafts without problems{told('the draft has', 'there is no draft')}"),
         (s.exact == s.quotes > 0, f"{s.exact} of {s.quotes} quotes are exact"),
-        (s.share_found >= targets["share_found"], f"{s.found} of {s.marked} found, {percent(s.share_found)}{told('missed')}"),
+        (s.share_found >= targets["share_found"], f"{s.found} of {s.marked} found, {percent(s.share_found)}{told('missed', *PROCESS_NOTES)}"),
         (s.share_correct >= targets["share_correct"],
          f"{s.correct} of {s.extracted} correct, {percent(s.share_correct)}{told('not marked')}"),
         (s.kept == s.changes, f"{s.kept} of {s.changes} changes kept{told('CHANGE NOT KEPT')}"))
@@ -292,7 +295,7 @@ def read_recorded(folder: Path, all_cases: list[cases.Case]) -> Recorded:
         runs.append((plain, altered))
     if not runs:
         raise cases.BadCase(f"{folder}: has no runs")
-    same = about.get("cases_digest") in (None, cases.digest_of(chosen))  # the first recordings do not have it
+    same = about.get("cases_digest") == cases.digest_of(chosen)
     return Recorded(folder.name, about, tuple(runs), tuple(single), same)
 
 
@@ -313,7 +316,9 @@ def verdict(recorded: Recorded, targets: dict, skill_digest: str) -> str:
     if recorded.about["skill_digest"] != skill_digest:
         earlier = f"{result} by an earlier version of the skill. " if recorded.about["set"] in cases.PROOFS else ""
         return f"{earlier}No proof of the target: the skill has changed since these runs"
-    return result if recorded.about["set"] in cases.PROOFS else "With the skill"
+    if recorded.about["set"] == cases.PROOFS[-1]:
+        return result
+    return "No proof of the target: these texts are used up" if recorded.about["set"] in cases.PROOFS else "With the skill"
 
 
 def percent(value: float) -> str:

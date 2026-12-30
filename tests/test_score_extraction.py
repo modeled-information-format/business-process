@@ -16,6 +16,7 @@ import extraction_cases as cases
 import score_extraction as scorer
 from drafts import SOURCE, element, fresh, quote, step
 
+TUNING = cases.digest_of([case for case in cases.load_cases() if case.set == "tuning"])
 TARGETS = {"runs": 1, "share_found": 0.9, "share_correct": 0.9, "quotes_exact": 1.0, "changes_kept": 1.0}
 
 
@@ -217,7 +218,19 @@ class TheProcessItself(unittest.TestCase):
         s = scorer.score(marked(), fresh())
         self.assertEqual((s.wholes, s.named, s.purposes, s.purposes_right), (0, 0, 0, 0))
         case = dataclasses.replace(marked(), whole=self.NAME)
-        self.assertEqual((scorer.score(case, None).wholes, scorer.score(case, {}).named), (1, 0))
+        nothing = scorer.score(case, {})
+        self.assertEqual((nothing.wholes, nothing.named, nothing.purposes_right), (1, 0, 0))
+        self.assertIn("boat: the draft does not say whether there is a purpose", nothing.notes)
+        told = scorer.grade(dataclasses.replace(case, purpose=None), fresh(), TARGETS)
+        self.assertIn("no text gives a purpose, but the draft does", told[2]["evidence"])
+
+    def test_an_exception_with_a_handler_leaves_the_order_as_it_is(self):
+        """The correction after a choice is an activity in the flow, and the exception about it names it too."""
+        draft = fresh()
+        draft["elements"].append(step("X2", "exception", "No licence", [quote("6", "If there is no licence")], exception_kind="exception",
+                                      at="A1", handled_by="A2", handling="The clerk says no"))
+        self.assertTrue(scorer.comes_before(fresh(), "D1", "A2"))
+        self.assertTrue(scorer.comes_before(draft, "D1", "A2"))
 
     def test_the_page_shows_them_only_where_they_are_marked(self):
         def page(case):
@@ -235,7 +248,7 @@ class RecordedRuns(unittest.TestCase):
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder)
         self.about = {"made_by": "a test", "date": "2026-12-29", "set": "tuning",
-                      "runs": 1, "skill_digest": "y"}
+                      "runs": 1, "skill_digest": "y", "cases_digest": TUNING}
         (self.folder / "test" / "1").mkdir(parents=True)
 
     def run_main(self, *args):
@@ -257,8 +270,9 @@ class RecordedRuns(unittest.TestCase):
         good = scorer.Score(10, 9, 10, 9, 5, 5, changes=1, kept=1)
         changed = "No proof of the target: the skill has changed since these runs"
         for name, digest, targets, words in (
-                ("reported", "y", TARGETS, "Target reached"), ("reported", "y", {**TARGETS, "runs": 2}, "Target missed"),
-                ("reported-2", "y", TARGETS, "Target reached"),
+                (cases.PROOFS[-1], "y", TARGETS, "Target reached"),
+                (cases.PROOFS[-1], "y", {**TARGETS, "runs": 2}, "Target missed"),
+                ("reported", "y", TARGETS, "No proof of the target: these texts are used up"),
                 ("reported", "x", TARGETS, f"Target reached by an earlier version of the skill. {changed}"),
                 ("reported", "x", {**TARGETS, "runs": 2}, f"Target missed by an earlier version of the skill. {changed}"),
                 ("reported", None, TARGETS, "Without the skill, for comparison"), ("tuning", "y", TARGETS, "With the skill"),
@@ -268,10 +282,10 @@ class RecordedRuns(unittest.TestCase):
 
     def test_marks_that_changed_after_the_runs_prove_nothing(self):
         chosen = [case for case in cases.load_cases() if case.set == "tuning"]
-        self.about["cases_digest"] = cases.digest_of(chosen)
         self.assertIn("**With the skill.**", self.run_main()[1])
-        self.about["cases_digest"] = cases.digest_of(chosen[:-1])
-        self.assertIn("**No proof of the target: the texts or their marks have changed since these runs.**", self.run_main()[1])
+        for other in (cases.digest_of(chosen[:-1]), None):
+            self.about["cases_digest"] = other
+            self.assertIn("**No proof of the target: the texts or their marks have changed since these runs.**", self.run_main()[1])
 
     def test_the_page_has_to_be_what_the_runs_give(self):
         self.assertEqual(self.run_main("--write")[0], 0)

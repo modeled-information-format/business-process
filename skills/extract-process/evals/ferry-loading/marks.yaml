@@ -22,6 +22,7 @@ elements:
   - {id: R1, type: rule, at: Drivers must not stay on the car deck during the crossing}
   - {id: R2, type: rule, at: No engine may run while a vehicle is being lashed}
   - {id: X1, type: exception, at: In a storm the crew sometimes uses double chains}
+  - {id: X9, type: exception, at: [When the first mate finds a loose lashing, the deckhand lashes that vehicle again]}
 optional:
   - {id: O1, type: end, at: [The gate officer turns it away, a vehicle of more than 26 tonnes is refused]}
   - {id: O2, type: activity, at: the deckhand lashes that vehicle again, words: [lash], by: [deckhand]}

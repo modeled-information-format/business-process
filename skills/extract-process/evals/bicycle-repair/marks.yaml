@@ -18,6 +18,7 @@ elements:
   - {id: A10, type: activity, at: returns the bicycle, words: [return, hand, give], by: [clerk]}
   - {id: E3, type: end, at: The job is finished when the customer has signed the job card}
   - {id: X1, type: exception, at: Now and then a part is not in the workshop}
+  - {id: X9, type: exception, at: [If the brakes or the gears slip, who repairs it again]}
 optional:
   - {id: O1, type: activity, at: the clerk gives the bicycle back unrepaired, words: [give, return, back, hand], by: [clerk]}
   - {id: O2, type: end, at: the clerk gives the bicycle back unrepaired}

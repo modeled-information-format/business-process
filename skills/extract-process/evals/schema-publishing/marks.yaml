@@ -25,6 +25,7 @@ elements:
   - {id: R2, type: rule, at: The reviewer must not be the author}
   - {id: R3, type: rule, at: Every upload needs a signed commit}
   - {id: X1, type: exception, at: Sometimes the upload fails because the registry is overloaded}
+  - {id: X9, type: exception, at: [If it reports an error, the build server validates it again]}
 optional:
   - {id: O1, type: rule, at: You need write access to the registry}
   - {id: O2, type: end, at: the registry team investigates}

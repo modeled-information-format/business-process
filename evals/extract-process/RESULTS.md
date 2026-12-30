@@ -4,7 +4,7 @@ Written by `scripts/score_extraction.py --write` from the recorded runs. Do not 
 
 **Target, in the worst run:** 90.0% of the marked elements found, 90.0% of the extracted elements correct, every quote exact, every change kept. It has to be reached both in the texts as written and in the changed versions.
 
-**What the reported result of 2026-12-30 shows:**
+**What the result of 2026-12-30 shows about the first version of the skill:**
 
 - The skill reached the target: in each of five runs, at least 90% of the marked elements were found, at least 90% of the extracted elements were correct, every quote was exact, and every change was kept.
 - The same model reached both 90% shares without the skill too, and every quote was exact. It missed the target only because 2 of 60 changes did not count as kept. The texts are short, 57 to 64 lines.
@@ -12,15 +12,19 @@ Written by `scripts/score_extraction.py --write` from the recorded runs. Do not 
 - Two Claude models marked these texts. No person has confirmed the marks.
 - Not measured: the records that the skill makes, its list of gaps, and its comparison of drafts.
 
-**Known misses with the skill, in every run:** the exception "If there is still ice on it, go back to step 8" in `cold-room-defrost`, and the rule "At least half of the households on the street have to agree" in `street-party`. The drafts have both passages, but only as a choice, because the skill says to write a case down once.
+**Known misses with the skill, in every run:** the exception "If there is still ice on it, go back to step 8" in `cold-room-defrost`, and the rule "At least half of the households on the street have to agree" in `street-party`. The drafts have both passages, but only as a choice, because that version said to write a case down once.
 
 **A fault of the marks:** some pairs in order name a step that only one of several ways reaches, so no correct draft can meet them. They were not corrected. Pairs have no target.
 
-**These texts are used up.** They were scored on 2026-12-30, so they can never prove a target again. After a change of the skill, new texts are needed.
+**These texts are used up.** They were scored on 2026-12-30, so they can never prove a target again. The skill has changed since then, and the version that is here has not been measured yet.
 
 ## Reported result
 
-Made by Claude Code 2.1.358, claude-opus-5-6 on 2026-12-30, runs of each text: 5. **Target reached.**
+No runs are recorded.
+
+## Earlier result, with the texts of the set reported
+
+Made by Claude Code 2.1.358, claude-opus-5-6 on 2026-12-30, runs of each text: 5. **Target reached by an earlier version of the skill. No proof of the target: the skill has changed since these runs.**
 
 | Texts as written | Found | Correct | Optional, not counted | Quotes exact | Changes kept | Pairs in order | Drafts without problems |
 |---|---|---|---|---|---|---|---|

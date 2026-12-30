@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -66,8 +67,16 @@ class Case:
 
 
 def digest_of(chosen: list[Case]) -> str:
-    """Of the tasks, the texts and the marks, so that runs only count for what they were made for."""
-    return hashlib.sha256(repr(chosen).encode()).hexdigest()
+    """Of the tasks, the texts and the marks, so that runs only count for what they were made for.
+
+    Each value has its fixed place in a list, so that another name of a field in this script does not change the digest.
+    """
+    def marked(m: Mark) -> list:
+        return [m.id, m.types, m.at, m.words, m.by]
+    values = [[c.id, c.set, c.prompt, sorted(c.texts.items()), [marked(m) for m in c.marks], [marked(m) for m in c.optional],
+               c.before, c.change, c.kept and [c.kept.found, c.kept.absent, c.kept.before], c.whole, c.purpose]
+              for c in sorted(chosen, key=lambda c: c.id)]
+    return "sha256:" + hashlib.sha256(json.dumps(values, ensure_ascii=False).encode()).hexdigest()
 
 
 def several(value: object) -> tuple[str, ...]:
@@ -113,6 +122,8 @@ def problems(case: Case) -> Iterator[str]:
             yield f"{m.id}: is an activity without words for its name"
     if case.set == PROOFS[-1] and not case.whole:
         yield "process: has no passage that says which process this is"
+    if case.purpose and not case.whole:
+        yield "process: has a purpose, but no passage that says which process this is, so nothing would be counted"
     if case.purpose == ():
         yield "process: purpose is empty. Give null if no text says it"
     for name, given in (("at", case.whole), ("purpose", case.purpose or ())):

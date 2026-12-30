@@ -225,6 +225,19 @@ class Check(Command):
         self.finds({"sources": draft["sources"]}, "the draft has no process")
         self.finds({**fresh(), "elements": []}, "the draft has no elements")
 
+    def test_a_fault_in_one_branch_can_be_a_choice_and_an_exception(self):
+        """The handler has its place in the branch already, so the exception opens no second way into it."""
+        draft = fresh()
+        element(draft, "A3")["next"] = "D2"
+        draft["elements"] += [
+            step("D2", "choice", "Is it signed?", [quote("8", "the clerk writes the contract")], question="Is it signed?",
+                 outcomes=[{"label": "No", "condition": "It is not", "next": "A7"}, {"label": "Yes", "condition": None, "next": "M1"}]),
+            step("A7", "activity", "Ask again", [quote("8", "the clerk writes the contract")], performer="clerk", done_by="person", next="A3"),
+            step("M1", "merge", "Signed", [quote("9", "When both are done")], next="J1"),
+            step("X2", "exception", "Not signed", [quote("8", "the clerk writes the contract")], exception_kind="rework",
+                 at="A1", handled_by="A7", handling="The clerk asks again")]
+        self.assertEqual(self.check(draft)[:2], (0, "17 elements checked, 0 problems\n"))
+
     def test_a_purpose_that_no_source_gives_is_null_and_shows_as_a_gap(self):
         draft = fresh()
         self.assertNotIn("why the process exists", self.run_it("gaps", save(self.folder, draft))[1])
