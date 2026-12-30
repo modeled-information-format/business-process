@@ -235,15 +235,41 @@ mod github {
         );
         assert!(has(&log, "03-04T10:00 #2/merged #2 @v1.1.0"));
 
-        // An old release is named only if a release in the log may have its commits
+        // An old release is named only if a release in the log may have its pull requests
         let old = format!("{COMMITS}v1.0.0&per_page=100&page=1");
+        let pulls = "repos/tidepool/tidepool/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1";
         let mut github = records();
         github.answers.remove(&old);
-        assert!(export(&github).unwrap().notes()[5].contains("@v1.0.0"));
-        let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
-        let next = &mut github.answers.get_mut(releases).unwrap()[2];
-        next["published_at"] = json!("2026-02-20T12:00:00Z");
         assert_eq!(export(&github).unwrap().notes().len(), 5);
+        let pull = &mut github.answers.get_mut(pulls).unwrap()[2];
+        pull["merged_at"] = json!("2026-01-30T12:00:00Z");
+        let notes = export(&github).unwrap().notes();
+        assert!(notes[5].contains("@v1.0.0"), "{notes:?}");
+    }
+
+    #[test]
+    fn a_tag_that_was_moved_takes_no_pull_requests() {
+        let mut github = records();
+        // The first release is a nightly one, and its tag now has the newest commit
+        let path = format!("{COMMITS}v1.0.0&per_page=100&page=1");
+        let all: &[(&str, &[&str])] = &[
+            ("c3", &["c2"]),
+            ("c2", &["c1"]),
+            ("c1", &["c0"]),
+            ("c0", &[]),
+        ];
+        set_commits(&mut github, "v1.0.0", all);
+        let newest = &mut github.answers.get_mut(&path).unwrap()[0];
+        newest["commit"] = json!({"committer": {"date": "2026-03-09T10:00:00Z"}});
+        let log = export(&github).unwrap();
+        assert!(has(&log, "03-09T10:00 #3/merged #3 @v1.1.0"));
+        assert!(has(&log, "03-04T10:00 #2/merged #2 @v1.0.1"));
+        // In the log it is named
+        let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
+        let nightly = &mut github.answers.get_mut(releases).unwrap()[3];
+        nightly["published_at"] = json!("2026-03-02T12:00:00Z");
+        let notes = export(&github).unwrap().notes();
+        assert!(notes[5].contains("@v1.0.0: its tag was moved"), "{notes:?}");
     }
 
     #[test]
@@ -256,7 +282,7 @@ mod github {
         let gaps = notes
             .iter()
             .filter(|note| note.contains("did not give the commits"));
-        assert_eq!(gaps.count(), 3);
+        assert_eq!(gaps.count(), 2);
         for part in ["/reviews", "/releases", "/runs", "/workflows", "/pulls"] {
             let failed = export(&fails(part));
             assert!(matches!(failed, Err(GitHubError::Failed { .. })), "{part}");
@@ -397,6 +423,14 @@ mod github {
         // Nobody knows whether an account that is gone was the author
         let review = attributes(&log, "tidepool/tidepool#3/review/32");
         assert_eq!(review["by_author"], "unknown");
+        // GitHub shows many of these accounts as one, with the name ghost
+        let ghost = json!({"id": 10137, "login": "ghost", "type": "User"});
+        github.answers.get_mut(pulls).unwrap()[1]["user"] = ghost.clone();
+        let reviews = "repos/tidepool/tidepool/pulls/3/reviews?per_page=100&page=1";
+        github.answers.get_mut(reviews).unwrap()[1]["user"] = ghost;
+        let log = export(&github).unwrap().to_ocel();
+        let review = attributes(&log, "tidepool/tidepool#3/review/32");
+        assert_eq!((review["by"], review["by_author"]), ("unknown", "unknown"));
     }
 
     #[test]
@@ -434,6 +468,10 @@ mod github {
         for answer in github.answers.values_mut() {
             *answer = json!({"message": "Something else"});
         }
+        assert!(matches!(export(&github), Err(GitHubError::Form { .. })));
+        let mut github = records();
+        let runs = "repos/tidepool/tidepool/actions/runs?per_page=100&page=1";
+        github.answers.insert(runs.to_owned(), json!([]));
         assert!(matches!(export(&github), Err(GitHubError::Form { .. })));
     }
 

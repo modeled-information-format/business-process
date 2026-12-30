@@ -101,6 +101,9 @@ struct Releases {
     by_tag: BTreeMap<String, (String, String)>,
     /// For each commit, the first published release that holds it.
     by_commit: BTreeMap<String, String>,
+    /// The releases from before the first day whose commits are not known: when each was
+    /// published, and the note about it.
+    gaps: Vec<(Option<Timestamp>, String)>,
 }
 
 impl Releases {
@@ -111,6 +114,8 @@ impl Releases {
         match text(run, "event") {
             "release" => Some(object),
             "push" if commit == text(run, "head_sha") => Some(object),
+            // The note about the release says that its commit is not known
+            "push" if commit.is_empty() => None,
             "push" => {
                 // The tag was moved, or a branch has the same name. GitHub does not say which
                 log.left_out(
@@ -166,7 +171,7 @@ impl Reader<'_> {
         );
         let mut answer = self.github.get(&path)?;
         let items = match part {
-            Some(part) => answer.body[part].take(),
+            Some(part) => (answer.body.get_mut(part)).map_or(Value::Null, Value::take),
             None => answer.body,
         };
         match items {
@@ -187,35 +192,40 @@ impl Reader<'_> {
             (all.iter()).partition(|r| r["draft"] == Value::Bool(true));
         log.left_out(drafts.len(), "draft release");
         published.sort_by_key(|r| (time(&r["published_at"]), r["id"].as_u64()));
-        // Older releases whose commits are not known, until another one from before the first day
-        // has taken them
-        let mut gaps = Vec::new();
         for release in published {
             let is_old = self.is_before(release, "published_at");
             let tag = text(release, "tag_name");
             let object = format!("{}@{tag}", self.repository);
             // Also for the releases that are too old, so that a later one does not get their commits
-            let commit = match self.new_commits(tag, &found.by_commit) {
-                Ok((commit, new)) => {
-                    found
-                        .by_commit
-                        .extend(new.into_iter().map(|c| (c, object.clone())));
-                    gaps.retain(|_| !is_old);
-                    commit
+            let published = time(&release["published_at"]);
+            let gap = match self.new_commits(tag, published, &found.by_commit) {
+                Ok((commit, Some(new))) => {
+                    let new = new.into_iter().map(|commit| (commit, object.clone()));
+                    found.by_commit.extend(new);
+                    Ok(commit)
                 },
+                Ok((commit, None)) => Err((commit, "its tag was moved after it was published")),
                 Err(GitHubError::NotFound { .. } | GitHubError::Failed { .. }) => {
-                    gaps.push(format!(
-                        "{object}: GitHub did not give the commits of its tag, so its pull requests are not known, and a later release may have them"
-                    ));
-                    String::new()
+                    let reason = "GitHub did not give the commits of its tag";
+                    Err((String::new(), reason))
                 },
                 Err(error) => return Err(error),
             };
+            let (commit, note) = match gap {
+                Ok(commit) => (commit, None),
+                Err((commit, reason)) => (
+                    commit,
+                    Some(format!(
+                        "{object}: {reason}, so its pull requests are not known, and a later release may have them"
+                    )),
+                ),
+            };
             if is_old {
+                found.gaps.extend(note.map(|note| (published, note)));
                 continue;
             }
-            for gap in std::mem::take(&mut gaps) {
-                log.note(gap);
+            if let Some(note) = note {
+                log.note(note);
             }
             log.object(&object, Kind::Release);
             log.event(NewEvent {
@@ -237,14 +247,17 @@ impl Reader<'_> {
 
     /// The commit of a tag, and all commits that it holds and that are not `known` yet.
     ///
-    /// What is known always holds the commits before it as well, so the reading ends there.
+    /// What is known always holds the commits before it as well, so the reading ends there. If the
+    /// commit is younger than the release, the tag was moved, and what it held is not known.
     fn new_commits(
         &self,
         tag: &str,
+        published: Option<Timestamp>,
         known: &BTreeMap<String, String>,
-    ) -> Result<(String, BTreeSet<String>), GitHubError> {
+    ) -> Result<(String, Option<BTreeSet<String>>), GitHubError> {
         let path = format!("commits?sha=refs%2Ftags%2F{}", encoded(tag));
         let mut commit = None;
+        let mut is_moved = false;
         let mut parents: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut new = BTreeSet::new();
         // Commits that the tag holds, but that no page has shown yet
@@ -260,6 +273,14 @@ impl Reader<'_> {
                 // The newest one is that of the tag
                 commit = items.first().map(|item| text(item, "sha").to_owned());
                 awaited.extend(commit.clone());
+                let made = items.first();
+                let made = made.and_then(|item| time(&item["commit"]["committer"]["date"]));
+                is_moved = made
+                    .zip(published)
+                    .is_some_and(|(made, published)| made > published);
+            }
+            if is_moved {
+                return Ok((commit.unwrap_or_default(), None));
             }
             awaited = follow(awaited, &parents, known, &mut new);
             if awaited.is_empty() || !has_next {
@@ -267,7 +288,7 @@ impl Reader<'_> {
             }
         }
         match commit {
-            Some(commit) if awaited.is_empty() => Ok((commit, new)),
+            Some(commit) if awaited.is_empty() => Ok((commit, Some(new))),
             // A part of the history is missing
             _ => Err(GitHubError::Form { path }),
         }
@@ -279,6 +300,7 @@ impl Reader<'_> {
         log: &mut GitHubLog,
     ) -> Result<Pulls, GitHubError> {
         let mut found = Pulls::new();
+        let mut in_doubt = BTreeSet::new();
         let path = "pulls?state=all&sort=updated&direction=desc";
         for pull in self.list(path, None, |p| self.is_before(p, "updated_at"))? {
             let object = format!("{}#{}", self.repository, pull["number"]);
@@ -290,7 +312,14 @@ impl Reader<'_> {
             // A release from before the first day is not in the log
             let is_in_log =
                 |release: &&String| (releases.by_tag.values()).any(|(_, r)| r == *release);
-            objects.extend(of_merge.filter(is_in_log).cloned());
+            let of_merge = of_merge.filter(is_in_log);
+            if of_merge.is_some() {
+                // An older release may have been the first to hold it
+                let merged = time(&pull["merged_at"]);
+                let older = (releases.gaps.iter()).filter(|(published, _)| merged <= *published);
+                in_doubt.extend(older.map(|(_, note)| note));
+            }
+            objects.extend(of_merge.cloned());
             let commits = merged.into_iter().chain([text(&pull["head"], "sha")]);
             for commit in commits.filter(|commit| !commit.is_empty()) {
                 let pulls = found.entry(commit.to_owned()).or_default();
@@ -298,6 +327,9 @@ impl Reader<'_> {
             }
             self.pull_request(&pull, &object, &objects, log);
             self.reviews(&pull, &object, &objects, log)?;
+        }
+        for note in in_doubt {
+            log.note(note.clone());
         }
         Ok(found)
     }
@@ -350,7 +382,7 @@ impl Reader<'_> {
         for review in sent {
             let by = &review["user"]["id"];
             let author = &pull["user"]["id"];
-            let is_own = if by.is_null() || author.is_null() {
+            let is_own = if is_gone(by) || is_gone(author) {
                 "unknown".to_owned()
             } else {
                 (by == author).to_string()
@@ -484,9 +516,15 @@ fn follow(
     awaited
 }
 
+/// Whether GitHub no longer has the account with this id. It gives none, or the account `ghost`.
+fn is_gone(id: &Value) -> bool {
+    id.is_null() || id.as_u64() == Some(10137)
+}
+
 /// Whether a person or a program did it. The name stays out of the log.
 fn kind_of(user: &Value) -> String {
     match text(user, "type") {
+        _ if is_gone(&user["id"]) => "unknown",
         "User" => "person",
         "Bot" => "program",
         _ => "unknown",

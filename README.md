@@ -186,7 +186,7 @@ The objects are pull requests, workflow runs and releases. Use one of them as th
 
 **Names stay out.** The log has no logins, names, titles, or names of branches. `by` says only `person`, `program` or `unknown`, and `by_author` whether the author reviewed their own pull request, or `unknown` if GitHub no longer has one of the accounts. An address still holds the name of the owner of the repository, which can be a person, and leads to a page that shows names.
 
-**What the log leaves out.** The command names what it met and left out, and then the exit status is 1, otherwise 0: draft releases, reviews that are not submitted, runs that have not finished, earlier attempts that GitHub no longer has, events without a time, releases for which GitHub does not give the commits, for example because the tag is gone, and runs that a push to the name of a tag started on another commit, because the tag was moved or a branch has the same name. It does not name these, because it never reads them:
+**What the log leaves out.** The command names what it met and left out, and then the exit status is 1, otherwise 0: draft releases, reviews that are not submitted, runs that have not finished, earlier attempts that GitHub no longer has, events without a time, releases whose commits are not known, because the tag is gone or was moved after the release was published, and runs that a push to the name of a tag started on another commit, because the tag was moved or a branch has the same name. It does not name these, because it never reads them:
 
 - Who merged or closed a pull request.
 - Comments, single commits, issues and labels.
