@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 
 import yaml
@@ -33,10 +34,13 @@ INVOICE_QUESTIONS = {
 
 def example_records(folder, example):
     """The process of one example in doubts.json, as the Rust test import_log_doubts writes it."""
+    def id_of(name):  # MIF finds a record only by a UUID
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, f"urn:example:{name}"))
+
     def write(name, entity, links=()):
-        front = {"id": name, "type": "procedural", "entity": {"entity_id": name, "name": name, **entity},
+        front = {"id": id_of(name), "type": "procedural", "entity": {"entity_id": name, "name": name, **entity},
                  "ontology": {"@type": "OntologyReference", "id": "business-process", "version": "0.2.0"},
-                 "relationships": [{"type": kind, "target": f"urn:mif:{to}"} for kind, to in links]}
+                 "relationships": [{"type": kind, "target": f"urn:mif:{id_of(to)}"} for kind, to in links]}
         (folder / f"{name}.md").write_text(f"---\n{json.dumps(front)}\n---\n")
     steps = {name: to.split(",") for name, to in (step.split(">") for step in example["flow"].split())}
     gateways = {"D": ("exclusive", "split"), "P": ("parallel", "split"), "J": ("parallel", "join")}
@@ -84,7 +88,7 @@ class LogImport(unittest.TestCase):
             shutil.copytree(records, together)
             shutil.copy(record, together / "new-run.md")
             self.assertEqual(check.run(ONTOLOGIES, together)[0], [])
-            self.assertEqual(rust.process_problems(together), [])
+            self.assertEqual(rust.problems(together), [])
         valid = subprocess.run(["mif-cli", "validate", str(record), "--level", "3"], capture_output=True, text=True, check=False)
         self.assertEqual(valid.returncode, 0, valid.stderr)
 
@@ -146,7 +150,7 @@ class LogImport(unittest.TestCase):
                 self.assertEqual(valid.returncode, 0, valid.stderr)
                 shutil.copy(record, records / "run.md")
                 # The process is only sketched, so what the checkers say about its other records does not matter
-                for problems in (check.run(ONTOLOGIES, records)[0], rust.process_problems(records)):
+                for problems in (check.run(ONTOLOGIES, records)[0], rust.problems(records)):
                     self.assertTrue(problems, "the checkers read the folder")
                     self.assertEqual([line for line in problems if "run.md" in line], [])
 

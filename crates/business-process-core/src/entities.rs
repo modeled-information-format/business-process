@@ -97,6 +97,13 @@ impl Entities {
         }
     }
 
+    /// The files that claim this entity, in any bundle.
+    pub(crate) fn claiming<'a>(&'a self, urn: &str, records: &'a [Record]) -> Vec<&'a str> {
+        let described = (records.iter()).filter(|r| described(r).as_deref() == Some(urn));
+        let others = self.others.iter().filter(|r| r.urn == urn && r.path != urn);
+        described.chain(others).map(|r| r.path.as_str()).collect()
+    }
+
     /// Whether this is an entity that no MIF record describes.
     pub(crate) fn is_other(&self, record: &Record) -> bool {
         self.others.iter().any(|one| std::ptr::eq(one, record))
@@ -134,7 +141,7 @@ fn read_entity(file: &Path) -> Option<(String, String)> {
 
 /// An entity type in lowercase with hyphens: `BoardGame` is `board-game` (section 7.1 of the MIF
 /// specification).
-fn token(name: &str) -> String {
+pub(crate) fn token(name: &str) -> String {
     let letters: Vec<char> = name.chars().collect();
     let mut found = String::new();
     let mut before = None;

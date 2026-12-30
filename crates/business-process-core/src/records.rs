@@ -54,6 +54,11 @@ impl Record {
         &self.data["entity"]
     }
 
+    /// The front matter.
+    pub(crate) const fn data(&self) -> &Value {
+        &self.data
+    }
+
     /// The reference to the ontology that the record follows, or null.
     pub(crate) fn ontology(&self) -> &Value {
         &self.data["ontology"]
@@ -110,6 +115,7 @@ impl Record {
 /// The records of a folder and its subfolders, in the order of their paths.
 #[derive(Debug)]
 pub struct Records {
+    folder: PathBuf,
     all: Vec<Record>,
     by_urn: BTreeMap<String, usize>,
     by_id: BTreeMap<String, usize>,
@@ -154,6 +160,7 @@ impl Records {
                 .collect()
         };
         Ok(Self {
+            folder: folder.to_path_buf(),
             by_urn: (all.iter().enumerate())
                 .map(|(i, r)| (r.address(), i))
                 .collect(),
@@ -164,6 +171,11 @@ impl Records {
             entities,
             all,
         })
+    }
+
+    /// The folder that they were read from.
+    pub(crate) fn folder(&self) -> &Path {
+        &self.folder
     }
 
     /// How many records there are.
@@ -189,7 +201,7 @@ impl Records {
     /// The record that `target` names in a link of `from`: by address, by the identifier of the
     /// entity that it describes, or by a path from the root of the bundle or from the folder of `from` (section 5.3 of the MIF specification).
     /// A path is compared as it is written: capitals count, and linked folders are not followed.
-    fn follow(&self, from: &Record, target: &str) -> Option<&Record> {
+    pub(crate) fn follow(&self, from: &Record, target: &str) -> Option<&Record> {
         if target.starts_with(ENTITY) {
             return self.entities.find(&from.root, target, &self.all);
         }
@@ -203,6 +215,11 @@ impl Records {
             self.by_place.get(&without_dots(&place))
         };
         index.and_then(|&i| self.all.get(i))
+    }
+
+    /// The files of the set that claim this entity.
+    pub(crate) fn claiming(&self, urn: &str) -> Vec<&str> {
+        self.entities.claiming(urn, &self.all)
     }
 
     /// What is wrong with the entities of the set.

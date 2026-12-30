@@ -25,16 +25,20 @@ and checks:
   and its level for each element past draft, a level that the evidence can bear, a run whose version the process has or had, and whose counts fit together and name its
   activities, splits and outcomes, a log name that belongs to one activity, an automation made from the current version, and an assessment and owner behind each approved automation.
 
+The Rust command `business-process check` holds the records to the same rules. docs/reference/two-checkers.md lists where the two differ.
+
 The Rust command `business-process read` reads the records, so this needs cargo, PyYAML and jsonschema. It changes no record. Exit status: 0 no problems, 1 problems,
 2 wrong use or the check could not run, 5 writing the result failed.
 """
 import argparse
+import copy
 import functools
 import io
 import json
 import operator
 import os
 import re
+import string
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -61,18 +65,29 @@ UNKNOWN = {"unknown-type", "undeclared-attribute", "undeclared-namespace", "unde
 # The types whose content the rules for a process read. A record in .mif/entities has none of it.
 NEEDS_RECORD = ELEMENTS | {"process-definition", "process-rule", "process-run", "process-measure", "work-commitment", "evidence-item",
                            "source-disagreement", "automation-assessment", "automation-specification"}
-FORMATS = Draft202012Validator.FORMAT_CHECKER
+FORMATS = copy.deepcopy(Draft202012Validator.FORMAT_CHECKER)
+# As MIF tools read it: a date alone, or with a time after `T` or a blank. Second 60 is a leap second.
+DATE_TIME = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})([Tt ]([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)([.][0-9]+)?"
+                       r"([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9]))?")
 NO_FORMATS = FormatChecker(formats=())
 REFERENCE_ERRORS = (Unresolvable, RecursionError, TypeError, AttributeError, LookupError, ValueError)
 # What jsonschema raises for a schema that it cannot use, and what to say of it. Its own texts are for programmers.
 UNUSABLE = {SchemaError: "it is not valid", re.error: "it has a pattern that Python does not know",
             ArithmeticError: "it has a limit or a pattern that is too large to use",
             REFERENCE_ERRORS: "it has a reference that does not lead to a schema, or something is nested too deep"}
+# The fields that a MIF document has by another one
+GIVEN_BY = {"timestamp": ["modified", "created"], "description": ["summary", "description"]}
 # These namespace roots mean the same with and without the underscore.
 ROOTS = {"_semantic", "_episodic", "_procedural"}
 # What the checks read of an ontology and of .mif/config.yaml. A part that is empty is null in YAML.
 TEXT, SOME_TEXT, PART = {"type": "string", "minLength": 1}, {"type": ["string", "null"]}, {"type": ["object", "null"]}
 TEXTS = {"type": ["array", "null"], "items": {"type": "string"}}
+
+
+@FORMATS.checks("date-time")
+def is_date_time(value):
+    parts = DATE_TIME.fullmatch(value) if isinstance(value, str) else None
+    return not isinstance(value, str) or bool(parts and FORMATS.conforms(parts[1], "date"))
 
 
 def rows_of(required, **fields):
@@ -88,7 +103,7 @@ def named(**fields):
 ONTOLOGY = {
     "type": "object", "required": ["ontology"], "$defs": {"spaces": named(children={"$ref": "#/$defs/spaces"})},
     "properties": {
-        "ontology": {"type": "object", "required": ["id", "version"], "properties": {"id": TEXT, "extends": TEXTS}},
+        "ontology": {"type": "object", "required": ["id", "version"], "properties": {"id": TEXT, "version": TEXT, "extends": TEXTS}},
         "entity_types": rows_of(["name", "base"], name=TEXT, base=TEXT, traits=TEXTS, subtype_of=TEXTS,
                                 schema={**PART, "properties": {"required": TEXTS, "properties": PART}}),
         "relationships": named(**{"from": TEXTS, "to": TEXTS, "symmetric": {"type": ["boolean", "null"]}}),
@@ -223,9 +238,15 @@ def space_key(path):
 
 
 def link_token(name, prefix=None):
-    """The form in which a record writes a relationship type of .mif/config.yaml (SPECIFICATION.md 8.1.1)."""
-    token = re.sub(r"(?<!^)(?=[A-Z])", "-", name).lower()
-    return f"{prefix}:{token}" if prefix else token
+    """The form in which a record writes a relationship type of .mif/config.yaml (SPECIFICATION.md 8.1.1), as MIF tools make it.
+    A name that has a prefix already gets no other one."""
+    token = ""
+    for letter in name if prefix is None or ":" in name else f"{prefix}:{name}":
+        gap = letter.isspace() or letter == "_"
+        if (gap or (letter in string.ascii_uppercase and token and not token.endswith(":"))) and not token.endswith("-"):
+            token += "-"
+        token += "" if gap else letter.lower()
+    return token
 
 
 def config_links(folder):
@@ -285,7 +306,7 @@ def attributes(chain, kind):
 class Ontologies:
     def __init__(self, folder):
         self.files = {}
-        for path in sorted(Path(folder).glob("*.ontology.yaml")):
+        for path in sorted(path for path in Path(folder).glob("*") if path.suffix in (".yaml", ".yml")):
             data = load_as(path, ONTOLOGY)
             for name in ("relationships", "traits"):  # a name with nothing after it is a definition without fields
                 data[name] = {key: value or {} for key, value in (data.get(name) or {}).items()}
@@ -294,7 +315,7 @@ class Ontologies:
                 raise Unreadable(f"{path}: another file in the folder also holds the ontology {oid}")
             self.files[oid] = data
         if not self.files:
-            raise Unreadable(f"no *.ontology.yaml in {folder}")
+            raise Unreadable(f"no ontologies in '{folder}'")
         self.spaces = {oid: self.own_spaces(data.get("namespaces")) for oid, data in self.files.items()}
         self.stated = {oid: dict(self.statements(oid)) for oid in self.files}
         self.members, self.chain = functools.cache(self.members), functools.cache(self.chain)
@@ -466,6 +487,8 @@ def demands(doc):
         out.append(f"ontology {shown((doc.get('ontology') or {}).get('id'))} is not loaded")
     elif doc["ontology"].get("version") is None:
         out.append("names no version of its ontology")
+    if doc.get("@id") not in (None, f"urn:mif:{doc['id']}"):
+        out.append(f"the @id {shown(doc['@id'])} is not that of its id")
     if doc.get("namespace") is None:
         out.append("namespace nothing is not declared")
     if not text_of(doc.get("entity") or {}, "entity_type"):
@@ -568,8 +591,8 @@ def check_document(doc, onts, declared=frozenset()):
     if oid not in onts.files:
         return [("ontology-not-found", "ontology.id", f"ontology {oid} is not loaded")]
     chain, have = onts.chain(oid), onts.files[oid]["ontology"]["version"]
-    if ref.get("version") is not None and str(ref["version"]) not in (str(have), "latest"):
-        out.append(("version-mismatch", "ontology.version", f"names ontology version {ref['version']}, but {have} is loaded"))
+    if ref.get("version") not in (None, have, "latest"):
+        out.append(("version-mismatch", "ontology.version", f"names ontology version {shown(ref['version'])}, but {have} is loaded"))
     space = doc.get("namespace")
     if space is not None and (not isinstance(space, str) or space_key(space) not in chain["spaces"]):
         out.append(("undeclared-namespace", "namespace", f"namespace {space} is not declared"))
@@ -580,13 +603,15 @@ def check_document(doc, onts, declared=frozenset()):
         needs = {need: trait for trait in reversed(with_extended(chain["traits"], spec.get("traits")))
                  for need in chain["traits"][trait].get("requires") or []}  # a field that two of them need is named once
         out += [("missing-attribute", need, f"trait {trait} needs {need}")
-                for need, trait in sorted(needs.items()) if need not in doc or need in doc["_absent"]]
+                for need, trait in sorted(needs.items()) if doc.keys().isdisjoint(given := [n for n in GIVEN_BY.get(need, [need]) if n in doc][:1]) or given[0] in doc["_absent"]]
         out += check_values(doc["entity"], chain, kind)
     elif kind:
         out.append(("unknown-type", "entity.entity_type", f"entity type {kind} is not defined"))
     for link in doc.get("relationships") or []:
         name, place = link["type"], f"relationships[{link['_at']}]"
         rel = chain["rels"].get(name)
+        if name != link_token(name):  # MIF tools do not know a relationship of an ontology that is spelled otherwise
+            rel, name = None, f"{name}, which is not in lowercase with hyphens,"
         if rel is None and name not in CORE_LINKS | declared:
             out.append(("undeclared-relationship", place, f"relationship {name} is not declared"))
         # A target that is not in the set is not judged here; check_processes names it.
@@ -1029,6 +1054,11 @@ def say(text, stream):
     return True
 
 
+def one_line(problem):
+    """The text without line ends and tabs from a record, as the Rust command writes it."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", problem)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Check MIF process records against their ontology.")
     parser.add_argument("--ontologies", default=".mif/ontologies")
@@ -1041,7 +1071,7 @@ def main():
         problems, count = run(args.ontologies, args.folder)
     except Unreadable as error:
         return 2 if say(f"The check could not run: {error}", sys.stderr) else 5
-    if not say("\n".join([*problems, f"{count} documents checked, {len(problems)} problems"]), sys.stdout):
+    if not say("\n".join([*map(one_line, problems), f"{count} documents checked, {len(problems)} problems"]), sys.stdout):
         return 5
     return 1 if problems else 0
 
