@@ -95,7 +95,7 @@ The orchestrating session runs this. Each stack moves through these states, and 
 4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from `main` of `MIF`. They include those of `MIF` 431 and 432, which came after 424. It builds on the crate `mif-resolve`, so `mif-rs` 332 is merged first. The release of `mif-rs` v0.22.0 waits for both.
 5. **`business-process` 7, the check of each record against its ontology in Rust,** after `mif-rs` 325 is merged. The shared cases for the Python checker are built, in a stack of their own that merges next.
 
-**The first two stacks of Phase 2,** the log import and the extraction, wait for none of these.
+**The first two stacks of Phase 2,** the log import and the extraction, wait for none of these. Its stacks in `mif-docs-plugin` and `obsidian-plugin` start when `mif-rs` 325 is merged.
 
 A stack that is ready does not wait for one it does not need. Before each merge, the stack is brought up to date with `main` and its checks run again. After it, the forks that depend on it are told to go on.
 

@@ -100,20 +100,21 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 **Process system**
 1. **Evidence extractor** for interviews and documents: a skill that works in any assistant, not only in Claude (Owner, 2026-12-29). Scripts do all that must be exact, such as finding each quote. No program calls a model with an API key. Each draft element has an exact quote and its place. Repeat runs are compared, and a report shows what no source covers.
-2. **Log import** from OCEL 2.0 and XES to run summaries, with counts and shares calculated by code. The log stays outside MIF.
+2. **Log import** from OCEL 2.0 and XES to run summaries, with counts and shares calculated by code. The log stays outside MIF. An export turns GitHub records (pull requests, workflow runs and releases) into OCEL 2.0, so that the log of the real process can be imported. It only reads from GitHub.
 3. **Desktop samples:** import short recordings whose start and end the worker marks.
 4. **Comparison:** differences between what people say, documents state and logs show become `source-disagreement` records. For the real process, these are differences between documents and logs.
 5. **Read-back:** short plain sentences for the people who do the work to correct. Each record then says which roles confirmed it, so that a checker can hold the two "confirmed" levels of evidence to it. Today only a process definition has a field for a confirming role, `confirmed_by_role`, and it holds one role.
 
 **Tests**
 - Quotes: each one must be found character for character at the place the record gives. One changed character fails.
+- GitHub export: invented records give exactly the expected OCEL 2.0 file, and nothing is written to GitHub.
 - Logs: small invented OCEL 2.0 and XES files with counts and shares worked out by hand. Broken files, missing times and events without objects have cases too.
 - Comparison: planted conflicts, variants and workarounds give exactly the expected disagreement records.
 - Read-back: compared byte for byte with the expected text.
 - Diagram: its text form is compared with an expected file. It holds every element and link of the records, and nothing else.
 
 **Evaluations**
-- **Extraction:** invented process texts with the correct elements marked. Code scores the share found and the share correct. The target is 90 percent for each, in the worst of the repeated runs (Owner, 2026-12-29). If it is missed, the result comes to you before the skill is used on the real process. As a comparison, one published test of GPT-4o found 77 percent of the true elements, and 68 percent of what it extracted was correct.
+- **Extraction:** invented process texts with the correct elements marked. Code scores the share found and the share correct. The target is 90 percent for each, in the worst of 5 runs for each test text (Owner, 2026-12-29). If it is missed, the result comes to you before the skill is used on the real process. As a comparison, one published test of GPT-4o found 77 percent of the true elements, and 68 percent of what it extracted was correct.
 - **Drift:** each text also has a version with a step moved, removed or replaced. Code checks whether the change was kept. The target is every change kept.
 - **Document skill:** cases in the `evals.json` form that `mif-docs-plugin` already uses, limited to its `deterministic_checks`.
 
@@ -224,7 +225,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 - **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`, which is merged. The check of each record against its ontology in Rust needs the `mif-rs` check, and that check needs the `MIF` rules and the crate from `mif-rs` 332.
 - **Phase 1:** the shared cases in `MIF` come before `mif-rs` 325, which is tested against them. They are merged.
-- **Phase 2:** the log import and the extraction wait for nothing. Their records are held to the two checkers of Phase 1 that are merged. The comparison and the capture of the real process need both.
+- **Phase 2:** the log import and the extraction wait for nothing. Their records are held to the two checkers of Phase 1 that are merged. The comparison and the capture of the real process need both. The skill in `mif-docs-plugin` and the diagram in `obsidian-plugin` start when `mif-rs` 325 is merged.
 - **Phase 3:** the process graph needs the `MIF` and `mif-rs` work.
 - **Phase 4:** the DMN export needs the structured conditions from Phase 1.
 - **Phase 5:** automation needs the structured conditions from Phase 1 and the index age from Phase 3.
@@ -255,15 +256,14 @@ Interviews and desktop samples are therefore tested on invented material only.
 - **Mappings:** a field in the MIF format.
 - **Real process:** how MIF work gets released, captured from documents and logs only, without interviews.
 - **Start of Phase 2:** before Phase 1 is finished, with the log import and the extraction at the same time.
-- **Extraction:** a skill for any assistant, with scripts for all that must be exact. Its target is 90 percent found and 90 percent correct in the worst of the repeated runs.
+- **Extraction:** a skill for any assistant, with scripts for all that must be exact. Its target is 90 percent found and 90 percent correct, in the worst of 5 runs for each test text.
+- **Log of the real process** (Owner, 2026-12-29)**:** the log import stack also exports GitHub records to OCEL 2.0. The export only reads, and is tested on invented records.
+- **The other two stacks of Phase 2** (Owner, 2026-12-29)**:** `mif-docs-plugin` 321 and `obsidian-plugin` 41 start when `mif-rs` 325 is merged.
 - **Process diagram:** in Phase 2.
 - **`mif-release`:** experimental, so it is out of both plans, and nothing depends on it.
 
 ## Still open
 
-- **How the GitHub records of the real process become a log.** The log import reads OCEL 2.0 and XES, and no planned part turns GitHub records into either. I propose that the log import stack also exports them to OCEL 2.0, with tests on invented records. Needed before the real process is captured.
-- **How many repeated runs** the target for the extraction is measured on. More runs make the worst one stricter. Settled before the first scored run.
-- **When the other two stacks of Phase 2 start:** the skill in `mif-docs-plugin` and the diagram in `obsidian-plugin`.
 - **How the plans are carried out:** the parts of [that page](../execution.md) that do not name you as their source are a proposal: "Your requirements" and "(Owner, 2026-12-29)" mark what you decided. Phase 1 follows it.
 - **Where BPMN, DMN and OCEL support lives:** the process system is proposed in Phase 4.
 - **When the work of the [other plan](../other-mif-gaps/plan.md) is done,** before, between or after these phases.
