@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import check_process_records as check
+import other_tools
 from test_export_bpmn import PROCESSES, front, invented, sketched
 
 # What a new record has to state, whatever the file says
@@ -168,6 +169,33 @@ class ImportBpmn(unittest.TestCase):
         for name, (records, process) in folders.items():
             with self.subTest(name):
                 self.assert_unchanged(records, process, name)
+
+    def test_a_file_that_bpmn_js_has_saved_gives_the_same_records(self):
+        files = {name: self.folder / f"{name}.bpmn" for name in PROCESSES}
+        for name, (path, process) in PROCESSES.items():
+            self.run_command("export-bpmn", ROOT / path, "--out", files[name], *(["--process", process] if process else []))
+        other = ROOT / "fixtures/bpmn/other-tool.bpmn"
+        texts = [file.read_text() for file in files.values()]
+        # That file has no drawing, which bpmn-js needs. So it is only taken in, in the test above
+        self.assertNotIn("BPMNDiagram", other.read_text())
+        for (name, file), text, found in zip(files.items(), texts, other_tools.ask(edited=texts)["edited"], strict=True):
+            with self.subTest(name):
+                drawn = set(re.findall(r'<bpmndi:BPMN(?:Shape|Edge|Plane) [^>]*bpmnElement="([^"]+)"', text))
+                self.assertEqual(found["warnings"], [])
+                self.assertEqual(set(found["drawn"]), drawn)
+                saved = self.folder / f"{name}-saved.bpmn"
+                saved.write_text(found["saved"])
+                self.assertNotEqual(found["saved"], text)
+                records = []
+                for number, one in enumerate((file, saved)):
+                    folder, report = self.take_in(one, f"{name}-{number}")
+                    found_there = {data["entity"]["entity_id"]: (data["id"], contents(data)) for data in front(folder)}
+                    del found_there["SOURCE"]
+                    for _, content in found_there.values():
+                        content.pop("evidenced-by", None)
+                    records.append((found_there, report))
+                self.assertGreater(len(records[0][0]), 5)
+                self.assertEqual(*records)
 
     def test_a_process_that_nobody_has_seen_returns_too(self):
         for seed in range(int(os.environ.get("INVENTED", "150"))):

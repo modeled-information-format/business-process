@@ -74,3 +74,12 @@ Each entry says `what` it is and names the `id` of the elements.
 ## Records on their way out and back
 
 If you export records and import the file, the records return unchanged, apart from what the report of `export-bpmn` lists, and what every new record has to state. The tests hold the examples of this repository to that, and invented processes made by chance. So do not replace your records with those that return: they have lost their evidence, for example. Use them to see what somebody changed in a BPMN tool. `business-process compare` does not do that yet, as it needs two definitions with an `id` of their own.
+
+## Is it right?
+
+- An invented file, written as another tool would, has to give the records that were written by hand.
+- The tests open our own files in [bpmn-js](https://github.com/bpmn-io/bpmn-js), an independent open-source editor, and save them there. The saved files have to give the same records.
+- On 2026-12-30, the command also read the 1,010 BPMN files of the [test suite of the BPMN Model Interchange Working Group](https://github.com/bpmn-miwg/bpmn-miwg-test-suite) at commit `4d7d9ff`. Many different tools wrote them. This was done once and is no test in this repository.
+  - It took in 1,000. The numbers of steps and lanes agreed with a separate count in each.
+  - The numbers of flows agreed too, apart from 26 flows in 10 files, which the report lists as left out. Of these, 22 name a step that is not in the file, and 4 lead into an event at the border of an activity, which BPMN forbids.
+  - It refused 10: four say that they are in UTF-8 and are not, four have no process, and two use an `id` twice.

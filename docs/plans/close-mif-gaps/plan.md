@@ -186,7 +186,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 **Validations**
 - Every exported file passes the official schema, and every imported record passes the Phase 1 checks.
-- One independent BPMN tool opens the file through a script, so that this can be repeated. The tests use `bpmn-moddle` for it, the reader inside the BPMN tool bpmn-js.
+- One independent BPMN tool opens the file through a script, so that this can be repeated. The tests open the files in bpmn-js, and save them there again.
 
 **Evaluation:** none needed, because every result is exact.
 
