@@ -25,6 +25,7 @@ entity:
     - pass
     - fail
   status: confirmed
+  evidence_level: observed-in-practice
 relationships:
 - type: followed-by
   target: urn:mif:405761cd-6020-5df9-ad29-06961203085f

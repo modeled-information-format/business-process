@@ -21,6 +21,7 @@ entity:
   modalities:
   - obligation
   status: active
+  evidence_level: quote-verified
   authority: Release procedure, section 3
   order_template: separation-of-duties
   applies_to_ids:

@@ -19,6 +19,7 @@ entity:
   side_effect: commit
   reversible: false
   status: confirmed
+  evidence_level: observed-in-practice
 relationships:
 - type: followed-by
   target: urn:mif:edaca0cc-3ed3-5480-b3e6-3635c33c5d57

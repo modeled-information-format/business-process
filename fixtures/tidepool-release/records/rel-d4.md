@@ -17,6 +17,7 @@ entity:
   gateway_kind: parallel
   direction: join
   status: confirmed
+  evidence_level: quote-verified
 relationships:
 - type: followed-by
   target: urn:mif:43f5d02b-1654-5a21-8f9c-e98fbb32a206

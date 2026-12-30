@@ -151,9 +151,9 @@ The first draft was compared with the notes. Nine points were then changed:
 | An error could be an event or an exception | The definitions now say: the event is what happens, the exception is the path taken |
 | New names were not all checked for clashes | All 38 new names were compared with the corpus. None is taken |
 
-Three points were open for your review. Version 0.2.0 settles the last one:
+Three points were open for your review. Version 0.2.0 settles the first and the last:
 
-- **No named evidence level.** The checker finds an element with no evidence, but it does not say how strong the evidence is. Decide in the trial whether counting separate sources is enough.
+- **No named evidence level.** The checker finds an element with no evidence, but it does not say how strong the evidence is. Version 0.2.0 settles it: each element past draft states an `evidence_level`, and `business-process evidence` counts the separate sources.
 - **`case_ref` may identify a person.** The draft warns about this, but nothing enforces it.
 - **`component` requires a `responsibility`.** This suits designed software better than a purchased application. Version 0.2.0 settles it: a purchased application is a `technology`, which needs only a name.
 

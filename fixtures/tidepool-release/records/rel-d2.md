@@ -15,6 +15,7 @@ entity:
   entity_type: decision-point
   entity_id: REL-D2
   status: confirmed
+  evidence_level: quote-verified
   outcomes:
   - label: Approved
     condition: A maintainer approved the release

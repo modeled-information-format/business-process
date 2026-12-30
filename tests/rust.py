@@ -22,5 +22,12 @@ def process_problems(folder):
     return problems
 
 
+def evidence_strength(folder):
+    """What `business-process evidence` says: the level and the number of separate sources, by element."""
+    done = subprocess.run([check.command(), "evidence", str(folder)], capture_output=True, text=True, check=True)
+    lines = [line.split("\t") for line in done.stdout.splitlines()]
+    return {name: [level, int(sources)] for name, level, sources in lines}
+
+
 def without_splits(problems):
     return [p for p in problems if not any(text in p for text in SPLITS)]

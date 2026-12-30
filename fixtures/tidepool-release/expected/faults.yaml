@@ -25,6 +25,14 @@
   record: rel-a8
   drop_links: activity-performed-by
   expect: "has no activity-performed-by link"
+- fault: An element that does not say how strong its evidence is
+  record: rel-a8
+  set: {evidence_level: null}
+  expect: "is past draft but has no evidence_level"
+- fault: A decision said to be observed, with only the procedure behind it
+  record: rel-d1
+  set: {evidence_level: observed-in-practice}
+  expect: "is observed-in-practice but links to no run, log or observation"
 - fault: An activity that leads nowhere
   record: rel-a9
   drop_links: followed-by

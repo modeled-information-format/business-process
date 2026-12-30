@@ -4,18 +4,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
+use crate::evidence::evidence;
 use crate::records::Record;
 use crate::{Flow, Gateway, Records, Step, check_splits};
 
 const FLOW: [&str; 3] = ["process-activity", "decision-point", "process-event"];
-const NEEDS_EVIDENCE: [&str; 6] = [
-    "process-activity",
-    "decision-point",
-    "process-event",
-    "process-exception",
-    "process-definition",
-    "process-rule",
-];
 
 /// Every problem in the records as a process, each with the file it is in.
 pub fn check_processes(records: &Records) -> Vec<String> {
@@ -69,25 +62,17 @@ fn identifiers(records: &Records) -> Vec<String> {
     found
 }
 
-fn has(records: &Records, record: &Record, link: &str) -> bool {
+pub(crate) fn has(records: &Records, record: &Record, link: &str) -> bool {
     !records.targets(record, link).is_empty()
 }
 
 /// A value as a person would write it.
-fn shown(value: &Value) -> String {
+pub(crate) fn shown(value: &Value) -> String {
     match value {
         Value::Null => "nothing".to_owned(),
         Value::String(text) => text.clone(),
         other => other.to_string(),
     }
-}
-
-fn evidence(records: &Records, record: &Record) -> Option<String> {
-    let past_draft = !matches!(record.text("status"), "draft" | "proposed");
-    let missing = NEEDS_EVIDENCE.contains(&record.kind())
-        && past_draft
-        && !has(records, record, "evidenced-by");
-    missing.then(|| "is past draft but has no evidenced-by link".to_owned())
 }
 
 fn definition(records: &Records, record: &Record) -> Vec<String> {

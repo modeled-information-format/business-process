@@ -17,6 +17,7 @@ entity:
   activity_type: user
   display_order: 1
   status: confirmed
+  evidence_level: observed-in-practice
   instructions:
   - Open the invoice
   - Find the purchase order by its number

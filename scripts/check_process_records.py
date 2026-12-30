@@ -18,7 +18,7 @@ and checks:
   declaration in the ontology.
 - process: start and end events, every element reachable, every outcome of a split
   matched by a link, one performer or more for each activity, an owner, evidence
-  for each element past draft, shares that name real outcomes, an automation made from
+  and its level for each element past draft, a level that the evidence can bear, shares that name real outcomes, an automation made from
   the current version, and an assessment and owner behind each approved automation.
 
 The Rust command `business-process read` reads the records, so this needs cargo, PyYAML and jsonschema. It changes no record. Exit status: 0 no problems, 1 problems,
@@ -44,6 +44,8 @@ from yaml.constructor import ConstructorError
 ROOT = Path(__file__).resolve().parent.parent
 ELEMENTS = {"process-activity", "decision-point", "process-event", "process-exception"}
 FLOW = {"process-activity", "decision-point", "process-event"}
+# The kinds of source that show what happened, and not what someone said or wrote
+OBSERVED = ("in-person-observation", "event-log", "desktop-observation")
 # The core relationship types of MIF (SPECIFICATION.md 8.2)
 CORE_LINKS = {"relates-to", "derived-from", "supersedes", "conflicts-with", "part-of", "implements", "uses", "created",
               "mentioned-in"}
@@ -530,6 +532,15 @@ def check_processes(docs):
         needs_evidence = k in ELEMENTS | {"process-definition", "process-rule"}
         if needs_evidence and entity.get("status") not in ("draft", "proposed") and not links[(path, "evidenced-by")]:
             bad("is past draft but has no evidenced-by link")
+        level = entity.get("evidence_level")
+        if needs_evidence and entity.get("status") not in ("draft", "proposed") and level is None:
+            bad("is past draft but has no evidence_level")
+        behind = [docs[p].get("entity") or {} for p in links[(path, "evidenced-by")]]
+        if level == "observed-in-practice" and not any(e.get("entity_type") == "process-run" or e.get("source_kind") in OBSERVED
+                                                       for e in behind):
+            bad("is observed-in-practice but links to no run, log or observation")
+        if level == "quote-verified" and not any(text_of(e, "exact_quote").strip() for e in behind):
+            bad("is quote-verified but links to no evidence with an exact_quote")
         if k == "source-disagreement":
             for ref in [shown(claim.get("evidence_id")) for claim in rows(entity, "claims")]:
                 if ref not in by_id:

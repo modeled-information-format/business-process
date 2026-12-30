@@ -17,7 +17,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, and splits that close |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, and splits that close. It also counts the sources behind each element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests that hold it and the Rust command to the same answers, apart from splits |
 | `research_notes/` | The notes behind the report, with sources and gaps |
 | `.mif/ontologies/` | Copies of the parent ontologies, from commit `5577ad3` of [`ontologies`](https://github.com/modeled-information-format/ontologies/tree/5577ad3a174af9dc2fcefeb5d35a6f843c811972/ontologies), and a link to the draft |
@@ -39,12 +39,41 @@ cargo run --quiet -- check examples/supplier-invoice
 uv run python scripts/check_process_records.py examples/supplier-invoice
 ```
 
-- **The Rust command** checks the folder as a process. Only this one finds splits that do not close.
+- **The Rust command** checks the folder as a process. Only this one finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
 - **The Python checker** checks each record against its ontology, and applies the other process rules as well. It takes the ontologies from `.mif/ontologies` in this repository, not from the folder that you check. Name another folder with `--ontologies`.
+
+A problem is one line with its file, and the last line has the counts. One cause can give several lines:
+
+```text
+examples/supplier-invoice/pay-a1.md: is past draft but has no evidence_level
+24 documents checked, 1 problems
+```
 
 A Markdown file without front matter or without an `id` is not a record, and linked folders are not opened. Neither is counted, so compare the count in the last line with the number of records you expect. A link whose name ends in `.md` has to lead to a file, or the check stops.
 
-Both commands end with one of these statuses:
+To see how strong the evidence of each element is:
+
+```bash
+cargo run --quiet -- evidence examples/supplier-invoice
+```
+
+Each line has the element, the level that its record states, and the number of separate sources behind it. The command lists process definitions, activities, decision points, events, exceptions and rules. A folder without any of these gives no output. It counts the sources from the evidence links: several passages from one source count once, and so does a run with the log that it was taken from.
+
+Every element past draft has to state its `evidence_level`. From weak to strong:
+
+| Level | Meaning |
+|---|---|
+| `extracted` | Taken from a source, and not yet compared with it |
+| `quote-verified` | The exact quote was found at its place in the source |
+| `confirmed-by-one-person` | Someone who knows the work said that the record is right |
+| `confirmed-by-two-roles` | People in two roles said so |
+| `observed-in-practice` | A log or an observation shows it |
+
+State the last one that holds. The checks ask for an exact quote behind `quote-verified`, and for a run, a log or an observation behind `observed-in-practice`. They cannot tell whether somebody confirmed a record, so for the other levels no problem does not mean that the level is right.
+
+The command shows `nothing` where the record states no level. It ends with status 0, or as in the Rust column below if it cannot read the records or write the result.
+
+The two checks end with one of these statuses:
 
 | Status | Rust command | Python checker |
 |---|---|---|

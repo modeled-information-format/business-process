@@ -15,6 +15,7 @@ entity:
   entity_type: decision-point
   entity_id: REL-D1
   status: confirmed
+  evidence_level: quote-verified
   outcomes:
   - label: Pass
     condition: The check passed

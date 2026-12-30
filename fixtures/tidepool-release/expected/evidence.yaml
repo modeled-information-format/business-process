@@ -1,0 +1,25 @@
+# The level of each element, and the number of separate sources, counted by hand from its evidence links.
+# Several passages of the procedure are one source. The other sources are the two interviews and the log.
+REL: [quote-verified, 1]
+REL-A1: [observed-in-practice, 2]
+REL-A2: [observed-in-practice, 2]
+REL-A3: [observed-in-practice, 2]
+REL-A4: [observed-in-practice, 3]    # the procedure, the maintainer and the log. DIS-1 holds what speaks against it
+REL-A5: [observed-in-practice, 2]
+REL-A6: [observed-in-practice, 2]
+REL-A7: [observed-in-practice, 2]
+REL-A8: [observed-in-practice, 2]
+REL-A9: [observed-in-practice, 2]
+REL-A10: [observed-in-practice, 2]
+REL-D1: [quote-verified, 1]          # two passages of the procedure
+REL-D2: [quote-verified, 1]          # two passages of the procedure
+REL-D3: [quote-verified, 1]
+REL-D4: [quote-verified, 1]
+REL-D5: [quote-verified, 1]          # two passages of the procedure
+REL-E1: [quote-verified, 1]
+REL-E2: [quote-verified, 1]
+REL-E3: [quote-verified, 1]
+REL-E4: [quote-verified, 1]
+REL-X1: [observed-in-practice, 2]    # the release manager and the log
+RULE-1: [quote-verified, 1]
+RULE-2: [quote-verified, 1]

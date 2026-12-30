@@ -16,6 +16,7 @@ entity:
   entity_id: PAY-X1
   exception_kind: workaround
   status: confirmed
+  evidence_level: quote-verified
   detected_when: The clerk cannot find the number on the invoice
   handling: The clerk phones the buyer and writes the number on the invoice
   reason: The finance system cannot search by supplier

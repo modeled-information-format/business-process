@@ -17,6 +17,7 @@ entity:
   event_position: start
   event_kind: condition
   status: confirmed
+  evidence_level: quote-verified
 relationships:
 - type: followed-by
   target: urn:mif:d9638823-1b24-5b70-bb74-46035b79d3a9

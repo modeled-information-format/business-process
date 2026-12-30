@@ -17,6 +17,7 @@ entity:
   gateway_kind: exclusive
   direction: split
   status: confirmed
+  evidence_level: quote-verified
   question: Do the supplier and the items match, and do the amounts agree within the limit?
   outcomes:
   - label: Agree

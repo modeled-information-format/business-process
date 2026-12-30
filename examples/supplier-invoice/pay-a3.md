@@ -17,6 +17,7 @@ entity:
   activity_type: service
   display_order: 3
   status: confirmed
+  evidence_level: observed-in-practice
   side_effect: commit
   reversible: false
   undo_method: Ask the supplier for a refund

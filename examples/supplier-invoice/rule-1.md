@@ -21,6 +21,7 @@ entity:
   modalities:
   - obligation
   status: active
+  evidence_level: quote-verified
   authority: Payment procedure, section 4.2
   order_template: none
   check_method: sampled

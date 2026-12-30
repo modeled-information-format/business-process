@@ -4,7 +4,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use business_process_core::{CheckError, Records, check_processes};
+use business_process_core::{CheckError, Records, check_processes, evidence_strength};
 use clap::{Parser, Subcommand};
 
 /// Works with business processes that are recorded as MIF documents.
@@ -26,6 +26,14 @@ enum Command {
         /// The folder with the records. Its subfolders are read too
         folder: PathBuf,
     },
+    /// Says how strong the evidence of each element is: its name, the level that its record states,
+    /// and the number of separate sources, counted from its evidence links. Tabs separate the three.
+    ///
+    /// Exit status: 0 done, 2 wrong use, 4 a record could not be read, 5 writing the result failed.
+    Evidence {
+        /// The folder with the records. Its subfolders are read too
+        folder: PathBuf,
+    },
     /// Prints the records of a folder as JSON, for a program that checks more: for each one its
     /// `path`, its front matter as `data`, and in `targets` the file each link leads to, or null.
     ///
@@ -39,6 +47,9 @@ enum Command {
 fn main() -> ExitCode {
     let result = match Arguments::parse().command {
         Command::Check { folder } => check(&folder),
+        Command::Evidence { folder } => {
+            Records::read(&folder).map(|records| (evidence(&records), 0))
+        },
         Command::Read { folder } => {
             Records::read(&folder).map(|records| (format!("{}\n", records.to_json()), 0))
         },
@@ -63,6 +74,29 @@ fn check(folder: &Path) -> Result<(String, u8), CheckError> {
         problems.len()
     ));
     Ok((lines.join("\n"), u8::from(!problems.is_empty())))
+}
+
+fn evidence(records: &Records) -> String {
+    let lines = evidence_strength(records).into_iter();
+    let line = |s: business_process_core::Strength| {
+        let level = if s.level.is_empty() {
+            "nothing"
+        } else {
+            &s.level
+        };
+        format!(
+            "{}\t{}\t{}\n",
+            one_field(&s.element),
+            one_field(level),
+            s.sources
+        )
+    };
+    lines.map(line).collect()
+}
+
+/// The text without tabs and line ends, which would be read as the end of the field.
+fn one_field(text: &str) -> String {
+    text.replace(char::is_control, " ")
 }
 
 fn is_not_text(error: &std::io::Error) -> bool {

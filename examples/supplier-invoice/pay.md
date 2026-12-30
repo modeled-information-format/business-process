@@ -18,6 +18,7 @@ entity:
   model_state: as-described
   definition_version: '1'
   status: disputed
+  evidence_level: quote-verified
   purpose: Pay suppliers what is owed, once and on time
   outcomes:
   - The supplier is paid the agreed amount

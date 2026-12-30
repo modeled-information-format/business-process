@@ -19,6 +19,7 @@ entity:
   side_effect: read
   reversible: true
   status: disputed
+  evidence_level: observed-in-practice
 relationships:
 - type: followed-by
   target: urn:mif:ba640757-facd-53e2-891d-313c1e5da68f
