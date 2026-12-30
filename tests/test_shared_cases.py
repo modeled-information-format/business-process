@@ -60,7 +60,7 @@ def answer_of_command(case):
             if text in str(error):
                 return [(f"no-{folder}", None, folder)]
         raise
-    others, docs, _ = check.read_set(case / "records")
+    others, docs, *_ = check.read_set(case / "records")
     if rust.uncoded(lines) != others:  # what a process has to name, or that something was not checked
         raise AssertionError(f"{case.name}: {rust.uncoded(lines)} is not {others}")
     found = [(code, docs[where]["id"] if where in docs else where.removeprefix("ontology ") or None, place)

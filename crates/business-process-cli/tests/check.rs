@@ -625,6 +625,10 @@ mod check {
             std::fs::write(folder.join("x.md"), text).unwrap();
             let (_, out, _) = run(&folder);
             let said = out.lines().filter(|line| line.contains("x.md: "));
+            // The records name no ontology
+            let said = said.filter(|line| {
+                !line.contains(": ontology nothing") && !line.contains(": namespace nothing")
+            });
             let said: Vec<&str> = said.collect();
             match expected {
                 None => assert!(said.is_empty(), "{level} {roles:?}: {out}"),
