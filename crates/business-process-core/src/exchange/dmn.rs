@@ -384,7 +384,7 @@ impl<'a> Decisions<'a> {
             ("exporter", "business-process"),
             ("exporterVersion", env!("CARGO_PKG_VERSION")),
         ]);
-        attributes.extend(origin(self.definition, &self.id));
+        attributes.extend(origin(self.definition));
         xml.open("definitions", &attributes);
         for input in &self.inputs {
             let id = self.ids.of(&format!("{}_variable", input.id));
@@ -403,7 +403,7 @@ impl<'a> Decisions<'a> {
         }
         for (id, rule) in &self.rules {
             let mut attributes = vec![("id", id.as_str()), ("name", rule.text("name"))];
-            attributes.extend(origin(rule, id));
+            attributes.extend(origin(rule));
             xml.open("knowledgeSource", &attributes);
             let statements = rule.list("statements").iter().filter_map(Value::as_str);
             let statements: Vec<&str> = statements.collect();
@@ -413,7 +413,7 @@ impl<'a> Decisions<'a> {
         }
         for (place, (id, role)) in self.people.iter().enumerate() {
             let mut attributes = vec![("id", id.as_str()), ("name", role.text("name"))];
-            attributes.extend(origin(role, id));
+            attributes.extend(origin(role));
             xml.open("organizationUnit", &attributes);
             for decision in self.all.iter().filter(|one| one.people.contains(&place)) {
                 xml.empty("decisionMade", &[("href", &format!("#{}", decision.id))]);
@@ -432,7 +432,7 @@ impl<'a> Decisions<'a> {
         let mut attributes = vec![("id", id), ("name", decision.name.as_str())];
         let label = Some(record.text("name")).filter(|label| *label != decision.name);
         attributes.extend(label.map(|label| ("label", label)));
-        attributes.extend(origin(record, id));
+        attributes.extend(origin(record));
         xml.open("decision", &attributes);
         tell(xml, "description", &decision.description(records));
         tell(xml, "question", record.text("question"));

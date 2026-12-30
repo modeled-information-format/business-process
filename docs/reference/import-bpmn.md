@@ -44,17 +44,19 @@ Then run `business-process check`. It names what BPMN does not say, for example 
 | Service task, script task | An activity: `service` |
 | Any other task | An activity: `not-stated` |
 | Subprocess | An activity: `subprocess`, and a definition of its own for the steps in it |
-| Call activity | An activity: `subprocess`, with a link to the process if the file has it |
-| Exclusive, parallel, inclusive, event-based gateway | A decision of that kind. It is a split if several flows leave it, and else a join |
+| Call activity | An activity: `subprocess`, with a link to the process if the file has it. In a file of ours, `mif:called` names a process that is elsewhere |
+| Exclusive, parallel, inclusive, event-based gateway | A decision of that kind. It is a split if several flows leave it, and else a join. If the file states another direction, the report says so |
 | Complex gateway | An `inclusive` decision |
 | Start, end, and intermediate events | An event with its `event_kind`: message, timer, condition, signal or error |
 | An event on the border of an activity | An exception of that activity. The activity that its flow leads to deals with it |
 | A flow | `followed-by`. If it leaves a split, also an outcome |
 | The name of such a flow | The `label` of the outcome. Without a name, it is the name of the next step |
-| The condition of such a flow | The `test`, if it is one comparison in FEEL as `export-bpmn` writes it. Else its text is the `condition` |
+| The condition of such a flow | The `test`, if it is one comparison in FEEL as `export-bpmn` writes it, and the ontology allows it. Else its text is the `condition` |
 | Documentation | The `instructions` of an activity, the `question` of a decision, the `handling` of an exception |
 
-The `entity_id` of a record is the `id` of its element. If the element names its record, as in our own files, that record returns with its `id` and its `entity_id`. If somebody copied such a step in a BPMN tool, the copy names the same record. Then the second one becomes a new record, and the report says so.
+The `entity_id` of a record is the `id` of its element. If the element names its record, as in our own files, that record returns with its `id` and its `entity_id`. If somebody copied such a step in a BPMN tool, the copy names the same record. Then the step that still has the `id` from the export keeps the record, or else the first one. Each other one becomes a new record, and the report says so.
+
+The file can come from a stranger. So the address of a record may only have letters, digits, `.`, `_`, `:` and `-`, and no text of the file is read as Markdown.
 
 The drawing is not read. A new export makes a new one.
 

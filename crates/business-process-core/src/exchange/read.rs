@@ -1,11 +1,12 @@
 //! Reads a BPMN file, also one that another tool wrote, into drafts of records.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use roxmltree::{Document, Node, NodeId};
 use serde_json::{Map, Value, json};
 
 use super::feel;
+use super::ids::{Ids, name as name_of};
 use super::import::ImportError;
 use crate::log::record::uuid;
 
@@ -17,26 +18,34 @@ const XSI: &str = "http://www.w3.org/2001/XMLSchema-instance";
 
 /// Elements that say the same as others, or that are read with the element around them.
 const KNOWN: [&str; 3] = ["incoming", "outgoing", "flowNodeRef"];
-/// Attributes that are read, or that say nothing about the work.
-const READ: [&str; 18] = [
-    "id",
-    "name",
-    "targetNamespace",
-    "exporter",
-    "exporterVersion",
-    "expressionLanguage",
-    "typeLanguage",
-    "processRef",
-    "isExecutable",
-    "sourceRef",
-    "targetRef",
-    "attachedToRef",
-    "cancelActivity",
-    "gatewayDirection",
-    "calledElement",
-    "language",
-    "default",
-    "isMarkerVisible",
+
+/// Whether an attribute of this element is read, or says nothing about the work.
+fn is_read(of: &str, name: &str) -> bool {
+    match name {
+        "id" => true,
+        "name" => {
+            let others = ["process", "participant", "lane", "sequenceFlow"];
+            step(of).is_some() || others.contains(&of)
+        },
+        "targetNamespace" | "exporter" | "exporterVersion" | "expressionLanguage"
+        | "typeLanguage" => of == "definitions",
+        "processRef" => of == "participant",
+        "isExecutable" => of == "process",
+        "sourceRef" | "targetRef" => of == "sequenceFlow",
+        "attachedToRef" | "cancelActivity" => of == "boundaryEvent",
+        "calledElement" => of == "callActivity",
+        "gatewayDirection" => of.ends_with("Gateway"),
+        "language" => of == "conditionExpression",
+        _ => false,
+    }
+}
+
+/// The types of record that a flow can connect.
+const STEPS: [&str; 4] = [
+    "process-activity",
+    "decision-point",
+    "process-event",
+    "process-exception",
 ];
 /// What BPMN takes an attribute to be if it is missing. Written out, it says nothing new.
 const USUAL: [(&str, &str); 12] = [
@@ -68,13 +77,6 @@ pub(super) struct Draft {
 impl Draft {
     fn set(&mut self, field: &str, value: Value) {
         self.entity.insert(field.to_owned(), value);
-    }
-
-    fn link(&mut self, kind: &'static str, to: &str) {
-        let link = (kind, to.to_owned());
-        if !self.links.contains(&link) {
-            self.links.push(link);
-        }
     }
 
     /// Adds a text to a field that can have one only.
@@ -133,15 +135,22 @@ struct Reader<'a, 'i> {
     /// The language of an expression that names none.
     language: &'a str,
     found: Found,
-    /// The draft of each element, by the `id` of the element.
-    of: BTreeMap<String, usize>,
+    /// The elements of BPMN by their `id`.
+    nodes: HashMap<&'a str, Node<'a, 'i>>,
+    /// The place of the draft of each element that has one.
+    of: HashMap<NodeId, usize>,
     /// The lane of each step, by the `id` of the step.
-    lanes: BTreeMap<String, usize>,
-    /// The names of the pools, by the process that they show.
-    pools: BTreeMap<&'a str, Node<'a, 'i>>,
+    lanes: HashMap<&'a str, usize>,
+    /// The pools, by the process that they show.
+    pools: HashMap<&'a str, Node<'a, 'i>>,
     seen: HashSet<NodeId>,
-    /// The records that several activities name, because somebody copied one in another tool.
-    copied: BTreeSet<&'a str>,
+    /// The records that several elements name, because somebody copied one in another tool, each
+    /// with the element that keeps it.
+    copied: HashMap<&'a str, NodeId>,
+    /// The `entity_id` of every draft.
+    entities: Ids,
+    urns: HashSet<String>,
+    links: HashSet<(usize, &'static str, String)>,
 }
 
 fn is_bpmn(node: Node<'_, '_>) -> bool {
@@ -172,22 +181,28 @@ fn id_of(node: Node<'_, '_>) -> String {
     id.unwrap_or_else(|| node.tag_name().name()).to_owned()
 }
 
-/// A reference without the prefix that tools may put before it.
-fn reference(text: &str) -> &str {
-    text.rsplit_once(':').map_or(text, |(_, name)| name)
+/// The value of an attribute, if it says anything.
+fn stated<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
+    node.attribute(name).filter(|text| !text.trim().is_empty())
 }
 
-/// Whether the decision that the flow leaves names it as its usual way.
-fn is_default(flow: Node<'_, '_>) -> bool {
-    let id = flow.attribute("id");
-    let source = flow.attribute("sourceRef").map(reference);
-    let mut others = flow.parent().into_iter().flat_map(children);
-    let source = others.find(|one| source.is_some() && one.attribute("id") == source);
-    id.is_some()
-        && source
-            .and_then(|one| one.attribute("default"))
-            .map(reference)
-            == id
+/// An attribute with the address of a record. Nothing else may come into the text of a record.
+fn address<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
+    let is_plain = |sign: char| sign.is_alphanumeric() || matches!(sign, '.' | '_' | ':' | '-');
+    let id = node.attribute((MIF, name))?.strip_prefix("urn:mif:")?;
+    let is_right = !id.is_empty() && id.chars().all(is_plain);
+    node.attribute((MIF, name)).filter(|_| is_right)
+}
+
+/// Whether the export wrote this text as the condition of a flow.
+fn is_condition(text: Node<'_, '_>) -> bool {
+    let end = text
+        .attribute("id")
+        .and_then(|id| id.rsplit_once("_condition"));
+    end.is_some_and(|(_, number)| {
+        let number = number.strip_prefix('_').unwrap_or(number);
+        number.chars().all(|sign| sign.is_ascii_digit())
+    })
 }
 
 /// The record type of an element, with the kind that BPMN gives it.
@@ -213,14 +228,29 @@ fn step(name: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// The records that several elements name, apart from events at a border: `export-bpmn` draws an
-/// exception of two activities at both.
-fn copied<'a>(root: Node<'a, '_>) -> BTreeSet<&'a str> {
-    let mut seen = BTreeSet::new();
-    let all = root.descendants();
-    let all = all.filter(|one| one.tag_name().name() != "boundaryEvent");
-    all.filter_map(|one| one.attribute((MIF, "record")))
-        .filter(|record| !seen.insert(*record))
+/// The records that several elements name, each with the element that keeps it: the one with the
+/// `id` that the export gave it, or else the first. Events at a border do not count: the export draws
+/// an exception of two activities at both.
+fn copied<'a>(root: Node<'a, '_>) -> HashMap<&'a str, NodeId> {
+    let mut all: HashMap<&str, Vec<Node<'_, '_>>> = HashMap::new();
+    for node in root.descendants() {
+        if let Some(record) = address(node, "record")
+            && node.tag_name().name() != "boundaryEvent"
+        {
+            all.entry(record).or_default().push(node);
+        }
+    }
+    let is_original = |node: &&Node<'_, '_>| {
+        let entity = node.attribute((MIF, "entity")).map(name_of);
+        let id = node.attribute("id").unwrap_or_default();
+        entity.is_some_and(|entity| id == entity || id.strip_prefix("lane_") == Some(&entity))
+    };
+    let several = all.into_iter().filter(|(_, nodes)| nodes.len() > 1);
+    several
+        .filter_map(|(record, nodes)| {
+            let kept = nodes.iter().find(is_original).or_else(|| nodes.first())?;
+            Some((record, kept.id()))
+        })
         .collect()
 }
 
@@ -238,12 +268,21 @@ pub(super) fn read(text: &str, digest: &str) -> Result<Found, ImportError> {
         digest,
         language: root.attribute("expressionLanguage").unwrap_or_default(),
         found: Found::default(),
-        of: BTreeMap::new(),
-        lanes: BTreeMap::new(),
-        pools: BTreeMap::new(),
+        nodes: HashMap::new(),
+        of: HashMap::new(),
+        lanes: HashMap::new(),
+        pools: HashMap::new(),
         seen: HashSet::from([root.id()]),
         copied: copied(root),
+        entities: Ids::default(),
+        urns: HashSet::new(),
+        links: HashSet::new(),
     };
+    for node in root.descendants().filter(|node| is_bpmn(*node)) {
+        if let Some(id) = stated(node, "id") {
+            reader.nodes.entry(id).or_insert(node);
+        }
+    }
     reader.add_pools(root);
     let mut scopes = Vec::new();
     let mut next = VecDeque::new();
@@ -263,6 +302,7 @@ pub(super) fn read(text: &str, digest: &str) -> Result<Found, ImportError> {
     for scope in &scopes {
         reader.connect(*scope);
     }
+    reader.name_unused_pools();
     reader.name_the_rest(root);
     Ok(reader.found)
 }
@@ -278,33 +318,68 @@ impl<'a, 'i> Reader<'a, 'i> {
     }
 
     fn draft(&self, node: Node<'_, '_>) -> Option<&Draft> {
-        self.found.drafts.get(self.place(node.attribute("id")?)?)
+        self.found.drafts.get(*self.of.get(&node.id())?)
     }
 
-    fn place(&self, id: &str) -> Option<usize> {
-        self.of.get(reference(id)).copied()
+    /// The `id` that a reference means. Tools may put a prefix before it.
+    fn target(&self, text: &'a str) -> &'a str {
+        let short = text.rsplit_once(':').map_or(text, |(_, name)| name);
+        if self.nodes.contains_key(text) {
+            text
+        } else {
+            short
+        }
+    }
+
+    /// The place of the draft of the element that is meant, if it is of one of these types.
+    fn place(&self, text: &'a str, kinds: &[&str]) -> Option<usize> {
+        let node = self.nodes.get(self.target(text))?;
+        let place = *self.of.get(&node.id())?;
+        let draft = self.found.drafts.get(place)?;
+        kinds.contains(&draft.kind).then_some(place)
     }
 
     /// Makes a draft of an element. If the file names the record that it comes from, that one returns.
     fn add_draft(&mut self, node: Node<'a, 'i>, kind: &'static str) -> Result<usize, ImportError> {
         self.seen.insert(node.id());
         let place = self.found.drafts.len();
-        let id = node.attribute("id").map_or_else(
+        let given = stated(node, "id");
+        if let Some(id) = given
+            && self
+                .nodes
+                .get(id)
+                .is_some_and(|first| first.id() != node.id())
+        {
+            return Err(ImportError::Again { id: id.to_owned() });
+        }
+        let mut id = given.map_or_else(
             || format!("{}_{place}", node.tag_name().name()),
             str::to_owned,
         );
-        if self.of.insert(id.clone(), place).is_some() {
-            return Err(ImportError::Again { id });
+        while given.is_none() && self.nodes.contains_key(id.as_str()) {
+            id.push('_');
         }
-        let record = node.attribute((MIF, "record"));
-        let record = record.filter(|urn| urn.len() > 8 && urn.starts_with("urn:mif:"));
-        let entity = node.attribute((MIF, "entity")).unwrap_or(&id);
+        let record = address(node, "record");
+        if record.is_none() && is_own(node) {
+            self.leave(
+                "The attribute `mif:record`, which holds no address of a record",
+                node,
+            );
+        }
         if let Some(same) = record.and_then(|record| self.drawn_twice(node, record)) {
-            self.of.insert(id, same);
+            self.of.insert(node.id(), same);
             return Ok(same);
         }
-        let is_taken = |one: &Draft| Some(one.urn.as_str()) == record || one.id == entity;
-        let is_copy = record.is_some() && self.found.drafts.iter().any(is_taken);
+        let entity = node.attribute((MIF, "entity"));
+        let entity = entity
+            .filter(|entity| !entity.trim().is_empty())
+            .unwrap_or(&id);
+        let is_copy = record.is_some_and(|record| {
+            let kept = self.copied.get(record);
+            kept.is_some_and(|kept| *kept != node.id())
+                || self.urns.contains(record)
+                || self.entities.has(entity)
+        });
         if is_copy {
             let what =
                 "It names the record of another element, as a copy does, so it is a new record";
@@ -314,47 +389,34 @@ impl<'a, 'i> Reader<'a, 'i> {
             || format!("urn:mif:{}", uuid(&json!([self.digest, id]))),
             str::to_owned,
         );
-        let entity = if is_copy { id } else { entity.to_owned() };
+        let entity = if is_copy { &id } else { entity };
+        self.urns.insert(urn.clone());
         self.found.drafts.push(Draft {
-            id: self.free(&entity),
+            id: self.entities.free(entity),
             urn,
             kind,
             entity: Map::new(),
             links: Vec::new(),
         });
+        self.of.insert(node.id(), place);
         Ok(place)
     }
 
     /// The draft of an exception that is drawn at another activity too.
-    fn drawn_twice(&self, node: Node<'_, '_>, record: &str) -> Option<usize> {
-        let host = node.attribute("attachedToRef")?;
-        let mut others = node.parent()?.children();
-        let host = others.find(|one| one.attribute("id") == Some(reference(host)))?;
-        let is_copy = host
-            .attribute((MIF, "record"))
-            .is_some_and(|of| self.copied.contains(of));
-        let mut drafts = self.found.drafts.iter();
-        let same = drafts.position(|one| one.urn == record && one.kind == "process-exception");
-        same.filter(|_| !is_copy)
-    }
-
-    /// The `entity_id`, with a number if a record has it already.
-    fn free(&self, id: &str) -> String {
-        let is_used = |id: &str| self.found.drafts.iter().any(|one| one.id == id);
-        let mut found = id.to_owned();
-        let mut number = 1;
-        while is_used(&found) {
-            number += 1;
-            found = format!("{id}_{number}");
+    fn drawn_twice(&self, node: Node<'a, 'i>, record: &str) -> Option<usize> {
+        let host = self
+            .nodes
+            .get(self.target(node.attribute("attachedToRef")?))?;
+        let is_copy = address(*host, "record").is_some_and(|of| self.copied.contains_key(of));
+        if is_copy || !self.urns.contains(record) {
+            return None;
         }
-        found
+        let mut drafts = self.found.drafts.iter();
+        drafts.position(|one| one.urn == record && one.kind == "process-exception")
     }
 
     fn set_name(&mut self, node: Node<'_, '_>, place: usize, other: Option<&str>) {
-        let given = node
-            .attribute("name")
-            .filter(|name| !name.trim().is_empty());
-        let given = given.or(other).map(str::to_owned);
+        let given = stated(node, "name").or(other).map(str::to_owned);
         if given.is_none() {
             self.otherwise("It has no name, so its `id` stands there", node);
         }
@@ -375,10 +437,28 @@ impl<'a, 'i> Reader<'a, 'i> {
 
     fn add_pool(&mut self, pool: Node<'a, 'i>) {
         self.seen.insert(pool.id());
-        if let Some(process) = pool.attribute("processRef") {
-            self.pools.insert(reference(process), pool);
-        } else {
+        let Some(process) = stated(pool, "processRef") else {
             self.leave("A pool without a process", pool);
+            return;
+        };
+        let process = self.target(process);
+        if self.pools.contains_key(process) {
+            self.leave("Another pool of the same process", pool);
+        } else {
+            self.pools.insert(process, pool);
+        }
+    }
+
+    fn name_unused_pools(&mut self) {
+        let pools: Vec<_> = self
+            .pools
+            .iter()
+            .map(|(process, pool)| (*process, *pool))
+            .collect();
+        for (process, pool) in pools {
+            if self.place(process, &["process-definition"]).is_none() {
+                self.leave("A pool whose process is not in the file", pool);
+            }
         }
     }
 
@@ -387,7 +467,7 @@ impl<'a, 'i> Reader<'a, 'i> {
         let pool = node.attribute("id").and_then(|id| self.pools.get(id));
         let pool = pool
             .copied()
-            .and_then(|pool| Some((pool, pool.attribute("name")?)));
+            .and_then(|pool| Some((pool, stated(pool, "name")?)));
         self.set_name(node, place, pool.map(|(_, name)| name));
         let name = self.found.drafts.get(place).map_or("", Draft::name);
         if let Some((pool, _)) = pool.filter(|(_, pool)| *pool != name) {
@@ -440,8 +520,8 @@ impl<'a, 'i> Reader<'a, 'i> {
         self.set_name(node, place, None);
         self.add_texts(node, place);
         for step in named(node, "flowNodeRef") {
-            let step = text_of(step);
-            self.lanes.insert(reference(step.trim()).to_owned(), place);
+            let step = step.text().unwrap_or_default().trim();
+            self.lanes.insert(self.target(step), place);
         }
         Ok(())
     }
@@ -476,11 +556,7 @@ impl<'a, 'i> Reader<'a, 'i> {
                 "The file does not say how this work is done, so `activity_type` is `not-stated`";
             self.otherwise(what, node);
         }
-        if name == "complexGateway" {
-            let what =
-                "The rule of a complex gateway is not read. It stands as an inclusive decision";
-            self.otherwise(what, node);
-        }
+        self.note_type(node);
         self.add_texts(node, place);
         self.link(definition, "has-element", place);
         if !matches!(name, "subProcess" | "adHocSubProcess" | "transaction") {
@@ -489,12 +565,43 @@ impl<'a, 'i> Reader<'a, 'i> {
         Ok(Some((node, self.add_inner(place))))
     }
 
+    /// Notes what the type of the element says and the records do not.
+    fn note_type(&mut self, node: Node<'_, '_>) {
+        let name = node.tag_name().name();
+        let mut parts = children(node);
+        let has_kind = parts.any(|one| one.tag_name().name().ends_with("EventDefinition"));
+        let what = match name {
+            "complexGateway" => {
+                "The rule of a complex gateway is not read. It stands as an inclusive decision"
+            },
+            "sendTask" => "That this work is to send a message",
+            "receiveTask" => "That this work is to wait for a message",
+            "scriptTask" => "That a script does this work. It stands as the work of a system",
+            "transaction" => "That the steps in it are done together or not at all",
+            "adHocSubProcess" => "That the steps in it can be done in any order",
+            "intermediateCatchEvent" if has_kind && !is_own(node) => {
+                "That the process waits for this event, and does not cause it"
+            },
+            "intermediateThrowEvent" if has_kind && !is_own(node) => {
+                "That the process causes this event, and does not wait for it"
+            },
+            _ => return,
+        };
+        if name == "complexGateway" {
+            self.otherwise(what, node);
+        } else {
+            self.leave(what, node);
+        }
+    }
+
     /// The process that a step holds in itself.
     fn add_inner(&mut self, of: usize) -> usize {
         let place = self.found.drafts.len();
         let outer = self.found.drafts.get(of);
         let (id, name) = outer.map_or(("", ""), |outer| (outer.id.as_str(), outer.name()));
-        let id = self.free(&format!("{id}_process"));
+        let id = format!("{id}_process");
+        let name = name.to_owned();
+        let id = self.entities.free(&id);
         let mut inner = Draft {
             urn: format!("urn:mif:{}", uuid(&json!([self.digest, id, "inner"]))),
             id,
@@ -510,9 +617,15 @@ impl<'a, 'i> Reader<'a, 'i> {
     }
 
     fn link(&mut self, from: usize, kind: &'static str, to: usize) {
-        let to = self.found.drafts.get(to).map(|to| to.urn.clone());
-        if let (Some(from), Some(to)) = (self.found.drafts.get_mut(from), to) {
-            from.link(kind, &to);
+        if let Some(to) = self.found.drafts.get(to).map(|to| to.urn.clone()) {
+            self.link_to(from, kind, to);
+        }
+    }
+
+    fn link_to(&mut self, from: usize, kind: &'static str, to: String) {
+        let is_new = self.links.insert((from, kind, to.clone()));
+        if let Some(from) = self.found.drafts.get_mut(from).filter(|_| is_new) {
+            from.links.push((kind, to));
         }
     }
 
@@ -617,11 +730,13 @@ impl<'a, 'i> Reader<'a, 'i> {
         let Some(draft) = self.found.drafts.get_mut(place) else {
             return;
         };
-        // Our own files repeat the name if the record states no condition
-        if text.trim().is_empty() || text == draft.name() {
+        // Our own files say so if the name stands there because the record states no condition
+        let stands_for = moment.attribute((MIF, "stands-for"));
+        if text.trim().is_empty() || stands_for == Some(text.as_str()) {
             return;
         }
         if draft.kind == "process-exception" {
+            let text = if is_own(node) { &text } else { text.trim() };
             draft.set("detected_when", json!(text));
         } else if moment.tag_name().name() == "condition" {
             self.leave("The condition of an event", node);
@@ -633,16 +748,25 @@ impl<'a, 'i> Reader<'a, 'i> {
     /// Adds the links between the steps of a process, which all have a draft now.
     fn connect(&mut self, scope: Node<'a, 'i>) {
         let flows: Vec<_> = named(scope, "sequenceFlow").collect();
-        let count = |end: &str, node: Node<'_, '_>| {
-            let id = node.attribute("id");
-            let flows = flows.iter().filter_map(|flow| flow.attribute(end));
-            flows.filter(|to| Some(reference(to)) == id).count()
-        };
-        for node in children(scope) {
-            let Some(place) = node.attribute("id").and_then(|id| self.place(id)) else {
+        // How many flows lead to each step and leave it, and the steps that some leave on a condition
+        let mut ends: HashMap<usize, [usize; 2]> = HashMap::new();
+        let mut chosen = HashSet::new();
+        for flow in &flows {
+            let Some([from, to]) = self.ends(*flow) else {
                 continue;
             };
-            let ends = ["targetRef", "sourceRef"].map(|end| count(end, node));
+            ends.entry(to).or_default()[0] += 1;
+            ends.entry(from).or_default()[1] += 1;
+            let mut conditions = named(*flow, "conditionExpression");
+            if conditions.any(|one| !text_of(one).trim().is_empty()) {
+                chosen.insert(from);
+            }
+        }
+        for node in children(scope) {
+            let Some(place) = self.of.get(&node.id()).copied() else {
+                continue;
+            };
+            let ends = ends.get(&place).copied().unwrap_or_default();
             match self.draft(node).map_or("", |draft| draft.kind) {
                 "decision-point" => self.set_direction(node, place, ends),
                 "process-exception" => self.attach(node, place),
@@ -651,8 +775,7 @@ impl<'a, 'i> Reader<'a, 'i> {
             }
             self.set_performer(node, place);
             if ends[1] > 1 && !node.tag_name().name().ends_with("Gateway") {
-                let what = "Several flows leave it without a gateway, so all of them are taken";
-                self.otherwise(what, node);
+                self.note_flows(node, chosen.contains(&place));
             }
         }
         for flow in flows {
@@ -660,15 +783,46 @@ impl<'a, 'i> Reader<'a, 'i> {
         }
     }
 
+    /// Notes that several flows leave a step without a gateway.
+    fn note_flows(&mut self, node: Node<'_, '_>, has_condition: bool) {
+        let what = if has_condition || stated(node, "default").is_some() {
+            "Several flows leave it without a gateway, some only on a condition. The records name every next step, and not when each is taken"
+        } else {
+            "Several flows leave it without a gateway, so all of them are taken"
+        };
+        self.otherwise(what, node);
+    }
+
+    /// The steps that a flow leaves and leads to, if both are in the file.
+    fn ends(&self, flow: Node<'a, 'i>) -> Option<[usize; 2]> {
+        let from = self.place(flow.attribute("sourceRef")?, &STEPS)?;
+        let to = self.place(flow.attribute("targetRef")?, &STEPS)?;
+        Some([from, to])
+    }
+
     fn set_direction(&mut self, node: Node<'_, '_>, place: usize, [into, out]: [usize; 2]) {
+        let drawn = match (into, out) {
+            (2.., 2..) => "Mixed",
+            (2.., _) => "Converging",
+            (_, 2..) => "Diverging",
+            _ => "Unspecified",
+        };
+        let stated = node.attribute("gatewayDirection").unwrap_or("Unspecified");
         let given = node.attribute((MIF, "direction"));
         let given = given.filter(|to| matches!(*to, "split" | "join"));
-        let direction = given.unwrap_or(if out > 1 { "split" } else { "join" });
-        if given.is_none() && into > 1 && out > 1 {
+        // The export wrote both. If the flows have changed since, only they count
+        let kept = given.filter(|_| stated == drawn);
+        let direction = kept.unwrap_or(if out > 1 { "split" } else { "join" });
+        if kept.is_none() && drawn == "Mixed" {
             let what = "Several flows lead to it and several leave it. It stands as a split";
             self.otherwise(what, node);
-        } else if given.is_none() && into < 2 && out < 2 {
+        } else if kept.is_none() && drawn == "Unspecified" {
             let what = "It neither splits nor joins the flow. It stands as a join";
+            self.otherwise(what, node);
+        }
+        if stated != drawn && (given.is_some() || stated != "Unspecified") {
+            let what =
+                "Its flows do not fit the direction that the file states for it. The flows count";
             self.otherwise(what, node);
         }
         if let Some(draft) = self.found.drafts.get_mut(place) {
@@ -676,9 +830,9 @@ impl<'a, 'i> Reader<'a, 'i> {
         }
     }
 
-    fn attach(&mut self, node: Node<'_, '_>, place: usize) {
+    fn attach(&mut self, node: Node<'a, 'i>, place: usize) {
         let host = node.attribute("attachedToRef");
-        if let Some(host) = host.and_then(|host| self.place(host)) {
+        if let Some(host) = host.and_then(|host| self.place(host, &["process-activity"])) {
             self.link(place, "exception-of", host);
         } else {
             self.leave(
@@ -688,17 +842,16 @@ impl<'a, 'i> Reader<'a, 'i> {
         }
     }
 
-    fn call(&mut self, node: Node<'_, '_>, place: usize) {
-        let Some(called) = node.attribute("calledElement") else {
-            return;
-        };
-        let known = node.attribute((MIF, "called"));
-        let draft = self.found.drafts.get_mut(place);
-        if let (Some(draft), Some(urn)) = (draft, known) {
-            draft.link("decomposed-as", urn);
-        } else if let Some(process) = self.place(called) {
+    fn call(&mut self, node: Node<'a, 'i>, place: usize) {
+        let called = stated(node, "calledElement");
+        let process = called.and_then(|called| self.place(called, &["process-definition"]));
+        if let Some(process) = process {
             self.link(place, "decomposed-as", process);
-        } else {
+        } else if let Some(urn) = address(node, "called") {
+            self.link_to(place, "decomposed-as", urn.to_owned());
+            let what = "The process that it calls is not in the file. The link is that of `mif:called`, also if somebody has changed `calledElement`";
+            self.otherwise(what, node);
+        } else if called.is_some() {
             self.leave("The call of a process that is not in the file", node);
         }
     }
@@ -729,13 +882,12 @@ impl<'a, 'i> Reader<'a, 'i> {
 
     fn add_flow(&mut self, flow: Node<'a, 'i>) {
         self.seen.insert(flow.id());
-        let end = |name| flow.attribute(name).and_then(|id| self.place(id));
-        let (Some(from), Some(to)) = (end("sourceRef"), end("targetRef")) else {
+        let Some([from, to]) = self.ends(flow) else {
             self.leave("A flow from or to something that is no step", flow);
             return;
         };
         self.found.flows += 1;
-        let outcome = self.outcome(flow, to);
+        let outcome = self.outcome(flow, [from, to]);
         let drafts = &self.found.drafts;
         let kind = |place: usize| drafts.get(place).map_or("", |one| one.kind);
         match (kind(from), kind(to)) {
@@ -763,10 +915,8 @@ impl<'a, 'i> Reader<'a, 'i> {
     }
 
     /// The flow as an outcome of the decision that it leaves.
-    fn outcome(&mut self, flow: Node<'a, 'i>, to: usize) -> Value {
-        let from = flow.attribute("sourceRef").and_then(|id| self.place(id));
-        let is_split = from.and_then(|from| self.found.drafts.get(from));
-        let is_split = is_split.is_some_and(Draft::is_split);
+    fn outcome(&mut self, flow: Node<'a, 'i>, [from, to]: [usize; 2]) -> Value {
+        let is_split = self.found.drafts.get(from).is_some_and(Draft::is_split);
         let mut outcome = Map::new();
         let to = self.found.drafts.get(to);
         let (target, next) = to.map_or(("", ""), |to| (to.id.as_str(), to.name()));
@@ -780,18 +930,29 @@ impl<'a, 'i> Reader<'a, 'i> {
                 "The flow has no name, so the name of the next step is the label of the outcome";
             self.otherwise(what, flow);
         }
-        let texts = named(flow, "documentation").map(|part| {
+        let mut texts = Vec::new();
+        for part in named(flow, "documentation") {
             self.seen.insert(part.id());
-            text_of(part)
-        });
-        let texts: Vec<String> = texts.filter(|text| !text.trim().is_empty()).collect();
+            let text = text_of(part);
+            if text.trim().is_empty() {
+                continue;
+            }
+            if is_condition(part) {
+                texts.push(text);
+            } else {
+                self.leave("The documentation of a flow", flow);
+            }
+        }
         if !texts.is_empty() {
             outcome.insert("condition".to_owned(), json!(texts.join("\n\n")));
         }
         if let Some(expression) = named(flow, "conditionExpression").next() {
             self.add_expression(flow, expression, &mut outcome, is_split);
         }
-        if is_default(flow) {
+        let source = flow.attribute("sourceRef");
+        let source = source.and_then(|id| self.nodes.get(self.target(id)));
+        let usual = source.and_then(|source| source.attribute("default"));
+        if usual.is_some_and(|id| flow.attribute("id") == Some(self.target(id))) {
             outcome.insert("is_default".to_owned(), json!(true));
         }
         Value::Object(outcome)
@@ -808,12 +969,15 @@ impl<'a, 'i> Reader<'a, 'i> {
         self.seen.insert(expression.id());
         let language = expression.attribute("language").unwrap_or(self.language);
         let given = text_of(expression);
+        if given.trim().is_empty() {
+            return;
+        }
         let test = feel::test(&given).filter(|_| language.ends_with("/FEEL/"));
         if let Some(test) = test {
             outcome.insert("test".to_owned(), test);
             return;
         }
-        if outcome.contains_key("condition") || given.trim().is_empty() {
+        if outcome.contains_key("condition") {
             self.leave("The expression of a flow that also has a text", flow);
             return;
         }
@@ -850,9 +1014,9 @@ impl<'a, 'i> Reader<'a, 'i> {
         let of = node.tag_name().name();
         for one in node.attributes() {
             let (name, space) = (one.name(), one.namespace());
-            // Only a gateway has a draft that can say which flow is the usual one
-            let is_read = READ.contains(&name) && (name != "default" || of.ends_with("Gateway"));
-            let is_usual = USUAL.contains(&(name, one.value())) || is_read;
+            // Only a split can say which flow is the usual one
+            let is_default = name == "default" && self.draft(node).is_some_and(Draft::is_split);
+            let is_usual = USUAL.contains(&(name, one.value())) || is_default || is_read(of, name);
             if space == Some(MIF) || space == Some(XSI) || (space.is_none() && is_usual) {
                 continue;
             }

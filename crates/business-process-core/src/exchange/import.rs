@@ -1,5 +1,7 @@
 //! Takes the processes of a BPMN file into draft records.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -144,9 +146,15 @@ impl BpmnImport {
             files.of(taken);
         }
         let mut file = |id: &str| files.of(&name_of(id).to_lowercase());
+        let drafts = self.found.drafts.iter().chain([&evidence]);
+        let names = drafts.map(|one| match one.kind {
+            "evidence-item" => (one.urn.clone(), "The BPMN file".to_owned()),
+            _ => (one.urn.clone(), one.name().to_owned()),
+        });
+        let names: BTreeMap<String, String> = names.collect();
         let mut all = vec![(
             file(evidence_id),
-            self.record(&evidence, source_ref, &created),
+            record(&evidence, &names, source_ref, &created),
         )];
         for draft in &self.found.drafts {
             let mut draft = Draft {
@@ -162,7 +170,10 @@ impl BpmnImport {
                 draft.entity.insert(level, json!("extracted"));
                 draft.links.push(("evidenced-by", evidence.urn.clone()));
             }
-            all.push((file(&draft.id), self.record(&draft, source_ref, &created)));
+            all.push((
+                file(&draft.id),
+                record(&draft, &names, source_ref, &created),
+            ));
         }
         Ok(all)
     }
@@ -190,62 +201,65 @@ impl BpmnImport {
             links: Vec::new(),
         }
     }
+}
 
-    fn record(&self, draft: &Draft, source_ref: &str, created: &str) -> String {
-        let (sort, namespace) = match draft.kind {
-            "evidence-item" => ("episodic", "_episodic/evidence"),
-            "role" | "organization-unit" => {
-                ("semantic", "semantic/business-architecture/organization")
-            },
-            "component" | "technology" => ("semantic", "_semantic/entities"),
-            _ => ("procedural", "_procedural/processes"),
-        };
-        let about = if draft.kind == "evidence-item" {
-            "The BPMN file from which these records were taken."
-        } else {
-            "Taken from a BPMN file. Nobody has confirmed it."
-        };
-        let mut entity = draft.entity.clone();
-        entity.insert("entity_type".to_owned(), json!(draft.kind));
-        entity.insert("entity_id".to_owned(), json!(draft.id));
-        let links = draft.links.iter();
-        let links = links.map(|(kind, to)| json!({"type": kind, "target": to}));
-        let mut front = json!({
-            "id": draft.urn.trim_start_matches("urn:mif:"),
-            "type": sort,
-            "created": created,
-            "modified": created,
-            "title": draft.name(),
-            "summary": about,
-            "namespace": namespace,
-            "ontology": {
-                "@type": "OntologyReference",
-                "id": "business-process",
-                "version": "0.2.0",
-            },
-            "entity": entity,
-            "relationships": links.collect::<Value>(),
-            "temporal": {"validFrom": created, "recordedAt": created},
-            "provenance": {
-                "sourceType": "system_generated",
-                "sourceRef": source_ref,
-                "agent": AGENT,
-            },
-        });
-        if let Some(front) = front.as_object_mut().filter(|_| draft.links.is_empty()) {
-            front.remove("relationships");
-        }
-        let mut record = "---".to_owned();
-        yaml(&front, "\n", &mut record);
-        record.extend(["\n---\n\n# ", &plain(draft.name()), "\n\n", about, "\n"]);
-        if !draft.links.is_empty() {
-            record.push_str("\n## Relationships\n\n");
-        }
-        for (kind, to) in &draft.links {
-            let known = self.found.drafts.iter().find(|one| one.urn == *to);
-            let name = plain(known.map_or("The BPMN file", Draft::name));
-            record.extend(["- ", kind, " [", &name, "](", to, ")\n"]);
-        }
-        record
+/// The draft as a record. The names are those of the records that links can lead to.
+fn record(
+    draft: &Draft,
+    names: &BTreeMap<String, String>,
+    source_ref: &str,
+    created: &str,
+) -> String {
+    let (sort, namespace) = match draft.kind {
+        "evidence-item" => ("episodic", "_episodic/evidence"),
+        "role" | "organization-unit" => ("semantic", "semantic/business-architecture/organization"),
+        "component" | "technology" => ("semantic", "_semantic/entities"),
+        _ => ("procedural", "_procedural/processes"),
+    };
+    let about = if draft.kind == "evidence-item" {
+        "The BPMN file from which these records were taken."
+    } else {
+        "Taken from a BPMN file. Nobody has confirmed it."
+    };
+    let mut entity = draft.entity.clone();
+    entity.insert("entity_type".to_owned(), json!(draft.kind));
+    entity.insert("entity_id".to_owned(), json!(draft.id));
+    let links = draft.links.iter();
+    let links = links.map(|(kind, to)| json!({"type": kind, "target": to}));
+    let mut front = json!({
+        "id": draft.urn.trim_start_matches("urn:mif:"),
+        "type": sort,
+        "created": created,
+        "modified": created,
+        "title": draft.name(),
+        "summary": about,
+        "namespace": namespace,
+        "ontology": {
+            "@type": "OntologyReference",
+            "id": "business-process",
+            "version": "0.2.0",
+        },
+        "entity": entity,
+        "relationships": links.collect::<Value>(),
+        "temporal": {"validFrom": created, "recordedAt": created},
+        "provenance": {
+            "sourceType": "system_generated",
+            "sourceRef": source_ref,
+            "agent": AGENT,
+        },
+    });
+    if let Some(front) = front.as_object_mut().filter(|_| draft.links.is_empty()) {
+        front.remove("relationships");
     }
+    let mut record = "---".to_owned();
+    yaml(&front, "\n", &mut record);
+    record.extend(["\n---\n\n# ", &plain(draft.name()), "\n\n", about, "\n"]);
+    if !draft.links.is_empty() {
+        record.push_str("\n## Relationships\n\n");
+    }
+    for (kind, to) in &draft.links {
+        let name = plain(names.get(to).unwrap_or(to));
+        record.extend(["- ", kind, " [", &name, "](", to, ")\n"]);
+    }
+    record
 }

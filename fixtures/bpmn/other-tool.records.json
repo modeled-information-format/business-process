@@ -39,6 +39,7 @@
    {"what": "Elements of the type messageFlow", "elements": ["MessageFlow_1"]},
    {"what": "Elements of the type property", "elements": ["Property_1"]},
    {"what": "Elements of the type textAnnotation", "elements": ["Note_1"]},
+   {"what": "That this work is to send a message", "elements": ["Task_remind"]},
    {"what": "The attribute `messageRef` of a messageEventDefinition", "elements": ["Def_1"]},
    {"what": "The lane of an event. Only work and decisions have somebody who does them", "elements": ["Start_1"]},
    {"what": "The name of a pool, which is not the name of its process", "elements": ["Pool_shop"]}

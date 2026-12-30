@@ -1,5 +1,8 @@
 //! The test of an outcome as an expression in FEEL, the language of DMN.
 
+use std::collections::BTreeSet;
+
+use jiff::civil::Date;
 use serde_json::{Value, json};
 
 pub(super) const LANGUAGE: &str = "https://www.omg.org/spec/DMN/20240513/FEEL/";
@@ -197,9 +200,34 @@ pub(super) fn test(text: &str) -> Option<Value> {
         };
         let found = json!({"input": input, "operator": operator, "value": value});
         // Whatever was read too kindly gives another text
-        (expression(&found).as_deref() == Some(text)).then_some(found)
+        let is_same = expression(&found).as_deref() == Some(text);
+        (is_same && is_allowed(operator, &found["value"])).then_some(found)
     };
     SIGNS.into_iter().find_map(read)
+}
+
+/// Whether the ontology allows the value for this operator.
+fn is_allowed(operator: &str, value: &Value) -> bool {
+    let is_right = |one: &Value| match one {
+        Value::String(text) if is_date(text) => text.parse::<Date>().is_ok(),
+        Value::String(text) => !text.is_empty(),
+        _ => true,
+    };
+    let is_measure = || matches!(kind(value), Some("number" | "date"));
+    let all = value.as_array().map_or(&[][..], Vec::as_slice);
+    match operator {
+        "less" | "greater" => is_measure() && is_right(value),
+        "between" => all.len() == 2 && is_measure() && all.iter().all(is_right),
+        "one-of" => {
+            let mut seen = BTreeSet::new();
+            let mut is_new = |one: &Value| {
+                let number = one.as_f64().map(|number| number.to_string());
+                seen.insert(number.unwrap_or_else(|| one.to_string()))
+            };
+            kind(value).is_some() && all.iter().all(|one| is_right(one) && is_new(one))
+        },
+        _ => is_right(value),
+    }
 }
 
 fn only(text: &str) -> Option<Value> {
@@ -266,7 +294,6 @@ mod tests {
     fn every_test_that_is_written_is_read_back() {
         let tests = [
             ("equal", json!("a \"b\" \\ != c\nd, e")),
-            ("equal", json!("")),
             ("not-equal", json!(true)),
             ("less", json!("2026-12-29")),
             ("greater", json!(-2.5)),
@@ -296,6 +323,16 @@ mod tests {
             "Fee (USD) > 5",
             "Word = \"a",
             "Fee > [1..2]",
+            "Word = \"\"",
+            "Word < \"M\"",
+            "Word in [\"a\"..\"b\"]",
+            "Paid > true",
+            "Fee in [1..date(\"2026-12-29\")]",
+            "Fee in (1, \"a\")",
+            "Fee in (1, 1.0)",
+            "Word in (\"a\", \"\")",
+            "Word in (\"a\", \"a\")",
+            "Due > date(\"2026-13-45\")",
         ];
         for text in texts {
             assert_eq!(test(text), None, "{text}");

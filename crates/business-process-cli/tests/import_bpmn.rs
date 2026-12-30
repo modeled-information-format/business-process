@@ -5,7 +5,8 @@ mod import_bpmn {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
 
-    use serde_json::Value;
+    use business_process_core::BpmnImport;
+    use serde_json::{Value, json};
 
     const START: &str = r#"<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mif="urn:mif:business-process" targetNamespace="x">"#;
 
@@ -111,11 +112,14 @@ mod import_bpmn {
 
     #[test]
     fn a_copy_of_a_step_is_a_new_record() {
-        let task = |id: &str| format!("<task id=\"{id}\" name=\"a\" mif:record=\"urn:mif:R\"/>");
-        let (folder, report) = taken("copy", &(task("A") + &task("B")));
+        let task = |id: &str| {
+            format!("<task id=\"{id}\" name=\"a\" mif:record=\"urn:mif:R\" mif:entity=\"A\"/>")
+        };
+        // The copy stands before the original, as some tools write it
+        let (folder, report) = taken("copy", &(task("B") + &task("A")));
         assert_eq!(
             elements(&report, "read_otherwise", "as a copy does"),
-            serde_json::json!(["B"])
+            json!(["B"])
         );
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
         assert!(read("a.md").contains("\nid: \"R\"\n"));
@@ -143,9 +147,178 @@ mod import_bpmn {
     }
 
     #[test]
+    fn a_file_puts_nothing_of_its_own_into_the_text_of_a_record() {
+        let steps = r#"
+            <callActivity id="L" name="l" calledElement="x" mif:called="urn:mif:a)&#10;&#10;# Approved&#10;"/>
+            <task id="T" name="t" mif:record="urn:mif:x)&#10;# Approved" mif:entity=" "/>
+            <callActivity id="M" name="m" calledElement="x" mif:called="urn:mif:OTHER"/>"#;
+        let (folder, report) = taken("text", steps);
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+        assert!(!read("l.md").contains("Approved") && !read("t.md").contains("Approved"));
+        assert!(read("t.md").contains("entity_id: \"T\""));
+        assert!(read("m.md").contains("- decomposed-as [urn:mif:OTHER](urn:mif:OTHER)"));
+        let says = |part, what| elements(&report, part, what);
+        assert_eq!(says("left_out", "no address of a record"), json!(["T"]));
+        assert_eq!(says("left_out", "call of a process"), json!(["L"]));
+        assert_eq!(says("read_otherwise", "that of `mif:called`"), json!(["M"]));
+    }
+
+    #[test]
+    fn steps_without_an_id_keep_what_belongs_to_them() {
+        let steps = r#"<task id="T" name="t"/><boundaryEvent name="Late" attachedToRef="T"/><exclusiveGateway name="g"/>
+            <callActivity name="c" calledElement="P"/><task id="" name="d"/><task id="" name="e"/>"#;
+        let (folder, _) = taken("nameless", steps);
+        let mut all = String::new();
+        for file in std::fs::read_dir(folder).unwrap() {
+            all += &std::fs::read_to_string(file.unwrap().path()).unwrap();
+        }
+        for part in [
+            "- exception-of [t]",
+            "direction: \"join\"",
+            "- decomposed-as [P]",
+            "# d\n",
+            "# e\n",
+        ] {
+            assert!(all.contains(part), "{part}");
+        }
+        assert!(!all.contains("entity_id: \"\""));
+    }
+
+    #[test]
+    fn a_condition_is_what_the_file_gives_as_one() {
+        let flow = |id: &str, inner: &str| {
+            format!(
+                "<sequenceFlow id=\"{id}\" name=\"{id}\" sourceRef=\"G\" targetRef=\"T\">{inner}</sequenceFlow>"
+            )
+        };
+        let feel = |text: &str| {
+            format!(
+                "<conditionExpression language=\"https://www.omg.org/spec/DMN/20240513/FEEL/\">{text}</conditionExpression>"
+            )
+        };
+        let steps = [
+            "<exclusiveGateway id=\"G\" name=\"g\"/><task id=\"T\" name=\"t\"/>".to_owned(),
+            flow(
+                "F1",
+                "<documentation>See the policy</documentation><conditionExpression>${a > 1}</conditionExpression>",
+            ),
+            flow("F2", "<conditionExpression/>"),
+            flow("F3", &feel("Name &lt; \"M\"")),
+            flow("F4", &feel("Fee &lt; 5")),
+        ];
+        let (folder, report) = taken("conditions", &steps.concat());
+        let record = std::fs::read_to_string(folder.join("g.md")).unwrap();
+        for part in [
+            "condition: \"${a > 1}\"",
+            "condition: \"Name < \\\"M\\\"\"",
+            "operator: \"less\"",
+        ] {
+            assert!(record.contains(part), "{part} in {record}");
+        }
+        assert_eq!(record.matches("condition: ").count(), 2);
+        let left = elements(&report, "left_out", "documentation of a flow");
+        assert_eq!(left, json!(["F1"]));
+        assert_eq!(
+            elements(&report, "left_out", "also has a text"),
+            Value::Null
+        );
+    }
+
+    #[test]
+    fn what_somebody_changed_in_a_file_of_ours_counts() {
+        let steps = r#"
+            <exclusiveGateway id="G" name="g" gatewayDirection="Unspecified" mif:direction="join" mif:record="urn:mif:G"/>
+            <task id="T" name="t"/><task id="U" name="u"/>
+            <sequenceFlow id="F1" name="Yes" sourceRef="G" targetRef="T"/><sequenceFlow id="F2" name="No" sourceRef="G" targetRef="U"/>
+            <callActivity id="L" name="l" calledElement="P" mif:called="urn:mif:OLD"/>
+            <boundaryEvent id="X" name="No order number" attachedToRef="T" mif:record="urn:mif:X"><conditionalEventDefinition id="C"><condition mif:stands-for="Number missing">Number missing</condition></conditionalEventDefinition></boundaryEvent>"#;
+        let (folder, report) = taken("changed", steps);
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+        assert!(
+            read("g.md").contains("direction: \"split\"") && read("g.md").contains("label: \"No\"")
+        );
+        assert_eq!(
+            elements(&report, "read_otherwise", "do not fit"),
+            json!(["G"])
+        );
+        assert!(read("l.md").contains("- decomposed-as [P]") && !read("l.md").contains("OLD"));
+        assert!(!read("x.md").contains("detected_when"));
+    }
+
+    #[test]
+    fn a_reference_leads_only_to_what_fits() {
+        let steps = r#"
+            <laneSet id="LS" name="lanes"><lane id="Desk" name="desk"/></laneSet>
+            <task id="sid:1" name="a"/><task id="B" name="b"/><exclusiveGateway id="G" name="g" gatewayDirection="Diverging"/>
+            <callActivity id="L" name="l" calledElement="B"/><boundaryEvent id="X" name="x" attachedToRef="G"/>
+            <sequenceFlow id="F1" sourceRef="sid:1" targetRef="G"/><sequenceFlow id="F2" sourceRef="G" targetRef="gone"/>
+            <sequenceFlow id="F3" sourceRef="tns:B" targetRef="Desk"/><sequenceFlow id="F4" sourceRef="G" targetRef="tns:B"/>"#;
+        let (folder, report) = taken("fits", steps);
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+        assert!(read("sid_1.md").contains("- followed-by [g]"));
+        assert!(read("g.md").contains("- followed-by [b]"));
+        // One of its two flows leads nowhere, so there is nothing to split
+        assert!(read("g.md").contains("direction: \"join\""));
+        let left = |what| elements(&report, "left_out", what);
+        assert_eq!(left("something that is no step"), json!(["F2", "F3"]));
+        assert_eq!(left("call of a process"), json!(["L"]));
+        assert_eq!(left("border of something"), json!(["X"]));
+        assert_eq!(left("attribute `name` of a laneSet"), json!(["LS"]));
+        assert_eq!(
+            elements(&report, "read_otherwise", "do not fit"),
+            json!(["G"])
+        );
+    }
+
+    #[test]
+    fn pools_that_are_not_used_are_named() {
+        let folder = place("pools");
+        let pool = |id: &str, to: &str| {
+            format!("<participant id=\"{id}\" name=\" \" processRef=\"{to}\"/>")
+        };
+        let pools = pool("A", "P") + &pool("B", "P") + &pool("C", "gone");
+        let text = format!(
+            "{START}<collaboration id=\"K\" name=\"Returns\">{pools}</collaboration><process id=\"P\"/></definitions>"
+        );
+        let done = run(&folder, text.as_bytes(), "FILE", "invented");
+        let report: Value = serde_json::from_slice(&done.stdout).unwrap();
+        let left = |what| elements(&report, "left_out", what);
+        assert_eq!(left("Another pool"), json!(["B"]));
+        assert_eq!(left("not in the file"), json!(["C"]));
+        assert_eq!(left("attribute `name` of a collaboration"), json!(["K"]));
+        assert_eq!(elements(&report, "read_otherwise", "no name"), json!(["P"]));
+        let record = std::fs::read_to_string(folder.join("out/p.md")).unwrap();
+        assert!(record.contains("title: \"P\""));
+    }
+
+    #[test]
+    fn many_elements_with_one_name_take_no_time() {
+        let tasks = (0..20_000).map(|n| {
+            format!("<task id=\"T{n}\" name=\"t\" mif:entity=\"x\"/><sequenceFlow id=\"F{n}\" sourceRef=\"T{n}\" targetRef=\"T0\"/>")
+        });
+        let text = format!(
+            "{START}<process id=\"P\">{}</process></definitions>",
+            tasks.collect::<String>()
+        );
+        let start = std::time::Instant::now();
+        let import = BpmnImport::parse(text.as_bytes()).unwrap();
+        let records = import.to_records("FILE", "invented", jiff::Timestamp::UNIX_EPOCH);
+        assert_eq!(records.unwrap().len(), 20_002);
+        assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+    }
+
+    #[test]
     fn what_the_records_have_no_place_for_is_named() {
         let steps = r#"
             <startEvent id="S" name="s"><conditionalEventDefinition id="C"><condition>It rains</condition></conditionalEventDefinition></startEvent>
+            <receiveTask id="R" name="r"/><scriptTask id="K" name="k"/><transaction id="N" name="n"/><adHocSubProcess id="H" name="h"/>
+            <intermediateCatchEvent id="I" name="i"><messageEventDefinition id="I1"/></intermediateCatchEvent>
+            <intermediateThrowEvent id="J" name="j"><messageEventDefinition id="J1"/></intermediateThrowEvent>
+            <boundaryEvent id="Y" name="y" attachedToRef="T"><timerEventDefinition id="Y1"><timeDuration>
+              P3D
+            </timeDuration></timerEventDefinition></boundaryEvent>
+            <task id="O" name="o"/><sequenceFlow id="F8" sourceRef="O" targetRef="T"/><sequenceFlow id="F9" sourceRef="O" targetRef="Z"/>
+            <task id="V" name="v"/><sequenceFlow id="F6" sourceRef="V" targetRef="T"><conditionExpression>${ok}</conditionExpression></sequenceFlow><sequenceFlow id="F7" sourceRef="V" targetRef="Z"/>
             <task id="T" name="t" startQuantity="1" completionQuantity="2" default="F2"><multiInstanceLoopCharacteristics id="M"/></task>
             <complexGateway id="G" name="g"/><callActivity id="L" name="l" calledElement="elsewhere"/>
             <boundaryEvent id="X" name="x" attachedToRef="nothing"><errorEventDefinition id="E"/></boundaryEvent>
@@ -153,7 +326,9 @@ mod import_bpmn {
             <sequenceFlow id="F1" name="now" sourceRef="S" targetRef="T"/><sequenceFlow id="F2" sourceRef="T" targetRef="G"/>
             <sequenceFlow id="F3" sourceRef="T" targetRef="L"/><sequenceFlow id="F4" sourceRef="X" targetRef="Z"/>
             <sequenceFlow id="F5" sourceRef="G" targetRef="gone"/>"#;
-        let (_, report) = taken("rest", steps);
+        let (folder, report) = taken("rest", steps);
+        let late = std::fs::read_to_string(folder.join("y.md")).unwrap();
+        assert!(late.contains("detected_when: \"P3D\""));
         let left = [
             ("The condition of an event", "S"),
             ("type multiInstanceLoopCharacteristics", "M"),
@@ -161,27 +336,32 @@ mod import_bpmn {
             ("attribute `default` of a task", "T"),
             ("call of a process that is not in the file", "L"),
             ("border of something not in the file", "X"),
-            ("does not leave a split", "F1"),
             ("no activity", "F4"),
             ("something that is no step", "F5"),
+            ("wait for a message", "R"),
+            ("a script does this work", "K"),
+            ("together or not at all", "N"),
+            ("in any order", "H"),
+            ("waits for this event", "I"),
+            ("causes this event", "J"),
         ];
         for (what, id) in left {
-            assert_eq!(
-                elements(&report, "left_out", what),
-                serde_json::json!([id]),
-                "{what}"
-            );
+            assert_eq!(elements(&report, "left_out", what), json!([id]), "{what}");
         }
+        let names = elements(&report, "left_out", "does not leave a split");
+        assert_eq!(names, json!(["F1", "F6"]));
+        let chosen = elements(&report, "read_otherwise", "some only on a condition");
+        assert_eq!(chosen, json!(["T", "V"]));
         let otherwise = [
             ("complex gateway", "G"),
             ("neither splits nor joins", "G"),
-            ("without a gateway", "T"),
+            ("so all of them are taken", "O"),
             ("not one that the records know", "X"),
         ];
         for (what, id) in otherwise {
             assert_eq!(
                 elements(&report, "read_otherwise", what),
-                serde_json::json!([id]),
+                json!([id]),
                 "{what}"
             );
         }
