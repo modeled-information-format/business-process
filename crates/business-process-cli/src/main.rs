@@ -3,6 +3,7 @@
 mod compare;
 mod export;
 mod export_github;
+mod import_bpmn;
 mod import_desktop;
 mod import_log;
 mod read_back;
@@ -99,6 +100,12 @@ enum Command {
     ///
     /// Exit status: as for `export-bpmn`.
     ExportDmn(export::Export),
+    /// Takes the processes of a BPMN 2.0 file, from any tool, into draft records in a new folder. Prints
+    /// as JSON what was read, what was read in another way than the file has it, and what was left out.
+    ///
+    /// Exit status: 0 done, 2 wrong use, 3 the folder is already there, 4 the file or an option could
+    /// not be used, 5 writing failed. If that was the output only, the records are there.
+    ImportBpmn(import_bpmn::ImportBpmn),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -162,6 +169,7 @@ fn main() -> ExitCode {
         Command::ReadBack(read_back) => read_back.run(),
         Command::ExportBpmn(export) => export.run(business_process_core::export_bpmn),
         Command::ExportDmn(export) => export.run(business_process_core::export_dmn),
+        Command::ImportBpmn(import) => import.run(),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {
