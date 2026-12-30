@@ -2,7 +2,9 @@
 
 An agent works through invented cases of two examples, the supplier invoice and the Tidepool release. The [runner](../../docs/reference/automate.md#carry-out-the-workflow) carries out what it proposes, with simulated tools only. Code compares what happened with what had to happen.
 
-**No model has run yet.** The owner first sees the number of questions and tokens, and says yes or no.
+**The cases, their right results, the question to the model and the scoring are frozen with the commit that adds this line.** No reported case had been run before it. On 2026-12-30, Claude Opus 5.6 had only run the four tuning cases, once: all four were right. That took 9 questions, 14,174 tokens in and 269 out, and nothing was changed afterwards.
+
+The reported cases and the question have the digest `60167b638486a8d4b060dd29b19a20b8f3004dee67ef5101b57f95f239b9287a`. `score` refuses runs that were made with another one. The model is asked through Claude Code, version 2.1.358.
 
 | File | What it holds |
 |---|---|
