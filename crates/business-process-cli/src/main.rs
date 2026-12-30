@@ -62,8 +62,8 @@ enum Command {
     /// used, 5 writing the result failed. If that was the output only, the record is there.
     ImportLog(Box<import_log::ImportLog>),
     /// Compares the records of a process, as one source states it, with its other definitions and with
-    /// the summaries of its runs. Prints the disagreements, what is not sure, and what a record
-    /// holds already, as JSON. With --out it also writes the new disagreements as records.
+    /// the summaries of its runs. Prints the disagreements, what is not sure, what a record
+    /// holds already, and what it did not compare, as JSON. With --out it also writes the new disagreements as records.
     ///
     /// Exit status: 0 nothing to look at, 1 something to look at, 2 wrong use, 3 the folder for the
     /// records is already there, 4 a record or an option could not be used, 5 writing failed. If that

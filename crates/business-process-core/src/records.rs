@@ -80,6 +80,12 @@ impl Record {
         self.entity()[name].as_str().unwrap_or_default()
     }
 
+    /// The types of its links, each once.
+    pub(crate) fn link_types(&self) -> BTreeSet<&str> {
+        let links = self.data["relationships"].as_array().into_iter().flatten();
+        links.filter_map(|link| link["type"].as_str()).collect()
+    }
+
     /// The items of a list attribute of the entity.
     pub(crate) fn list(&self, name: &str) -> &[Value] {
         self.entity()[name].as_array().map_or(&[], Vec::as_slice)

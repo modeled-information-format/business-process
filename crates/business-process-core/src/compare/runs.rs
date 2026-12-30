@@ -23,6 +23,12 @@ pub(super) fn compare<'a>(records: &'a Records, first: &Side<'a>, found: &mut Fo
             first,
             record: run,
         };
+        for part in &first.parts {
+            if part.kind() != "process-activity" {
+                let why = "a log shows only whether and when an activity was done";
+                found.left.add(why, [*part]);
+            }
+        }
         run.skips(found);
         run.doubts(found);
     }
@@ -49,15 +55,32 @@ impl<'a> Run<'a, '_> {
         parts.find(|part| part.id() == id)
     }
 
+    /// The activities that no row of this run says anything about.
+    fn without_row(&self, found: &mut Found<'a>) {
+        let rows = self.record.list("skipped_counts");
+        for part in &self.first.parts {
+            let mut rows = rows.iter();
+            let has_row = rows.any(|row| row["activity_id"].as_str() == Some(part.id()));
+            if part.kind() == "process-activity" && !has_row {
+                let why = "the summary of a run has no row in `skipped_counts` for them";
+                found.left.add(why, [*part]);
+            }
+        }
+    }
+
     /// The steps that were left out or came too late.
     fn skips(&self, found: &mut Found<'a>) {
         let run = self.record.name();
-        if !self.record.entity()["skipped_counts"].is_array() {
+        if self.record.entity()["skipped_counts"].is_array() {
+            self.without_row(found);
+        } else {
             let why = format!("{run} does not say which steps were skipped. Import its log again");
             found.unsure([self.record], why);
         }
         for row in self.record.list("skipped_counts") {
             let Some(step) = self.element(&row["activity_id"]) else {
+                let why = "a row in `skipped_counts` names an activity that is not compared";
+                found.left.add(why, [self.record]);
                 continue;
             };
             let name = named(step);

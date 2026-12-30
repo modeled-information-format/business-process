@@ -11,6 +11,7 @@ mod github;
 mod log;
 mod ontology;
 mod outcomes;
+mod parts;
 mod records;
 mod rules;
 mod runs;

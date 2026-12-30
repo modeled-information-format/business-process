@@ -102,23 +102,30 @@ mod compare {
     /// What the command answers to a case that is not as it should be, for each order of the files.
     fn faults(whole: &Value, case: &Value) -> Vec<String> {
         let name = case["name"].as_str().unwrap();
-        let expected = json!({
+        let mut expected = json!({
             "disagreements": case["disagreements"],
             "not_sure": case["not_sure"],
             "already_recorded": case["already_recorded"],
         });
         let records = records(whole, case);
-        let answer = |is_turned: bool| {
+        let mut answer = |is_turned: bool| {
             let place = |place| if is_turned { 999 - place } else { place };
             let folder = write(&format!("{name}-{is_turned}"), &records, |at| {
                 format!("{:03}-", place(at))
             });
             let (status, out, err) = run(&folder, &options(case));
             let found: Value = serde_json::from_str(&out).unwrap_or_default();
-            let is_right = found == expected && status.map(i64::from) == case["status"].as_i64();
+            // A case that does not say what was passed over leaves that open
+            let left = case
+                .get("not_compared")
+                .unwrap_or_else(|| &found["not_compared"]);
+            expected["not_compared"] = left.clone();
+            let is_right = !left.is_null()
+                && found == expected
+                && status.map(i64::from) == case["status"].as_i64();
             (!is_right).then(|| format!("{name}: status {status:?}\n{out}{err}"))
         };
-        [false, true].into_iter().filter_map(answer).collect()
+        [false, true].into_iter().filter_map(&mut answer).collect()
     }
 
     #[test]

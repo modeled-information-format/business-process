@@ -180,13 +180,14 @@ The command ends with status 0, or with 1 if `notes` names something that was le
 cargo run --quiet -- compare <folder> --process <entity_id> --out <new folder>
 ```
 
-Without `--with`, the other definitions are those with the same `process_key`. The runs are the `process-run` records with a `run-of` link to the first definition. The result is JSON with three lists:
+Without `--with`, the other definitions are those with the same `process_key`. The runs are the `process-run` records with a `run-of` link to the first definition. The result is JSON with four lists:
 
 | Name | What it holds |
 |---|---|
 | `disagreements` | Differences that are sure: a step that one source does not have or the log lacks, another order, another performer, another condition |
 | `not_sure` | What may be a difference, and why that is open, such as two steps that may be the same under other names |
 | `already_recorded` | Differences that a record in the folder holds already. If one was settled, and newer runs still show it, they are named |
+| `not_compared` | What the command passed over, with the reason and the number. Without it, empty lists would look like agreement |
 
 With `--out`, each new disagreement is also written as a `source-disagreement` record, with what each source says and its evidence. Move these into the folder with the records, so that the next comparison knows them. The command does not say which source is right: [a person settles it](docs/reference/compare.md#keep-and-settle-the-new-records). What is not sure never becomes a record.
 

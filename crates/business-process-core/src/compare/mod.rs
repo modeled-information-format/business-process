@@ -3,6 +3,7 @@
 mod against;
 mod error;
 mod known;
+mod left;
 mod record;
 mod runs;
 mod sides;
@@ -13,6 +14,7 @@ use serde_json::{Value, json};
 
 pub use error::CompareError;
 use known::Known;
+use left::{Fields, Left};
 use sides::{Matches, Side};
 
 use crate::Records;
@@ -140,6 +142,7 @@ struct Open<'a> {
 struct Found<'a> {
     sure: Vec<Difference<'a>>,
     open: Vec<Open<'a>>,
+    left: Left<'a>,
 }
 
 impl<'a> Found<'a> {
@@ -178,6 +181,7 @@ pub struct Comparison<'a> {
     causes: Vec<&'static str>,
     open: Vec<Open<'a>>,
     known: Vec<Known<'a>>,
+    left: Left<'a>,
 }
 
 impl<'a> Comparison<'a> {
@@ -198,7 +202,16 @@ impl<'a> Comparison<'a> {
         for other in &theirs {
             let matches = Matches::new(&ours, other, asked).with_aliases(records, &asked.same);
             against::compare(records, [&ours, other], &matches, &mut found);
+            let fields = Fields {
+                records,
+                definitions: [first, other.definition],
+                matches: &matches,
+            };
+            fields.add(&mut found.left);
+            found.left.of_side(other);
         }
+        found.left.of_side(&ours);
+        found.left.beside(records, first, &theirs);
         runs::compare(records, &ours, &mut found);
         let (mut new, mut known) = (Vec::new(), Vec::new());
         for one in joined(found.sure) {
@@ -219,6 +232,7 @@ impl<'a> Comparison<'a> {
             new,
             open,
             known,
+            left: found.left,
         })
     }
 
@@ -248,6 +262,7 @@ impl<'a> Comparison<'a> {
             "disagreements": new.collect::<Value>(),
             "not_sure": open.collect::<Value>(),
             "already_recorded": self.known.iter().map(Known::to_json).collect::<Value>(),
+            "not_compared": self.left.to_json(),
         })
     }
 }

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{Claim, CompareError, Comparing, Said, by_name, named, plain, quoted};
 use crate::Records;
 use crate::log::flow::Order;
+use crate::parts::Parts;
 use crate::records::{Record, without_blanks};
 
 /// The groups in which records that have no match are looked at together.
@@ -20,11 +21,19 @@ const PERFORMERS: [&str; 4] = ["role", "organization-unit", "component", "techno
 /// What the extraction skill writes where the sources name nobody.
 const NOT_STATED: &str = "not stated in the sources";
 
+/// Whether a role or system only stands in for one that no source names.
+pub(crate) fn names_nobody(record: &Record) -> bool {
+    let name = plain(record.text("name"));
+    name.is_empty() || name == NOT_STATED
+}
+
 /// One definition with what belongs to it.
 pub(super) struct Side<'a> {
     pub(super) definition: &'a Record,
     /// Its records that are compared, by their names.
     pub(super) parts: Vec<&'a Record>,
+    /// Those that are not.
+    pub(super) left: Vec<&'a Record>,
     /// The order of its steps, if it has one.
     pub(super) order: Option<Order<'a>>,
     /// Everybody that it names for some work, as they are compared.
@@ -33,15 +42,19 @@ pub(super) struct Side<'a> {
 
 impl<'a> Side<'a> {
     pub(super) fn new(records: &'a Records, definition: &'a Record) -> Self {
-        let elements = records.targets(definition, "has-element");
-        let ids: BTreeSet<&str> = elements.iter().map(|one| one.id()).collect();
-        let rules = records.iter().filter(|rule| {
-            let mut applies = rule.list("applies_to_ids").iter();
-            rule.kind() == "process-rule"
-                && applies.any(|id| id.as_str().is_some_and(|id| ids.contains(id)))
-        });
-        let parts = elements.iter().copied().chain(rules);
-        let parts = by_name(parts.filter(|one| one.is_current() && is_compared(one)));
+        let Parts {
+            named,
+            exceptions,
+            rules,
+            past,
+        } = Parts::new(records, definition);
+        let all = named
+            .into_iter()
+            .chain(exceptions.into_iter().map(|(one, _)| one));
+        let all = all.chain(rules).chain(past);
+        let (parts, left): (Vec<&Record>, Vec<&Record>) =
+            all.partition(|one| one.is_current() && is_compared(one));
+        let parts = by_name(parts.into_iter());
         let is_ordered = matches!(definition.text("flow_style"), "" | "ordered");
         let work = ["activity-performed-by", "decided-by"];
         let known = (parts.iter())
@@ -52,6 +65,7 @@ impl<'a> Side<'a> {
         Self {
             definition,
             parts,
+            left,
             order: is_ordered.then(|| Order::new(records)),
             known,
         }
@@ -97,7 +111,7 @@ pub(super) fn first<'a>(
     }
 }
 
-fn definitions(records: &Records) -> Vec<&Record> {
+pub(super) fn definitions(records: &Records) -> Vec<&Record> {
     by_name(records.iter().filter(|r| r.kind() == "process-definition"))
 }
 
@@ -327,6 +341,14 @@ impl<'a> Matches<'a> {
             return String::new();
         }
         format!(" (a person said that {} are the same)", all.join(", and "))
+    }
+
+    /// The name that stands for all that a person says are the same.
+    pub(super) fn canonical(&self, name: &str) -> String {
+        let name = plain(name);
+        let pairs = self.aliases.iter().map(|pair| pair.map(plain));
+        let same = pairs.filter(|pair| pair.contains(&name)).flatten().min();
+        same.unwrap_or(name)
     }
 
     /// Whether two names stand for one role or system.

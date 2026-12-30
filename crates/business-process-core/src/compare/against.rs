@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::sides::{GROUPS, Match, Matches, Side, with_quotes, without_quotes};
+use super::sides::{GROUPS, Match, Matches, Side, names_nobody, with_quotes, without_quotes};
 use super::{
     CONDITION, Difference, EXTRA, Found, MISSING, ORDER, PERFORMER, Said, by_name, listed, named,
     plain, quoted,
@@ -162,6 +162,11 @@ impl<'a> Pair<'a, '_> {
         let people = [both.ours, both.theirs].map(|one| self.records.targets(one, link));
         let [ours, theirs] = &people;
         let Some(is_sure) = self.matches.differ([ours, theirs], self.sides) else {
+            let named = [ours, theirs].map(|of| of.iter().any(|one| !names_nobody(one)));
+            if named[0] != named[1] {
+                let why = "only one side says who does it";
+                found.left.add(why, [both.ours, both.theirs]);
+            }
             return;
         };
         let names = people.each_ref().map(|of| {
@@ -306,13 +311,21 @@ impl<'a> Pair<'a, '_> {
             next.find(|to| comparable(to.name()) == name)
         };
         let targets = (target(both.ours, one), target(both.theirs, other));
+        let pair = [both.ours, both.theirs];
         let (Some(ours), Some(theirs)) = targets else {
+            let why = "an outcome does not say where it leads";
+            found.left.add(why, pair);
             return;
         };
         let mut matched = self.matches.both.iter();
         let is_matched = matched.any(|m| m.theirs.path == theirs.path);
         let same = self.matches.of(ours);
-        if !is_matched || same.is_none_or(|same| same.path == theirs.path) {
+        if same.is_some_and(|same| same.path == theirs.path) {
+            return;
+        }
+        if !is_matched || same.is_none() {
+            let why = "an outcome leads to a step that has no match or is not compared";
+            found.left.add(why, pair);
             return;
         }
         let label = quoted(&shown(&one["label"]));
@@ -345,8 +358,15 @@ impl<'a> Pair<'a, '_> {
         let label = quoted(&shown(&one["label"]));
         let decision = named(both.ours);
         let (our_test, their_test) = (&one["test"], &other["test"]);
+        if says_when(one) != says_when(other) {
+            let why = "the two sides do not say in the same way when an outcome applies";
+            found.left.add(why, [both.ours, both.theirs]);
+        }
         let (Some(ours), Some(theirs)) = (meaning(our_test), meaning(their_test)) else {
-            let text = |outcome: &Value| outcome["condition"].as_str().map(str::to_owned);
+            let text = |outcome: &Value| {
+                let text = outcome["condition"].as_str().map(str::to_owned);
+                text.filter(|text| !text.trim().is_empty())
+            };
             if let (Some(ours), Some(theirs)) = (text(one), text(other)) {
                 let what = format!("The condition of {label} in {decision} is in other words");
                 self.in_other_words(found, both, &what, [ours, theirs]);
@@ -372,6 +392,8 @@ impl<'a> Pair<'a, '_> {
     /// Which step comes first.
     fn order(&self, found: &mut Found<'a>) {
         let [Some(ours), Some(theirs)] = self.sides.map(|side| side.order.as_ref()) else {
+            let why = "at least one of the two has no fixed order, so the order is not compared";
+            found.left.add(why, self.sides.map(|side| side.definition));
             return;
         };
         let is_step =
@@ -424,6 +446,17 @@ impl<'a> Pair<'a, '_> {
             theirs,
         }
     }
+}
+
+/// How an outcome says when it applies: in words, as a test, or as the default.
+fn says_when(outcome: &Value) -> [bool; 3] {
+    let condition = outcome["condition"].as_str().unwrap_or_default();
+    let has_words = !condition.trim().is_empty();
+    [
+        has_words,
+        outcome["test"].is_object(),
+        outcome["is_default"] == true,
+    ]
 }
 
 /// Two steps whose order is not the same on both sides.

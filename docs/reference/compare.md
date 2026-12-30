@@ -28,19 +28,20 @@ The runs are all `process-run` records with a `run-of` link to the first definit
 
 A difference is **sure** if the records alone show it. If it could also be the same thing in other words, or if the import of a log left it open, it is **not sure**.
 
-The output is JSON with three lists:
+The output is JSON with four lists:
 
 | List | What one entry is |
 |---|---|
 | `disagreements` | A sure difference that no record holds yet: its `kind`, `name`, `elements`, `suspected_cause` and `claims`, as in the record |
 | `not_sure` | Something that may be a difference: the `elements`, and `why` it is open |
 | `already_recorded` | A sure difference that a record of the folder holds already. See [the same difference again](#the-same-difference-again) |
+| `not_compared` | What the command passed over: `why`, the `count`, and the `elements`. See [what is not compared](#what-is-not-compared) |
 
 `elements` has the `entity_id` of each record that the entry is about, on all sides. The order of the files changes nothing.
 
 ## Which records are the same
 
-Two definitions are compared record by record. These belong to a definition: what it names with `has-element`, and each `process-rule` that names one of these in `applies_to_ids`. What no longer holds, so has the status `retired` or `superseded`, is not compared. Neither are joins, nor parallel and inclusive splits, because sources seldom state them as such. They count only for the order.
+Two definitions are compared record by record. These belong to a definition: what it names with `has-element`, each `process-exception` with an `exception-of` link to the definition or one of its steps, and each `process-rule` that is about the definition, a step or an exception, by a `governs-work` link or in `applies_to_ids`. `read-back` takes the same ones. What no longer holds, so has the status `retired` or `superseded`, is not compared. Neither are joins, nor parallel and inclusive splits, because sources seldom state them as such. They count only for the order.
 
 A record that both definitions name is the same on both sides. Two records are the same if a person says so with `--same`, or if both have the same type and the same name. Capitals and the number of blanks do not count. If one side has a name twice, that name matches nothing. The command never guesses from names that are only alike.
 
@@ -59,14 +60,14 @@ A record that both definitions name is the same on both sides. Two records are t
 | `performer` | Who does an activity (`activity-performed-by`) or takes a decision (`decided-by`) |
 | `condition` | The outcomes of a decision |
 
-**Performer.** The names are compared as above. A role or system is the same if it is one record, has the same name, or was named with `--same`. If one side names nobody, or its name is `Not stated in the sources`, there is no difference. A difference is sure if one side knows both names, for any of its work, or if one side names only roles and the other only systems. Otherwise it is not sure, because one role can have two names.
+**Performer.** The names are compared as above. A role or system is the same if it is one record, has the same name, or was named with `--same`. If one side names nobody, or its name is `Not stated in the sources`, there is no difference, but an entry in `not_compared`. A difference is sure if one side knows both names, for any of its work, or if one side names only roles and the other only systems. Otherwise it is not sure, because one role can have two names.
 
 **Condition.** Outcomes are the same if their labels are. Labels that only one side has are a disagreement. If both sides have labels left, that is not sure. For the same outcome:
 
 - It is a disagreement if it leads to different steps, and each of the two steps has a match on the other side.
 - It is a disagreement if both have a `test` with the same `input`, the tests do not mean the same, and all their values are numbers, dates, or true and false.
 - Other tests that do not mean the same are not sure. So are conditions in different words, unless the two tests mean the same. Whether two wordings mean the same is for a person to say.
-- If only one side says when the outcome applies, there is no difference.
+- If only one side says when the outcome applies, there is no difference, but an entry in `not_compared`.
 
 **Rules** with different `statements` are not sure, for the same reason.
 
@@ -96,6 +97,31 @@ What the import left open stays open. These are in `not_sure`:
 - each name in `unmatched_activities` that is not the name of an event or a decision of the process, because it may be another name of a known activity. If it is, add it to the `log_names` of that activity, and import the log again;
 - a run without `skipped_counts`. Import the log again to get them;
 - every difference of a run that followed another version than the definition has now.
+
+## What is not compared
+
+Empty lists do not mean that the sources agree in everything. `not_compared` names what the command passed over. It does not change the exit status, because every process has some of it. So read it before you say that two sources agree.
+
+| `why` | What it is about |
+|---|---|
+| `` `<name>` of <kind> is not the same, or only one side states it `` | A field or a link that no rule on this page covers, such as `handling` of an exception, or `purpose` of the process. The `count` is the number of pairs |
+| what a rule is about is not the same | Two rules that match, but are about other steps |
+| only one side says who does it | The other side names nobody |
+| the two sides do not say in the same way when an outcome applies | One side has no condition, or has words where the other has a `test` or calls it the default |
+| an outcome leads to a step that has no match or is not compared | Where it leads cannot be held against the other side |
+| an outcome does not say where it leads | It has no `target_id` that a `followed-by` link of the decision leads to |
+| at least one of the two has no fixed order … | See [the order](#the-order) |
+| joins, and parallel and inclusive splits, count only for the order | These records themselves |
+| they no longer hold | Records with the status `retired` or `superseded` |
+| records of the type … are not compared | Something else that a definition names with `has-element` |
+| a log shows only whether and when an activity was done | The decisions, events, exceptions and rules of the first definition, if there is a run |
+| the summary of a run has no row in `skipped_counts` for them | Activities that the import did not judge |
+| a row in `skipped_counts` names an activity that is not compared | The run |
+| these definitions were not named … | Other definitions in the folder |
+| these runs follow another definition than the first one | Runs that were not looked at |
+| they belong to no process definition | Exceptions and rules that no definition in the folder has |
+
+These fields never count, because they are about the record and not about the process: `entity_id`, `process_key`, `definition_version`, `model_state`, `display_order`, `evidence_level`, `status`, `confirmations` and `log_names`.
 
 ## What a disagreement needs
 
@@ -139,7 +165,7 @@ The `id` and the `entity_id` of a record are made from its kind, what it asks, a
 
 | Status | Meaning |
 |---|---|
-| 0 | Nothing to look at: no new disagreement, nothing that is not sure, no settled disagreement with newer runs, and no other source that shows a recorded one |
+| 0 | No difference to look at: no new disagreement, nothing that is not sure, no settled disagreement with newer runs, and no other source that shows a recorded one. `not_compared` can still have entries |
 | 1 | There is something to look at |
 | 2 | Wrong use |
 | 3 | The folder for the records is already there. Nothing is written into it |

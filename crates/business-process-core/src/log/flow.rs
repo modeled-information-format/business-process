@@ -84,9 +84,7 @@ impl<'a> Flow<'a> {
             }
         }
         let led_to: Steps = next.iter().flatten().copied().collect();
-        // Not the records beside the flow, such as that of the process itself
-        let kinds = ["process-activity", "process-event", "decision-point"];
-        let steps_of_process = parts.iter().filter(|part| kinds.contains(&part.kind()));
+        let steps_of_process = parts.iter().filter(|part| is_step(part));
         let starts: Vec<usize> = (steps_of_process.filter_map(number))
             .filter(|step| !led_to.contains(step))
             .collect();
@@ -432,6 +430,12 @@ impl Fork {
         let way_of = |step: usize| self.own.iter().position(|way| way.contains(&step));
         matches!((way_of(one), way_of(other)), (Some(one), Some(other)) if one != other)
     }
+}
+
+/// Not the records beside the flow, such as that of the process itself.
+pub(crate) fn is_step(record: &Record) -> bool {
+    let kinds = ["process-activity", "process-event", "decision-point"];
+    kinds.contains(&record.kind())
 }
 
 fn is_activity(record: &Record) -> bool {
