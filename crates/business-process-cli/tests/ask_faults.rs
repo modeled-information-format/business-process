@@ -221,6 +221,131 @@ mod ask_faults {
         doubtful(&folder, &["paths", "--from", "C-E1", "--to", "C-E2"]);
     }
 
+    /// Records of which each has only its type and its links.
+    fn sketched(test: &str, records: &Value) -> PathBuf {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ask-faults-{test}"));
+        sketch::write(&folder, records.as_object().unwrap(), false);
+        folder
+    }
+
+    fn step(links: &Value) -> Value {
+        let mut step = json!({"type": "process-activity"});
+        for (name, value) in links.as_object().unwrap() {
+            step[name] = value.clone();
+        }
+        step
+    }
+
+    fn paths(told: &Value) -> Vec<String> {
+        let all = told["answer"].as_array().unwrap().iter();
+        let one = |path: &Value| {
+            let steps = path["steps"].as_array().unwrap().iter();
+            let steps: Vec<&str> = steps.map(|step| step.as_str().unwrap()).collect();
+            steps.join(" ")
+        };
+        all.map(one).collect()
+    }
+
+    fn named(told: &Value) -> Vec<&str> {
+        let all = told["answer"].as_array().unwrap().iter();
+        all.map(|one| one["element"].as_str().unwrap()).collect()
+    }
+
+    #[test]
+    fn a_subprocess_at_the_end_of_a_subprocess_is_not_skipped() {
+        let folder = sketched(
+            "last",
+            &json!({
+                "P0": {"type": "process-definition", "has-element": ["A0", "A1"]},
+                "P1": {"type": "process-definition", "has-element": ["A2", "A3"]},
+                "P2": {"type": "process-definition", "has-element": ["A4"]},
+                "A0": step(&json!({"decomposed-as": ["P1"], "followed-by": ["A1"]})),
+                "A1": step(&json!({})),
+                "A2": step(&json!({"followed-by": ["A3"]})),
+                "A3": step(&json!({"decomposed-as": ["P2"]})),
+                "A4": step(&json!({})),
+            }),
+        );
+        let told = doubtful(&folder, &["paths", "--from", "A0", "--to", "A1"]);
+        assert_eq!(paths(&told), ["A0 A2 A3 A4 A1"]);
+        let told = doubtful(&folder, &["next", "--element", "A3"]);
+        assert_eq!(ends(&told), ["A4", "A1"]);
+        assert_eq!(told["answer"][1]["after"], json!(["P2"]));
+    }
+
+    #[test]
+    fn a_path_that_starts_inside_a_subprocess_passes_no_step_twice() {
+        let folder = sketched(
+            "inside",
+            &json!({
+                "P0": {"type": "process-definition", "has-element": ["B", "D"]},
+                "P1": {"type": "process-definition", "has-element": ["S1", "S2", "S3", "S4"]},
+                "B": step(&json!({"decomposed-as": ["P1"], "followed-by": ["D"]})),
+                "D": step(&json!({"followed-by": ["B"]})),
+                "S1": step(&json!({"followed-by": ["S2"]})),
+                "S2": step(&json!({"followed-by": ["S3", "S4"]})),
+                "S3": step(&json!({})),
+                "S4": step(&json!({})),
+            }),
+        );
+        let told = doubtful(&folder, &["paths", "--from", "S2", "--to", "S3"]);
+        assert_eq!(paths(&told), ["S2 S3"]);
+    }
+
+    #[test]
+    fn a_question_about_all_that_follows_ends() {
+        let folder = root().join("examples/supplier-invoice");
+        let ask = |steps: &str| run(&folder, &["next", "--element", "PAY-A1", "--steps", steps]);
+        let all: Value = serde_json::from_slice(&ask("18446744073709551615").stdout).unwrap();
+        let some: Value = serde_json::from_slice(&ask("20").stdout).unwrap();
+        assert_eq!(all["answer"], some["answer"]);
+    }
+
+    #[test]
+    fn an_effect_goes_through_information_but_not_back_through_a_decision() {
+        let folder = sketched(
+            "effect",
+            &json!({
+                "D": {"type": "decision-point", "outcomes": [{"label": "Yes", "target_id": "A"}], "followed-by": ["A"]},
+                "X": {"type": "process-exception", "exception-of": ["D"]},
+                "A": step(&json!({"produces-information": ["INFO"]})),
+                "INFO": {"type": "information-asset"},
+                "B": step(&json!({"consumes-information": ["INFO"]})),
+            }),
+        );
+        let told: Value =
+            serde_json::from_slice(&run(&folder, &["affects", "--element", "A"]).stdout).unwrap();
+        assert_eq!(named(&told), ["D", "INFO", "B"]);
+    }
+
+    #[test]
+    fn a_role_that_only_an_attribute_names_is_found() {
+        let folder = sketched(
+            "role",
+            &json!({
+                "P": {"type": "process-definition", "has-element": ["A"]},
+                "A": step(&json!({"confirmations": [{"role_id": "auditor", "on": "2026-12-30"}]})),
+            }),
+        );
+        let entities = folder.join(".mif/entities");
+        std::fs::create_dir_all(&entities).unwrap();
+        std::fs::write(
+            entities.join("auditor.yaml"),
+            "id: auditor\ntype: role\nname: Auditor\n",
+        )
+        .unwrap();
+        let told: Value =
+            serde_json::from_slice(&run(&folder, &["affects", "--element", "auditor"]).stdout)
+                .unwrap();
+        assert_eq!(named(&told), ["A", "P"]);
+        let told = doubtful(&folder, &["steps", "--by", "auditor"]);
+        let note = &told["notes"][0];
+        assert!(
+            note.as_str().unwrap().starts_with("there is no step that "),
+            "{note}"
+        );
+    }
+
     fn complaint() -> Value {
         let file = root().join("fixtures/queries/complaint.json");
         serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap()

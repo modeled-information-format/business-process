@@ -113,6 +113,11 @@ impl Entities {
         named().next().filter(|_| !is_claimed_twice)
     }
 
+    /// The entities that no MIF record describes, without those that several files claim.
+    pub(crate) fn others(&self) -> impl Iterator<Item = &Record> {
+        self.others.iter().filter(|one| !one.kind().is_empty())
+    }
+
     /// Whether this is an entity that no MIF record describes.
     pub(crate) fn is_other(&self, record: &Record) -> bool {
         self.others.iter().any(|one| std::ptr::eq(one, record))

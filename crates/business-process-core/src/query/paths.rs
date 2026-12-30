@@ -11,9 +11,12 @@ use super::ways::{Spot, Way, join, ways};
 /// The ways from a step, and on from there, for as many steps as asked. Each step is told once.
 pub(super) fn next(map: &Map<'_>, first: Vec<Way>, start: Place, steps: usize) -> Vec<Value> {
     let mut found = Vec::new();
-    let mut seen = BTreeSet::from([Spot::at(start)]);
+    let mut seen = vec![Spot::at(start)];
     let mut here = first;
     for step in 1..=steps {
+        if here.is_empty() {
+            break;
+        }
         let mut then = Vec::new();
         for way in here {
             let mut told = json!({"step": step});
@@ -21,8 +24,9 @@ pub(super) fn next(map: &Map<'_>, first: Vec<Way>, start: Place, steps: usize) -
             found.push(told);
             // What lies behind a subprocess is told when the way comes out of it
             if let Some(to) = way.to.filter(|_| !way.is_over)
-                && seen.insert(to.clone())
+                && !seen.iter().any(|one| one.is_same(&to))
             {
+                seen.push(to.clone());
                 then.push(to);
             }
         }
@@ -59,13 +63,14 @@ impl Walk<'_, '_> {
     /// How many steps it takes from a spot to the goal without a spot of `taken`.
     fn distance(&mut self, from: &Spot, taken: &[Spot]) -> Option<usize> {
         let goal = self.goal;
-        let mut seen: BTreeSet<Spot> = taken.iter().cloned().collect();
+        let mut seen = BTreeSet::new();
         let mut todo = VecDeque::from([(from.clone(), 0)]);
         while let Some((spot, steps)) = todo.pop_front() {
             if spot.step == goal {
                 return Some(steps);
             }
-            if seen.insert(spot.clone()) {
+            let is_taken = taken.iter().any(|one| one.is_same(&spot));
+            if !is_taken && seen.insert(spot.clone()) {
                 let next = self.ways(&spot).iter();
                 todo.extend(next.map(|(to, _)| (to.clone(), steps + 1)));
             }

@@ -11,6 +11,9 @@ use crate::rules::comparable;
 /// The attributes that name a role or a system in words.
 const IN_WORDS: [&str; 3] = ["approver_role", "tool", "source_system"];
 
+/// The start of the address of a role.
+const ROLE: &str = "urn:mif:entity:role:";
+
 /// The links from a changed record to what it affects itself.
 const ONWARD: [&str; 6] = [
     "exception-of",
@@ -22,11 +25,12 @@ const ONWARD: [&str; 6] = [
 ];
 
 /// The links by which an effect goes on: what has such a link to an affected record is affected too.
-const CARRY: [&str; 7] = [
+const CARRY: [&str; 8] = [
     "assesses",
     "automates",
     "based-on-assessment",
     "commitment-under",
+    "consumes-information",
     "decomposed-as",
     "exception-of",
     "has-element",
@@ -126,7 +130,10 @@ fn first(map: &Map<'_>, changed: Place) -> Round {
     };
     for (place, other) in map.iter().filter(|(place, _)| *place != changed) {
         for (field, value) in naming(other, record) {
-            round.add(place, stated(map, place, &field, changed, value), true);
+            // The decision before the step is a neighbor in the flow
+            let is_carrying = field != "outcomes.target_id";
+            let reason = stated(map, place, &field, changed, value);
+            round.add(place, reason, is_carrying);
         }
     }
     for id in record
@@ -207,7 +214,12 @@ fn stated(map: &Map<'_>, from: Place, field: &str, to: Place, value: Option<Stri
 
 /// The attributes of `record` that name `wanted`: by its identifier, or in words.
 fn naming(record: &Record, wanted: &Record) -> BTreeSet<(String, Option<String>)> {
-    let id = comparable(wanted.name());
+    // An attribute gives the short id of a role that no MIF record describes
+    let short = wanted
+        .urn
+        .strip_prefix(ROLE)
+        .filter(|_| wanted.id().is_empty());
+    let id = comparable(short.unwrap_or_else(|| wanted.name()));
     let words = without_blanks(wanted.text("name")).to_lowercase();
     let mut found = BTreeSet::new();
     let mut todo = vec![(String::new(), "", record.entity())];

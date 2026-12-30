@@ -297,6 +297,14 @@ impl Asking<'_, '_> {
             self.named.insert(row.step);
             answer.push(told);
         }
+        if let Some(person) = person.filter(|_| answer.is_empty()) {
+            let (name, does) = (
+                self.map.label(person),
+                if is_theirs { "does" } else { "does not do" },
+            );
+            let note = format!("there is no step that {name} {does}");
+            self.notes.push(note);
+        }
         if !open.is_empty() {
             let names = self.map.labels(&open);
             let steps = if names.len() == 1 { "step" } else { "steps" };

@@ -21,10 +21,10 @@ business-process ask evidence <FOLDER> --element <NAME>
 | Question | Answer |
 |---|---|
 | `next` | What comes after a step and under which condition, also into a subprocess and out of it, and which exceptions can happen there. `--outcome` keeps only the ways of one outcome of a decision. `--steps` goes on for more than 1 step |
-| `paths` | Every path between two steps with its conditions, the shortest first, 20 at most without `--limit`. A path that goes into a subprocess comes out at the activity where it went in |
+| `paths` | Every path between two steps with its conditions, the shortest first, 20 at most without `--limit`. A path that goes into a subprocess comes out at the activity where it went in. If several activities have the same subprocess, a path can pass it once for each |
 | `steps` | The steps in their order, with those of all subprocesses, and who does or decides each. `--not-by` keeps the steps of others, and those whose performer the records do not state |
 | `nested` | The activities that a process of their own describes, at every level, with where that process starts and ends |
-| `affects` | What a change to a step, a rule, a role, a system or any other record affects. Each entry says by which link or attribute, and how many links away it is |
+| `affects` | What a change to a step, a rule, a role, a system or any other record affects. Each entry says by which link or attribute, and how many links away it is. An effect goes through what a step produces to the steps that use it, but not along the flow |
 | `evidence` | Which evidence supports a record, how many separate sources that is, what was counted in real runs, and who disagrees |
 
 `<NAME>` is the `entity_id`, the address or the whole name of a record. `--process` is needed only if the folder holds several processes that are not inside another one.

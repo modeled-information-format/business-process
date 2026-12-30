@@ -50,6 +50,10 @@ impl<'a> Map<'a> {
             ends.retain(|end| seen.insert(*end));
             map.out.push(ends);
         }
+        // Without a link to it, a role can still stand in an attribute
+        for entity in records.others() {
+            map.place_or_new(entity);
+        }
         map.into = vec![Vec::new(); map.all.len()];
         let all = map.out.iter().enumerate();
         for (from, (link, to)) in all.flat_map(|(from, out)| out.iter().map(move |end| (from, end)))

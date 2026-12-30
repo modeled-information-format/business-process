@@ -34,7 +34,7 @@ The graph is in N-Triples, one statement on each line, in the order of the lette
 | A list of these | An RDF list, in its order |
 | An object, a list of objects, or a name for which the ontologies state several forms | One literal of the type `rdf:JSON`. Nothing in it is lost, but a query sees it only as a whole |
 | A link | `https://mif-spec.dev/ns/ontology/<ontology>/relationship/<name>`, with the ontology that it comes from. The links of MIF itself keep the address that MIF gives them |
-| A `sourceRef` that is no address | An address behind `https://records.invalid/`, where nothing is to be found. A space becomes `%20` |
+| A text where RDF needs an address, such as a `sourceRef` or the id of an entity | The address, with each sign that cannot be in one as a number: a space becomes `%20`. If it is not whole, it stands behind `https://records.invalid/`, where nothing is to be found |
 
 Two kinds of statement stand beside the JSON-LD, so that a query can follow the process: `<record> <link> <record>` for each link, and `<record> rdf:type <https://mif-spec.dev/ns/entityType/<type>>`.
 

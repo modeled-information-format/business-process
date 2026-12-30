@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 pub use context::ontology_context;
-use context::{NS, lost, of_mif, of_ontology};
+use context::{NS, lost, of_mif, of_ontology, with_addresses};
 pub use error::GraphError;
 use mif_ontology::{OntologyDefinition, load_definitions_from_dir};
 use oxjsonld::JsonLdParser;
@@ -115,24 +115,6 @@ pub fn graph(
     Ok(graph)
 }
 
-/// The text as part of an address. In the schema of MIF a `sourceRef` is any text, but in its context an address, and
-/// one with a space in it would be lost.
-fn as_address(text: &str) -> String {
-    let mut made = String::new();
-    for sign in text.chars() {
-        if sign.is_whitespace() || sign.is_control() || "<>\"{}|\\^`".contains(sign) {
-            let mut bytes = [0; 4];
-            for byte in sign.encode_utf8(&mut bytes).bytes() {
-                made.push('%');
-                made.push_str(&hex(&[byte]).to_uppercase());
-            }
-        } else {
-            made.push(sign);
-        }
-    }
-    made
-}
-
 /// The work on one graph.
 struct Making<'a> {
     records: &'a Records,
@@ -156,6 +138,7 @@ impl Making<'_> {
             self.contexts.insert(id.to_owned(), context);
         }
         let own = self.contexts.get(id).unwrap_or(&Value::Null);
+        with_addresses(&mut document, &[own, &self.mif]);
         let lost = lost(&document, &[own, &self.mif]).into_iter();
         let lost = lost.map(|place| format!("{}: {place}", record.path));
         self.graph.lost.extend(lost);
@@ -191,9 +174,6 @@ impl Making<'_> {
         let read = mif_frontmatter::parse_markdown(&text);
         let read = read.and_then(|(front, body)| mif_frontmatter::md_to_jsonld(&front, &body));
         let mut document = read.map_err(|error| failed(error.to_string()))?;
-        if let Some(source) = document["provenance"]["sourceRef"].as_str() {
-            document["provenance"]["sourceRef"] = json!(as_address(source));
-        }
         let links = document["relationships"].as_array_mut();
         for link in links.into_iter().flatten() {
             let to = link["target"].as_str().unwrap_or_default();

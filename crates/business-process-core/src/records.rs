@@ -244,6 +244,11 @@ impl Records {
         self.entities.claiming(urn, &self.all)
     }
 
+    /// The entities of the set that no MIF record describes.
+    pub(crate) fn others(&self) -> impl Iterator<Item = &Record> {
+        self.entities.others()
+    }
+
     /// What is wrong with the entities of the set.
     pub(crate) fn entity_problems(&self) -> &[String] {
         &self.entities.problems

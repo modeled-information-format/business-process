@@ -49,7 +49,8 @@ enum Question {
         steps: usize,
     },
     /// Every path from one step to another with its conditions, the shortest first. No path goes
-    /// through a step twice, but it may end where it began
+    /// through a step twice, but it may end where it began. A subprocess of several activities can be passed
+    /// once for each of them
     Paths {
         #[command(flatten)]
         folder: Folder,

@@ -1,0 +1,3 @@
+# The instant at which each question is asked.
+[process-scale]
+now = "2026-12-31T00:00:00Z"

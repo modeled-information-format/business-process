@@ -21,6 +21,16 @@ impl Spot {
             calls: Vec::new(),
         }
     }
+
+    /// Whether both are one place in the work. A question that starts inside a subprocess does not say
+    /// which activity led there, so fewer calls stand for any that end with them.
+    pub(super) fn is_same(&self, other: &Self) -> bool {
+        let (mut fewer, mut more) = (&self.calls, &other.calls);
+        if fewer.len() > more.len() {
+            std::mem::swap(&mut fewer, &mut more);
+        }
+        self.step == other.step && more.ends_with(fewer)
+    }
 }
 
 /// One way from a step.
@@ -78,7 +88,12 @@ pub(super) fn ways(map: &Map<'_>, spot: &Spot) -> Vec<Way> {
         let to = Some(Spot { step: to, calls });
         all.push(Way { to, is_over, told });
     }
-    all.extend(back(map, spot));
+    all.extend(back(map, spot).into_iter().map(|mut way| {
+        if !inside.is_empty() {
+            way.told["after"] = json!(map.labels(&inside));
+        }
+        Way { is_over, ..way }
+    }));
     all.extend(exceptions(map, spot));
     all
 }

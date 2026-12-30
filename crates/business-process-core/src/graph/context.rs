@@ -11,6 +11,7 @@ use mif_ontology::{OntologyDefinition, ResolvedOntology, load_definitions_from_d
 use serde_json::{Map, Value, json};
 
 use super::GraphError;
+use crate::log::hex;
 
 /// Where the names of MIF are.
 pub(super) const NS: &str = "https://mif-spec.dev/ns/";
@@ -227,8 +228,80 @@ pub(super) fn lost(document: &Value, contexts: &[&Value]) -> Vec<String> {
     found
 }
 
-/// Whether this is an address, or can stand behind one.
+/// Makes an address of each text that stands where the contexts want one. MIF lets a `sourceRef` and the id of an entity
+/// be any text, and one with a space in it would be lost.
+pub(super) fn with_addresses(document: &mut Value, active: &[&Value]) {
+    match document {
+        Value::Array(parts) => parts
+            .iter_mut()
+            .for_each(|part| with_addresses(part, active)),
+        Value::Object(parts) => {
+            for (key, value) in parts {
+                let known = active.iter().map(|one| &one[key.as_str()]);
+                let term = known
+                    .into_iter()
+                    .find(|term| !term.is_null())
+                    .unwrap_or(&Value::Null);
+                if key == "@id" || term == "@id" || term["@type"] == "@id" {
+                    make_addresses(value);
+                }
+                if term["@type"] != "@json" {
+                    let own = Some(&term["@context"]).filter(|own| !own.is_null());
+                    let active: Vec<&Value> =
+                        own.into_iter().chain(active.iter().copied()).collect();
+                    with_addresses(value, &active);
+                }
+            }
+        },
+        _ => {},
+    }
+}
+
+fn make_addresses(value: &mut Value) {
+    match value {
+        Value::String(text) => *text = as_address(text),
+        Value::Array(all) => all.iter_mut().for_each(make_addresses),
+        _ => {},
+    }
+}
+
+/// The text as an address, or as one that can stand behind another. The signs that cannot be in one are written as `%`
+/// and a number, such as `%20` for a space.
+fn as_address(text: &str) -> String {
+    let mild = escaped(text, |sign| {
+        !(sign.is_whitespace() || sign.is_control() || "<>\"{}|\\^`".contains(sign))
+    });
+    if is_address(&mild) {
+        return mild;
+    }
+    escaped(text, |sign| sign.is_alphanumeric() || "-._~".contains(sign))
+}
+
+fn escaped(text: &str, is_kept: impl Fn(char) -> bool) -> String {
+    let mut made = String::new();
+    for sign in text.chars() {
+        if is_kept(sign) {
+            made.push(sign);
+            continue;
+        }
+        let mut bytes = [0; 4];
+        for byte in sign.encode_utf8(&mut bytes).bytes() {
+            made.push('%');
+            made.push_str(&hex(&[byte]).to_uppercase());
+        }
+    }
+    made
+}
+
+/// Whether this is an address, or can stand behind one. What stands before a first colon is the kind of an address.
 fn is_address(text: &str) -> bool {
-    let whole = |text: &str| oxrdf::NamedNode::new(text).is_ok();
-    whole(text) || whole(&format!("{}{text}", super::BASE))
+    let is_whole = |text: &str| oxrdf::NamedNode::new(text).is_ok();
+    let first = text.split(['/', '?', '#']).next().unwrap_or_default();
+    if first.contains(':') {
+        is_whole(text)
+    } else if text.starts_with("//") {
+        is_whole(&format!("https:{text}"))
+    } else {
+        is_whole(&format!("{}{text}", super::BASE))
+    }
 }

@@ -150,6 +150,64 @@ mod graph {
     }
 
     #[test]
+    fn a_source_that_only_looks_like_an_address_is_kept() {
+        for (name, source, kept) in [
+            (
+                "colon",
+                "'Interview 3: clerk'",
+                "https://records.invalid/Interview%203%3A%20clerk",
+            ),
+            (
+                "percent",
+                "50% done",
+                "https://records.invalid/50%25%20done",
+            ),
+            ("whole", "urn:example:sop", "urn:example:sop"),
+        ] {
+            let folder = invoice(name, str::to_owned);
+            let new = format!("sourceRef: {source}");
+            change(
+                &folder.join("pay-a1.md"),
+                "sourceRef: invented-example",
+                &new,
+            );
+            let done = graph(&folder, &[]);
+            assert_eq!(done.status.code(), Some(0), "{}", text(&done.stderr));
+            assert!(
+                text(&done.stdout).contains(&format!("<{kept}>")),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_entity_with_a_space_in_its_id_is_kept() {
+        let folder = invoice("entity", str::to_owned);
+        let entities = folder.join(".mif/entities");
+        std::fs::create_dir_all(&entities).unwrap();
+        std::fs::write(
+            entities.join("clerk.yaml"),
+            "id: Night clerk\ntype: role\nname: Night clerk\n",
+        )
+        .unwrap();
+        let old =
+            "- type: activity-performed-by\n  target: urn:mif:9f373705-43af-5982-9d0a-0dfbb902451c";
+        let new = "- type: activity-performed-by\n  target: urn:mif:entity:role:Night clerk";
+        change(&folder.join("pay-a1.md"), old, new);
+        let entity = "entities:\n- name: Jane\n  entity:\n    '@id': urn:mif:entity:person:Jane Doe\nprovenance:\n";
+        change(&folder.join("pay-a1.md"), "provenance:\n", entity);
+        let done = graph(&folder, &[]);
+        assert_eq!(done.status.code(), Some(0), "{}", text(&done.stderr));
+        assert!(text(&done.stderr).starts_with("24 records, 57 links, "));
+        for kept in [
+            "<urn:mif:entity:role:Night%20clerk>",
+            "<urn:mif:entity:person:Jane%20Doe>",
+        ] {
+            assert!(text(&done.stdout).contains(kept), "{kept}");
+        }
+    }
+
+    #[test]
     fn what_cannot_be_used_stops_the_command() {
         let folder = invoice("wrong", str::to_owned);
         let wrong = folder.join("wrong.ttl");
