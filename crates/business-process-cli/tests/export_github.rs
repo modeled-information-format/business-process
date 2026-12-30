@@ -29,6 +29,9 @@ cat "$file"
             std::fs::remove_dir_all(&folder).unwrap();
         }
         std::fs::create_dir_all(folder.join("answers")).unwrap();
+        std::fs::create_dir_all(folder.join(".mif")).unwrap();
+        // A bundle of its own, or the records of all tests would count as one set
+        std::fs::write(folder.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
         let gh = folder.join("gh");
         std::fs::write(&gh, GH).unwrap();
         std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).unwrap();

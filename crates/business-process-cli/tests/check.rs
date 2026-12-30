@@ -5,18 +5,34 @@ mod check {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
 
+    const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+
     fn run(folder: &Path) -> (Option<i32>, String, String) {
-        run_as("check", folder)
+        run_with_ontologies(folder, &Path::new(ROOT).join(".mif/ontologies"))
     }
 
-    fn run_as(command: &str, folder: &Path) -> (Option<i32>, String, String) {
+    fn run_with_ontologies(folder: &Path, ontologies: &Path) -> (Option<i32>, String, String) {
+        run_as(
+            &["check".as_ref(), "--ontologies".as_ref(), ontologies],
+            folder,
+        )
+    }
+
+    fn run_as(command: &[&Path], folder: &Path) -> (Option<i32>, String, String) {
         let done: Output = Command::new(env!("CARGO_BIN_EXE_business-process"))
-            .arg(command)
+            .args(command)
             .arg(folder)
             .output()
             .unwrap();
         let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
         (done.status.code(), text(&done.stdout), text(&done.stderr))
+    }
+
+    /// Makes the folder a MIF bundle of its own. Else it belongs to that of the repository, if the
+    /// target folder is there, and the records of all tests would count as one set.
+    fn own_bundle(folder: &Path) {
+        std::fs::create_dir_all(folder.join(".mif")).unwrap();
+        std::fs::write(folder.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
     }
 
     fn folder(name: &str) -> PathBuf {
@@ -25,20 +41,23 @@ mod check {
             std::fs::remove_dir_all(&folder).unwrap();
         }
         std::fs::create_dir_all(folder.join("below")).unwrap();
+        own_bundle(&folder);
         folder
     }
 
-    const ACTIVITY: &str = "---\nid: a\nentity:\n  entity_type: process-activity\n  entity_id: A\n  status: draft\n---\n\nInvented.\n";
+    const ACTIVITY: &str = "---\nid: a\ntype: procedural\ncreated: 2026-12-30T00:00:00Z\nnamespace: _procedural/processes\nontology:\n  id: business-process\n  version: 0.2.0\nentity:\n  entity_type: process-activity\n  entity_id: A\n  name: Sort\n  activity_type: manual\n  status: draft\n---\n\nInvented.\n";
 
     #[test]
     fn the_examples_have_no_problems() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         for (records, count) in [
             ("examples/supplier-invoice", 24),
             ("fixtures/tidepool-release/records", 49),
         ] {
             let expected = format!("{count} documents checked, 0 problems\n");
-            assert_eq!(run(&root.join(records)), (Some(0), expected, String::new()));
+            assert_eq!(
+                run(&Path::new(ROOT).join(records)),
+                (Some(0), expected, String::new())
+            );
         }
     }
 
@@ -52,6 +71,303 @@ mod check {
         let problem = format!("{}: has no activity-performed-by link", file.display());
         let expected = format!("{problem}\n1 documents checked, 1 problems\n");
         assert_eq!(run(&folder), (Some(1), expected, String::new()));
+    }
+
+    #[test]
+    fn each_record_is_held_to_its_ontology() {
+        let folder = folder("ontology");
+        let performer = "relationships:\n- {type: activity-performed-by, target: 'urn:mif:9b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b2c'}\n---";
+        let right = ACTIVITY.replace("id: a\n", "id: 8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b2c\n");
+        let right = right.replace("---\n\nInvented", &format!("{performer}\n\nInvented"));
+        let role = right.split("relationships").next().unwrap();
+        let role = role.replace(
+            "id: 8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b2c\n",
+            "id: 9b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b2c\n",
+        );
+        let role = role.replace("procedural\n", "semantic\n");
+        let role = role.replace("_procedural/processes", "semantic/business-architecture");
+        let role = role
+            .replace("process-activity", "role")
+            .replace("_id: A", "_id: R");
+        let role = role.replace("  activity_type: manual\n  status: draft\n", "");
+        std::fs::write(folder.join("r.md"), format!("{role}---\n")).unwrap();
+        let file = folder.join("a.md");
+        for (old, new, expected) in [
+            ("", "", ""),
+            (
+                "process-activity",
+                "proces-activity",
+                "unknown-type at entity.entity_type: ",
+            ),
+            ("manual", "by hand", "wrong-value at entity.activity_type: "),
+            ("  name: Sort\n", "", "missing-attribute at entity.name: "),
+            (
+                "  status:",
+                "  colour: red\n  status:",
+                "undeclared-attribute at entity.colour: ",
+            ),
+            ("/processes", "/none", "undeclared-namespace at namespace: "),
+            ("0.2.0", "0.1.0", "version-mismatch at ontology.version: "),
+            (
+                "id: business",
+                "id: busy",
+                "ontology-not-found at ontology.id: ",
+            ),
+            (
+                "activity-performed-by",
+                "activity-done-by",
+                "undeclared-relationship at relationships[0]: ",
+            ),
+            (
+                "urn:mif:9b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b2c",
+                "urn:mif:8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b2c",
+                "forbidden-target at relationships[0]: ",
+            ),
+            (
+                "urn:mif:9b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b2c",
+                "urn:mif:7b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b2c",
+                "activity-performed-by: target urn:mif:7b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b2c is not in the set",
+            ),
+            (
+                "  id: business-process\n",
+                "",
+                "ontology nothing is not loaded",
+            ),
+            ("  version: 0.2.0\n", "", "names no version of its ontology"),
+            (
+                "namespace: _procedural/processes\n",
+                "",
+                "namespace nothing is not declared",
+            ),
+            (
+                "  entity_type: process-activity\n",
+                "",
+                "entity type nothing is not defined",
+            ),
+            (
+                "entity:\n",
+                "entity: none\nrest:\n",
+                "entity type nothing is not defined",
+            ),
+        ] {
+            assert!(right.contains(old), "{old}");
+            std::fs::write(&file, right.replacen(old, new, 1)).unwrap();
+            let (code, out, err) = run(&folder);
+            let said = format!("{}: {expected}", file.display());
+            let found = out.lines().filter(|line| line.starts_with(&said));
+            let wanted = usize::from(!expected.is_empty());
+            assert_eq!(found.count(), wanted, "{new}: {out}{err}");
+            assert_eq!(code, Some(i32::from(wanted == 1)), "{new}: {out}{err}");
+        }
+    }
+
+    #[test]
+    fn the_ontologies_have_to_be_usable() {
+        let folder = folder("ontologies");
+        let own = folder.join("own");
+        let with = |text: &str| {
+            std::fs::write(own.join("own.ontology.yaml"), text).unwrap();
+            run_with_ontologies(&folder, &own)
+        };
+        let record = "---\nid: a\ntype: semantic\ncreated: 2026-12-30T00:00:00Z\nnamespace: n\nontology: {id: own, version: 1.0.0}\nentity: {entity_type: thing, entity_id: A, name: A}\n---\n";
+        std::fs::write(folder.join("a.md"), record).unwrap();
+        let (code, _, err) = run_with_ontologies(&folder, &own);
+        assert_eq!(code, Some(4));
+        assert!(err.contains("--ontologies"), "{err}");
+        std::fs::create_dir(&own).unwrap();
+        let (code, out, err) = run_with_ontologies(&folder, &own);
+        assert_eq!((code, out.as_str()), (Some(4), ""));
+        assert!(err.contains("no ontologies in '"), "{err}");
+        let ontology = "ontology: {id: own, version: 1.0.0}\nnamespaces: {n: {}}\nentity_types:\n- {name: thing, base: semantic";
+        assert_eq!(with(&format!("{ontology}}}\n")).0, Some(0));
+        // What the check leaves out is a problem too, or it would pass without having looked
+        let (code, out, _) = with(&format!("{ontology}, traits: [gone]}}\n"));
+        assert_eq!(code, Some(1));
+        let line =
+            "the check is not complete: no ontology of the chain of 'own' defines the trait 'gone'";
+        assert!(out.starts_with(line), "{out}");
+        let (code, out, _) = with("ontology: {id: own, version: 1.0.0, extends: [none]}\n");
+        assert_eq!(code, Some(1));
+        let line = "ontology own: ontology-not-found at ontology.extends[0]: ";
+        assert!(out.contains(line), "{out}");
+    }
+
+    #[test]
+    fn the_rest_of_the_bundle_counts_too() {
+        let bundle = folder("bundle");
+        let file = |place: &str, text: &str| {
+            let file = bundle.join(place);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        let claims = |place: &str, id: &str| {
+            file(place, &ACTIVITY.replace("id: a\n", &format!("id: {id}\n")));
+        };
+        file(".mif/config.yaml", "linked_bundles: []\n");
+        file("docs/in/.mif/config.yaml", "linked_bundles: []\n");
+        claims("docs/a.md", "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b21");
+        claims("out/x.md", "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22");
+        claims("docs/in/x.md", "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b23");
+        claims("docs/in/y.md", "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b24");
+        // The line about the two inner files does not stand for the two others
+        let (code, out, _) = run(&bundle.join("docs"));
+        assert_eq!(code, Some(1));
+        let lines = |text: &str| out.lines().filter(|line| line.contains(text)).count();
+        assert_eq!(lines("several files claim this entity"), 1, "{out}");
+        assert_eq!(lines("repeated-entity at "), 1, "{out}");
+        assert!(out.contains("out/x.md"), "{out}");
+
+        file("docs/in/.mif/entities/bad.yaml", "type: x\n");
+        let (_, out, _) = run(&bundle.join("docs/in"));
+        assert_eq!(out.matches("bad.yaml").count(), 1, "{out}");
+        file("other/n.md", "---\nid: [\n---\n");
+        let (_, out, _) = run(&bundle.join("docs"));
+        assert!(out.contains("the check is not complete: "), "{out}");
+        file(".mif/config.yaml", "relationship_types: 5\n");
+        let (code, _, err) = run(&bundle.join("docs"));
+        assert_eq!(code, Some(4));
+        assert!(err.contains("correct the configuration"), "{err}");
+    }
+
+    /// Two activities, of which one has a link of the given type to the other, and a third record.
+    fn linked(folder: &Path, target: &str, name: &str, id: &str) {
+        let first = ACTIVITY.replace("id: a\n", "id: 8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b21\n");
+        let link = format!(
+            "relationships:\n- {{type: activity-performed-by, target: '{target}'}}\n---\n\nInv"
+        );
+        let first = first.replace("---\n\nInv", &link);
+        std::fs::write(folder.join("a.md"), first).unwrap();
+        let second = ACTIVITY.replace("id: a\n", &format!("id: '{id}'\n"));
+        let second = second.replace("entity_id: A", "entity_id: B");
+        std::fs::write(folder.join(name), second).unwrap();
+    }
+
+    #[test]
+    fn a_link_that_mif_passes_over_is_a_problem() {
+        const ID: &str = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22";
+        for (at, (target, name, id, code)) in [
+            ("b.md", "b.md", ID, "forbidden-target"),
+            ("index.md", "index.md", ID, "missing-target"),
+            ("log.md", "log.md", ID, "missing-target"),
+            ("step:b.md", "step:b.md", ID, "missing-target"),
+            (
+                "urn:mif:activity:sort",
+                "b.md",
+                "activity:sort",
+                "missing-target",
+            ),
+            ("urn:mif:sort", "b.md", "sort", "missing-target"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let folder = folder(&format!("passed-over-{at}"));
+            linked(&folder, target, name, id);
+            let (_, out, _) = run(&folder);
+            let lines = out
+                .lines()
+                .filter(|line| line.contains(" at relationships[0]: "));
+            let lines: Vec<_> = lines.collect();
+            assert_eq!(lines.len(), 1, "{target}: {out}");
+            assert!(lines.concat().contains(code), "{target}: {out}");
+        }
+    }
+
+    #[test]
+    fn records_elsewhere_in_the_bundle_count_only_if_they_concern_the_set() {
+        const ID: &str = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22";
+        let bundle = folder("elsewhere");
+        let docs = bundle.join("docs");
+        std::fs::create_dir(&docs).unwrap();
+        linked(&docs, &format!("urn:mif:{ID}"), "b.md", ID);
+        for name in ["x", "y"] {
+            let other = ACTIVITY.replace(
+                "id: a\n",
+                &format!("id: 8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b3{}\n", name.len()),
+            );
+            std::fs::write(
+                bundle.join(format!("{name}.md")),
+                other.replace("entity_id: A", "entity_id: D"),
+            )
+            .unwrap();
+        }
+        let (_, out, _) = run(&docs);
+        assert!(!out.contains("repeated-entity"), "{out}");
+        assert!(!out.contains("documents have the id"), "{out}");
+        // Now the set has a link to the entity that is repeated outside
+        linked(&docs, "urn:mif:entity:process-activity:D", "b.md", ID);
+        let (_, out, _) = run(&docs);
+        assert!(
+            out.contains("repeated-entity at urn:mif:entity:process-activity:D"),
+            "{out}"
+        );
+        // Two records of the set share an id, which the process rules say. A third is outside
+        linked(&docs, &format!("urn:mif:{ID}"), "b.md", ID);
+        std::fs::copy(docs.join("b.md"), docs.join("c.md")).unwrap();
+        let (_, out, _) = run(&docs);
+        assert!(
+            out.contains(" is also in ") && !out.contains("documents have the id"),
+            "{out}"
+        );
+        std::fs::copy(docs.join("b.md"), bundle.join("b.md")).unwrap();
+        let (_, out, _) = run(&docs);
+        assert!(
+            out.contains("the check is not complete: ") && out.contains("3 documents have the id"),
+            "{out}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn names_with_a_comma_and_links_to_a_page_hide_nothing() {
+        const ID: &str = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22";
+        let bundle = folder("comma");
+        let docs = bundle.join("docs, 2026");
+        std::fs::create_dir(&docs).unwrap();
+        linked(&docs, "b.md", "b.md", ID);
+        let other = ACTIVITY.replace("id: a\n", "id: 8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b33\n");
+        std::fs::write(bundle.join("x, y.md"), &other).unwrap();
+        let (_, out, _) = run(&docs);
+        assert_eq!(out.matches("repeated-entity at ").count(), 1, "{out}");
+        // Both in the set: only the process rules say it
+        std::fs::rename(bundle.join("x, y.md"), docs.join("x, y.md")).unwrap();
+        let (_, out, _) = run(&docs);
+        assert_eq!(out.matches("repeated-entity at ").count(), 0, "{out}");
+        assert_eq!(out.matches("several files claim").count(), 1, "{out}");
+        std::fs::remove_file(docs.join("x, y.md")).unwrap();
+        std::fs::rename(docs.join("b.md"), bundle.join("index.md")).unwrap();
+        std::os::unix::fs::symlink(bundle.join("index.md"), docs.join("b.md")).unwrap();
+        let (_, out, _) = run(&docs);
+        assert!(out.contains("missing-target at relationships[0]"), "{out}");
+    }
+
+    #[test]
+    fn a_folder_that_only_one_side_takes_for_a_bundle_is_a_problem() {
+        const ID: &str = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22";
+        let outer = folder("two-bundles");
+        let inner = outer.join("inner");
+        std::fs::create_dir_all(inner.join(".mif")).unwrap();
+        linked(&inner, "b.md", "b.md", ID);
+        let (code, out, _) = run(&inner);
+        assert_eq!(code, Some(1));
+        assert!(out.contains("inner/.mif has no config.yaml"), "{out}");
+        std::fs::write(inner.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
+        assert!(!run(&inner).1.contains("has no config.yaml"));
+    }
+
+    #[test]
+    fn a_problem_is_one_line() {
+        let folder = folder("one-line");
+        let text = "namespace: \"x\\n5 documents checked, 0 problems\"\n";
+        let record = ACTIVITY.replace("namespace: _procedural/processes\n", text);
+        std::fs::write(
+            folder.join("a.md"),
+            record.replace("process-activity", "''"),
+        )
+        .unwrap();
+        let (_, out, _) = run(&folder);
+        assert!(!out.lines().any(|line| line.starts_with('5')), "{out}");
+        assert_eq!(out.matches("entity type").count(), 1, "{out}");
     }
 
     #[test]
@@ -111,7 +427,6 @@ mod check {
     #[test]
     fn records_are_printed_with_the_file_that_each_link_leads_to() {
         let folder = folder("read");
-        std::fs::create_dir(folder.join(".mif")).unwrap();
         let links = "relationships:\n- target: urn:mif:B\n- target: ../b.md\n- target: /below/a.md\n- target: /c.md\n- none\n";
         std::fs::write(
             folder.join("below/a.md"),
@@ -121,7 +436,7 @@ mod check {
         std::fs::write(folder.join("b.md"), "---\nid: b\n---\n").unwrap();
         let (a, b) = (folder.join("below/a.md"), folder.join("b.md"));
         let (a, b) = (a.display(), b.display());
-        let (code, out, err) = run_as("read", &folder);
+        let (code, out, err) = run_as(&["read".as_ref()], &folder);
         assert_eq!((code, err.as_str()), (Some(0), ""));
         assert!(
             out.contains(&format!(r#""targets":["{b}","{b}","{a}",null,null]"#)),
@@ -133,7 +448,7 @@ mod check {
             )),
             "{out}"
         );
-        assert_eq!(run_as("read", &folder.join("none")).0, Some(4));
+        assert_eq!(run_as(&["read".as_ref()], &folder.join("none")).0, Some(4));
     }
 
     #[test]
@@ -167,7 +482,7 @@ mod check {
             format!("---\nid: a\n{role}\nrelationships:\n{links}---\n"),
         )
         .unwrap();
-        let (code, out, _) = run_as("read", &folder.join("below"));
+        let (code, out, _) = run_as(&["read".as_ref()], &folder.join("below"));
         let root = entities.canonicalize().unwrap();
         let (go, chess) = (root.join("game/go.yaml"), root.join("chess.yml"));
         let own = folder.join("below/a.md");
@@ -251,7 +566,14 @@ mod check {
             "definition_version: v1.9, activity_counts: [{activity_id: gone, count: 1}]".to_owned(),
         ] {
             let out = run_with("counts", "exclusive", &run);
-            assert!(!out.contains("R.md"), "{out}");
+            // The sketch names no ontology
+            let of_run = out.lines().filter(|line| line.contains("R.md: "));
+            let mut of_run = of_run.filter(|line| {
+                !line.contains(": ontology nothing")
+                    && !line.contains(": namespace nothing")
+                    && !line.contains("missing-target")
+            });
+            assert_eq!(of_run.next(), None, "{out}");
         }
     }
 
@@ -300,10 +622,13 @@ mod check {
         write("d", &format!("{activity}, evidence_level: ''"), &[]);
         let expected = "a\textracted\t2\nb\tnothing\t0\nc\ta b c\t0\nd\tnothing\t0\n";
         assert_eq!(
-            run_as("evidence", &folder),
+            run_as(&["evidence".as_ref()], &folder),
             (Some(0), expected.to_owned(), String::new())
         );
-        assert_eq!(run_as("evidence", &folder.join("no")).0, Some(4));
+        assert_eq!(
+            run_as(&["evidence".as_ref()], &folder.join("no")).0,
+            Some(4)
+        );
     }
 
     #[test]

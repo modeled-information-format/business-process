@@ -82,5 +82,7 @@ unknown-git = "deny"
 # Allow crates.io
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 
-# Allow specific git repositories (add as needed)
-allow-git = []
+# mif-rs, until a release holds its check against ontologies. Cargo.toml pins the commit.
+allow-git = ["https://github.com/modeled-information-format/mif-rs"]
+# Every Git dependency has to name its full commit
+required-git-spec = "rev"

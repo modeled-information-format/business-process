@@ -13,7 +13,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
-| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, and what [`export-github`](docs/reference/export-github.md) writes, and how |
+| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, and what [`export-github`](docs/reference/export-github.md) writes, and how. Also [where the two checkers differ](docs/reference/two-checkers.md) |
 | `findings/` | The 15 main findings, one MIF document each |
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
@@ -22,9 +22,9 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `fixtures/event-logs/` | Two small invented logs with gaps, and [their counts made by hand](fixtures/event-logs/expected.yaml) |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
 | `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub, and the log that they have to give |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), and [makes such a log from GitHub records](#make-an-event-log-from-github-records) |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), and [makes such a log from GitHub records](#make-an-event-log-from-github-records) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
-| `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from splits, and hold it to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
+| `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from [a list of differences](docs/reference/two-checkers.md), and both to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
 | `research_notes/` | The notes behind the report, with sources and gaps |
 | `.mif/ontologies/` | Copies of the parent ontologies, from commit `5577ad3` of [`ontologies`](https://github.com/modeled-information-format/ontologies/tree/5577ad3a174af9dc2fcefeb5d35a6f843c811972/ontologies), and a link to the draft |
 
@@ -45,12 +45,15 @@ cargo run --quiet -- check examples/supplier-invoice
 uv run python scripts/check_process_records.py examples/supplier-invoice
 ```
 
-- **The Rust command** checks the folder as a process. This includes the structured `test` of an outcome, such as `Match result`, `equal`, `agrees`, with which a program can choose the branch. The [ontology](ontologies/business-process.ontology.yaml) says how to write one. Only this command finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
-- **The Python checker** checks each record against its ontology, and that ontology with all that it extends, and applies the other process rules as well. It takes the ontologies from `.mif/ontologies` in this repository, not from the folder that you check. Name another folder with `--ontologies`.
+Both hold each record to the ontology that it names, strictly: what MIF only warns about is a problem here too. Then they check the folder as a process. This includes the structured `test` of an outcome, such as `Match result`, `equal`, `agrees`, with which a program can choose the branch. The [ontology](ontologies/business-process.ontology.yaml) says how to write one.
 
-Both check each `process-run`: the version it states, and its counts, which have to fit together and name activities and outcomes of the process. Both also check that a name from a log belongs to one activity only. For a run of an older version, they check less, because the set no longer holds that version. Only the Python checker reports a count or a version that is of the wrong kind, or missing where the ontology requires it. The rules are in the [ontology](ontologies/business-process.ontology.yaml): `definition_version`, `activity_counts` and `decision_counts` under `process-run`, and `log_names` under `process-activity`.
+Both take the ontologies from `.mif/ontologies` in the folder where you start them, not from the folder that you check. Name another folder with `--ontologies`.
 
-A problem is one line with its file, or with the ontology that it is in, and the last line has the counts. One cause can give several lines:
+Both check each `process-run`: the version it states, and its counts, which have to fit together and name activities and outcomes of the process. Both also check that a name from a log belongs to one activity only. For a run of an older version, they check less, because the set no longer holds that version. The rules are in the [ontology](ontologies/business-process.ontology.yaml): `definition_version`, `activity_counts` and `decision_counts` under `process-run`, and `log_names` under `process-activity`.
+
+The two agree on the [shared cases of MIF](tests/shared_cases.yaml), and on the faults that the tests plant, apart from [a list of differences](docs/reference/two-checkers.md). They were written separately, so each can show a mistake in the other. The Rust command uses the check of [`mif-rs`](https://github.com/modeled-information-format/mif-rs). Only that command finds splits that do not close: after a process splits into branches, those that run at the same time have to meet again at a join, or end.
+
+A problem is one line with its file, or with the ontology that it is in, and the last line has the counts. One cause can give several lines. Two kinds of line from the Rust command begin otherwise: with the entity that several files claim, or with `the check is not complete`, if it could not check something. Both count as problems. An example:
 
 ```text
 examples/supplier-invoice/pay-a1.md: is past draft but has no evidence_level

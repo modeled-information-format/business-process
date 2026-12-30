@@ -27,6 +27,9 @@ mod import_log {
                 std::fs::remove_dir_all(&folder).unwrap();
             }
             std::fs::create_dir_all(folder.join("records")).unwrap();
+            std::fs::create_dir_all(folder.join(".mif")).unwrap();
+            // A bundle of its own, or the records of all tests would count as one set
+            std::fs::write(folder.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
             let case = Self(folder);
             let split = split(outcomes);
             for (file, text) in [

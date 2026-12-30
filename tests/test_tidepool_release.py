@@ -28,6 +28,12 @@ def expected(name):
     return yaml.safe_load((FIXTURE / "expected" / f"{name}.yaml").read_text())
 
 
+def coded_by_python(records):
+    """What the Python checker reports by the rules of MIF, in the form of `rust.coded`."""
+    found = check.against_ontologies(check.Ontologies(ONTOLOGIES), check.read_set(records)[1])
+    return {problem[:3] for problem in found}
+
+
 class Graph:
     def __init__(self):
         docs = [record["data"] for record in check.read_records(FIXTURE / "records")]
@@ -188,6 +194,7 @@ class TidepoolRelease(unittest.TestCase):
                 path.write_text(f"---\n{yaml.safe_dump(data, sort_keys=False)}---\n{body}")
                 problems = check.run(ONTOLOGIES, records)[0]
                 in_process = rust.process_problems(records)
+                self.assertEqual(rust.coded(rust.problems(records)), coded_by_python(records))
                 self.assertLessEqual(set(rust.without_splits(in_process)), set(problems))
                 reported = any(f["expect"] in p for p in {*problems, *in_process})
                 if "pending" in f:

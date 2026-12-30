@@ -450,7 +450,7 @@ class Records(Command):
         self.assertEqual(self.make(fresh())[0], 0)
         problems, count = records_check.run(ROOT / ".mif" / "ontologies", self.folder / "out")
         self.assertEqual(problems, [])
-        done = subprocess.run([records_check.command(), "check", self.folder / "out"], capture_output=True, text=True, check=False)
+        done = subprocess.run([records_check.command(), "check", "--ontologies", ROOT / ".mif" / "ontologies", self.folder / "out"], capture_output=True, text=True, check=False)
         self.assertEqual((done.returncode, done.stdout), (0, f"{count} documents checked, 0 problems\n"))
         found = self.entities()
         self.assertEqual(len(found), count)
@@ -477,7 +477,7 @@ class Records(Command):
             step("M1", "merge", "Copied or not", at, next="J1")]
         self.assertEqual(self.make(draft)[0], 0)
         self.assertEqual(records_check.run(ROOT / ".mif" / "ontologies", self.folder / "out")[0], [])
-        done = subprocess.run([records_check.command(), "check", self.folder / "out"], capture_output=True, text=True,
+        done = subprocess.run([records_check.command(), "check", "--ontologies", ROOT / ".mif" / "ontologies", self.folder / "out"], capture_output=True, text=True,
                               check=False)
         self.assertEqual(done.returncode, 0, done.stdout)
         choice = self.entities()["BOAT-D9"]["entity"]
