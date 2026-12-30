@@ -3,6 +3,7 @@
 use serde_json::Value;
 
 use super::feel;
+use super::ids::name as name_of;
 use super::layout::{Area, layout};
 use super::model::{Edge, Model, Shape};
 use super::xml::Xml;
@@ -100,10 +101,8 @@ fn lanes(xml: &mut Xml, model: &mut Model<'_>) {
     xml.open("bpmn:laneSet", &[("id", &id)]);
     for (place, lane) in model.lanes.iter().enumerate() {
         let mut attributes = vec![("id", lane.id.as_str()), ("name", lane.name.as_str())];
-        attributes.extend(
-            lane.record
-                .map(|record| ("mif:record", record.urn.as_str())),
-        );
+        let origin = lane.record.map(|record| origin(record, &lane.id));
+        attributes.extend(origin.unwrap_or_default());
         xml.open("bpmn:lane", &attributes);
         let nodes = model.nodes.iter();
         for node in nodes.filter(|node| node.lane == place && node.is_in_lane) {
@@ -132,10 +131,8 @@ fn node(xml: &mut Xml, model: &mut Model<'_>, place: usize) {
         Shape::Border(host) => model.nodes.get(host).map(|host| host.id.clone()),
         _ => None,
     };
-    let called = model
-        .called
-        .get(&place)
-        .map(|called| called.name().to_owned());
+    let called = model.called.get(&place).copied();
+    let called = called.map(|called| (name_of(called.name()), called.urn.as_str()));
     let default = model.edges.iter().find(|edge| {
         edge.from == place
             && edge
@@ -144,17 +141,45 @@ fn node(xml: &mut Xml, model: &mut Model<'_>, place: usize) {
     });
     let can_default = matches!(name, "bpmn:exclusiveGateway" | "bpmn:inclusiveGateway");
     let default = default.filter(|_| can_default).map(|edge| edge.id.clone());
+    let marked = record.list("outcomes").iter();
+    let marked = marked
+        .filter(|outcome| outcome["is_default"] == true)
+        .count();
+    if marked > usize::from(default.is_some()) {
+        let what = "`is_default` of an outcome. Only the first one counts, and only an exclusive or inclusive decision can have it";
+        model.notes.lost(what, record);
+    }
     let mut attributes = vec![("id", id.as_str()), ("name", record.text("name"))];
     if let Shape::Gateway(_) = shape {
         let is_join = record.text("direction") == "join";
-        let direction = if is_join { "Converging" } else { "Diverging" };
+        let wanted = if is_join { "Converging" } else { "Diverging" };
+        let direction = match (into.len(), out.len()) {
+            (2.., 2..) => "Mixed",
+            (2.., _) => "Converging",
+            (_, 2..) => "Diverging",
+            _ => wanted,
+        };
         attributes.push(("gatewayDirection", direction));
+        if direction != wanted {
+            attributes.push(("mif:direction", record.text("direction")));
+        }
     }
     attributes.extend(host.as_deref().map(|host| ("attachedToRef", host)));
-    attributes.extend(called.as_deref().map(|called| ("calledElement", called)));
+    if let Some((name, urn)) = &called {
+        attributes.extend([("calledElement", name.as_str()), ("mif:called", *urn)]);
+    }
     attributes.extend(default.as_deref().map(|flow| ("default", flow)));
     attributes.extend(origin(record, &id));
     xml.open(name, &attributes);
+    if !record.is_current() {
+        tell(
+            xml,
+            model,
+            &id,
+            "retired",
+            "The record of this step is retired.",
+        );
+    }
     for (number, one) in (1..).zip(record.list("instructions")) {
         let what = format!("instruction_{number}");
         tell(xml, model, &id, &what, one.as_str().unwrap_or_default());

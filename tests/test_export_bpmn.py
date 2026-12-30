@@ -140,7 +140,7 @@ def invented(chance):
     words = ["check", "the", "invoice", "responsibilities", "of", "a", "supplier", "again", "and", "Donaudampfschifffahrt"]
     steps = [f"S{number}" for number in range(chance.randint(1, 14))]
     roles = [f"R{number}" for number in range(chance.randint(0, 4))]
-    records = {role: {"type": "role"} for role in roles}
+    records = {role: {"type": "role", "name": " ".join(chance.choices(words, k=chance.randint(1, 12)))} for role in roles}
     for step in steps:
         name = " ".join(chance.choices(words, k=chance.randint(1, 9)))
         kind = chance.choice(STEPS)
@@ -156,9 +156,28 @@ def invented(chance):
             records[step] |= {"event_position": chance.choice(["start", "intermediate", "end"]),
                               "event_kind": chance.choice(["none", "message", "timer", "condition"])}
     for number in range(chance.randint(0, 4)):
+        host = chance.choice(steps)
         records[f"X{number}"] = {"type": "process-exception", "name": " ".join(chance.choices(words, k=chance.randint(1, 6))),
-                                 "exception-of": [chance.choice(steps)], "handled-by-activity": [chance.choice(steps)]}
+                                 "exception-of": [host], "handled-by-activity": [chance.choice([host, *chance.choices(steps, k=2)])]}
     return {"P": {"type": "process-definition", "has-element": steps}, **records}
+
+
+def broken_rules(tree, report):
+    """The rules of BPMN about gateways that its schema does not hold."""
+    def ends(node, name):
+        return len(node.findall(f"bpmn:{name}", NAMES))
+
+    nodes = {one.get("id"): one for one in tree.xpath("//bpmn:process/*[@id]", namespaces=NAMES)}
+    told = {one for entry in report["shown_otherwise"] if "a tool can refuse" in entry["what"] for one in entry["elements"]}
+    for name, node in nodes.items():
+        direction = node.get("gatewayDirection")
+        if (direction == "Diverging" and ends(node, "incoming") > 1) or (direction == "Converging" and ends(node, "outgoing") > 1):
+            yield f"{name} is {direction}"
+        if etree.QName(node).localname == "eventBasedGateway":
+            targets = [nodes[flow.get("targetRef")] for flow in nodes.values() if flow.get("sourceRef") == name]
+            is_right = all(etree.QName(one).localname == "intermediateCatchEvent" and ends(one, "incoming") == 1 for one in targets)
+            if is_right == (name in told):
+                yield f"{name} is {'wrongly' if is_right else 'not'} reported"
 
 
 class Export(unittest.TestCase):
@@ -187,6 +206,7 @@ class Export(unittest.TestCase):
         for name, (_, file, _) in self.made.items():
             with self.subTest(name):
                 self.assertEqual(official.problems(file), [])
+                self.assertEqual(list(broken_rules(etree.parse(str(file)), self.made[name][2])), [])
 
     def test_each_step_is_drawn_once_or_reported(self):
         for name, (folder, file, report) in self.made.items():
@@ -220,7 +240,22 @@ class Export(unittest.TestCase):
                                           capture_output=True, text=True, check=False)
                     self.assertEqual(done.stderr, "")
                     self.assertEqual(official.problems(file), [])
-                    self.assertEqual(list(Drawing(etree.parse(str(file))).problems()), [])
+                    tree = etree.parse(str(file))
+                    self.assertEqual(list(broken_rules(tree, json.loads(done.stdout))), [])
+                    self.assertEqual(list(Drawing(tree).problems()), [])
+
+    def test_the_lines_of_two_exceptions_side_by_side_stay_apart(self):
+        records = {"P": {"type": "process-definition", "has-element": ["A1", "A2", "A3"]}}
+        for number in (1, 2, 3):
+            after = [f"A{number + 1}"] if number < 3 else []
+            records[f"A{number}"] = {"type": "process-activity", "activity_type": "manual", "followed-by": after}
+        records["X"] = {"type": "process-exception", "exception-of": ["A2"], "handled-by-activity": ["A1"]}
+        records["Z"] = {"type": "process-exception", "exception-of": ["A3"], "handled-by-activity": ["A3"]}
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "file.bpmn"
+            subprocess.run([self.command, "export-bpmn", str(sketched(Path(folder) / "records", records)), "--out", str(file)],
+                           capture_output=True, check=True)
+            self.assertEqual(list(Drawing(etree.parse(str(file))).problems()), [])
 
     def test_the_check_of_the_drawing_finds_what_it_is_for(self):
         tree = etree.parse(str(self.made["supplier-invoice"][1]))

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import os
 import sys
 import tempfile
@@ -57,16 +58,19 @@ def schema_file(folder: Path, path: str, checksum: str, load=download) -> Path:
         return file
     try:
         content = load(SOURCE + path)
-    except OSError as error:
+    except (OSError, http.client.HTTPException) as error:
         raise Unreadable(f"cannot fetch {SOURCE + path}: {error}\nFix: connect to the network once; the schema is then kept") from error
     if hashlib.sha256(content).hexdigest() != checksum:
         raise Unreadable(f"{SOURCE + path} is not the file that was checked\nFix: compare it with the published "
                          "version, and only then change its checksum in scripts/official_schemas.py")
-    folder.mkdir(parents=True, exist_ok=True)
-    # Two runs at once must not see half a file
-    with tempfile.NamedTemporaryFile(dir=folder, delete=False) as new:
-        new.write(content)
-    os.replace(new.name, file)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        # Two runs at once must not see half a file
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as new:
+            new.write(content)
+        os.replace(new.name, file)
+    except OSError as error:
+        raise Unreadable(f"cannot keep {file}: {error}\nFix: allow writing to {folder}") from error
     return file
 
 

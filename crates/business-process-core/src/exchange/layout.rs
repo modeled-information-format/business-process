@@ -93,11 +93,18 @@ struct Way {
     label: Option<Spot>,
 }
 
-/// An upright line in a gap. It can come from a step to the left, and go to a step to the right.
+/// How high a line runs in a gap: in the middle of a row, or below the names of the exceptions there.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Level {
+    Middle(Row),
+    Under(Row),
+}
+
+/// An upright line in a gap. It can have a line to its left, and lines to its right.
 #[derive(Clone, Copy)]
 struct Turn {
-    from: Option<Row>,
-    to: Option<Row>,
+    left: Option<Level>,
+    right: [Option<Level>; 2],
 }
 
 struct Plan<'m, 'a> {
@@ -215,29 +222,31 @@ impl<'m, 'a> Plan<'m, 'a> {
     }
 
     /// A new line in a gap.
-    fn line(&mut self, gap: usize, from: Option<Row>, to: Option<Row>) -> Across {
+    fn line(&mut self, gap: usize, left: Option<Level>, right: [Option<Level>; 2]) -> Across {
         let Some(lines) = self.lines.get_mut(gap) else {
             return Across::Gap(gap, 0);
         };
-        lines.push(Turn { from, to });
+        lines.push(Turn { left, right });
         Across::Gap(gap, lines.len() - 1)
     }
 
-    /// Whether a line can turn from one row into the other without running on another line. In each
-    /// row, those that leave it have to turn before those that come into it. Two that change their
-    /// rows with each other cannot do that.
-    fn can_turn(&self, gap: usize, from: Row, to: Row) -> bool {
+    /// Whether a line can turn from one level to the other without running on another line. On each
+    /// level, those that leave it have to turn before those that come into it. Two that change their
+    /// levels with each other cannot do that.
+    fn can_turn(&self, gap: usize, from: Level, to: Level) -> bool {
         let lines = self.lines.get(gap).map_or(&[][..], Vec::as_slice);
-        let mut rows = vec![from];
+        let mut levels = vec![from];
         let mut place = 0;
-        while let Some(row) = rows.get(place).copied() {
-            let later = lines.iter().filter(|line| line.to == Some(row));
-            let next = later.filter_map(|line| line.from);
-            let next: Vec<Row> = next.filter(|next| !rows.contains(next)).collect();
-            rows.extend(next);
+        while let Some(level) = levels.get(place).copied() {
+            let later = lines
+                .iter()
+                .filter(|line| line.right.contains(&Some(level)));
+            let next = later.filter_map(|line| line.left);
+            let next: Vec<Level> = next.filter(|next| !levels.contains(next)).collect();
+            levels.extend(next);
             place += 1;
         }
-        !rows.contains(&to)
+        !levels.contains(&to)
     }
 
     /// The numbers of the lines of a gap from left to right.
@@ -247,9 +256,9 @@ impl<'m, 'a> Plan<'m, 'a> {
         let mut order = Vec::new();
         while !left.is_empty() {
             let is_next = |number: &usize| {
-                let to = lines.get(*number).and_then(|line| line.to);
-                let mut before = left.iter().filter_map(|other| lines.get(*other)?.from);
-                to.is_none_or(|to| !before.any(|from| from == to))
+                let line = lines.get(*number);
+                let mut before = left.iter().filter_map(|other| lines.get(*other)?.left);
+                line.is_none_or(|line| !before.any(|from| line.right.contains(&Some(from))))
             };
             let next = left.iter().position(is_next).unwrap_or(0);
             order.push(left.remove(next));
@@ -292,21 +301,29 @@ impl<'m, 'a> Plan<'m, 'a> {
         let last = (Across::Left(to), Down::Middle(to));
         let gap = start + 1;
         if is_border && from == to {
-            let line = self.line(start, None, Some(target));
+            let line = self.line(
+                start,
+                None,
+                [Some(Level::Middle(target)), Some(Level::Under(row))],
+            );
             points.extend([(line, level), (line, Down::Middle(to)), last]);
             return Way {
                 points,
                 label: None,
             };
         }
-        // The line of an exception has a height of its own, so it leaves no row
-        let leaves = (!is_border).then_some(row);
+        let leaves = if is_border {
+            Level::Under(row)
+        } else {
+            Level::Middle(row)
+        };
+        let into = Level::Middle(target);
         let is_straight = !is_border && row == target;
-        let can_turn = is_straight || is_border || self.can_turn(gap, row, target);
+        let can_turn = is_straight || self.can_turn(gap, leaves, into);
         if end > start && can_turn && self.take(target, gap..end, to) {
             let label = self.label(edge, gap, target);
             if !is_straight {
-                let line = self.line(gap, leaves, Some(target));
+                let line = self.line(gap, Some(leaves), [Some(into), None]);
                 points.extend([(line, level), (line, Down::Middle(to))]);
             }
             points.push(last);
@@ -314,11 +331,11 @@ impl<'m, 'a> Plan<'m, 'a> {
         }
         if end > start
             && !is_border
-            && self.can_turn(end, row, target)
+            && self.can_turn(end, leaves, into)
             && self.take(row, gap..end, to)
         {
             let label = self.label(edge, gap, row);
-            let line = self.line(end, leaves, Some(target));
+            let line = self.line(end, Some(leaves), [Some(into), None]);
             points.extend([(line, level), (line, Down::Middle(to)), last]);
             return Way { points, label };
         }
@@ -331,8 +348,8 @@ impl<'m, 'a> Plan<'m, 'a> {
         });
         let channel = Down::Channel(lane, number);
         let (first, second) = (
-            self.line(gap, leaves, None),
-            self.line(end, None, Some(target)),
+            self.line(gap, Some(leaves), [None; 2]),
+            self.line(end, None, [Some(into), None]),
         );
         points.extend([
             (first, level),
@@ -415,6 +432,15 @@ fn columns(model: &Model<'_>) -> Vec<usize> {
     columns
 }
 
+/// How long the strip of a pool or a lane has to be for its name, which has two lines there.
+fn strip(name: &str) -> usize {
+    let mut long = LABEL;
+    while height(name, long) > 2 * LINE {
+        long += PAD;
+    }
+    long + 2 * PAD
+}
+
 /// The places of columns, gaps, rows and lanes, now that it is known what stands in them.
 struct Grid {
     /// The left side and the width of each column, and the left side of each gap.
@@ -454,6 +480,11 @@ impl Grid {
             }
             grid.channels.push(ys);
             y += PAD;
+            let name = plan.model.lanes.get(lane).map_or("", |lane| &lane.name);
+            y = y.max(top + strip(name));
+            if lane + 1 == plan.channels.len() {
+                y = y.max(TOP + strip(plan.model.definition.text("name")));
+            }
             grid.lanes.push(Area {
                 x: LEFT + HEAD,
                 y: top,

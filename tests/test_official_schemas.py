@@ -4,6 +4,7 @@
 """
 import contextlib
 import hashlib
+import http.client
 import io
 import sys
 import tempfile
@@ -49,6 +50,15 @@ class Schemas(unittest.TestCase):
     def test_without_a_network_the_error_says_what_to_do(self):
         with self.assertRaisesRegex(official.Unreadable, "no network\nFix: connect"):
             official.schema_file(self.folder, PATH, "0" * 64, self.fail)
+
+    def test_a_broken_connection_and_a_closed_folder_are_said_too(self):
+        def broken(address):
+            raise http.client.IncompleteRead(b"")
+        with self.assertRaisesRegex(official.Unreadable, "cannot fetch"):
+            official.schema_file(self.folder, PATH, "0" * 64, broken)
+        (self.folder / "file").write_text("")
+        with self.assertRaisesRegex(official.Unreadable, "cannot keep .*\nFix: allow"):
+            official.schema_file(self.folder / "file", PATH, hashlib.sha256(b"a schema").hexdigest(), self.load)
 
     def result(self, text):
         file = self.folder / "file.xml"

@@ -164,6 +164,7 @@ impl<'a> Model<'a> {
         model.add_nodes(records);
         model.add_edges(records);
         model.add_lanes(records);
+        model.note_awaited();
         model
     }
 
@@ -184,7 +185,12 @@ impl<'a> Model<'a> {
         let led_to: BTreeSet<&str> = next.chain(handlers).map(|to| to.path.as_str()).collect();
         for step in all.iter().copied() {
             let leads_on = after(records, step).into_iter().any(is_part);
-            let called = records.targets(step, "decomposed-as").into_iter().next();
+            let called = records.targets(step, "decomposed-as");
+            if called.len() > 1 {
+                let what = "Every process but the first that an activity is `decomposed-as`";
+                self.notes.lost(what, step);
+            }
+            let called = called.first().copied();
             let shape = match step.kind() {
                 "process-activity" => Shape::Task(task(step, called.is_some())),
                 "decision-point" => Shape::Gateway(gateway(step)),
@@ -214,6 +220,9 @@ impl<'a> Model<'a> {
         self.told.extend(of_all.map(|(one, _)| (*one, None)));
         for (one, _) in &self.told {
             self.notes.shown(TOLD, one);
+            if !records.targets(one, "handled-by-activity").is_empty() {
+                self.notes.lost(HANDLED, one);
+            }
         }
     }
 
@@ -247,6 +256,10 @@ impl<'a> Model<'a> {
     }
 
     fn note_shape(&mut self, step: &'a Record, shape: Shape) {
+        if !step.is_current() {
+            let what = "The record of this step is retired. It is drawn like any other, and its text says so";
+            self.notes.shown(what, step);
+        }
         let kind = step.text("event_kind");
         if !matches!(kind, "" | "none") && shape.event(step).1.is_none() {
             let what =
@@ -286,16 +299,37 @@ impl<'a> Model<'a> {
         }
     }
 
+    /// Notes the decisions that BPMN does not allow, although its schema does.
+    fn note_awaited(&mut self) {
+        let is_awaited = |place: usize| {
+            let node = self.nodes.get(place);
+            let is_event = node.is_some_and(|node| {
+                node.shape.event(node.record).0 == "bpmn:intermediateCatchEvent"
+            });
+            is_event && self.edges.iter().filter(|edge| edge.to == place).count() == 1
+        };
+        let nodes = self.nodes.iter().enumerate();
+        let nodes = nodes.filter(|(place, node)| {
+            node.shape == Shape::Gateway("bpmn:eventBasedGateway")
+                && self
+                    .edges
+                    .iter()
+                    .any(|edge| edge.from == *place && !is_awaited(edge.to))
+        });
+        let found: Vec<&Record> = nodes.map(|(_, node)| node.record).collect();
+        for decision in found {
+            self.notes.shown(AWAITED, decision);
+        }
+    }
+
     /// The flow from an exception to the step that deals with it.
     fn add_handler(&mut self, records: &'a Records, from: usize, exception: &'a Record) {
         let by = records.targets(exception, "handled-by-activity");
-        let by: Vec<usize> = by.into_iter().filter_map(|by| self.place(by)).collect();
-        if let Some(first) = by.first() {
-            self.add_edge(from, *first, None);
-        }
         if by.len() > 1 {
-            let what = "Every step but the first that deals with an exception";
-            self.notes.lost(what, exception);
+            self.notes.lost(HANDLED, exception);
+        }
+        if let Some(first) = by.into_iter().find_map(|by| self.place(by)) {
+            self.add_edge(from, first, None);
         }
     }
 
@@ -410,4 +444,6 @@ impl<'a> Model<'a> {
 }
 
 const TOLD: &str = "An exception that no step of the process deals with, or that is not one of an activity. It stands in the text of its step or of the process";
+const HANDLED: &str = "A link `handled-by-activity`: only the first step of the process that deals with an exception has a flow, and only if the exception is drawn";
+const AWAITED: &str = "In BPMN 2.0.2, an event-based decision leads only to events that are awaited, and nothing else leads to them. Here that is not so, and a tool can refuse the file";
 const NEIGHBOR: &str = "The records do not say who is responsible, so it stands in the lane of a neighbor and belongs to no lane";

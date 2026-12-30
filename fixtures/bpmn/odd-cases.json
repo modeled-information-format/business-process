@@ -17,7 +17,7 @@
     "L",
     "W",
     "T1",
-    "T2",
+    "T²",
     "M",
     "E1",
     "E2",
@@ -26,7 +26,7 @@
     "E9"
    ]
   },
-  "SUB": {
+  "1-SUB": {
    "type": "process-definition",
    "name": "Weigh it"
   },
@@ -172,14 +172,16 @@
    "activity_type": "rule",
    "followed-by": [
     "W"
-   ]
+   ],
+   "status": "retired"
   },
   "L": {
    "type": "process-activity",
    "name": "Weigh it again",
    "activity_type": "not-stated",
    "decomposed-as": [
-    "SUB"
+    "1-SUB",
+    "SUB2"
    ],
    "activity-performed-by": [
     "DRIVER"
@@ -200,12 +202,13 @@
     },
     {
      "label": "Time",
-     "target_id": "T2"
+     "target_id": "T²",
+     "is_default": true
     }
    ],
    "followed-by": [
     "T1",
-    "T2"
+    "T²"
    ]
   },
   "T1": {
@@ -217,7 +220,7 @@
     "M"
    ]
   },
-  "T2": {
+  "T²": {
    "type": "process-event",
    "name": "Two days are over",
    "event_position": "intermediate",
@@ -346,6 +349,7 @@
     "B"
    ],
    "handled-by-activity": [
+    "OUT",
     "1-A"
    ]
   },
@@ -387,6 +391,10 @@
   "NOBODY": {
    "type": "role",
    "name": "Not stated in the sources"
+  },
+  "SUB2": {
+   "type": "process-definition",
+   "name": "Ask the owner"
   }
  }
 }

@@ -1,6 +1,6 @@
 # `just check` runs every check. CI runs the same command.
 # It needs uv, Rust with cargo-llvm-cov and cargo-deny, mif-cli, actionlint and shellcheck. A missing tool fails.
-# The first run fetches the official schemas of BPMN from omg.org.
+# The first run fetches the official schemas of BPMN and DMN from omg.org.
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # The folders whose records must be right

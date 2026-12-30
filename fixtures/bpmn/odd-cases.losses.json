@@ -10,18 +10,28 @@
   },
   {"what": "BPMN 2.0.2 has no event of this `event_kind` at this place, so it has no kind", "elements": ["E1", "E9", "S"]},
   {"what": "It has steps of its own, so it is a call of that process, whatever its `activity_type`", "elements": ["L"]},
+  {"what": "The record of this step is retired. It is drawn like any other, and its text says so", "elements": ["K"]},
   {
    "what": "The records do not say who is responsible, so it stands in the lane of a neighbor and belongs to no lane",
-   "elements": ["E1", "E2", "E3", "E4", "E9", "G", "J", "M", "S", "S2", "T1", "T2", "W"]
+   "elements": ["E1", "E2", "E3", "E4", "E9", "G", "J", "M", "S", "S2", "T1", "T²", "W"]
   },
   {"what": "This end event leads to a step, so it is an event in between", "elements": ["E9"]}
  ],
  "lost": [
   {"what": "A link `followed-by` to a step that is not part of the process", "elements": ["E4"]},
+  {
+   "what": "A link `handled-by-activity`: only the first step of the process that deals with an exception has a flow, and only if the exception is drawn",
+   "elements": ["X1", "X2", "X5"]
+  },
   {"what": "An outcome that does not lead to a step of the process", "elements": ["H"]},
-  {"what": "Every step but the first that deals with an exception", "elements": ["X1"]},
+  {"what": "Every process but the first that an activity is `decomposed-as`", "elements": ["L"]},
   {"what": "Everybody but the first who does it or decides it", "elements": ["1-A"]},
   {"what": "The `test` of an outcome. BPMN has no place for it there, or its input is no name in FEEL", "elements": ["G", "M"]},
+  {
+   "what": "`is_default` of an outcome. Only the first one counts, and only an exclusive or inclusive decision can have it",
+   "elements": ["W"]
+  },
+  {"what": "`status` of a process-activity", "elements": ["K"]},
   {
    "what": "The text of a record, and what its front matter has beside `entity` and `relationships`",
    "elements": [
@@ -45,7 +55,7 @@
     "S",
     "S2",
     "T1",
-    "T2",
+    "T²",
     "W",
     "X1",
     "X2",
@@ -55,7 +65,7 @@
    ]
   },
   {"what": "Records of the type process-activity", "elements": ["OUT"]},
-  {"what": "Records of the type process-definition", "elements": ["SUB"]},
+  {"what": "Records of the type process-definition", "elements": ["1-SUB", "SUB2"]},
   {"what": "Records of the type role", "elements": ["NOBODY"]}
  ]
 }

@@ -56,7 +56,10 @@ fn value(value: &Value) -> Option<String> {
         Value::String(text) if is_date(text) => Some(format!("date(\"{text}\")")),
         Value::String(text) => {
             let text = text.replace('\\', "\\\\").replace('"', "\\\"");
-            Some(format!("\"{}\"", text.replace('\n', "\\n")))
+            Some(format!(
+                "\"{}\"",
+                text.replace('\n', "\\n").replace('\r', "\\r")
+            ))
         },
         Value::Number(_) | Value::Bool(_) => Some(value.to_string()),
         _ => None,
