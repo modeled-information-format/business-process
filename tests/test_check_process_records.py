@@ -235,7 +235,7 @@ class PlantedErrors(unittest.TestCase):
         self.assertFalse([p for p in self.problems() if "same test" in p])
 
     def test_equal_tests_of_the_wrong_shape_are_left_to_the_schema_check(self):
-        for wrong in ({"operator": ["equal"]}, {"input": 5}):
+        for wrong in ({"operator": ["equal"]}, {"input": 5}, {"input": ""}, {"operator": ""}):
             with self.subTest(wrong):
                 test = {"input": "Match result", "operator": "equal", "value": "agrees", **wrong}
                 for one in (0, 1):
@@ -244,7 +244,7 @@ class PlantedErrors(unittest.TestCase):
 
     def test_tests_that_mean_the_same(self):
         for operator, one, other, same in (("equal", 1, 1.0, True), ("equal", 1, "1", False), ("equal", True, 1, False),
-                                           ("equal", 0, -0.0, True), ("equal", 2 ** 53, 2 ** 53 + 1, False), ("equal", 2.5, 2.5, True), ("one-of", ["a", "b"], ["b", "a"], True),
+                                           ("equal", 0, -0.0, True), ("equal", 2 ** 53, 2 ** 53 + 1, False), ("equal", 2.5, 2.5, True), ("equal", 1e16, 10 ** 16, True), ("one-of", ["a", "b"], ["b", "a"], True),
                                            ("one-of", ["a", "b"], ["a"], False), ("equal", None, None, False)):
             with self.subTest(operator, one=one, other=other):
                 self.plan_test(operator, one)
@@ -268,6 +268,13 @@ class PlantedErrors(unittest.TestCase):
         self.plan_test("equal", "stopped", name="Payment state")
         self.lead("pay-a3", "followed-by", "pay-d1")
         self.assertFalse([p for p in self.problems() if "tests" in p])  # a loop back to the decision
+
+    def test_work_output_that_comes_by_way_of_an_exception(self):
+        self.lead("pay-a1", "followed-by", "pay-a2")
+        self.expect("tests Match result, which no earlier step of the process gives")
+        self.lead("pay-x1", "handled-by-activity", "pay-a3")
+        self.lead("pay-a3", "followed-by", "pay-d1")
+        self.assertFalse([p for p in self.problems() if "tests" in p])
 
     def test_value_that_only_a_step_in_a_loop_gives(self):
         self.edit("pay-a3", lambda d: d["entity"].update(work_outputs=[{"label": "Match result", "allowed_values": ["waived"]}]))

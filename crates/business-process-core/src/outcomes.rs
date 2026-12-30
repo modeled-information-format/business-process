@@ -68,7 +68,8 @@ fn equal_tests(split: &Record) -> Vec<String> {
 /// What a test compares, in a form that is equal for tests that mean the same: 1 is 1.0, and the
 /// order of a `one-of` list does not count. Nothing for a test with a part missing.
 fn meaning(test: &Value) -> Option<(String, String, bool, Vec<String>)> {
-    let operator = test["operator"].as_str()?;
+    let written = |part: &str| test[part].as_str().filter(|text| !text.is_empty());
+    let (input, operator) = (written("input")?.to_owned(), written("operator")?);
     let plain = |value: &Value| whole(value).unwrap_or_else(|| value.to_string());
     let value = &test["value"];
     let mut values: Vec<String> = match value {
@@ -80,16 +81,14 @@ fn meaning(test: &Value) -> Option<(String, String, bool, Vec<String>)> {
         values.sort();
         values.dedup();
     }
-    let input = test["input"].as_str()?.to_owned();
     Some((input, operator.to_owned(), value.is_array(), values))
 }
 
-/// A number such as 1.0 in the form of the whole number 1. Large ones stay as they are written,
-/// because a decimal number cannot tell two neighbours above 2^53 apart.
+/// A number such as 1.0 or 1e16 with the digits of the whole number that it is. Whole numbers stay
+/// as they are written, because a decimal number cannot tell two neighbours above 2^53 apart.
 fn whole(value: &Value) -> Option<String> {
     let number = value.as_f64().filter(|_| value.is_f64())?;
-    let exact = number.fract() == 0.0 && number.abs() < 9_007_199_254_740_992.0;
-    exact.then(|| format!("{:.0}", number + 0.0)) // 0.0 makes -0.0 the same as 0
+    (number.fract() == 0.0).then(|| format!("{:.0}", number + 0.0)) // 0.0 makes -0.0 the same as 0
 }
 
 /// What the split can test, for each process that it is in.

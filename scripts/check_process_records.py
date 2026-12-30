@@ -455,8 +455,8 @@ def equal_tests(entity):
 def meaning(test):
     """What a test compares, equal for tests that mean the same: 1 is 1.0, and the order of a one-of list does not count."""
     def plain(value):
-        # Large numbers stay as they are written: a decimal number cannot tell two neighbours above 2^53 apart
-        whole = isinstance(value, float) and value.is_integer() and abs(value) < 2 ** 53
+        # Whole numbers stay as they are written: a decimal number cannot tell two neighbours above 2^53 apart
+        whole = isinstance(value, float) and value.is_integer()
         return as_json(int(value) if whole else value)
 
     value = test["value"]
