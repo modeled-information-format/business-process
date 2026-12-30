@@ -513,10 +513,18 @@ class PlantedErrors(unittest.TestCase):
         self.assertEqual(self.decide(2, ("Yes", 3)), ["outcome Yes of PAY-D1 has the count 3, more than 2, the times that its outcome is clear"])
 
     def test_counts_are_written_alike_by_both_checkers(self):
-        for number, text in ((2**60, "1152921504606847000"), (1e30, "1" + "0" * 30), (1e-7, "0.0000001"), (0.00001, "0.00001"), (2.5, "2.5")):
+        for number, text in ((2**60, "1152921504606847000"), (1e30, "1" + "0" * 30), (1e308, "1" + "0" * 308), (1e-7, "0.0000001"), (0.00001, "0.00001"), (2.5, "2.5")):
             with self.subTest(number):
                 self.assertIn(f"the outcomes of PAY-D1 add up to {text}, not to 0, the times that its outcome is clear",
                               self.decide(0, ("Agree", number), ("Differ", 0)))
+
+    def test_counts_are_added_alike_by_both_checkers(self):
+        self.edit("pay-d1", lambda d: d["entity"]["outcomes"].append({"label": "Later", "target_id": "PAY-A2"}))
+        for count, numbers, total in ((0.6, (0.1, 0.2, 0.3), "0.6000000000000001"), (2**53 + 2, (2**53, 1, 1), "9007199254740992"),
+                                      (1, (1e308, 1e308, 0), "inf")):
+            with self.subTest(count):
+                found = self.decide(count, *zip(("Agree", "Differ", "Later"), numbers, strict=True))
+                self.assertTrue([line for line in found if line.startswith(f"the outcomes of PAY-D1 add up to {total}, not to ")], found)
 
     def test_decision_without_outcomes_yet(self):
         self.edit("pay-d1", lambda d: d["entity"].update(outcomes=[]))
@@ -534,7 +542,12 @@ class PlantedErrors(unittest.TestCase):
         (self.docs / "other.md").write_text(f"---\n{yaml.safe_dump(other)}---\nOther.\n")
         self.edit("run-01", lambda d: d["relationships"][0].update(target=activity))
         self.assertEqual(self.count(definition_version="1", activity_counts=[{"activity_id": "PAY-A0", "count": 1}]), [])
-        self.assertEqual(self.count(definition_version="2"), ["counts activity PAY-A0, which is no activity of the process"])
+        unknown = ["counts activity PAY-A0, which is no activity of the process"]
+        self.assertEqual(self.count(definition_version="2"), unknown)
+        # A run of two processes counts the elements of both, whichever version it states
+        self.edit("other", lambda d: d.update(relationships=[{"type": "has-element", "target": self.address("pay-a3")}]))
+        self.edit("run-01", lambda d: d.update(relationships=[{"type": "run-of", "target": to} for to in (self.address("pay"), "urn:mif:other")]))
+        self.assertEqual(self.count(definition_version="2", activity_counts=[{"activity_id": "PAY-A1", "count": 1}, {"activity_id": "PAY-A3", "count": 1}]), [])
 
     def test_run_of_an_activity_or_of_nothing(self):
         self.edit("run-01", lambda d: d["relationships"][0].update(target=self.address("pay-a1")))

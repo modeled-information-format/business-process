@@ -609,7 +609,7 @@ entity_types:
         definition_version:
           type: string
           minLength: 1
-          description: "definition_version of the process definition that the runs followed. A log cannot show it, so a person states it. The check compares it with the record: the same version or an older one is right. The record of an older version is no longer there, so its activities and outcomes are not checked"
+          description: "definition_version of the process definition that the runs followed. A log cannot show it, so a person states it. The check compares it with the record: the same version, written in the same way, or an older one is right. The record of an older version is no longer there, so its activities and outcomes are not checked. Without a version, the counts are held to the record as it is now"
         activity_counts:
           type: array
           items:

@@ -23,19 +23,21 @@ pub(crate) fn run(records: &Records, record: &Record) -> Vec<String> {
     }
     let mut found = Vec::new();
     let version_of = |process: &Record| shown(&process.entity()["definition_version"]);
-    let is_followed = |p: &&Record| version.is_null() || version_of(p) == shown(version);
-    let mut held: Vec<&Record> = followed.iter().copied().filter(is_followed).collect();
-    let now: BTreeSet<String> = followed.iter().map(|p| version_of(p)).collect();
     // The set no longer holds an older version, so nobody can tell what elements it had
-    let is_whole = version.is_null() || !now.iter().any(|now| is_older(&shown(version), now));
-    if held.is_empty() && is_whole {
+    let has_moved_on =
+        |p: &&Record| !version.is_null() && is_older(&shown(version), &version_of(p));
+    let held: Vec<&Record> = (followed.iter().copied())
+        .filter(|p| !has_moved_on(p))
+        .collect();
+    let is_whole = held.len() == followed.len();
+    let now: BTreeSet<String> = followed.iter().map(|p| version_of(p)).collect();
+    if !version.is_null() && is_whole && !now.contains(&shown(version)) {
         let now: Vec<String> = now.into_iter().collect();
         found.push(format!(
             "followed version {}, which is not the version in the set and no older one; the set holds {}",
             shown(version),
             now.join(", ")
         ));
-        held = followed;
     }
     let parts: Vec<&Record> = (held.iter())
         .flat_map(|p| records.targets(p, "has-element"))

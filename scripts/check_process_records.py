@@ -22,8 +22,8 @@ and checks:
 - process: start and end events, every element reachable, every outcome of a split
   matched by a link, a test of an outcome that names one work output of an
   earlier step and a value it can have, no two outcomes with the same test where only one is taken, one performer or more for each activity, an owner, evidence
-  and its level for each element past draft, a level that the evidence can bear, shares that name real outcomes, an automation made from
-  the current version, and an assessment and owner behind each approved automation.
+  and its level for each element past draft, a level that the evidence can bear, a run whose version the process has or had, and whose counts fit together and name its
+  activities, splits and outcomes, a log name that belongs to one activity, an automation made from the current version, and an assessment and owner behind each approved automation.
 
 The Rust command `business-process read` reads the records, so this needs cargo, PyYAML and jsonschema. It changes no record. Exit status: 0 no problems, 1 problems,
 2 wrong use or the check could not run, 5 writing the result failed.
@@ -32,6 +32,7 @@ import argparse
 import functools
 import io
 import json
+import operator
 import os
 import re
 import subprocess
@@ -724,13 +725,12 @@ def wrong_counts(entity, processes):
     if not processes:
         return ["has counts or a version, but no run-of link that leads to a process"]
     out, versions = [], [shown(process.get("definition_version")) for process, _ in processes]
-    held = [parts for (_, parts), now in zip(processes, versions, strict=True) if version is None or now == shown(version)]
     # The set no longer holds an older version, so nobody can tell what elements it had
-    whole = version is None or not any(is_older(shown(version), now) for now in versions)
-    if not held and whole:
+    held = [parts for (_, parts), now in zip(processes, versions, strict=True) if version is None or not is_older(shown(version), now)]
+    whole = len(held) == len(processes)
+    if version is not None and whole and shown(version) not in versions:
         out.append(f"followed version {shown(version)}, which is not the version in the set and no older one; "
                    f"the set holds {', '.join(sorted(set(versions)))}")
-        held = [parts for _, parts in processes]
 
     def part(kind, ref):
         return next((e for parts in held for e in parts
@@ -773,9 +773,9 @@ def wrong_decision(ref, row, split):
 def wrong_sums(ref, kind, count, unclear, taken):
     """Whether the counts of the outcomes fit how often the decision came up."""
     def plain(number):
-        return f"{Decimal(repr(number)):f}".removesuffix(".0")  # as the Rust command writes it
+        return f"{Decimal(repr(number)):f}".removesuffix(".0").replace("Infinity", "inf")  # as the Rust command writes it
 
-    clear, total = count - unclear, sum(taken.values(), 0.0)
+    clear, total = count - unclear, functools.reduce(operator.add, taken.values(), 0.0)  # sum() rounds in another way than Rust
     if clear < 0:
         return [f"{ref} has the count {plain(count)}, but the higher unclear_count {plain(unclear)}"]
     times = f"{plain(clear)}, the times that its outcome is clear"
