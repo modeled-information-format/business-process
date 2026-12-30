@@ -10,9 +10,10 @@ use crate::rules::{handlers, shown};
 
 /// The work outputs that a split can test in one process that it is in.
 struct Inputs<'a> {
-    outputs: Vec<&'a Value>,
-    /// Which steps can give an output: any, or the earlier ones where the process has an order.
-    steps: &'static str,
+    /// The work outputs of each step that can give one.
+    outputs: Vec<&'a [Value]>,
+    /// Which steps these are: any, or the earlier ones where the process has an order.
+    steps: String,
 }
 
 /// What is wrong with the tests of a split.
@@ -52,70 +53,125 @@ fn equal_tests(split: &Record) -> Vec<String> {
         .filter(|o| o["test"].is_object())
     {
         let label = shown(&outcome["label"]);
-        let parts = ["input", "operator", "value"].map(|part| outcome["test"][part].to_string());
-        if let Some(other) = first.get(&parts) {
+        let Some(meaning) = meaning(&outcome["test"]) else {
+            continue;
+        };
+        if let Some(other) = first.get(&meaning) {
             found.push(format!("outcomes {other} and {label} have the same test"));
         } else {
-            first.insert(parts, label);
+            first.insert(meaning, label);
         }
     }
     found
 }
 
+/// What a test compares, in a form that is equal for tests that mean the same: 1 is 1.0, and the
+/// order of a `one-of` list does not count. Nothing for a test with a part missing.
+fn meaning(test: &Value) -> Option<(String, String, bool, Vec<String>)> {
+    let operator = test["operator"].as_str()?;
+    let plain = |value: &Value| {
+        // Adding 0.0 makes -0.0 the same as 0
+        let number = value.as_f64().map(|number| (number + 0.0).to_string());
+        number.unwrap_or_else(|| value.to_string())
+    };
+    let value = &test["value"];
+    let mut values: Vec<String> = match value {
+        Value::Null => return None,
+        Value::Array(values) => values.iter().map(plain).collect(),
+        one => vec![plain(one)],
+    };
+    if operator == "one-of" {
+        values.sort();
+        values.dedup();
+    }
+    let input = test["input"].as_str()?.to_owned();
+    Some((input, operator.to_owned(), value.is_array(), values))
+}
+
 /// What the split can test, for each process that it is in.
 fn inputs<'a>(records: &'a Records, split: &Record) -> Vec<Inputs<'a>> {
-    let before = before(records, split);
+    let ways = Ways::new(records);
+    let split = split.path.as_str();
+    let before = walk(&ways.back, ways.back.get(split).cloned(), split);
+    let has_split = |p: &&Record| {
+        let parts = records.targets(p, "has-element");
+        p.kind() == "process-definition" && parts.iter().any(|p| p.path == split)
+    };
+    let processes: Vec<&Record> = records.iter().filter(has_split).collect();
     let mut found = Vec::new();
-    for process in records.iter().filter(|r| r.kind() == "process-definition") {
+    for process in &processes {
         let parts = records.targets(process, "has-element");
-        if !parts.iter().any(|p| p.path == split.path) {
-            continue;
-        }
         let ordered = matches!(process.text("flow_style"), "" | "ordered");
+        let starts = parts
+            .iter()
+            .filter(|p| p.kind() == "process-event" && p.text("event_position") == "start");
+        let starts: Vec<&str> = starts.map(|p| p.path.as_str()).collect();
+        // A step that the flow reaches only through the split has given nothing the first time.
+        // Without a start event nobody can tell, and that is reported by itself.
+        let first = (!starts.is_empty()).then(|| walk(&ways.on, Some(starts), split));
         let gives = |p: &Record| {
-            p.kind() == "process-activity" && (!ordered || before.contains(p.path.as_str()))
+            let path = p.path.as_str();
+            let earlier = before.contains(path) && first.as_ref().is_none_or(|f| f.contains(path));
+            p.kind() == "process-activity" && (!ordered || earlier)
         };
         // An element that the process names twice is still one
-        let steps: BTreeMap<&str, &Record> = (parts.into_iter().filter(|p| gives(p)))
-            .map(|p| (p.path.as_str(), p))
+        let steps: BTreeMap<&str, &Record> = (parts.iter().filter(|p| gives(p)))
+            .map(|p| (p.path.as_str(), *p))
             .collect();
+        let kind = if ordered { "earlier step" } else { "step" };
+        let mut steps_named = format!("{kind} of the process");
+        if processes.len() > 1 {
+            steps_named = format!("{steps_named} {}", process.name());
+        }
         found.push(Inputs {
-            outputs: steps
-                .values()
-                .flat_map(|a| a.list("work_outputs"))
-                .collect(),
-            steps: if ordered { "earlier step" } else { "step" },
+            outputs: steps.values().map(|a| a.list("work_outputs")).collect(),
+            steps: steps_named,
         });
     }
     if found.is_empty() {
         found.push(Inputs {
             outputs: Vec::new(),
-            steps: "step",
+            steps: "step of the process".to_owned(),
         });
     }
     found
 }
 
-/// The files of the steps from which the flow leads to `step`.
-fn before<'a>(records: &'a Records, step: &Record) -> BTreeSet<&'a str> {
-    let handlers = handlers(records);
-    let mut ways: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for from in records.iter() {
-        let next = records.targets(from, "followed-by").into_iter();
-        for to in next.chain(
-            handlers
-                .get(from.path.as_str())
-                .into_iter()
-                .flatten()
-                .copied(),
-        ) {
-            ways.entry(&to.path).or_default().push(&from.path);
+/// The steps next to each step, by file: those that it leads to, and those that lead to it.
+struct Ways<'a> {
+    on: BTreeMap<&'a str, Vec<&'a str>>,
+    back: BTreeMap<&'a str, Vec<&'a str>>,
+}
+
+impl<'a> Ways<'a> {
+    fn new(records: &'a Records) -> Self {
+        let handlers = handlers(records);
+        let mut ways = Self {
+            on: BTreeMap::new(),
+            back: BTreeMap::new(),
+        };
+        for from in records.iter() {
+            let from_path = from.path.as_str();
+            let handled = handlers.get(from_path).into_iter().flatten().copied();
+            for to in (records.targets(from, "followed-by").into_iter()).chain(handled) {
+                ways.on.entry(from_path).or_default().push(&to.path);
+                ways.back.entry(&to.path).or_default().push(from_path);
+            }
         }
+        ways
     }
+}
+
+/// The steps on the ways from these ones, without going through `stop`.
+fn walk<'a>(
+    ways: &BTreeMap<&'a str, Vec<&'a str>>,
+    from: Option<Vec<&'a str>>,
+    stop: &str,
+) -> BTreeSet<&'a str> {
     let mut seen = BTreeSet::new();
-    let mut todo = ways.get(step.path.as_str()).cloned().unwrap_or_default();
+    let mut todo = from.unwrap_or_default();
     while let Some(here) = todo.pop() {
-        if seen.insert(here) {
+        if here != stop && seen.insert(here) {
             todo.extend(ways.get(here).into_iter().flatten());
         }
     }
@@ -123,21 +179,25 @@ fn before<'a>(records: &'a Records, step: &Record) -> BTreeSet<&'a str> {
 }
 
 fn wrong_input(name: &str, test: &Value, process: &Inputs<'_>) -> Vec<String> {
-    let named = |o: &&&Value| o["label"].as_str() == Some(name);
-    let named: Vec<&&Value> = process.outputs.iter().filter(named).collect();
-    let output = match named.as_slice() {
-        [] => {
-            return vec![format!(
-                "{name}, which no {} of the process gives",
-                process.steps
-            )];
-        },
-        [one] => one,
-        _ => return vec![format!("{name}, which more than one work output is called")],
-    };
-    let Some(allowed) = output["allowed_values"].as_array() else {
+    let is_named = |o: &&Value| o["label"].as_str() == Some(name);
+    let of_steps = process.outputs.iter();
+    let named: Vec<Vec<&Value>> = of_steps
+        .map(|outputs| outputs.iter().filter(is_named).collect())
+        .collect();
+    if named.iter().any(|of_step| of_step.len() > 1) {
+        return vec![format!("{name}, which one step gives more than once")];
+    }
+    // Several steps may give it, on two branches or one after the other. The last one counts.
+    let named = named.concat();
+    if named.is_empty() {
+        return vec![format!("{name}, which no {} gives", process.steps)];
+    }
+    let lists: Option<Vec<&Vec<Value>>> =
+        (named.iter().map(|o| o["allowed_values"].as_array())).collect();
+    let Some(lists) = lists else {
         return Vec::new();
     };
+    let allowed: Vec<&Value> = lists.into_iter().flatten().collect();
     // The limit of a comparison only has to lie between the values, so it need not be one of them
     let is_limit = matches!(
         test["operator"].as_str(),
@@ -154,11 +214,50 @@ fn wrong_input(name: &str, test: &Value, process: &Inputs<'_>) -> Vec<String> {
             found.push(format!(
                 "for {value}, but the allowed values of {name} are texts"
             ));
-        } else if one.is_string() && !is_limit && !allowed.contains(one) {
+        } else if one.is_string() && !is_limit && !allowed.contains(&one) {
             found.push(format!("for {value}, which {name} cannot be"));
         }
     }
+    found.extend(unmet(name, test, &allowed));
     found
+}
+
+/// A comparison with dates that no allowed value can meet, so the outcome is never chosen.
+fn unmet(name: &str, test: &Value, allowed: &[&Value]) -> Option<String> {
+    let value = &test["value"];
+    let mut dates = allowed.iter().filter_map(|one| date(one));
+    let (met, limit) = match test["operator"].as_str()? {
+        "less" => {
+            let limit = date(value)?;
+            (dates.any(|d| d < limit), format!("less than {limit}"))
+        },
+        "greater" => {
+            let limit = date(value)?;
+            (dates.any(|d| d > limit), format!("greater than {limit}"))
+        },
+        "between" => {
+            let [low, high] = value.as_array()?.as_slice() else {
+                return None;
+            };
+            let (low, high) = (date(low)?, date(high)?);
+            // An empty range is reported by itself
+            let met = low > high || dates.any(|d| low <= d && d <= high);
+            (met, format!("between {low} and {high}"))
+        },
+        _ => return None,
+    };
+    (!met).then(|| format!("{limit}, which no allowed value of {name} meets"))
+}
+
+/// A text of the form 2026-12-29, which is always a date. Dates sort by time.
+fn date(value: &Value) -> Option<&str> {
+    value.as_str().filter(|text| {
+        text.len() == 10
+            && (text.bytes().enumerate()).all(|(at, byte)| match at {
+                4 | 7 => byte == b'-',
+                _ => byte.is_ascii_digit(),
+            })
+    })
 }
 
 fn empty_range(test: &Value) -> Option<String> {

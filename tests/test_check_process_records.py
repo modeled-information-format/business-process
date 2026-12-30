@@ -155,7 +155,7 @@ class PlantedErrors(unittest.TestCase):
         wrong = {"equal": [None, [1], {"a": 1}, "", "2026-13-45"], "not-equal": [[1]],
                  "less": ["text", True, [1], "2026-13-45"], "greater": ["text", False, [1]],
                  "between": [5, [1], [1, 2, 3], ["a", "b"], [1, "2026-01-01"], [True, False]],
-                 "one-of": [1, [], [1, 1], [1, "a"], [[1]], [True, 1], ["2026-13-45"]],
+                 "one-of": [1, [], [1, 1], [1, "a"], [[1]], [True, 1], ["2026-13-45"], ["2026-12-29", "unknown"]],
                  "at-least": [3]}
         for cases, clean in ((fine, True), (wrong, False)):
             for operator, value in [(o, v) for o, values in cases.items() for v in values]:
@@ -209,6 +209,14 @@ class PlantedErrors(unittest.TestCase):
             with self.subTest(operator):
                 self.plan_test(operator, value, name="Due", keep_allowed=True)
                 self.assertEqual(self.problems(), [])
+        for operator, value, text in (("less", "2026-01-01", "less than 2026-01-01"),
+                                      ("greater", "2026-06-01", "greater than 2026-06-01"),
+                                      ("between", ["2026-01-02", "2026-05-31"], "between 2026-01-02 and 2026-05-31")):
+            with self.subTest(operator, value=value):
+                self.plan_test(operator, value, name="Due", keep_allowed=True)
+                self.expect(f"outcome Agree tests {text}, which no allowed value of Due meets")
+                self.plan_test(operator, value, keep_allowed=True)  # its allowed values are no dates
+                self.expect(f"outcome Agree tests {text}, which no allowed value of Match result meets")
         self.plan_test("less", 5, name="Due", keep_allowed=True)
         self.expect("tests for 5, but the allowed values of Due are texts")
 
@@ -218,6 +226,16 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay-d1", lambda d: d["entity"].update(gateway_kind="inclusive"))
         self.assertFalse([p for p in self.problems() if "same test" in p])
 
+    def test_tests_that_mean_the_same(self):
+        for operator, one, other, same in (("equal", 1, 1.0, True), ("equal", 1, "1", False), ("equal", True, 1, False),
+                                           ("equal", 0, -0.0, True), ("one-of", ["a", "b"], ["b", "a"], True),
+                                           ("one-of", ["a", "b"], ["a"], False), ("equal", None, None, False)):
+            with self.subTest(operator, one=one, other=other):
+                self.plan_test(operator, one)
+                test = {"input": "Match result", "operator": operator, "value": other}
+                self.edit("pay-d1", lambda d, test=test: d["entity"]["outcomes"][1].update(test=test))
+                self.assertEqual(any("have the same test" in p for p in self.problems()), same)
+
     def test_work_output_that_comes_too_late(self):
         self.edit("pay-a2", lambda d: d["entity"].update(work_outputs=[{"label": "Later"}]))
         self.plan_test("equal", "yes", name="Later")
@@ -225,19 +243,47 @@ class PlantedErrors(unittest.TestCase):
         self.edit("pay", lambda d: d["entity"].update(flow_style="constrained"))
         self.assertEqual(self.problems(), [])
 
-    def test_work_output_that_comes_back_by_way_of_an_exception(self):
+    def lead(self, name, kind, to):
+        address = f"urn:mif:{rust.front(self.docs / f'{to}.md')['id']}"
+        self.edit(name, lambda d: next(r for r in d["relationships"] if r["type"] == kind).update(target=address))
+
+    def test_work_output_that_comes_by_way_of_an_exception(self):
         self.edit("pay-a3", lambda d: d["entity"].update(work_outputs=[{"label": "Payment state"}]))
         self.plan_test("equal", "stopped", name="Payment state")
-        self.expect("tests Payment state, which no earlier step of the process gives")
-        payment = f"urn:mif:{rust.front(self.docs / 'pay-a3.md')['id']}"
-        self.edit("pay-x1", lambda d: next(r for r in d["relationships"] if r["type"] == "exception-of").update(target=payment))
-        self.assertEqual(self.problems(), [])
+        self.lead("pay-a3", "followed-by", "pay-d1")
+        late = "tests Payment state, which no earlier step of the process gives"
+        self.expect(late)  # the flow comes back to the decision, but the first time there is no value
+        self.lead("pay-x1", "handled-by-activity", "pay-a3")
+        self.assertFalse([p for p in self.problems() if late in p])
 
-    def test_work_output_with_a_name_that_another_has(self):
-        self.edit("pay-a3", lambda d: d["entity"].update(work_outputs=[{"label": "Match result"}]))
-        self.assertEqual(self.problems(), [])  # it comes after the decision
+    def test_process_without_a_start_event_has_no_first_time(self):
+        self.edit("pay-e1", lambda d: d["entity"].update(event_position="intermediate"))
+        self.assertEqual([p for p in self.problems() if "tests" in p], [])
+
+    def test_work_output_that_several_steps_give(self):
         self.edit("pay", lambda d: d["entity"].update(flow_style="constrained"))
-        self.expect("outcome Agree tests Match result, which more than one work output is called")
+        self.edit("pay-a3", lambda d: d["entity"].update(work_outputs=[{"label": "Match result", "allowed_values": ["unclear"]}]))
+        for value in ("agrees", "unclear"):
+            with self.subTest(value):
+                self.plan_test("equal", value, keep_allowed=True)
+                self.assertEqual(self.problems(), [])
+        self.plan_test("equal", "agree", keep_allowed=True)
+        self.expect("outcome Agree tests for agree, which Match result cannot be")
+        self.edit("pay-a3", lambda d: d["entity"].update(work_outputs=[{"label": "Match result"}]))
+        self.assertEqual(self.problems(), [])  # this one can have any value
+
+    def test_work_output_that_one_step_gives_twice(self):
+        self.edit("pay-a1", lambda d: d["entity"]["work_outputs"].append({"label": "Match result"}))
+        self.expect("outcome Agree tests Match result, which one step gives more than once")
+
+    def test_split_of_two_processes_names_the_one_that_is_meant(self):
+        other = rust.front(self.docs / "pay.md")
+        match = f"urn:mif:{rust.front(self.docs / 'pay-a1.md')['id']}"
+        shutil.copy(self.docs / "pay.md", self.docs / "pay-2.md")
+        self.edit("pay-2", lambda d: (d.update(id="pay-2", relationships=[
+            r for r in other["relationships"] if r["target"] != match]), d["entity"].update(entity_id="PAY-2")))
+        self.expect("outcome Agree tests Match result, which no earlier step of the process PAY-2 gives")
+        self.assertFalse([p for p in self.problems() if "of the process PAY gives" in p])
 
     def test_range_that_holds_nothing(self):
         for low, high in ((3, 2), (0, -0.5), ("2026-12-31", "2026-01-01")):

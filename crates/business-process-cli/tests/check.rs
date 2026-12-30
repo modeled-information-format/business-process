@@ -196,7 +196,7 @@ mod check {
         write(
             "a",
             &format!(
-                "entity: {{entity_type: process-activity, entity_id: A, work_outputs: [{result}, {{label: Amount}}, {{label: Twice}}, {{label: Twice}}]}}"
+                "entity: {{entity_type: process-activity, entity_id: A, work_outputs: [{result}, {{label: Due, allowed_values: ['2026-01-01', '2026-06-01', later]}}, {{label: Amount}}, {{label: Twice}}, {{label: Twice}}]}}"
             ),
         );
         // Outside the process, so its work output does not count
@@ -219,7 +219,11 @@ mod check {
             "{input: Result, operator: one-of, value: [good, bad]}",
             "{input: Amount, operator: between, value: [2, 2.5]}",
             "{input: Amount, operator: between, value: ['2026-01-01', 5]}",
-            "{input: Result, operator: less, value: '2026-03-01'}",
+            "{input: Due, operator: less, value: '2026-03-01'}",
+            "{input: Due, operator: greater, value: '2026-03-01'}",
+            "{input: Due, operator: between, value: ['2026-01-01', '2026-01-02']}",
+            "{input: Due, operator: between, value: ['2026-01-01']}",
+            "{input: Due, operator: less, value: soon}",
             "{operator: equal, value: 5}",
             "{input: Result, operator: equal}",
             "{input: Result, operator: equal, value: {a: 1}}",
@@ -235,7 +239,7 @@ mod check {
             ),
             (
                 "{input: Twice, operator: equal, value: red}",
-                "Twice, which more than one work output is called",
+                "Twice, which one step gives more than once",
             ),
             (
                 "{input: Result, operator: one-of, value: [good, 5]}",
@@ -244,6 +248,18 @@ mod check {
             (
                 "{input: Result, operator: equal, value: better}",
                 "for better, which Result cannot be",
+            ),
+            (
+                "{input: Result, operator: less, value: '2026-03-01'}",
+                "less than 2026-03-01, which no allowed value of Result meets",
+            ),
+            (
+                "{input: Due, operator: greater, value: '2026-06-01'}",
+                "greater than 2026-06-01, which no allowed value of Due meets",
+            ),
+            (
+                "{input: Due, operator: between, value: ['2026-02-01', '2026-03-01']}",
+                "between 2026-02-01 and 2026-03-01, which no allowed value of Due meets",
             ),
             (
                 "{input: Amount, operator: between, value: [3, 2.5]}",
