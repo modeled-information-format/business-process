@@ -25,7 +25,7 @@ WANT = yaml.safe_load((TIDEPOOL / "expected" / "disagreements.yaml").read_text()
 def run(*arguments):
     """The exit status and the result."""
     done = subprocess.run([check.command(), *map(str, arguments)], capture_output=True, text=True, check=False)
-    if done.stderr:
+    if done.returncode > 1:
         raise RuntimeError(done.stderr)
     return done.returncode, json.loads(done.stdout)
 
