@@ -1,0 +1,459 @@
+{
+  "process": {
+    "key": "WHEELCHAIR-LOAN",
+    "process_key": "loan-wheelchair",
+    "name": "Loan a wheelchair to a patient",
+    "purpose": "A patient on a ward has a wheelchair for as long as it is needed",
+    "owner": null,
+    "quotes": [
+      {
+        "source": "S1",
+        "lines": "7",
+        "text": "how does a wheelchair get to a patient?",
+        "said_by": "interviewer"
+      },
+      {
+        "source": "S1",
+        "lines": "9-10",
+        "text": "it's the coming back that's\nthe work",
+        "said_by": "Store manager"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "path": "sources/interview-vance.md",
+      "kind": "interview"
+    }
+  ],
+  "elements": [
+    {
+      "id": "E1",
+      "type": "start",
+      "name": "A ward rings and needs a chair for a patient",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "10-11",
+          "text": "It\nstarts when a ward rings down and says, we need a chair for so-and-so",
+          "said_by": "Store manager"
+        }
+      ],
+      "next": "A1"
+    },
+    {
+      "id": "A1",
+      "type": "activity",
+      "name": "Write the request in the yellow book",
+      "performer": "Store manager",
+      "done_by": "person",
+      "next": "A2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "11-12",
+          "text": "I write that in\nthe yellow book. Name, ward, what day it is.",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "type": "activity",
+      "name": "Pick out a chair by the patient's weight",
+      "performer": "Store manager",
+      "done_by": "person",
+      "next": "D1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "17-18",
+          "text": "Then I\npick out a chair, by the patient's weight",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "D1",
+      "type": "choice",
+      "name": "Is there a wide chair left, if one is needed?",
+      "question": "Is there a wide chair left, if one is needed?",
+      "outcomes": [
+        {
+          "label": "No",
+          "condition": "There's no wide one left",
+          "next": "A3"
+        },
+        {
+          "label": "Yes",
+          "condition": null,
+          "next": "A4"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "30-31",
+          "text": "If\nthere's no wide one left",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "type": "activity",
+      "name": "Ring the hire people",
+      "performer": "Store manager",
+      "done_by": "person",
+      "next": "W1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "31",
+          "text": "I ring Pellar's, the hire people",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "W1",
+      "type": "wait",
+      "name": "Wait for the van of the hire people",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "32-33",
+          "text": "then I wait for their van, and\nthat can be an hour or it can be tomorrow",
+          "said_by": "Store manager"
+        },
+        {
+          "source": "S1",
+          "lines": "33",
+          "text": "After that it's the same as with one of ours.",
+          "said_by": "Store manager"
+        }
+      ],
+      "next": "A4"
+    },
+    {
+      "id": "A4",
+      "type": "activity",
+      "name": "Tie a tag on with the number of the ward",
+      "performer": "Store manager",
+      "done_by": "person",
+      "next": "A5",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "24",
+          "text": "Before Milo gets it I tie a tag on, with the number of the ward",
+          "said_by": "Store manager"
+        },
+        {
+          "source": "S1",
+          "lines": "26",
+          "text": "So it's tag, Milo, slip, brakes.",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "A5",
+      "type": "activity",
+      "name": "Take the chair up to the ward",
+      "performer": "Porter",
+      "done_by": "person",
+      "next": "A6",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "23",
+          "text": "Then Milo takes it up to the ward. Milo's my porter.",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "A6",
+      "type": "activity",
+      "name": "Sign the porter's slip",
+      "performer": "Nurse",
+      "done_by": "person",
+      "next": "A7",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "25",
+          "text": "the nurse has signed Milo's slip",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "A7",
+      "type": "activity",
+      "name": "Check the brakes",
+      "performer": "Store manager",
+      "done_by": "person",
+      "next": "W2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "24-25",
+          "text": "The brakes I\ncheck last, when the chair's already up on the ward and the nurse has signed Milo's slip",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "W2",
+      "type": "wait",
+      "name": "Wait until the ward rings and says the chair is free",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "37",
+          "text": "I do nothing till the ward rings again and says it's free",
+          "said_by": "Store manager"
+        }
+      ],
+      "next": "A8"
+    },
+    {
+      "id": "A8",
+      "type": "activity",
+      "name": "Fetch the chair",
+      "performer": "Porter",
+      "done_by": "person",
+      "next": "A9",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "38",
+          "text": "Then Milo fetches it.",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "A9",
+      "type": "activity",
+      "name": "Take the old tag off",
+      "performer": "Store manager",
+      "done_by": "person",
+      "next": "A10",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "57-58",
+          "text": "I take the old tag\noff before the chair goes out in the yard",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "A10",
+      "type": "activity",
+      "name": "Wash the chair",
+      "performer": null,
+      "done_by": null,
+      "next": "W3",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "43-44",
+          "text": "So it gets washed, out in the yard with the hose, by whoever's\nstanding about",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "W3",
+      "type": "wait",
+      "name": "Let the chair stand overnight to dry",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "44",
+          "text": "Then it has to stand overnight to dry",
+          "said_by": "Store manager"
+        }
+      ],
+      "next": "A11"
+    },
+    {
+      "id": "A11",
+      "type": "activity",
+      "name": "Look the chair over",
+      "performer": "Store manager",
+      "done_by": "person",
+      "next": "D2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "49",
+          "text": "Next morning I look it over. Spokes, tyres, footrests.",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "type": "choice",
+      "name": "Is something broken?",
+      "question": "Is something broken?",
+      "outcomes": [
+        {
+          "label": "Yes",
+          "condition": "Something's broken",
+          "next": "A12"
+        },
+        {
+          "label": "No",
+          "condition": "It's all right",
+          "next": "A13"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "50-51",
+          "text": "If\nsomething's broken",
+          "said_by": "Store manager"
+        },
+        {
+          "source": "S1",
+          "lines": "52",
+          "text": "If it's all right",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "A12",
+      "type": "activity",
+      "name": "Send the chair to the workshop",
+      "performer": "Store manager",
+      "done_by": "person",
+      "next": "A14",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "51",
+          "text": "I send it to the workshop",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "A13",
+      "type": "activity",
+      "name": "Put the chair back in the rack",
+      "performer": "Store manager",
+      "done_by": "person",
+      "next": "A14",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "52",
+          "text": "I put it back in the rack",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "A14",
+      "type": "activity",
+      "name": "Cross the loan out in the yellow book",
+      "performer": "Store manager",
+      "done_by": "person",
+      "next": "E2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "56",
+          "text": "Either way I cross the loan out in the yellow book",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "type": "end",
+      "name": "The loan is over and done with",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "56-57",
+          "text": "then it's over and\ndone with",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "R1",
+      "type": "rule",
+      "name": "Both footrests",
+      "statement": "No chair shall leave the store without both footrests, whoever asks for it.",
+      "applies_to": [
+        "A5"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "49-50",
+          "text": "no\nchair leaves here without both footrests, I don't care which professor is asking",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "type": "rule",
+      "name": "No chairs in the lift lobby",
+      "statement": "Wards shall not park chairs in the lift lobby while the chairs wait to be fetched.",
+      "applies_to": [
+        "W2"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "38-39",
+          "text": "they mustn't park chairs in the\nlift lobby in the meantime",
+          "said_by": "Store manager"
+        }
+      ]
+    },
+    {
+      "id": "X1",
+      "type": "exception",
+      "name": "Nurses help themselves at weekends",
+      "exception_kind": "workaround",
+      "at": "A1",
+      "handled_by": null,
+      "handling": "The nurses come down and help themselves to a chair, and the store manager may find a note on the desk on Monday",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "62-63",
+          "text": "At weekends I'm not, and then the nurses just come down and help\nthemselves, and on Monday I find a note on my desk. If I'm lucky.",
+          "said_by": "Store manager"
+        }
+      ]
+    }
+  ],
+  "open_questions": [
+    "Who is responsible for the process as a whole? The interview says only that the speaker runs the store.",
+    "What happens if the brakes fail the check on the ward?",
+    "Who has to wash the chair? The interview says only 'whoever's standing about'.",
+    "Does a hired chair come back through the same steps (washing, look over, rack), or does it go back to the hire people?",
+    "What happens at weekends to the steps after the nurses take a chair, such as the tag, the brake check and the entry in the yellow book, and what if there is no note?",
+    "What happens if no narrow chair is left? The interview says that it is always the wide ones that are missing.",
+    "At which step are both footrests checked before a chair goes out?"
+  ]
+}

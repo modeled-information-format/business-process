@@ -1,0 +1,101 @@
+{
+  "process": {
+    "key": "FOUND-DOG",
+    "process_key": "handle-found-dog",
+    "name": "Handle a found dog",
+    "purpose": "A dog that somebody has found goes back to its owner or is released for adoption",
+    "owner": null,
+    "quotes": [
+      {"source": "S1", "lines": "1", "text": "Front desk: somebody has found a dog"},
+      {"source": "S2", "lines": "1", "text": "Memo: found dogs in the vet room"}
+    ]
+  },
+  "sources": [
+    {"id": "S1", "path": "sources/front-desk-sheet.md", "kind": "document"},
+    {"id": "S2", "path": "sources/memo-vet-room.md", "kind": "document"}
+  ],
+  "elements": [
+    {"id": "E1", "type": "start", "name": "Somebody brings in a found dog", "next": "A1",
+     "quotes": [{"source": "S1", "lines": "12", "text": "It begins when somebody brings in a dog that they have found."}]},
+    {"id": "A1", "type": "activity", "name": "Read the chip with the scanner", "performer": "animal carer", "done_by": "person", "next": "D1",
+     "quotes": [{"source": "S1", "lines": "15", "text": "An animal carer reads the chip with the scanner."}]},
+    {"id": "D1", "type": "choice", "name": "Does the chip lead to a registered owner?", "question": "Does the chip lead to a registered owner?",
+     "outcomes": [
+       {"label": "Registered owner", "condition": "The chip leads to a registered owner", "next": "A2"},
+       {"label": "No owner on record", "condition": "There is no owner on record", "next": "A4"}],
+     "quotes": [
+       {"source": "S1", "lines": "17", "text": "If the chip leads to a registered owner"},
+       {"source": "S1", "lines": "19", "text": "If there is no owner on record, the dog goes on to the vet room."}]},
+    {"id": "A2", "type": "activity", "name": "Phone the owner", "performer": "receptionist", "done_by": "person", "next": "A3",
+     "quotes": [{"source": "S1", "lines": "17", "text": "the receptionist phones the owner"}]},
+    {"id": "A3", "type": "activity", "name": "Collect the dog", "performer": "owner", "done_by": "person", "next": "E2",
+     "quotes": [{"source": "S1", "lines": "17-18", "text": "The owner\n   collects the dog"}]},
+    {"id": "E2", "type": "end", "name": "The registered owner has collected the dog",
+     "quotes": [{"source": "S1", "lines": "18", "text": "we are done"}]},
+    {"id": "A4", "type": "activity", "name": "Examine the dog", "performer": "vet", "done_by": "person", "next": "A5",
+     "quotes": [{"source": "S2", "lines": "11", "text": "First I examine the dog from nose to tail."}]},
+    {"id": "A5", "type": "activity", "name": "Vaccinate the dog", "performer": "vet", "done_by": "person", "next": "A6",
+     "quotes": [{"source": "S2", "lines": "11", "text": "After the examination I vaccinate it."}]},
+    {"id": "A6", "type": "activity", "name": "Fill in the health card", "performer": "vet", "done_by": "person", "next": "A7",
+     "quotes": [{"source": "S2", "lines": "16", "text": "Then I fill in the health card"}]},
+    {"id": "A7", "type": "activity", "name": "Send the health card to the front desk", "performer": "vet", "done_by": "person", "next": "D2",
+     "quotes": [{"source": "S2", "lines": "16", "text": "send it to the front desk"}]},
+    {"id": "D2", "type": "choice", "name": "Does the dog cough?", "question": "Does the dog cough?",
+     "outcomes": [
+       {"label": "Yes", "condition": "The dog coughs", "next": "A8"},
+       {"label": "No", "condition": "The dog does not cough", "next": "A9"}],
+     "quotes": [
+       {"source": "S2", "lines": "19", "text": "After that it depends on the cough. If the dog coughs"},
+       {"source": "S2", "lines": "20", "text": "If it does not"}]},
+    {"id": "A8", "type": "activity", "name": "Take the dog to the quarantine kennel", "performer": "animal carer", "done_by": "person", "next": "A10",
+     "quotes": [{"source": "S2", "lines": "19-20", "text": "an animal carer takes it to the\nquarantine kennel"}]},
+    {"id": "A9", "type": "activity", "name": "Take the dog to the kennel hall", "performer": "animal carer", "done_by": "person", "next": "A10",
+     "quotes": [{"source": "S2", "lines": "20", "text": "the carer takes it to the kennel hall"}]},
+    {"id": "A10", "type": "activity", "name": "Take a photo of the dog", "performer": "receptionist", "done_by": "person", "next": "A11",
+     "quotes": [{"source": "S1", "lines": "21-22", "text": "When the health card comes back from the vet room, the receptionist takes a photo of the\n   dog"}]},
+    {"id": "A11", "type": "activity", "name": "Put the photo on the notice page", "performer": "receptionist", "done_by": "person", "next": "W1",
+     "quotes": [{"source": "S1", "lines": "22", "text": "puts it on the notice page"}]},
+    {"id": "W1", "type": "wait", "name": "Wait fourteen days", "next": "D3",
+     "quotes": [{"source": "S1", "lines": "23", "text": "Then we wait fourteen days."}]},
+    {"id": "D3", "type": "choice", "name": "Does an owner turn up during the fourteen days?", "question": "Does an owner turn up during the fourteen days?",
+     "outcomes": [
+       {"label": "Owner turns up", "condition": "An owner turns up during the fourteen days", "next": "A12"},
+       {"label": "Nobody turns up", "condition": "Nobody has turned up by the end of the fourteen days", "next": "A13"}],
+     "quotes": [
+       {"source": "S1", "lines": "23", "text": "If an owner turns up during that time"},
+       {"source": "S1", "lines": "25", "text": "If nobody has turned up by then"}]},
+    {"id": "A12", "type": "activity", "name": "Hand the dog over to the owner", "performer": "receptionist", "done_by": "person", "next": "E3",
+     "quotes": [{"source": "S1", "lines": "23-24", "text": "the receptionist\n   hands the dog over to them"}]},
+    {"id": "E3", "type": "end", "name": "The dog has been handed over to its owner",
+     "quotes": [{"source": "S1", "lines": "24", "text": "hands the dog over to them"}]},
+    {"id": "A13", "type": "activity", "name": "Release the dog for adoption", "performer": "shelter manager", "done_by": "person", "next": "E4",
+     "quotes": [{"source": "S1", "lines": "25", "text": "the shelter manager releases the dog for adoption"}]},
+    {"id": "E4", "type": "end", "name": "The dog is no longer a found dog",
+     "quotes": [{"source": "S1", "lines": "25-26", "text": "With\n   that, it is no longer a found dog, and this sheet is finished with."}]},
+    {"id": "R1", "type": "rule", "name": "No question about where or when the dog was found",
+     "statement": "The receptionist shall not ask where or when the dog was found.",
+     "applies_to": ["E1"], "rule_kind": "organizational", "strength": "hard",
+     "quotes": [{"source": "S1", "lines": "13", "text": "The receptionist does not ask where or when the dog was found."}]},
+    {"id": "R2", "type": "rule", "name": "Injections only by the vet or the deputy",
+     "statement": "Nobody but the vet or the vet's deputy shall give injections.",
+     "applies_to": ["A5"], "rule_kind": "organizational", "strength": "hard",
+     "quotes": [{"source": "S2", "lines": "13-14", "text": "nobody but me or my deputy may give\ninjections"}]},
+    {"id": "R3", "type": "rule", "name": "No dog leaves without a tag",
+     "statement": "No dog shall leave the building without a tag on its collar.",
+     "applies_to": [], "rule_kind": "organizational", "strength": "hard",
+     "quotes": [{"source": "S1", "lines": "28-29", "text": "no dog may\nleave the building without a tag on its collar"}]},
+    {"id": "X1", "type": "exception", "name": "Police leave a dog in the outdoor pen in the evening", "exception_kind": "exception", "at": "E1",
+     "handled_by": null, "handling": "The shelter takes it from there in the morning",
+     "quotes": [{"source": "S1", "lines": "31-32", "text": "After eight in the evening the police sometimes put a dog in the outdoor pen and push a\nnote under the door. We take it from there in the morning."}]}
+  ],
+  "open_questions": [
+    "Who is responsible for the process as a whole? Neither source names an owner of the process.",
+    "The memo is written by Dr. Imke Quill, and the sources do not state the role. The draft says 'vet', from 'vet room'. Is that right?",
+    "Does the receptionist take the photo only after the dog is in its kennel, or as soon as the health card arrives? The memo puts the move to the kennel after the sending of the card, and the sheet goes on when the card comes back. Neither says that the two happen at the same time.",
+    "Who takes the dog to the vet room? The sheet only says that it goes on there.",
+    "What happens if the registered owner cannot be reached or does not collect the dog?",
+    "Who takes over a dog that the police left in the outdoor pen, and does the process then start with the reading of the chip?",
+    "Does the deputy also examine the dog and fill in the health card, or only give injections?",
+    "Who puts the tag on the collar, and when?"
+  ]
+}

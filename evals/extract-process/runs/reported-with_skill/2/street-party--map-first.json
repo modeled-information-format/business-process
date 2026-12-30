@@ -1,0 +1,589 @@
+{
+  "process": {
+    "key": "SO-14",
+    "process_key": "close-street-for-party",
+    "name": "Close a residential street for a party",
+    "purpose": "A residential street can be closed for a party",
+    "owner": null,
+    "quotes": [
+      {
+        "source": "S1",
+        "lines": "1",
+        "text": "SO-14: Closing a residential street for a party"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "path": "sources/procedure-so-14.md",
+      "kind": "document"
+    }
+  ],
+  "elements": [
+    {
+      "id": "E1",
+      "type": "start",
+      "name": "A completed form SO-14a arrives",
+      "next": "A1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "18",
+          "text": "The procedure begins when a completed form SO-14a arrives, by post or at the counter."
+        }
+      ]
+    },
+    {
+      "id": "A1",
+      "type": "activity",
+      "name": "Stamp the form with the date",
+      "performer": "clerk",
+      "done_by": "person",
+      "next": "A2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "18-19",
+          "text": "The\nclerk stamps the form with the date"
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "type": "activity",
+      "name": "Enter the request in the street register",
+      "performer": "clerk",
+      "done_by": "person",
+      "next": "D1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "19",
+          "text": "enters the request in the street register"
+        }
+      ]
+    },
+    {
+      "id": "D1",
+      "type": "choice",
+      "name": "Have at least half of the households on the street signed the form?",
+      "question": "Have at least half of the households on the street signed the form?",
+      "outcomes": [
+        {
+          "label": "No",
+          "condition": "Fewer than half have signed the form",
+          "next": "A3"
+        },
+        {
+          "label": "Yes",
+          "condition": "At least half of the households on the street agree",
+          "next": "A4"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "21",
+          "text": "At least half of the households on the street have to agree."
+        },
+        {
+          "source": "S1",
+          "lines": "21-22",
+          "text": "If fewer than half have\nsigned the form"
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "type": "activity",
+      "name": "Send the form back to the applicant",
+      "performer": "clerk",
+      "done_by": "person",
+      "next": "E2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "22",
+          "text": "the clerk sends it back to the applicant"
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "type": "end",
+      "name": "The procedure ends with the form sent back",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "22",
+          "text": "the procedure ends there"
+        }
+      ]
+    },
+    {
+      "id": "A4",
+      "type": "activity",
+      "name": "Draw the closure on a map",
+      "performer": "street inspector",
+      "done_by": "person",
+      "next": "A5",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "27",
+          "text": "The street inspector draws the closure on a map"
+        }
+      ]
+    },
+    {
+      "id": "A5",
+      "type": "activity",
+      "name": "Visit the street",
+      "performer": "street inspector",
+      "done_by": "person",
+      "next": "A6",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "27",
+          "text": "only then visits the street"
+        }
+      ]
+    },
+    {
+      "id": "A6",
+      "type": "activity",
+      "name": "Send copies of the map to the fire service and to Tarn Valley Buses",
+      "performer": null,
+      "done_by": null,
+      "next": "S1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "37",
+          "text": "Copies of the map are sent to the fire service and to Tarn Valley Buses."
+        }
+      ]
+    },
+    {
+      "id": "S1",
+      "type": "split",
+      "name": "The fire service and the bus company work at the same time",
+      "outcomes": [
+        {
+          "label": "Fire service",
+          "next": "A7"
+        },
+        {
+          "label": "Bus company",
+          "next": "A8"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "37-38",
+          "text": "The two work on\nit at the same time"
+        }
+      ]
+    },
+    {
+      "id": "A7",
+      "type": "activity",
+      "name": "Check whether the engines can still get through",
+      "performer": "fire service",
+      "done_by": "person",
+      "next": "J1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "38",
+          "text": "the fire service checks whether its engines can still get through"
+        }
+      ]
+    },
+    {
+      "id": "A8",
+      "type": "activity",
+      "name": "Plan a diversion",
+      "performer": "Tarn Valley Buses",
+      "done_by": "person",
+      "next": "J1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "39",
+          "text": "the bus company plans a diversion"
+        }
+      ]
+    },
+    {
+      "id": "J1",
+      "type": "join",
+      "name": "Both answers are back",
+      "next": "A9",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "44",
+          "text": "Once both answers are back"
+        }
+      ]
+    },
+    {
+      "id": "A9",
+      "type": "activity",
+      "name": "Decide on the request",
+      "performer": "head of office",
+      "done_by": "person",
+      "next": "D2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "44",
+          "text": "the head of office decides on the request"
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "type": "choice",
+      "name": "Does the head of office agree to the request?",
+      "question": "Does the head of office agree to the request?",
+      "outcomes": [
+        {
+          "label": "Refused",
+          "condition": "She refuses it",
+          "next": "A10"
+        },
+        {
+          "label": "Agreed",
+          "condition": "She agrees",
+          "next": "A11"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "44",
+          "text": "If she refuses it"
+        },
+        {
+          "source": "S1",
+          "lines": "47",
+          "text": "If she agrees"
+        }
+      ]
+    },
+    {
+      "id": "A10",
+      "type": "activity",
+      "name": "Write a letter with the reasons to the applicant",
+      "performer": null,
+      "done_by": null,
+      "next": "E3",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "45",
+          "text": "a letter with the reasons is written to the applicant"
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "type": "end",
+      "name": "Nothing further is done after the refusal",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "45",
+          "text": "nothing further is done"
+        }
+      ]
+    },
+    {
+      "id": "A11",
+      "type": "activity",
+      "name": "Print the permit",
+      "performer": null,
+      "done_by": null,
+      "next": "A12",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "47",
+          "text": "the permit is printed"
+        }
+      ]
+    },
+    {
+      "id": "A12",
+      "type": "activity",
+      "name": "Sign the permit",
+      "performer": "head of office",
+      "done_by": "person",
+      "next": "A13",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "47",
+          "text": "The head of office signs it."
+        }
+      ]
+    },
+    {
+      "id": "A13",
+      "type": "activity",
+      "name": "Pay a deposit of 80 crowns at the cash desk",
+      "performer": "applicant",
+      "done_by": "person",
+      "next": "A14",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "47-48",
+          "text": "The applicant then\npays a deposit of 80 crowns at the cash desk"
+        }
+      ]
+    },
+    {
+      "id": "A14",
+      "type": "activity",
+      "name": "Hand over the permit together with the key to the barriers",
+      "performer": "clerk",
+      "done_by": "person",
+      "next": "W1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "48-49",
+          "text": "After\nthat the clerk hands over the permit together with the key to the barriers."
+        }
+      ]
+    },
+    {
+      "id": "W1",
+      "type": "wait",
+      "name": "Wait until the day after the party",
+      "next": "A15",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "58",
+          "text": "Nothing happens until the day after the party."
+        }
+      ]
+    },
+    {
+      "id": "A15",
+      "type": "activity",
+      "name": "Look over the street for damage",
+      "performer": "street inspector",
+      "done_by": "person",
+      "next": "D3",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "58-59",
+          "text": "Then the street inspector looks over the\nstreet for damage."
+        }
+      ]
+    },
+    {
+      "id": "D3",
+      "type": "choice",
+      "name": "Does the street inspector find any damage?",
+      "question": "Does the street inspector find any damage?",
+      "outcomes": [
+        {
+          "label": "Damage",
+          "condition": "He finds any damage",
+          "next": "A16"
+        },
+        {
+          "label": "No damage",
+          "condition": "He finds none",
+          "next": "A17"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "59",
+          "text": "If he finds any"
+        },
+        {
+          "source": "S1",
+          "lines": "60",
+          "text": "If he finds none"
+        }
+      ]
+    },
+    {
+      "id": "A16",
+      "type": "activity",
+      "name": "Charge the cost of the repair to the applicant",
+      "performer": null,
+      "done_by": null,
+      "next": "A18",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "59",
+          "text": "the cost of the repair is charged to the applicant"
+        }
+      ]
+    },
+    {
+      "id": "A17",
+      "type": "activity",
+      "name": "Pay back the deposit",
+      "performer": "cash desk",
+      "done_by": "person",
+      "next": "A18",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "60",
+          "text": "the cash desk pays back the deposit"
+        }
+      ]
+    },
+    {
+      "id": "A18",
+      "type": "activity",
+      "name": "Close the entry in the street register",
+      "performer": "clerk",
+      "done_by": "person",
+      "next": "E4",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "63",
+          "text": "In both cases the clerk closes the entry in the street register"
+        }
+      ]
+    },
+    {
+      "id": "E4",
+      "type": "end",
+      "name": "The case is finished",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "63-64",
+          "text": "with that the case is\nfinished"
+        }
+      ]
+    },
+    {
+      "id": "R1",
+      "type": "rule",
+      "name": "Only the large-scale sheets for the drawing",
+      "statement": "Only the large-scale sheets from the plan chest shall be used for drawing the closure.",
+      "applies_to": [
+        "A4"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "28-30",
+          "text": "The\nlarge-scale sheets are in the plan chest, second drawer, and only these may be used for\nthe drawing"
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "type": "rule",
+      "name": "Barriers collected only by an adult",
+      "statement": "The barriers shall only be collected by an adult.",
+      "applies_to": [
+        "A14"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "49-51",
+          "text": "The barriers\nthemselves are stored at the depot in Quarry Road, where there is little parking, and may\nonly be collected by an adult."
+        }
+      ]
+    },
+    {
+      "id": "R3",
+      "type": "rule",
+      "name": "Ten hours at most",
+      "statement": "A closure shall last ten hours at most, also on streets that have had a longer one in the past.",
+      "applies_to": [],
+      "rule_kind": "temporal",
+      "strength": "hard",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "53",
+          "text": "A closure lasts ten hours at most."
+        },
+        {
+          "source": "S1",
+          "lines": "53-54",
+          "text": "This also applies to streets that have had\na longer one in the past."
+        }
+      ]
+    },
+    {
+      "id": "R4",
+      "type": "rule",
+      "name": "Chalk drawings are not damage",
+      "statement": "Chalk drawings shall not be treated as damage.",
+      "applies_to": [
+        "A15"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "60",
+          "text": "Chalk drawings are not damage"
+        }
+      ]
+    },
+    {
+      "id": "X1",
+      "type": "exception",
+      "name": "Visit skipped and last year's map used again in June",
+      "exception_kind": "workaround",
+      "at": "A5",
+      "handled_by": null,
+      "handling": "Last year's map is used again",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "32-33",
+          "text": "In June, when the requests pile up, the visit is sometimes skipped and last year's map is\nused again."
+        },
+        {
+          "source": "S1",
+          "lines": "33",
+          "text": "The office does not encourage this."
+        }
+      ]
+    }
+  ],
+  "open_questions": [
+    "Who is responsible for the process as a whole? The source names only the office that issues it.",
+    "Who sends the copies of the map to the fire service and to Tarn Valley Buses?",
+    "Who writes the letter of refusal?",
+    "Who prints the permit?",
+    "Who charges the cost of the repair to the applicant?",
+    "What happens to the deposit if damage is found? The source only says that the cost of the repair is charged.",
+    "Who may decide in June to skip the visit and use last year's map again?",
+    "What happens if the fire service finds that its engines cannot get through? The source names no separate way for this.",
+    "When and to whom is the key to the barriers returned? The source does not say."
+  ]
+}

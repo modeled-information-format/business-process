@@ -1,0 +1,474 @@
+{
+  "process": {
+    "key": "wheelchair-loans",
+    "process_key": "wheelchair-loans",
+    "name": "Loan of wheelchairs to wards",
+    "purpose": "Get a suitable, checked wheelchair to a patient on a ward, and take it back when it is no longer needed.",
+    "owner": null,
+    "quotes": [
+      {
+        "source": "S1",
+        "lines": "7",
+        "text": "So, how does a wheelchair get to a patient?",
+        "said_by": "interviewer"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "path": "sources/interview-vance.md",
+      "kind": "interview"
+    }
+  ],
+  "elements": [
+    {
+      "id": "start",
+      "type": "start",
+      "name": "Ward rings to ask for a wheelchair for a patient",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "10-11",
+          "text": "It\nstarts when a ward rings down and says, we need a chair for so-and-so.",
+          "said_by": "store keeper"
+        }
+      ],
+      "next": "record-loan"
+    },
+    {
+      "id": "record-loan",
+      "type": "activity",
+      "name": "Write the name, ward and day in the yellow book",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "11-12",
+          "text": "And I write that in\nthe yellow book. Name, ward, what day it is.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "store keeper",
+      "done_by": "person",
+      "next": "chair-available"
+    },
+    {
+      "id": "chair-available",
+      "type": "choice",
+      "name": "Is a suitable chair left?",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "30-31",
+          "text": "If\nthere's no wide one left I ring Pellar's, the hire people.",
+          "said_by": "store keeper"
+        }
+      ],
+      "question": "Is a chair of the right width for the patient left in the store?",
+      "outcomes": [
+        {
+          "label": "Yes",
+          "condition": "A chair of the right width is left",
+          "next": "pick-chair"
+        },
+        {
+          "label": "No",
+          "condition": "No wide chair is left",
+          "next": "ring-hire-firm"
+        }
+      ]
+    },
+    {
+      "id": "pick-chair",
+      "type": "activity",
+      "name": "Pick out a chair by the patient's weight",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "17-18",
+          "text": "Then I\npick out a chair, by the patient's weight, that's all I go by.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "store keeper",
+      "done_by": "person",
+      "next": "chair-ready"
+    },
+    {
+      "id": "ring-hire-firm",
+      "type": "activity",
+      "name": "Ring the hire firm, Pellar's, for a chair",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "30-31",
+          "text": "If\nthere's no wide one left I ring Pellar's, the hire people.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "store keeper",
+      "done_by": "person",
+      "next": "wait-van"
+    },
+    {
+      "id": "wait-van",
+      "type": "wait",
+      "name": "Wait for the hire firm's van",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "32-33",
+          "text": "And then I wait for their van, and\nthat can be an hour or it can be tomorrow.",
+          "said_by": "store keeper"
+        }
+      ],
+      "next": "chair-ready"
+    },
+    {
+      "id": "chair-ready",
+      "type": "merge",
+      "name": "Own or hired chair is at hand",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "33",
+          "text": "After that it's the same as with one of ours.",
+          "said_by": "store keeper"
+        }
+      ],
+      "next": "check-brakes"
+    },
+    {
+      "id": "check-brakes",
+      "type": "activity",
+      "name": "Check the brakes",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "24",
+          "text": "Before Milo gets it I check the brakes.",
+          "said_by": "store keeper"
+        },
+        {
+          "source": "S1",
+          "lines": "26",
+          "text": "So it's brakes, tag, Milo.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "store keeper",
+      "done_by": "person",
+      "next": "tie-tag"
+    },
+    {
+      "id": "tie-tag",
+      "type": "activity",
+      "name": "Tie on a tag with the ward number",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "24-25",
+          "text": "And then I tie a tag on, with the number of\nthe ward, and that's after the brakes, because with the tag on I can't get at the lever.",
+          "said_by": "store keeper"
+        },
+        {
+          "source": "S1",
+          "lines": "26",
+          "text": "So it's brakes, tag, Milo.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "store keeper",
+      "done_by": "person",
+      "next": "take-to-ward"
+    },
+    {
+      "id": "take-to-ward",
+      "type": "activity",
+      "name": "Take the chair up to the ward",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "23",
+          "text": "Then Milo takes it up to the ward. Milo's my porter.",
+          "said_by": "store keeper"
+        },
+        {
+          "source": "S1",
+          "lines": "26",
+          "text": "So it's brakes, tag, Milo.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "porter",
+      "done_by": "person",
+      "next": "sign-slip"
+    },
+    {
+      "id": "sign-slip",
+      "type": "activity",
+      "name": "Sign the porter's slip",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "26",
+          "text": "And when he's up there the nurse signs his slip.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "nurse",
+      "done_by": "person",
+      "next": "wait-free"
+    },
+    {
+      "id": "wait-free",
+      "type": "wait",
+      "name": "Wait until the ward rings to say the chair is free",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "37-38",
+          "text": "I do nothing till the ward rings again and says it's free.\nThree days, six weeks, who knows.",
+          "said_by": "store keeper"
+        }
+      ],
+      "next": "fetch-chair"
+    },
+    {
+      "id": "fetch-chair",
+      "type": "activity",
+      "name": "Fetch the chair from the ward",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "38",
+          "text": "Then Milo fetches it.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "porter",
+      "done_by": "person",
+      "next": "remove-tag"
+    },
+    {
+      "id": "remove-tag",
+      "type": "activity",
+      "name": "Take the old tag off",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "57-58",
+          "text": "I take the old tag\noff before the chair goes out in the yard, otherwise the ink runs all over the seat.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "store keeper",
+      "done_by": "person",
+      "next": "air-overnight"
+    },
+    {
+      "id": "air-overnight",
+      "type": "wait",
+      "name": "Let the chair stand in the yard overnight to air",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "43-44",
+          "text": "It just has to stand in the yard overnight\nto air, and that's that.",
+          "said_by": "store keeper"
+        }
+      ],
+      "next": "inspect-chair"
+    },
+    {
+      "id": "inspect-chair",
+      "type": "activity",
+      "name": "Look over the spokes, tyres and footrests",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "49",
+          "text": "Next morning I look it over. Spokes, tyres, footrests.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "store keeper",
+      "done_by": "person",
+      "next": "chair-broken"
+    },
+    {
+      "id": "chair-broken",
+      "type": "choice",
+      "name": "Is something broken?",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "50-51",
+          "text": "If\nsomething's broken I send it to the workshop",
+          "said_by": "store keeper"
+        },
+        {
+          "source": "S1",
+          "lines": "52",
+          "text": "If it's all right I put it back in the rack.",
+          "said_by": "store keeper"
+        }
+      ],
+      "question": "Is something on the chair broken?",
+      "outcomes": [
+        {
+          "label": "Broken",
+          "condition": "Something on the chair is broken",
+          "next": "send-to-workshop"
+        },
+        {
+          "label": "All right",
+          "condition": "The chair is all right",
+          "next": "return-to-rack"
+        }
+      ]
+    },
+    {
+      "id": "send-to-workshop",
+      "type": "activity",
+      "name": "Send the chair to the workshop",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "50-51",
+          "text": "If\nsomething's broken I send it to the workshop",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "store keeper",
+      "done_by": "person",
+      "next": "chair-dealt-with"
+    },
+    {
+      "id": "return-to-rack",
+      "type": "activity",
+      "name": "Put the chair back in the rack",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "52",
+          "text": "If it's all right I put it back in the rack.",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "store keeper",
+      "done_by": "person",
+      "next": "chair-dealt-with"
+    },
+    {
+      "id": "chair-dealt-with",
+      "type": "merge",
+      "name": "Chair is in the workshop or in the rack",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "56",
+          "text": "Either way I cross the loan out in the yellow book",
+          "said_by": "store keeper"
+        }
+      ],
+      "next": "cross-out-loan"
+    },
+    {
+      "id": "cross-out-loan",
+      "type": "activity",
+      "name": "Cross the loan out in the yellow book",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "56",
+          "text": "Either way I cross the loan out in the yellow book",
+          "said_by": "store keeper"
+        }
+      ],
+      "performer": "store keeper",
+      "done_by": "person",
+      "next": "end"
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "name": "Loan is over",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "56-57",
+          "text": "and then it's over and\ndone with, as far as I'm concerned.",
+          "said_by": "store keeper"
+        }
+      ]
+    },
+    {
+      "id": "rule-footrests",
+      "type": "rule",
+      "name": "Both footrests",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "49-50",
+          "text": "no\nchair leaves here without both footrests, I don't care which professor is asking.",
+          "said_by": "store keeper"
+        }
+      ],
+      "statement": "A chair shall not leave the store without both footrests.",
+      "applies_to": [
+        "take-to-ward"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-lift-lobby",
+      "type": "rule",
+      "name": "No chairs in the lift lobby",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "38-39",
+          "text": "And they mustn't park chairs in the\nlift lobby in the meantime, I've told them and the fire officer's told them.",
+          "said_by": "store keeper"
+        }
+      ],
+      "statement": "Ward staff shall not park loan chairs in the lift lobby in the meantime, before the chair is fetched.",
+      "applies_to": [
+        "wait-free"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "weekend-self-service",
+      "type": "exception",
+      "name": "Nurses help themselves at weekends",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "62-63",
+          "text": "At weekends I'm not, and then the nurses just come down and help\nthemselves, and on Monday I find a note on my desk. If I'm lucky.",
+          "said_by": "store keeper"
+        }
+      ],
+      "exception_kind": "workaround",
+      "at": "record-loan",
+      "handled_by": null,
+      "handling": "At weekends, when the store keeper is away, nurses take a chair themselves, and the store keeper may find a note on the desk on Monday."
+    }
+  ],
+  "open_questions": [
+    "Who owns the process? The interview says only that Dorrit Vance runs the store; \"store keeper\" is a title chosen for this draft.",
+    "What happens when no narrow chair is left? The interview speaks only of the wide ones.",
+    "At which patient weight is a wide chair needed?",
+    "Who puts the chair out in the yard?",
+    "Does a hired chair follow the same way back, through the yard, the look-over and the rack, or does it go back to Pellar's, and who arranges that?",
+    "What happens when the brake check fails?",
+    "What happens to the porter's slip after the nurse signs it?",
+    "How does a chair come back from the workshop into the rack?",
+    "Are the brakes, footrests and tag checked when nurses take a chair at a weekend, and is that loan entered in the yellow book on Monday?",
+    "Is the ban on parking chairs in the lift lobby a written fire safety rule?"
+  ]
+}

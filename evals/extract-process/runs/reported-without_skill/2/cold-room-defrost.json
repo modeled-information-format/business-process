@@ -1,0 +1,531 @@
+{
+  "process": {
+    "key": "cold-room-2-manual-defrost",
+    "process_key": "RB-07",
+    "name": "Defrost the evaporator in cold room 2 by hand",
+    "purpose": "Clear the ice from the evaporator coil in cold room 2 when the automatic defrost at 03:00 has been missed.",
+    "owner": null,
+    "quotes": [
+      {
+        "source": "S1",
+        "lines": "1",
+        "text": "# RB-07: Defrosting the evaporator in cold room 2 by hand"
+      },
+      {
+        "source": "S1",
+        "lines": "13-15",
+        "text": "Cold room 2 normally defrosts itself at 03:00. The timer board is older than most of the\nstaff, and now and then it misses a night. The coil then ices up and the fans blow against\na white wall."
+      }
+    ]
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "path": "sources/rb-07.md",
+      "kind": "document"
+    }
+  ],
+  "elements": [
+    {
+      "id": "start",
+      "type": "start",
+      "name": "Alarm COIL TEMP LOW comes up",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "23",
+          "text": "Start when the alarm `COIL TEMP LOW` comes up on the panel."
+        }
+      ],
+      "next": "log-temperature"
+    },
+    {
+      "id": "log-temperature",
+      "type": "activity",
+      "name": "Write the room temperature in the shift log",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "30",
+          "text": "Write the room temperature from the panel in the shift log."
+        },
+        {
+          "source": "S1",
+          "lines": "28",
+          "text": "All steps are for the shift technician unless another person is named."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "temperature-check"
+    },
+    {
+      "id": "temperature-check",
+      "type": "choice",
+      "name": "Check the room temperature",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "31",
+          "text": "If the room is warmer than 8 °C, do not defrost."
+        },
+        {
+          "source": "S1",
+          "lines": "33",
+          "text": "At 8 °C or below, tell the shift leader"
+        }
+      ],
+      "question": "Is the room warmer than 8 °C?",
+      "outcomes": [
+        {
+          "label": "Warmer than 8 °C",
+          "condition": "The room temperature is above 8 °C",
+          "next": "phone-engineer"
+        },
+        {
+          "label": "8 °C or below",
+          "condition": "The room temperature is 8 °C or below",
+          "next": "tell-shift-leader"
+        }
+      ]
+    },
+    {
+      "id": "phone-engineer",
+      "type": "activity",
+      "name": "Phone the refrigeration engineer on call",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "31-32",
+          "text": "Phone the refrigeration engineer on\n   call and leave the rest to her."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "end-engineer"
+    },
+    {
+      "id": "end-engineer",
+      "type": "end",
+      "name": "Left to the refrigeration engineer, no defrost",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "32",
+          "text": "leave the rest to her"
+        }
+      ]
+    },
+    {
+      "id": "tell-shift-leader",
+      "type": "activity",
+      "name": "Tell the shift leader that the room is going out of use",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "33",
+          "text": "tell the shift leader that the room is going out of use."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "move-pallets-out"
+    },
+    {
+      "id": "move-pallets-out",
+      "type": "activity",
+      "name": "Move the pallets to cold room 1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "34-35",
+          "text": "The warehouse crew moves the pallets to cold room 1. This takes about a quarter of an\n   hour with two people."
+        }
+      ],
+      "performer": "warehouse crew",
+      "done_by": "person",
+      "next": "compressor-off"
+    },
+    {
+      "id": "compressor-off",
+      "type": "activity",
+      "name": "Switch off the compressor at breaker K4",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "36",
+          "text": "Switch off the compressor at breaker K4."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "open-valve"
+    },
+    {
+      "id": "open-valve",
+      "type": "activity",
+      "name": "Open drain valve V12",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "37",
+          "text": "Open drain valve V12."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "rods-on"
+    },
+    {
+      "id": "rods-on",
+      "type": "activity",
+      "name": "Turn on the heating rods",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "38",
+          "text": "Turn on the heating rods. The amber lamp lights up."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "round-merge"
+    },
+    {
+      "id": "round-merge",
+      "type": "merge",
+      "name": "Start of a heating round",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "41-42",
+          "text": "go back to\n   step 8 and leave the rods on"
+        }
+      ],
+      "next": "wait-heating"
+    },
+    {
+      "id": "wait-heating",
+      "type": "wait",
+      "name": "Wait 40 minutes",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "39-40",
+          "text": "Wait 40 minutes. It looks finished after 20, but the back of the coil is\n   still frozen then."
+        }
+      ],
+      "next": "inspect-coil"
+    },
+    {
+      "id": "inspect-coil",
+      "type": "activity",
+      "name": "Look at the coil through the inspection window",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "41",
+          "text": "Look at the coil through the inspection window."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "ice-check"
+    },
+    {
+      "id": "ice-check",
+      "type": "choice",
+      "name": "Check the coil for ice",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "41-42",
+          "text": "If there is still ice on it, go back to\n   step 8 and leave the rods on."
+        },
+        {
+          "source": "S1",
+          "lines": "44",
+          "text": "When the coil is clear, turn off the heating rods."
+        }
+      ],
+      "question": "Is there still ice on the coil?",
+      "outcomes": [
+        {
+          "label": "Still ice",
+          "condition": "There is still ice on the coil",
+          "next": "round-merge"
+        },
+        {
+          "label": "Clear",
+          "condition": "The coil is clear",
+          "next": "rods-off"
+        }
+      ]
+    },
+    {
+      "id": "rods-off",
+      "type": "activity",
+      "name": "Turn off the heating rods",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "44",
+          "text": "When the coil is clear, turn off the heating rods."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "close-valve"
+    },
+    {
+      "id": "close-valve",
+      "type": "activity",
+      "name": "Close drain valve V12",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "45",
+          "text": "Close drain valve V12."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "compressor-on"
+    },
+    {
+      "id": "compressor-on",
+      "type": "activity",
+      "name": "Switch the compressor back on",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "46",
+          "text": "Switch the compressor back on."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "wait-cooling"
+    },
+    {
+      "id": "wait-cooling",
+      "type": "wait",
+      "name": "Wait until the panel shows 4 °C or less",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "47",
+          "text": "Wait until the panel shows 4 °C or less."
+        }
+      ],
+      "next": "after-split"
+    },
+    {
+      "id": "after-split",
+      "type": "split",
+      "name": "Two jobs side by side",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "51",
+          "text": "From here on two jobs run side by side."
+        }
+      ],
+      "outcomes": [
+        {
+          "label": "Reset the alarm",
+          "next": "reset-alarm"
+        },
+        {
+          "label": "Enter the defrost in the maintenance plan",
+          "next": "enter-plan"
+        }
+      ]
+    },
+    {
+      "id": "reset-alarm",
+      "type": "activity",
+      "name": "Reset the alarm on the panel",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "51",
+          "text": "The shift technician resets the alarm on the panel."
+        }
+      ],
+      "performer": "shift technician",
+      "done_by": "person",
+      "next": "after-join"
+    },
+    {
+      "id": "enter-plan",
+      "type": "activity",
+      "name": "Enter the defrost in the maintenance plan",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "52-53",
+          "text": "The shift leader enters the defrost in the maintenance plan, which lives in the green\nfolder and not on the network drive."
+        }
+      ],
+      "performer": "shift leader",
+      "done_by": "person",
+      "next": "after-join"
+    },
+    {
+      "id": "after-join",
+      "type": "join",
+      "name": "Both jobs are done",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "53",
+          "text": "As soon as both are done"
+        }
+      ],
+      "next": "pallets-back"
+    },
+    {
+      "id": "pallets-back",
+      "type": "activity",
+      "name": "Bring the pallets back",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "53-54",
+          "text": "the pallets are brought\nback."
+        }
+      ],
+      "performer": null,
+      "done_by": "person",
+      "next": "end-complete"
+    },
+    {
+      "id": "end-complete",
+      "type": "end",
+      "name": "Defrost complete",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "54",
+          "text": "The defrost is complete when the last pallet is in its place."
+        }
+      ]
+    },
+    {
+      "id": "rule-room-1",
+      "type": "rule",
+      "name": "Not for cold room 1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "15-16",
+          "text": "Cold room 1 has a different\nsystem; do not use this runbook there."
+        }
+      ],
+      "statement": "This runbook shall not be used in cold room 1.",
+      "applies_to": [
+        "start"
+      ],
+      "rule_kind": "technical-platform",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-warm-room",
+      "type": "rule",
+      "name": "No defrost above 8 °C",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "31",
+          "text": "If the room is warmer than 8 °C, do not defrost."
+        }
+      ],
+      "statement": "The shift technician shall not defrost the room if it is warmer than 8 °C.",
+      "applies_to": [
+        "temperature-check"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-door-shut",
+      "type": "rule",
+      "name": "Door shut while the rods are on",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "18-19",
+          "text": "since then\nit has to stay shut whenever the heating rods are on."
+        }
+      ],
+      "statement": "The door of cold room 2 shall stay shut whenever the heating rods are on.",
+      "applies_to": [
+        "rods-on",
+        "wait-heating",
+        "inspect-coil"
+      ],
+      "rule_kind": "technical-platform",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-yoghurt-first",
+      "type": "rule",
+      "name": "Yoghurt first",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "35",
+          "text": "Yoghurt goes first."
+        }
+      ],
+      "statement": "The warehouse crew shall move the yoghurt first.",
+      "applies_to": [
+        "move-pallets-out"
+      ],
+      "rule_kind": "organizational",
+      "strength": "firm"
+    },
+    {
+      "id": "rule-two-rounds",
+      "type": "rule",
+      "name": "At most two rounds per shift",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "42-43",
+          "text": "Two rounds are the limit for one shift, since the rods\n   also warm the ceiling panels."
+        }
+      ],
+      "statement": "The heating shall run for at most two rounds in one shift.",
+      "applies_to": [
+        "wait-heating",
+        "ice-check"
+      ],
+      "rule_kind": "technical-platform",
+      "strength": "hard"
+    },
+    {
+      "id": "broom-handle",
+      "type": "exception",
+      "name": "Ice knocked off with a broom handle",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "59-60",
+          "text": "The night shift has been known to knock the ice off with a broom handle to save time. Two\n  fins are bent because of it."
+        }
+      ],
+      "exception_kind": "workaround",
+      "at": "wait-heating",
+      "handled_by": null,
+      "handling": "The night shift sometimes knocks the ice off with a broom handle to save time, which has bent two fins."
+    }
+  ],
+  "open_questions": [
+    "What happens if there is still ice on the coil after two rounds, which is the limit for one shift?",
+    "Who brings the pallets back to cold room 2? The text names nobody.",
+    "Who owns this process? The text names Ingram Sele in maintenance only as the contact for questions.",
+    "Is knocking the ice off with a broom handle forbidden? The text reports it and the damage, but gives no rule."
+  ]
+}

@@ -7,6 +7,10 @@ The test cases are in the skill's own folder, [`skills/extract-process/evals/`](
 | File | What it holds |
 |---|---|
 | `targets.json` | The targets, set by the owner before the first scored run |
+| `draft-form.md` | The form of a draft, for the runs without the skill |
+| `runs/` | The recorded drafts of the reported set, with what made them, the date, and a digest of the instructions and the script |
+| `RESULTS.md` | The scores of these drafts, written by code |
+| `what-it-shows.md` | What the scores show and what they do not, written by hand. `RESULTS.md` starts with it |
 
 ## The target
 
@@ -16,6 +20,16 @@ Each text is run five times, and the worst run counts. In that run with the skil
 
 - **Tuning:** seven texts by the author of the skill. The skill, the scorer and these marks may be improved with them, so their scores prove nothing.
 - **Reported:** four texts, written and marked by others who had not seen the skill, with three changed versions each. Only they give the result.
+
+## The result
+
+On 2026-12-30 the skill reached the target in all five runs. The runs without it reached both 90% shares too, but did not keep every change. [The scores](RESULTS.md) start with what this shows and what it does not. How it came about:
+
+- Two readers marked the texts. Both were Claude models, and both had seen a note that an earlier test went almost perfectly.
+- The texts, the marks, the skill and the scorer were frozen before the first run. No text, mark or instruction changed afterwards, and no run was repeated. Later changes of the scorer's code left every score as it was.
+- The runs without the skill got the same task and `draft-form.md`. That page gives the form of a draft and its allowed values, but no guidance on what counts as an element.
+
+These four texts are used up: their scores are known, so they can never prove a target again. For a new proof, have new texts written and marked. In the same change, move these to the tuning set, remove their recordings from `runs/`, and rewrite `what-it-shows.md`. Then record the new runs and write `RESULTS.md` again.
 
 ## A case
 
@@ -71,4 +85,40 @@ An extracted element is correct if it has the type of a marked one, a name and a
 - **Correct:** the share of the extracted elements that are marked. Optional ones are left out of the count.
 - **Pairs in order:** the share of the `before` pairs that hold. It is shown, but it has no target.
 
-The target holds only if every run reaches it, both in the texts as written and in the changed versions. In each of these two groups, the shares are counted over all texts of the set together. So a single text can be below 90% although the target is reached. `--details` shows what each text missed.
+`just check` scores the recorded drafts again and fails if `RESULTS.md` says anything else.
+
+The target holds only if every run reaches it, both in the texts as written and in the changed versions. In each of these two groups, the shares are counted over all texts of the set together. So a single text can be below 90% although the target is reached. `RESULTS.md` names the weakest single text, and `--details` shows what each one missed.
+
+## Make new runs
+
+The runs call a model, so they are not part of `just check`. `WORKSPACE` is a folder outside the repository.
+
+1. Make the folders of the runs. They hold the texts and a copy of the skill, but no marks:
+
+   ```bash
+   uv run python scripts/extraction_runs.py prepare WORKSPACE/iteration-1 --set tuning --runs 1
+   ```
+
+   For a proof of the target, use `--set reported --runs 5`. With fewer runs, the page of results always says that the target is missed.
+
+2. Let `skill-creator` start one agent for each run, with and without the skill. Each does what the file `task.md` of its run says, in the `outputs` folder. The agents with the skill get the path of the copy. The others get the path of `draft-form.md`, which says how a draft is written down, but not how to find what belongs in it.
+3. Grade the runs. Then `skill-creator` makes the benchmark and the page to look at:
+
+   ```bash
+   uv run python scripts/extraction_runs.py grade WORKSPACE/iteration-1
+   ```
+
+4. To keep the drafts, record them, and write the results again. Remove an older recording of the same set first:
+
+   ```bash
+   uv run python scripts/extraction_runs.py record WORKSPACE/iteration-1 --made-by "assistant and model"
+   uv run python scripts/score_extraction.py --write
+   ```
+
+## Limits
+
+- One model, Claude Opus 5.6, wrote the tuning texts, their marks and the skill, and it also makes the drafts. So the scores of the tuning set say little about other texts.
+- Claude models also marked the reported texts, so no person has confirmed these marks.
+- **The first scores do not prove the target.** Four of the tuning texts were first meant to give the result. After their scores were seen, on 2026-12-29, the skill changed, the comparison of performers became stricter (the whole name instead of a part of it), and two more names were accepted for one role in the marks of `costume-loans`. Without the added names, the stricter comparison misses the target: 3 of the 5 runs keep only 6 of 7 changes. So these texts now belong to the tuning set, and new ones give the result.
+- The texts are short and in clear English. Real documents are longer and less tidy, so expect lower scores with them.
+- A right score says that an element is in the text. It does not say that the text is true.
