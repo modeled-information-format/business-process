@@ -518,7 +518,7 @@ def value_errors(schema, value, part=None):
     to another place leads nowhere, because the registry has only the schemas of JSON Schema itself. `part` is the part of the
     schema to hold the value to, if not all of it."""
     try:
-        check_schema(schema)
+        check_schema(schema if part is None else part)
         validator = Draft202012Validator(schema, registry=REGISTRY, format_checker=FORMATS)
         return list(validator.iter_errors(value) if part is None else validator.descend(value, part)), None
     except (SchemaError, re.error, ArithmeticError, *REFERENCE_ERRORS) as error:

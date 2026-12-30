@@ -101,7 +101,7 @@ class PlantedErrors(unittest.TestCase):
 
     def test_entity_that_several_files_claim(self):
         first, second = (self.entity(f"role/{name}.yaml", "id: clerk\ntype: role\n") for name in ("a", "b"))
-        text = (f"urn:mif:entity:role:clerk: several files claim this entity, so no link to it is judged: {first}, {second}")
+        text = (f"urn:mif:entity:role:clerk: several files claim this entity, so a link to it leads to none of them: {first}, {second}")
         self.assertEqual(self.problems(), [text])
         self.relink("pay-a1", "activity-performed-by", "urn:mif:entity:role:clerk")
         self.assertEqual(self.problems(), [text])
@@ -1104,6 +1104,15 @@ class HarborRecords(unittest.TestCase):
         self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "mark": "k", "count": "many"})
         unusable, *others = self.problems()
         self.assertIn("cannot be used, so not every value is checked: it has a pattern that Python does not know", unusable)
+        self.assertEqual(others, ["bell.md: entity: 'depth' is a required property", "bell.md: count: 'many' is not of type 'integer'"])
+
+    def test_attribute_with_a_wrong_schema_does_not_hide_the_others(self):
+        schema = {"required": ["name", "depth"], "properties": {"mark": {"type": "no-such-kind"}, "count": {"type": "integer"}}}
+        self.ontology("harbor", ["coast"], entity_types=[{"name": "buoy", "base": "semantic", "schema": schema}])
+        self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "mark": "k", "count": "many"})
+        invalid, unusable, *others = self.problems()
+        self.assertIn("ontology harbor: type buoy: schema is not valid", invalid)
+        self.assertIn("cannot be used, so not every value is checked: it is not valid", unusable)
         self.assertEqual(others, ["bell.md: entity: 'depth' is a required property", "bell.md: count: 'many' is not of type 'integer'"])
 
     def test_nothing_is_fetched(self):

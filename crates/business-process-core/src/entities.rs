@@ -71,7 +71,7 @@ impl Entities {
                 files.sort();
                 let files = files.join(", ");
                 found.problems.push(format!(
-                    "{urn}: several files claim this entity, so no link to it is judged: {files}"
+                    "{urn}: several files claim this entity, so a link to it leads to none of them: {files}"
                 ));
                 let end = End::Other(found.others.len());
                 let entity = Record::of_entity(urn.clone(), urn.clone(), json!({}), &root);
