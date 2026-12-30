@@ -7,7 +7,7 @@ title: "How the plans are carried out"
 
 # How the plans are carried out
 
-**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424 and the first parts of `business-process` 7 are merged. Last changed 2026-12-29.
+**Status:** Phase 1 started on 2026-12-29, in all four repositories. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424 and the first parts of `business-process` 7 are merged. Last changed 2026-12-29.
 
 This covers the [main plan](close-mif-gaps/plan.md) and the [plan for the other gaps](other-mif-gaps/plan.md). They say what is built, and [the tracing table](gap-tracing.md) shows where each gap is closed. This page says how the work is coordinated.
 
@@ -16,7 +16,7 @@ This covers the [main plan](close-mif-gaps/plan.md) and the [plan for the other 
 - The orchestrating session coordinates each repository's work through forks.
 - All work is examined, planned from the issues and plans, and understood before it begins.
 - Questions and gaps are settled by asking you, at every stage.
-- No work in `mif-rs` starts until the release under way on 2026-12-29 is published. All work there is based on that release or newer, never on anything before it.
+- All work in `mif-rs` is based on v0.21.0 or newer, never on anything before it. You lifted the hold on 2026-12-29, and the work has started.
 - All work passes the default `health-review` and `project-docs` reviews.
 - All work is delivered with the `stacked-prs` skill. All three skills are in the `project-standards` plugin of the organization's plugin marketplace.
 - Every pull request carries the label `project: business-process`, and all of them are in one GitHub Project.
@@ -27,8 +27,8 @@ The rest of this page is my proposal for meeting them.
 ## Who does what
 
 - **You** decide what the plans leave open, when an epic closes, and each release.
-- **The orchestrating session** holds the intent, the plans and the order of work. It starts the forks, checks their reports, clears what blocks them, merges each stack at the right time, and brings you every decision. It does not build, and it does not repeat a fork's work.
-- **A fork** is a copy of the orchestrating session, so it starts with the same intent and plans. It owns one stack, in one repository, for one phase, in a worktree of its own: it plans, builds, tests and reviews it until its pull requests are ready to merge. That repository's own instructions apply.
+- **The orchestrating session** holds the intent, the plans and the order of work. It starts the forks, checks their reports, clears what blocks them, merges the stacks in the right order, and brings you every decision. It does not build, and it does not repeat a fork's work.
+- **A fork** is a copy of the orchestrating session, so it starts with the same intent and plans. It owns one stack, in one repository, for one phase, in a worktree of its own: it plans, builds, tests and reviews it, then opens its pull requests and manages them until they are merged. That repository's own instructions apply.
 
 One fork works in a repository at a time. Forks in different repositories run together only where "Where one track waits for the other" in the main plan allows it. A later phase gets new forks, so that they start from what the last phase taught.
 
@@ -59,14 +59,15 @@ All work goes through the `stacked-prs` skill, in both plans: one stack for each
 - **Review fixes go into the part that holds the cause,** not on top. This includes corrections to documents.
 - **The skill's own script** checks the stack before each risky step, and before and after a merge.
 - **One label on every pull request,** in every repository and both plans: `project: business-process`. All six repositories of the plans have it since 2026-12-29. Each part gets it when its draft is opened, and a stack is not reported as opened until every part has it.
-- **No stack waits for your approval** (Owner, 2026-12-29). You said yes in advance to merging the pull requests with this label. The orchestrating session merges a stack when its checks, reviews and criteria are met, and then tells you. The next phase starts from the merged result.
+- **The forks open and manage the pull requests** (Owner, 2026-12-29). They need no approval from you. This replaces the earlier choice of two approvals for each stack.
+- **The orchestrating session merges** when all checks, reviews and criteria are met (Owner, 2026-12-29), and then tells you: both reviews are finished as described under Reviews, CI is green on every part, no thread is open, and the stack is up to date with `main`. You said yes in advance to merging the pull requests with this label. The next phase starts from the merged result.
 
 ## Reports
 
 A fork reports at these points:
 
 1. **When its study is done,** with its work plan. It waits only if a decision of yours blocks the work. Otherwise it goes on.
-2. **When its draft pull requests are open,** with both reviews passed, **and when all of them are ready.**
+2. **When its draft pull requests are open,** with both reviews passed, **and when all of them are ready,** with their checks finished.
 3. **At once** when a check fails for a reason it cannot explain, a review runs out of passes with an important defect that is not fixed, the plan does not fit the code, or an interface that another repository uses has to change.
 
 Questions that block nothing are collected and asked together.
@@ -78,7 +79,7 @@ Each report gives:
 - anything that differs from the plan, and why
 - what is not known, and what comes next
 
-**A report is a claim until it is checked.** The orchestrating session checks a finished stack once, before it merges it: it runs the full check and compares the result with the plan and your intent. It then answers with one of three: go on, correct this, or stop for your decision.
+**A report is a claim until it is checked.** The orchestrating session checks a finished stack once, before the merge: it runs the full check and compares the result with the plan and your intent. It then answers with one of three: go on, correct this, or stop for your decision.
 
 **You get a short summary** when a phase starts, when each stack is merged, and at the end of the phase. You hear at once about anything that changes the plan. No fork changes what is planned: that goes into the plan files with your decision. A fork does bring the status in them up to date.
 
@@ -102,7 +103,7 @@ A stack that is ready does not wait for one it does not need. Before each merge,
 
 **After the last merge of a stack,** the orchestrating session ticks off what is done in the epic, and asks you before it closes the epic. The next stack in this repository brings the status of the plans and the [tracing table](gap-tracing.md) up to date.
 
-**Releases are separate and later.** `MIF` is released before `ontologies`. Each release needs its own yes from you.
+**Releases are separate and later.** `MIF` is released before `ontologies`. In this work, neither the orchestrating session nor its forks cut or tag a release, or start a release workflow, without your explicit involvement, each time.
 
 ## Reviews
 
@@ -113,7 +114,7 @@ Each stack goes through these in order, before its pull requests are opened:
 3. **`project-docs` review of the change, with its defaults.** It also starts at `medium`, and takes at most three rounds. A new, separate reader does each one. It comes second, so that the pages describe the reviewed code.
 4. **The full check again,** because both reviews change files.
 
-**A review passes when it reaches its stopping point** (Owner, 2026-12-29). Either it ended healthy, or its passes are used and everything important that it found is fixed. Minor defects are fixed in both cases. In the second case, the pull requests say that it did not end healthy, and which fixes no reviewer read. Only a review that runs out of passes with an important defect that is not fixed comes to you.
+**A review passes when it reaches its stopping point** (Owner, 2026-12-29). Either it ended healthy, or its passes are used and every important defect is fixed. Your workspace rules treat such a review as finished. Minor defects are fixed in both cases. In the second case, the pull requests say plainly that it did not end healthy. In both, they say what no reviewer read. Only a review that runs out of passes with an important defect that is not fixed comes to you.
 
 **Who agrees and closes a review:** both skills ask the owner to agree the plan and to close the review. Here the orchestrating session does both, by the rule above. This is a proposal, not a decision of yours. The fork records that as a choice made in your place, and never as your words.
 
