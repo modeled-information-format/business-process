@@ -4,8 +4,8 @@ Two accounts of the same process, taken from documents, and what the releases of
 
 | Folder | The account | Elements | Records |
 |---|---|---|---|
-| `mif-rs/` | How `mif-rs` is released, by its runbook and its release skill | 206 | 501, and one run |
-| `organization/` | How any repository of the organization is released, by the organization's runbook | 83 | 197, and one run |
+| `mif-rs/` | How `mif-rs` is released, by its runbook and its release skill | 213 | 518, and one run |
+| `organization/` | How any repository of the organization is released, by the organization's runbook | 83 | 198, and one run |
 
 Both have the `process_key` `mif-release`.
 
@@ -70,10 +70,21 @@ Each is an exception in the records, with both quotes. None is smoothed out.
 | X16 | A commit of its own, `chore: bump version to X.Y.Z` (R 170, 173-174) | One commit, `chore(release): v<X.Y.Z>` (S 154) |
 | X17 | All CI checks pass on main (R 136) | The latest pipeline run is green (S 130-131) |
 | X15 | Verify the linux-amd64 binaries (R 269-271) | Verify five platforms (S 278) |
-| X1 | A breaking change needs a MAJOR bump (R 168) | Before 1.0 a MINOR bump may hold it (R 68-69) |
+| X1 | A breaking change needs a MAJOR bump (R 168) | Before 1.0 a MINOR bump may hold it (R 68-69). The skill objects only to a patch (S 132-133) |
 | X18 | Commit messages drive the changelog (R 166-167) | It is maintained by hand (R 414) |
 | X19 | `latest` is restored by re-pushing a known-good tag (R 353-354) | A tag push starts everything (R 194), and `release.yml` may never run again on a tag (R 212) |
 | X20 | A hotfix is merged and pushed to main (R 393-394) | Main has required status checks (S 159-160) |
+| X21 | The version stands in two places, both in the root `Cargo.toml` (R 87) | Five files hold it, and a missing one ships inconsistent metadata (S 137-138) |
+| X22 | The tag has one line (R 185) | It has a summary from the changelog, and names the merge commit (S 181) |
+| X23 | A release is done when every checkbox passes (R 496-497), also the test installation (R 304) | The check of the attestations is the acceptance test (S 261) |
+| X24 | | Inside the skill: after a failed audit start over at Phase 0 (S 254), which stops if the tag exists (S 126) |
+| X25 | Images cannot change under a tag (R 342) | `latest` is set to another version (R 353) |
+| X26 | The version bump is a commit of its own (R 170) | A hotfix commits it with the fix (R 385-386) |
+| X27 | The organization's runbook verifies an artifact with `--signer-workflow` (its line 137) | Not for binaries and crates (S 313) |
+
+X21 to X27, and the third quote of X1, come from a second search by one reader, also Claude Opus 5.6. Nobody else has read these records.
+
+Looked at and left out: the skill never hardcodes the names of crates (S 33), but the commands of the runbook list them (R 288). The skill states a rule for itself, and the runbook does not contradict it.
 
 ## Settled differences: the organization
 
@@ -106,7 +117,7 @@ The cut log has 2,992 events and 12 cases. Its SHA-256 is `bd12c138a271980751b8d
 | Step | Count | |
 |---|---|---|
 | `mif-rs` B4 "Build every binary crate across 5 platforms" | 18 | 12 succeeded and 6 failed. The repeats belong to v0.18.0 (2), v0.18.1 (1), v0.19.0 (1) and v0.19.1 (2) |
-| `mif-rs` B9 "Create the GitHub Release" | 12 | One for each release |
+| `mif-rs` B9 "Create the GitHub Release with auto-generated notes" | 12 | One for each release |
 | `mif-rs` C4 "Publish the crates to crates.io" | 12 | One for each release |
 | `mif-rs` H6 "Regenerate the tap formulae" | 0 | The workflow never ran |
 | Organization A32 "Deploy the site" | 100 | One for each merged pull request. 8 were cancelled |
@@ -121,7 +132,7 @@ Each match is a judgment. A step that has no name here has no count, which does 
 
 | Event in the log | Step | Why |
 |---|---|---|
-| `Publish the release` | `mif-rs` B9 "Create the GitHub Release"; organization A36, the same | GitHub records this event when the release comes out. In the first account the workflow does it, in the second the release driver |
+| `Publish the release` | `mif-rs` B9 "Create the GitHub Release with auto-generated notes"; organization A36 "Create the GitHub Release" | GitHub records this event when the release comes out. In the first account the workflow does it, in the second the release driver |
 | `Run the workflow Release` | `mif-rs` B4 "Build every binary crate across 5 platforms" | The workflow holds nine steps, and a name can belong to one only. All 18 attempts ran builds. In the attempts that were made again, the jobs before the builds were carried over and only builds ran again, as the start times of the jobs show |
 | `Run the workflow Release` | Organization A37 "Run the attested pipeline" | The runbook names `release.yml` for this step as a whole |
 | `Run the workflow Publish to crates.io` | `mif-rs` C4 "Publish the crates to crates.io" | The names agree. All 12 runs succeeded, so each one did publish |

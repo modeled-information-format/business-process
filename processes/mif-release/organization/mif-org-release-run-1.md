@@ -1,8 +1,8 @@
 ---
 id: "23c61a9a-1d3b-8998-8031-61eccd3744de"
 type: "episodic"
-created: "2026-12-30T11:08:59Z"
-modified: "2026-12-30T11:08:59Z"
+created: "2026-12-30T14:23:49Z"
+modified: "2026-12-30T14:23:49Z"
 title: "12 cases of Audit-gated attested release, 2026-07-17 to 2026-12-27"
 summary: "A summary of 12 cases and 2992 events, counted from the event log."
 namespace: "_episodic/runs"
@@ -143,6 +143,187 @@ entity:
     -
       activity_id: "MIF-ORG-RELEASE-A40"
       count: 0
+  skipped_counts:
+    -
+      activity_id: "MIF-ORG-RELEASE-A1"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A2"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A3"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A4"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A5"
+      case_count: 0
+      without_count: 0
+      late_count: 0
+      unclear_count: 0
+    -
+      activity_id: "MIF-ORG-RELEASE-A7"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A8"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A9"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A10"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A12"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A14"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A15"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A16"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A17"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A20"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A22"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A23"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A24"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A25"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A27"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A28"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A29"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A30"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A32"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 0
+    -
+      activity_id: "MIF-ORG-RELEASE-A33"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A34"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A35"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 12
+    -
+      activity_id: "MIF-ORG-RELEASE-A36"
+      case_count: 12
+      without_count: 0
+      late_count: 0
+      unclear_count: 4
+    -
+      activity_id: "MIF-ORG-RELEASE-A37"
+      case_count: 0
+      without_count: 0
+      late_count: 0
+      unclear_count: 0
+    -
+      activity_id: "MIF-ORG-RELEASE-A39"
+      case_count: 0
+      without_count: 0
+      late_count: 0
+      unclear_count: 0
   unmatched_activities:
     - "Open the pull request"
     - "Run the workflow Dependabot auto-merge"
@@ -168,8 +349,8 @@ relationships:
     type: "run-of"
     target: "urn:mif:9cc3a5e8-cad6-5728-9d20-6493ec895ea6"
 temporal:
-  validFrom: "2026-12-30T11:08:59Z"
-  recordedAt: "2026-12-30T11:08:59Z"
+  validFrom: "2026-12-30T14:23:49Z"
+  recordedAt: "2026-12-30T14:23:49Z"
 provenance:
   sourceType: "system_generated"
   sourceRef: "reviews/real-process-2026-12-30/scope/mif-rs-2026-q4.json in the workspace of the organization, outside this repository"
@@ -207,13 +388,40 @@ A summary of 12 cases and 2992 events, counted from the event log.
 | Run the workflow Vendor mif-docs skills | 2 |
 | Run the workflow style-gate | 24 |
 
-## How to read these figures
+## Skipped activities
 
-- The releases are v0.10.0 to v0.19.1 of `mif-rs`, published from 2026-10-09 to 2026-12-25. The first time is older, because a release brings its pull requests with it, also those opened long before.
-- A failed attempt to release is not a case of its own. It counts as a repeated step: the workflow `Release` has 18 attempts for 12 releases, and 6 of them failed.
-- A count of 0 says that no event has a name of this step. It does not say that the step did not run. The site was deployed 100 times, once for each merged pull request. Of these runs, 8 were cancelled.
-- Which version of the process the runs followed is not stated, because only a person can know it.
-- [The page beside this folder](../README.md#names-in-the-log-and-steps-in-the-process) gives the reason for each match of a name.
+| Activity | Cases that went on | Without it | Too late | Not clear |
+|---|---|---|---|---|
+| MIF-ORG-RELEASE-A1 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A2 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A3 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A4 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A5 | 0 | 0 | 0 | 0 |
+| MIF-ORG-RELEASE-A7 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A8 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A9 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A10 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A12 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A14 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A15 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A16 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A17 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A20 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A22 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A23 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A24 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A25 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A27 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A28 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A29 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A30 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A32 | 12 | 0 | 0 | 0 |
+| MIF-ORG-RELEASE-A33 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A34 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A35 | 12 | 0 | 0 | 12 |
+| MIF-ORG-RELEASE-A36 | 12 | 0 | 0 | 4 |
+| MIF-ORG-RELEASE-A37 | 0 | 0 | 0 | 0 |
+| MIF-ORG-RELEASE-A39 | 0 | 0 | 0 | 0 |
 
 ## Relationships
 

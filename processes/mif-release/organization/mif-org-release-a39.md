@@ -29,6 +29,8 @@ relationships:
 - type: "evidenced-by"
   target: "urn:mif:b5215bdd-d2d3-5e7f-96df-2da1e98c2d76"
 - type: "evidenced-by"
+  target: "urn:mif:6b5fc7bb-6bb0-5203-bc44-b80158170c41"
+- type: "evidenced-by"
   target: "urn:mif:2715b44b-3cb5-53c9-9204-2ffb33d1b27b"
 temporal:
   validFrom: "2026-12-30T00:00:00Z"
@@ -48,4 +50,5 @@ Verify independently from a clean checkout. A draft taken from the sources.
 - followed-by [Was an integration branch used?](urn:mif:c69cf4fe-7351-5efb-aa5f-915564a25622)
 - activity-performed-by [Release driver](urn:mif:76e9a451-decb-5fd7-a132-ee1d4fed9305)
 - evidenced-by [release-runbook.md, line 133](urn:mif:b5215bdd-d2d3-5e7f-96df-2da1e98c2d76)
+- evidenced-by [release-runbook.md, line 137](urn:mif:6b5fc7bb-6bb0-5203-bc44-b80158170c41)
 - evidenced-by [release-runbook.md, line 29](urn:mif:2715b44b-3cb5-53c9-9204-2ffb33d1b27b)

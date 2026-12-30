@@ -348,6 +348,20 @@ relationships:
   target: "urn:mif:9bf5bfe6-9947-52fe-b9b0-532404e7df49"
 - type: "has-element"
   target: "urn:mif:1be142b7-2c9f-539a-b2f6-208cf205c74f"
+- type: "has-element"
+  target: "urn:mif:eea4f777-2ec3-5950-9da6-5c663b04e638"
+- type: "has-element"
+  target: "urn:mif:18879df8-80ba-5215-b219-8bbc276128c8"
+- type: "has-element"
+  target: "urn:mif:bffd6ced-488e-56f7-907e-ce78788b5394"
+- type: "has-element"
+  target: "urn:mif:08678a16-9c43-5c0d-b59f-7ba225dd251f"
+- type: "has-element"
+  target: "urn:mif:6165f629-51f4-5c12-9b28-4327445dfb44"
+- type: "has-element"
+  target: "urn:mif:ef5bfb7d-396c-5db0-bad5-0f3fbc15e1c5"
+- type: "has-element"
+  target: "urn:mif:79ad3b81-82a3-5bec-88c4-e2645d241cdd"
 - type: "process-owned-by"
   target: "urn:mif:6cd4ea9c-6795-5793-baf5-58b7b718f62d"
 - type: "evidenced-by"
@@ -362,7 +376,7 @@ temporal:
 provenance:
   sourceType: "agent_inferred"
   agent: "Claude Code with Claude Opus 5.6: five separate readers, one model; differences settled with the source"
-  sourceRef: "modeled-information-format/mif-rs/blob/5fa392c29bdf4dde348ab3aab84fef58629d885c/docs/runbooks/RELEASING.md, modeled-information-format/mif-rs/blob/3c7a94a2394b04f173f407b76fc4161e009f582e/.github/skills/release/SKILL.md"
+  sourceRef: "modeled-information-format/mif-rs/blob/5fa392c29bdf4dde348ab3aab84fef58629d885c/docs/runbooks/RELEASING.md, modeled-information-format/mif-rs/blob/3c7a94a2394b04f173f407b76fc4161e009f582e/.github/skills/release/SKILL.md, modeled-information-format/.github/blob/b05e28bc3015b7649f9f3108c6071a26638dc511/docs/runbooks/release-runbook.md"
 ---
 
 # Release mif-rs
@@ -400,6 +414,12 @@ The sources leave these open. A person who does the work has to answer them.
 - Does re-pushing a known-good tag to restore `latest` start `release.yml` against an existing tag, which both sources forbid?
 - Does a hotfix need a PR, the required checks and a changelog entry? The hotfix steps name none of them.
 - Is the bad version of a hotfix yanked at once after the tag push, or only when the fix is live? The section stands after the tag push, and the push starts the workflows.
+- Which files hold the version: the two places of RELEASING.md, or the five files of the skill?
+- What does the text of the tag say: one line, or a summary from the changelog?
+- When is a release done: when the attestations verify, or when every checkbox of the runbook passes, with the test installation?
+- May the tag `latest` be moved, although the runbook calls images immutable by tag?
+- Is the version bump of a hotfix a commit of its own?
+- Is an artifact verified with `--signer-workflow`, as the organization's runbook says, or without it, as the skill says for binaries and crates?
 
 ## Relationships
 
@@ -566,6 +586,13 @@ The sources leave these open. A person who does the work has to answer them.
 - has-element [Changelog called generated from commits and maintained by hand](urn:mif:7b40d815-324d-5944-8dc5-f9a8e8939090)
 - has-element [Rollback re-pushes an existing tag, which starts the release automation again](urn:mif:9bf5bfe6-9947-52fe-b9b0-532404e7df49)
 - has-element [Hotfix reaches main without a PR](urn:mif:1be142b7-2c9f-539a-b2f6-208cf205c74f)
+- has-element [Runbook names two places for the version, the skill five files](urn:mif:eea4f777-2ec3-5950-9da6-5c663b04e638)
+- has-element [Runbook and skill give the tag different texts](urn:mif:18879df8-80ba-5215-b219-8bbc276128c8)
+- has-element [Runbook and skill differ on when a release is done](urn:mif:bffd6ced-488e-56f7-907e-ce78788b5394)
+- has-element [Skill starts over at a phase that stops because of the tag](urn:mif:08678a16-9c43-5c0d-b59f-7ba225dd251f)
+- has-element [Images cannot change under a tag, yet `latest` is set again](urn:mif:6165f629-51f4-5c12-9b28-4327445dfb44)
+- has-element [Hotfix commits the version bump together with the fix](urn:mif:ef5bfb7d-396c-5db0-bad5-0f3fbc15e1c5)
+- has-element [Organization gives the signer flag for each artifact, the skill forbids it for some](urn:mif:79ad3b81-82a3-5bec-88c4-e2645d241cdd)
 - process-owned-by [Not stated in the sources](urn:mif:6cd4ea9c-6795-5793-baf5-58b7b718f62d)
 - evidenced-by [SKILL.md, lines 14-15](urn:mif:26bd12b2-0889-5950-b3f0-cd017d8a91d3)
 - evidenced-by [SKILL.md, line 22](urn:mif:1af8576f-c49a-5f60-93d1-ddf381c119bd)
