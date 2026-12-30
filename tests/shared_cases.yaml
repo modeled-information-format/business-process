@@ -1,0 +1,38 @@
+# tests/shared-cases is a copy of the cases in test/ontology-check of
+# https://github.com/modeled-information-format/MIF, without its own pending list. To take a newer copy, replace the
+# folder, then correct the commit and the checksum here. test_shared_cases.py says how the checksum is made.
+commit: 719bb87e6b88f886c971730f0ddef8488604d905
+sha256: c555f77e84783147f7c1dcc4f1b2ee490d3b9869e8955d4c49e4eeb9e4d26274
+
+# The Python checker has one mode, the strict one, and no warnings: each problem fails the check. So the severity of a
+# problem is not compared.
+
+# Cases with another result on purpose, and why
+differences:
+  linked-target: &complete A process is checked as one complete set of records, so a target in a linked bundle counts as missing.
+  linked-target-forbidden: *complete
+
+# Cases that do not pass yet. One that passes fails the test until it is taken off the list
+pending:
+  - attribute-only-required
+  - core-symmetric-ends
+  - end-without-entity-type
+  - ends-in-a-missing-ontology
+  - ends-in-another-ontology
+  - namespace-conflict
+  - ontology-not-named
+  - parent-not-found-above
+  - parent-not-found-inherited
+  - relationship-conflict-inherited
+  - relationship-descriptions
+  - trait-conflict
+  - trait-conflict-by-replacement
+  - trait-conflict-independent
+  - trait-conflict-inherited
+  - trait-replaced-whole-valid
+  - trait-requires-inherited
+  - trait-requires-replaced
+  - trait-shared-ancestor
+  - underscore-other-prefix
+  - underscore-other-roots
+  - version-absent

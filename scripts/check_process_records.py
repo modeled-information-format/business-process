@@ -325,33 +325,36 @@ def ancestors(types, name):
     return found
 
 
-def check_ontology(oid, data, chain):
-    out = [f"extends {m}, which is not in the folder" for m in chain["missing"]]
+def check_ontology(data, chain):
+    """(code, place, message) for each problem. A rule that the shared cases of MIF do not have gives no code."""
+    out = [("ontology-not-found", f"ontology.extends[{i}]", f"extends {m}, which is not in the folder")
+           for i, m in enumerate(chain["missing"])]
     types = chain["types"]
     for t in data.get("entity_types") or []:
         for trait in t.get("traits") or []:
             if trait not in chain["traits"]:
-                out.append(f"type {t['name']}: trait {trait} is not defined")
+                out.append((None, "", f"type {t['name']}: trait {trait} is not defined"))
         required = set((t.get("schema") or {}).get("required") or [])
         for parent in t.get("subtype_of") or []:
             if parent not in types:
-                out.append(f"type {t['name']}: parent type {parent} is not defined")
+                out.append((None, "", f"type {t['name']}: parent type {parent} is not defined"))
                 continue
             for field in (types[parent].get("schema") or {}).get("required") or []:
                 if field not in required:
-                    out.append(f"type {t['name']}: must require {field}, as {parent} does")
+                    out.append((None, "", f"type {t['name']}: must require {field}, as {parent} does"))
         try:
             Draft202012Validator.check_schema({"type": "object", **(t.get("schema") or {})})
         except SchemaError as error:
-            out.append(f"type {t['name']}: schema is not valid: {error.message}")
+            out.append((None, "", f"type {t['name']}: schema is not valid: {error.message}"))
     for name, rel in (data.get("relationships") or {}).items():
         for side in ("from", "to"):
             for end in rel.get(side) or []:
                 if end not in types:
-                    out.append(f"relationship {name}: {side} names {end}, which is not defined")
+                    out.append((None, "", f"relationship {name}: {side} names {end}, which is not defined"))
     for name, field, parents in chain["conflicts"]:
-        out.append(f"relationship {name}: {field} differs between {' and '.join(parents)}; state it here")
-    return [f"ontology {oid}: {line}" for line in out]
+        out.append(("relationship-conflict", f"relationships.{name}.{field}",
+                    f"relationship {name}: {field} differs between {' and '.join(parents)}; state it here"))
+    return out
 
 
 def tidy(doc, targets):
@@ -367,39 +370,40 @@ def tidy(doc, targets):
     fine = [link for link in links if isinstance(link, dict) and text_of(link, "type") and text_of(link, "target")
             ] if isinstance(links, list) else []
     doc["_links_wrong"] = fine != links
-    for link, target in zip(links if isinstance(links, list) else [], targets, strict=True):
+    for at, (link, target) in enumerate(zip(links if isinstance(links, list) else [], targets, strict=True)):
         if isinstance(link, dict):
-            link["_to"] = target
+            link["_to"], link["_at"] = target, at
     doc["relationships"] = fine
     return out
 
 
 def wrong_ends(types, rel, ends):
     out = []
-    for side, end in zip(("from", "to"), ends, strict=True):
+    for side, role, end in zip(("from", "to"), ("source", "target"), ends, strict=True):
         allowed = set(rel.get(side) or [])
         if allowed and not allowed & ancestors(types, end):
-            out.append(f"{side} may not be {end}; allowed: {', '.join(sorted(allowed))}")
+            out.append((role, f"{side} may not be {end}; allowed: {', '.join(sorted(allowed))}"))
     return out
 
 
 def check_document(doc, onts, docs, declared=frozenset()):
+    """(code, place, message) for each problem, as in check_ontology."""
     out = []
     ref, entity = doc.get("ontology") or {}, doc.get("entity") or {}
     oid = text_of(ref, "id")
     if oid not in onts.files:
-        return [f"ontology {shown(ref.get('id'))} is not loaded"]
+        return [("ontology-not-found", "ontology.id", f"ontology {shown(ref.get('id'))} is not loaded")]
     chain, kind = onts.chain(oid), text_of(entity, "entity_type")
     have = onts.files[oid]["ontology"]["version"]
     if str(ref.get("version")) not in (str(have), "latest"):
-        out.append(f"names ontology version {ref.get('version')}, but {have} is loaded")
+        out.append(("version-mismatch", "ontology.version", f"names ontology version {ref.get('version')}, but {have} is loaded"))
     if space_key(str(doc.get("namespace", ""))) not in chain["spaces"]:
-        out.append(f"namespace {doc.get('namespace')} is not declared")
+        out.append(("undeclared-namespace", "namespace", f"namespace {doc.get('namespace')} is not declared"))
     spec = chain["types"].get(kind)
     if spec is None:
-        return out + [f"entity type {shown(entity.get('entity_type'))} is not defined"]
+        return [*out, ("unknown-type", "entity.entity_type", f"entity type {shown(entity.get('entity_type'))} is not defined")]
     if doc.get("type") != spec["base"]:
-        out.append(f"type is {doc.get('type')}, but {kind} is {spec['base']}")
+        out.append(("wrong-base-type", "type", f"type is {doc.get('type')}, but {kind} is {spec['base']}"))
     schemas = [{"type": "object", **(spec.get("schema") or {})}]
     for trait in spec.get("traits") or []:
         own = (spec.get("schema") or {}).get("properties") or {}
@@ -407,25 +411,29 @@ def check_document(doc, onts, docs, declared=frozenset()):
         schemas.append({"type": "object", "properties": {k: v for k, v in fields.items() if k not in own}})
         for need in (chain["traits"].get(trait) or {}).get("requires") or []:
             if not doc.get(need):
-                out.append(f"trait {trait} needs {need}")
+                out.append(("missing-attribute", need, f"trait {trait} needs {need}"))
     fields = {"name", "entity_type", "entity_id"}.union(*(s.get("properties") or {} for s in schemas))
     for extra in sorted(set(entity) - fields):
-        out.append(f"attribute {extra} is not defined for {kind}")
+        out.append(("undeclared-attribute", f"entity.{extra}", f"attribute {extra} is not defined for {kind}"))
     for schema in schemas:
         try:
             Draft202012Validator.check_schema(schema)
             errors = list(Draft202012Validator(schema, format_checker=FORMATS).iter_errors(entity))
         except (SchemaError, Unresolvable, RecursionError):  # the last for a schema that refers to itself
-            out.append(f"the schema of {kind} is not valid, so its values are not checked")
+            out.append((None, "", f"the schema of {kind} is not valid, so its values are not checked"))
             continue
         for error in errors:
-            where = ".".join(str(p) for p in error.absolute_path) or "entity"
-            out.append(f"{where}: {error.message}")
+            where = ".".join(str(p) for p in error.absolute_path)
+            if error.validator == "required" and not where:
+                gone = next(name for name in error.validator_value if name not in entity and f"'{name}'" in error.message)
+                out.append(("missing-attribute", f"entity.{gone}", f"entity: {error.message}"))
+            else:
+                out.append(("wrong-value", f"entity.{where}", f"{where or 'entity'}: {error.message}"))
     for link in doc.get("relationships") or []:
-        name, target = link.get("type"), docs.get(link["_to"])
+        name, target, place = link.get("type"), docs.get(link["_to"]), f"relationships[{link['_at']}]"
         rel = chain["rels"].get(name)
         if rel is None and name not in CORE_LINKS | declared:
-            out.append(f"relationship {name} is not declared")
+            out.append(("undeclared-relationship", place, f"relationship {name} is not declared"))
             continue
         if target is None:
             continue  # check_processes names it
@@ -433,7 +441,7 @@ def check_document(doc, onts, docs, declared=frozenset()):
         wrong = wrong_ends(chain["types"], rel or {}, ends)
         if wrong and rel.get("symmetric") and not wrong_ends(chain["types"], rel, ends[::-1]):
             wrong = []
-        out += [f"{name}: {line}" for line in wrong]
+        out += [(f"forbidden-{end}", place, f"{name}: {line}") for end, line in wrong]
     return out
 
 
@@ -705,18 +713,31 @@ def check_processes(docs):
     return out
 
 
-def run(ontology_dir, folder):
-    onts = Ontologies(ontology_dir)
-    problems, docs, links_near = [], {}, functools.cache(config_links)
+def against_ontologies(onts, docs):
+    """(ontology or file, code, place, message) for each problem of the records and of the ontologies that they name."""
+    found, links_near = [], functools.cache(config_links)
+    for oid in sorted({text_of(d.get("ontology") or {}, "id") for d in docs.values()} & set(onts.files)):
+        found += [(f"ontology {oid}", *problem) for problem in check_ontology(onts.files[oid], onts.chain(oid))]
+    for path, doc in docs.items():
+        found += [(path, *problem) for problem in check_document(doc, onts, docs, links_near(Path(path).parent))]
+    return found
+
+
+def read_set(folder):
+    """The records of a folder by file, and what is wrong with their shape."""
+    problems, docs = [], {}
     for record in read_records(folder):
         path, doc = record["path"], record["data"]
         problems += [f"{path}: {line}" for line in tidy(doc, record["targets"])]
         doc["_urn"] = f"urn:mif:{doc['id']}"
         docs[path] = doc
-    for oid in sorted({text_of(d.get("ontology") or {}, "id") for d in docs.values()} & set(onts.files)):
-        problems += check_ontology(oid, onts.files[oid], onts.chain(oid))
-    for path, doc in docs.items():
-        problems += [f"{path}: {line}" for line in check_document(doc, onts, docs, links_near(Path(path).parent))]
+    return problems, docs
+
+
+def run(ontology_dir, folder):
+    onts = Ontologies(ontology_dir)
+    problems, docs = read_set(folder)
+    problems += [f"{where}: {text}" for where, _, _, text in against_ontologies(onts, docs)]
     return problems + check_processes(docs), len(docs)
 
 
