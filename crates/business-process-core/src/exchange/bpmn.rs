@@ -103,6 +103,7 @@ fn lanes(xml: &mut Xml, model: &mut Model<'_>) {
         let mut attributes = vec![("id", lane.id.as_str()), ("name", lane.name.as_str())];
         let origin = lane.record.map(|record| origin(record, &lane.id));
         attributes.extend(origin.unwrap_or_default());
+        attributes.push(("mif:type", lane.record.map_or("nobody", Record::kind)));
         xml.open("bpmn:lane", &attributes);
         let nodes = model.nodes.iter();
         for node in nodes.filter(|node| node.lane == place && node.is_in_lane) {

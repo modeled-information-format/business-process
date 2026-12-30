@@ -109,7 +109,10 @@ mod export_bpmn {
         let report: Value = serde_json::from_slice(&done.stdout).unwrap();
         assert_eq!(report["shown_otherwise"], serde_json::json!([]));
         let text = std::fs::read_to_string(&out).unwrap();
-        let lane = text.split("name=\"Not stated\">").nth(1).unwrap();
+        let lane = text
+            .split("name=\"Not stated\" mif:type=\"nobody\">")
+            .nth(1)
+            .unwrap();
         assert!(
             lane.trim_start().starts_with("<bpmn:flowNodeRef>Z<"),
             "{text}"

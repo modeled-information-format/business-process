@@ -5,17 +5,17 @@
     <bpmn:documentation id="P_exception_X4">The door is locked
 Wait</bpmn:documentation>
     <bpmn:laneSet id="P_lanes">
-      <bpmn:lane id="lane_DRIVER" name="Driver" mif:record="urn:mif:DRIVER" mif:entity="DRIVER">
+      <bpmn:lane id="lane_DRIVER" name="Driver" mif:record="urn:mif:DRIVER" mif:entity="DRIVER" mif:type="role">
         <bpmn:flowNodeRef>_1-A</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>L</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="lane_CLERK" name="Clerk" mif:record="urn:mif:CLERK" mif:entity="CLERK">
+      <bpmn:lane id="lane_CLERK" name="Clerk" mif:record="urn:mif:CLERK" mif:entity="CLERK" mif:type="role">
         <bpmn:flowNodeRef>B</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>X1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>X2</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>H</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="lane_not_stated" name="Not stated">
+      <bpmn:lane id="lane_not_stated" name="Not stated" mif:type="nobody">
         <bpmn:flowNodeRef>K</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>C</bpmn:flowNodeRef>
       </bpmn:lane>

@@ -4,15 +4,15 @@
   <bpmn:process id="PAY" name="Pay a supplier invoice" isExecutable="false" mif:record="urn:mif:16dcd319-d2f7-5d02-82be-dc4c76884cbe">
     <bpmn:documentation id="PAY_purpose">Pay suppliers what is owed, once and on time</bpmn:documentation>
     <bpmn:laneSet id="PAY_lanes">
-      <bpmn:lane id="lane_ROLE-AC" name="Accounts clerk" mif:record="urn:mif:9f373705-43af-5982-9d0a-0dfbb902451c" mif:entity="ROLE-AC">
+      <bpmn:lane id="lane_ROLE-AC" name="Accounts clerk" mif:record="urn:mif:9f373705-43af-5982-9d0a-0dfbb902451c" mif:entity="ROLE-AC" mif:type="role">
         <bpmn:flowNodeRef>PAY-A1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>PAY-X1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>PAY-D1</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="lane_ROLE-FM" name="Finance manager" mif:record="urn:mif:f31c71ce-9efd-5b98-bdf8-e6bfa41bd693" mif:entity="ROLE-FM">
+      <bpmn:lane id="lane_ROLE-FM" name="Finance manager" mif:record="urn:mif:f31c71ce-9efd-5b98-bdf8-e6bfa41bd693" mif:entity="ROLE-FM" mif:type="role">
         <bpmn:flowNodeRef>PAY-A2</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="lane_SYS-FIN" name="Finance system" mif:record="urn:mif:1ec6b0d2-b2b2-5f11-9b62-eb531c877afa" mif:entity="SYS-FIN">
+      <bpmn:lane id="lane_SYS-FIN" name="Finance system" mif:record="urn:mif:1ec6b0d2-b2b2-5f11-9b62-eb531c877afa" mif:entity="SYS-FIN" mif:type="technology">
         <bpmn:flowNodeRef>PAY-A3</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
