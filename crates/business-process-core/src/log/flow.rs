@@ -1,4 +1,4 @@
-//! Where the steps of a process lie, seen from one split.
+//! Where the steps of a process lie, and how they lie seen from one split.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -8,19 +8,30 @@ use crate::records::Record;
 use crate::rules::{comparable, handlers};
 
 /// The steps that the flow leads to, by their number.
-type Steps = BTreeSet<usize>;
+pub(super) type Steps = BTreeSet<usize>;
+
+/// Which step leads to which, over all records.
+pub(super) struct Graph<'a> {
+    all: Vec<&'a Record>,
+    numbers: BTreeMap<&'a str, usize>,
+    /// The steps that a link leads to from each step, without the ways that an exception takes.
+    plain: Vec<Vec<usize>>,
+    /// The activities that handle the exceptions of each step.
+    handled: Vec<Vec<usize>>,
+    /// The steps that come straight after each step, in either way.
+    next: Vec<Vec<usize>>,
+    /// The joins that wait for every way that leads to them.
+    waiting: Steps,
+}
 
 /// The flow of a process, seen from one split.
 pub(super) struct Flow<'a> {
     split: usize,
     /// The names of each step that is an activity.
     activities: Vec<Option<Vec<&'a str>>>,
-    /// The steps that come straight after each step.
-    next: Vec<Vec<usize>>,
+    graph: Graph<'a>,
     /// The steps that each step leads to without passing the split on the way.
     leads: Vec<Steps>,
-    /// The joins that wait for every way that leads to them.
-    waiting: Steps,
     forks: Vec<Fork>,
     /// The first step of the way of each outcome. Empty if the records do not say it for all.
     ways: BTreeMap<&'a str, usize>,
@@ -39,6 +50,107 @@ struct Fork {
     own: Vec<Steps>,
 }
 
+impl<'a> Graph<'a> {
+    pub(super) fn new(records: &'a Records) -> Self {
+        let all: Vec<&Record> = records.iter().collect();
+        let numbers = numbered(&all);
+        let handlers = handlers(records);
+        let plain: Vec<Vec<usize>> = all.iter().map(|r| after(records, &numbers, r)).collect();
+        let handled = all.iter().map(|record| {
+            let handlers = handlers.get(record.path.as_str()).into_iter().flatten();
+            let handlers = handlers.filter_map(|by| numbers.get(by.path.as_str()).copied());
+            handlers.collect::<Vec<usize>>()
+        });
+        let handled: Vec<Vec<usize>> = handled.collect();
+        let next = plain.iter().zip(&handled);
+        let waiting = all.iter().enumerate();
+        Self {
+            next: next
+                .map(|(plain, handled)| [&plain[..], handled].concat())
+                .collect(),
+            waiting: waiting
+                .filter(|(_, record)| is_gateway(record, "join", &["parallel"]))
+                .map(|(number, _)| number)
+                .collect(),
+            all,
+            numbers,
+            plain,
+            handled,
+        }
+    }
+
+    pub(super) fn number(&self, record: &Record) -> Option<usize> {
+        self.numbers.get(record.path.as_str()).copied()
+    }
+
+    /// The steps among these parts of a process, by their number.
+    fn steps(&self, parts: &[&Record]) -> Steps {
+        let steps = parts.iter().filter(|part| is_step(part));
+        steps.filter_map(|part| self.number(part)).collect()
+    }
+
+    /// The steps of the process with these parts that no step leads to.
+    fn starts(&self, parts: &[&Record]) -> Vec<usize> {
+        let led_to: Steps = self.next.iter().flatten().copied().collect();
+        self.steps(parts).difference(&led_to).copied().collect()
+    }
+
+    /// Every step at which a case can come into the process with these parts: also a start event to
+    /// which a step leads, and a step to which one outside the process leads.
+    pub(super) fn entries(&self, parts: &[&Record]) -> Vec<usize> {
+        let steps = self.steps(parts);
+        let all = self.all.iter().zip(&self.next).enumerate();
+        let outside = all.filter(|(from, (record, _))| is_step(record) && !steps.contains(from));
+        let mut entries: Steps = outside.flat_map(|(_, (_, to))| to).copied().collect();
+        let events = parts.iter().filter(|part| {
+            part.kind() == "process-event" && part.text("event_position") == "start"
+        });
+        entries.extend(events.filter_map(|event| self.number(event)));
+        entries.retain(|step| steps.contains(step));
+        entries.extend(self.starts(parts));
+        entries.into_iter().collect()
+    }
+
+    /// These steps and all that they lead to.
+    pub(super) fn from(&self, steps: &[usize]) -> Steps {
+        reach(&self.next, steps, &[])
+    }
+
+    /// All that a step leads to.
+    pub(super) fn after(&self, step: usize) -> Steps {
+        self.from(self.next.get(step).map_or(&[], Vec::as_slice))
+    }
+
+    /// What the flow reaches from the entries if a step is taken out. `whole` is what the entries lead
+    /// to with it. Where the flow comes to the step, its exceptions can still happen.
+    pub(super) fn reached_without(&self, out: usize, entries: &[usize], whole: &Steps) -> Steps {
+        let handled = self.handled.get(out).into_iter().flatten();
+        let mut reached = Steps::new();
+        loop {
+            let next = reached.iter().filter_map(|step| self.next.get(*step));
+            let mut found: Steps = next.flatten().chain(entries).copied().collect();
+            if found.remove(&out) {
+                found.extend(handled.clone().filter(|step| **step != out));
+            }
+            found.retain(|step| {
+                !reached.contains(step)
+                    && (!self.waiting.contains(step) || self.has_every_way(*step, whole, &reached))
+            });
+            if found.is_empty() {
+                return reached;
+            }
+            reached.append(&mut found);
+        }
+    }
+
+    /// Whether each of the steps before a join that lie `on_the_way` was reached.
+    fn has_every_way(&self, join: usize, on_the_way: &Steps, reached: &Steps) -> bool {
+        let is_before = |step: &&usize| self.next.get(**step).is_some_and(|to| to.contains(&join));
+        let mut before = on_the_way.iter().filter(is_before);
+        before.all(|step| reached.contains(step))
+    }
+}
+
 impl<'a> Flow<'a> {
     /// The flow of the process with these parts. Steps that the process does not name count too,
     /// so that a missing name does not cut the flow.
@@ -48,23 +160,9 @@ impl<'a> Flow<'a> {
         split: &'a Record,
         is_ordered: bool,
     ) -> Self {
-        let all: Vec<&Record> = records.iter().collect();
-        let numbers = numbered(&all);
-        let number = |record: &&Record| numbers.get(record.path.as_str()).copied();
-        let follow = |record: &Record| after(records, &numbers, record);
-        // Without the ways that an exception takes
-        let plain: Vec<Vec<usize>> = all.iter().map(|record| follow(record)).collect();
-        let handlers = handlers(records);
-        let next: Vec<Vec<usize>> = (all.iter())
-            .map(|record| {
-                let handled = handlers.get(record.path.as_str()).into_iter().flatten();
-                let mut to = follow(record);
-                to.extend(handled.filter_map(number));
-                to
-            })
-            .collect();
-        let here = numbers.get(split.path.as_str()).copied().unwrap_or(0);
-        let steps = || all.iter().copied().enumerate();
+        let graph = Graph::new(records);
+        let number = |record: &&Record| graph.number(record);
+        let here = number(&split).unwrap_or(0);
         let mut ways = BTreeMap::new();
         for outcome in split.list("outcomes") {
             let target = outcome["target_id"].as_str().map(comparable);
@@ -83,27 +181,20 @@ impl<'a> Flow<'a> {
                 places.entry(name).or_default().extend(number(part));
             }
         }
-        let led_to: Steps = next.iter().flatten().copied().collect();
-        let steps_of_process = parts.iter().filter(|part| is_step(part));
-        let starts: Vec<usize> = (steps_of_process.filter_map(number))
-            .filter(|step| !led_to.contains(step))
-            .collect();
+        let next = &graph.next;
         Self {
             split: here,
-            activities: (all.iter())
+            activities: (graph.all.iter())
                 .map(|record| is_activity(record).then(|| record.log_names()))
                 .collect(),
-            leads: next.iter().map(|to| reach(&next, to, &[here])).collect(),
-            waiting: (steps().filter(|(_, r)| is_gateway(r, "join", &["parallel"])))
-                .map(|(number, _)| number)
+            leads: next.iter().map(|to| reach(next, to, &[here])).collect(),
+            forks: forks(&graph.all)
+                .map(|step| Fork::new(next, &graph.plain, step, here))
                 .collect(),
-            forks: forks(&all)
-                .map(|step| Fork::new(&next, &plain, step, here))
-                .collect(),
-            from_start: reach(&next, &starts, &[here]),
-            next,
+            from_start: reach(next, &graph.starts(parts), &[here]),
             ways,
             places,
+            graph,
         }
     }
 
@@ -275,12 +366,12 @@ impl<'a> Flow<'a> {
                 let is_done = |names: &Vec<&str>| names.iter().any(|name| done.contains(name));
                 let names = self.activities.get(step);
                 names.is_some_and(|names| names.as_ref().is_none_or(is_done))
-                    && (!self.waiting.contains(&step)
-                        || self.has_every_way(step, &on_the_way, &reached))
+                    && (!self.graph.waiting.contains(&step)
+                        || self.graph.has_every_way(step, &on_the_way, &reached))
             };
             let after = reached
                 .iter()
-                .filter_map(|step| self.next.get(*step))
+                .filter_map(|step| self.graph.next.get(*step))
                 .flatten();
             let new: Vec<usize> = (after.copied())
                 .filter(|step| !reached.contains(step) && has(*step))
@@ -290,13 +381,6 @@ impl<'a> Flow<'a> {
             }
             reached.extend(new);
         }
-    }
-
-    /// Whether each of the steps before a join that lie `on_the_way` was reached.
-    fn has_every_way(&self, join: usize, on_the_way: &Steps, reached: &Steps) -> bool {
-        let is_before = |step: &&usize| self.next.get(**step).is_some_and(|to| to.contains(&join));
-        let mut before = on_the_way.iter().filter(is_before);
-        before.all(|step| reached.contains(step))
     }
 }
 

@@ -121,6 +121,14 @@ impl Summary {
             let decisions = self.decisions.iter().map(decision_counts);
             add("decision_counts", decisions.collect::<Value>());
         }
+        let skips = self.skips.iter().map(|skips| {
+            let mut row = json!({"activity_id": skips.id});
+            row.as_object_mut()
+                .into_iter()
+                .for_each(|row| row.extend(skips.counts()));
+            row
+        });
+        add("skipped_counts", skips.collect::<Value>());
         add("unmatched_activities", json!(self.unmatched));
         Value::Object(entity)
     }
@@ -165,6 +173,15 @@ impl Summary {
                 l.of
             )
         };
+        let skips = self.skips.iter().map(|s| {
+            let (id, counts) = (plain(&s.id), [s.cases, s.without, s.late, s.unclear]);
+            format!("| {id} | {} |\n", counts.map(|n| n.to_string()).join(" | "))
+        });
+        table(
+            "Skipped activities",
+            "| Activity | Cases that went on | Without it | Too late | Not clear |",
+            skips.collect(),
+        );
         table(
             "Cases without an activity",
             "| Cases with | Without | Number | Of |",

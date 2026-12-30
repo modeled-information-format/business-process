@@ -6,15 +6,16 @@ pub(crate) mod flow;
 mod ocel;
 mod outcome;
 pub(crate) mod record;
+mod skips;
 mod summary;
 mod xes;
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 use sha2::{Digest, Sha256};
 
 pub use error::LogError;
@@ -25,8 +26,18 @@ pub use summary::{Question, Summary};
 #[derive(Clone, Copy, Debug)]
 struct Time {
     moment: Timestamp,
+    /// The last moment that the text can stand for. A date alone stands for a whole day.
+    last: Timestamp,
     /// Whether the log names the zone. Without one the time is read as UTC.
     has_zone: bool,
+}
+
+impl Time {
+    /// Whether this is before another time for certain.
+    fn is_before(self, other: Self) -> bool {
+        let are_alike = self.has_zone == other.has_zone;
+        are_alike && self.last < other.moment
+    }
 }
 
 /// One event, in the form that both log formats are brought into.
@@ -109,22 +120,40 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     })
 }
 
+/// The seconds that a text leaves open: those of a day, an hour, a minute, or none.
+fn left_open(text: &str) -> i64 {
+    let clock = text
+        .split_once(['T', 't', ' '])
+        .map_or("", |(_, clock)| clock);
+    let clock = clock.split(['Z', 'z', '+', '-', '[', '.', ',']).next();
+    let digits = clock.unwrap_or_default().bytes().filter(u8::is_ascii_digit);
+    match digits.count() {
+        0 => 24 * 60 * 60,
+        1 | 2 => 60 * 60,
+        3 | 4 => 60,
+        _ => 0,
+    }
+}
+
 /// The moment that a date and time stand for.
 fn time(text: &str) -> Option<Time> {
     let text = text.trim();
-    if let Ok(moment) = text.parse() {
-        return Some(Time {
+    let time = |moment: Timestamp, has_zone| {
+        let more = SignedDuration::from_secs(left_open(text)) - SignedDuration::from_nanos(1);
+        let last = moment.checked_add(more).ok().filter(|last| *last > moment);
+        Time {
             moment,
-            has_zone: true,
-        });
+            last: last.unwrap_or(moment),
+            has_zone,
+        }
+    };
+    if let Ok(moment) = text.parse() {
+        return Some(time(moment, true));
     }
     // A zone that is only named, as in [Europe/Berlin], would be passed over
     let local: DateTime = (!text.contains('[')).then(|| text.parse().ok())??;
     let moment = TimeZone::UTC.to_timestamp(local).ok()?;
-    Some(Time {
-        moment,
-        has_zone: false,
-    })
+    Some(time(moment, false))
 }
 
 /// A number and what it counts, such as "1 event" and "2 events".

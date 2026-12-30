@@ -67,6 +67,42 @@ entity:
       count: 7
     - outcome_label: Not verified
       count: 1
+  skipped_counts:
+  - activity_id: REL-A1
+    case_count: 10
+    without_count: 0
+    late_count: 0
+    unclear_count: 0
+  - activity_id: REL-A2
+    case_count: 10
+    without_count: 0
+    late_count: 0
+    unclear_count: 0
+  - activity_id: REL-A4
+    case_count: 9
+    without_count: 2
+    late_count: 0
+    unclear_count: 0
+  - activity_id: REL-A5
+    case_count: 9
+    without_count: 0
+    late_count: 0
+    unclear_count: 0
+  - activity_id: REL-A6
+    case_count: 9
+    without_count: 0
+    late_count: 0
+    unclear_count: 0
+  - activity_id: REL-A7
+    case_count: 9
+    without_count: 0
+    late_count: 0
+    unclear_count: 0
+  - activity_id: REL-A8
+    case_count: 9
+    without_count: 1
+    late_count: 0
+    unclear_count: 0
   unmatched_activities:
   - Restart the publish job
 relationships:

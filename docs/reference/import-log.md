@@ -73,6 +73,7 @@ Two sets of events are used below:
 | `unmatched_activities` | The names among the events of a case, complete or not, that are the name of no activity of the process, in the order of their first event in the log |
 | `without` | One entry for each `--without`, from the counted events. `of` is the number of cases that have the activity, and `cases` lists those of them that have no event of the missing one, before or after. They come in the order of their first event of the named activity in the log. The cases of one event are sorted by their id. An event of several cases counts for each of them |
 | `decision_counts`, `unclear_counts` | See [the outcomes of a decision](#the-outcomes-of-a-decision) |
+| `skipped_counts` | See [skipped activities](#skipped-activities) |
 | `log_digest` | `sha256:` and the SHA-256 digest of the file, byte for byte |
 | `notes` | See [the notes](#the-notes) |
 
@@ -217,6 +218,89 @@ The command stops with status 4 if:
 - no activity shows the decision, or, in a process that is not ordered, several give the tested value;
 - an activity that does not show the decision has a name in common with one that does.
 
+## Skipped activities
+
+`skipped_counts` says in how many cases an activity was left out, or came too late, although the process requires it. Nobody has to ask for it. It has one row for each activity that some later activity needs, by its `entity_id`, in the order in which the process names them:
+
+| Name | What it counts |
+|---|---|
+| `case_count` | Cases that reached a later activity |
+| `without_count` | Those of them that have no event of the activity |
+| `late_count` | Those of them that have the activity only after a later one |
+| `unclear_count` | Those of them where the log leaves a doubt |
+
+Each case is in one of the last three at most. In all others the activity was done in time. A case goes into `without_count` or `late_count` only if nothing speaks against it. So these two can be too low, but `unclear_count` then shows it.
+
+- **The first activity is never counted as skipped or late.** Line 6 below says why.
+- **The records have to pass the Rust command `business-process check` first.** Wrong links, or splits that do not close, can make an activity look required that is not.
+- **The list of `log_names` has to be complete.** The import trusts it: if a name is missing in it, cases with that name are counted as skipped. The only exception is the `name` of the activity itself.
+- A process that is not ordered has no rows. An activity without an `entity_id` has none either.
+
+### Which activities need another one
+
+A later activity **needs** an activity if the flow leads from the start of the process to the later one, but no longer does when the activity is taken out. No activity needs itself. These steps are a start:
+
+- each start event;
+- each other step of the process that no step leads to;
+- each step of the process that a step outside the process leads to.
+
+Three rules say where the flow leads:
+
+- It follows the `followed-by` links, and goes from a step to each activity that handles one of its exceptions.
+- It passes a parallel join only if it reaches every step before the join to which links lead from the start with nothing taken out. At every other join, one step is enough.
+- If the activity that is taken out has exceptions, the flow still goes on to the activities that handle them. The activity may have failed there, and left no event.
+
+So an activity that is only on one way of an exclusive or inclusive split is needed by nothing after the ways meet. An activity on one way of a parallel split is needed by what follows the parallel join.
+
+### Which cases reached a later activity
+
+A case did if it has a counted event whose name belongs to an activity that needs the one in question. If several activities share the name, each of them has to need it. The first of these events, by its time, is called the **later event** below. Of several at the same moment, it is the one that stands first in the log.
+
+**Shared names.** In this section, a name is shared if it belongs to several activities. The activities of a process that an activity is `decomposed-as` count here too, and so do those of a process inside that one. So if a step of a subprocess has the name of a later activity, its events do not show that the case reached the later activity.
+
+### Where the case belongs
+
+The first line that fits decides:
+
+1. **In time:** a counted event of the activity is before the later event for certain, and its name is not shared.
+2. **Unclear:** the case has an event with a name of the activity, or with its own `name` even if its `log_names` lack that. The event can be complete or not. And one of these is true:
+   - one of these events has a shared name, or the own `name` that the `log_names` lack;
+   - one of them is not after the later event for certain;
+   - none of them is complete.
+3. **Unclear:** the records leave open whether the activity was needed. This is so if
+   - the activity is a `subprocess`, or has a `decomposed-as` link, because its own steps may be in the log instead;
+   - `--definition-version` names an older version than the records have;
+   - the activity, or a step that the flow reaches without it, has an exception that no activity handles. This can also be a step that runs beside the activity;
+   - the process itself has an exception, handled or not. In the last two cases, the records do not say how the case went on.
+4. **Unclear:** the log has an event of no case, complete or not, with a name of the activity or with its own `name`. It may belong to this case. It does not count if it is after the later event for certain, or before every event of the case for certain.
+5. **Unclear:** the case has an event, complete or not, with an unknown name, and the activity has no `log_names`. The event may be the activity under another name. With `log_names`, a person has said which names it has. A name is unknown if it is no name of an activity of the process in the log, and not the `name` of one of its events or decisions. So the own `name` of another activity is unknown too, if the `log_names` of that activity lack it.
+6. **Unclear:** the log may not show this activity for the time of the case. It does show it only if both of these are true. Here only events of the activity count whose name is not shared:
+   - The log has a counted event of the activity in any case, and after it for certain, but before the later event for certain, this case has a counted event of an **earlier activity**. That is one which the flow reaches without the activity in question, and which leads to it. If the name is shared, each activity that has it has to be one.
+   - The log has a counted event of the activity, in any case, that is after the later event for certain. It can be one of this case.
+7. **Late:** the case has an event of the activity.
+8. **Skipped:** the case has none.
+
+Line 6 is there because a log can begin in the middle of a case, lack older events of one kind, or lose a name when someone renames it. So the first activity of a process is never counted as late or skipped, and neither is one that the log no longer shows after the case.
+
+The last cases of every log are often unclear for this reason, because the activity has not come again yet. To settle them, export a longer period and count again: once a later case shows the activity, the earlier ones are clear. The same holds for the first cases, if the log can begin earlier. If the activity really is no longer done, no log settles it, and a person has to say so.
+
+### What is certain about the times
+
+One event is before another **for certain** if both have a time, the times differ, and both have a zone or neither has one. A time can also be too short to tell: a date alone is certain only against another day, a time without minutes only against another hour, and a time without seconds only against another minute.
+
+In line 1 there is a second way, for events without a time. If one of the two events has no time, or neither has one, it is enough that the event of the activity stands before the later event in the log, and that the events of the case that have a time stand in the order of time in the log.
+
+Two things can leave open which of the events of later activities is the first:
+
+- **One of them has no time.** Then the later event is the one that stands first in the log. Only the second way of line 1 can make the case in time, also if both events have a time. Otherwise the case is unclear.
+- **Some of their times have a zone, and others have none.** Then the case is unclear.
+
+**Known limits:**
+
+- Without a zone, the hour that comes twice when the clocks are set back cannot be told apart. An activity that was done in this hour can be counted as late.
+- An event of no case can be the activity of a case, done after the later event. That case is then counted as skipped, though the activity came late.
+- Only the first later event counts. If a loop brings a case back to the activity, nobody looks whether it was done again.
+
 ## The notes
 
 `notes` has one line for each of these that the log has. A line that names values names the ten most frequent ones, and then how many others there are. The record holds these lines too, so look at the values before you share it. Each line has the number and what is counted, such as `2 events of no case, left out`. A line about a decision begins with its `entity_id`.
@@ -251,11 +335,11 @@ The command stops with status 4 if:
 
 ## The record
 
-With `--out`, the command writes a new `process-run` record. It holds the figures that the ontology has fields for: `case_count`, `started`, `ended`, `log_format`, `log_ref`, `log_digest`, `definition_version`, `activity_counts`, `decision_counts`, and `unmatched_activities`.
+With `--out`, the command writes a new `process-run` record. It holds the figures that the ontology has fields for: `case_count`, `started`, `ended`, `log_format`, `log_ref`, `log_digest`, `definition_version`, `activity_counts`, `decision_counts`, `skipped_counts`, and `unmatched_activities`.
 
 - `decision_counts` has the times that a decision came up as `count`, the unclear ones as `unclear_count`, which is left out if there are none, and the times that each outcome was taken as `count` in `outcome_counts`. A decision that you did not ask for is not in it.
 - `definition_version` is there only if you give `--definition-version`. It has to be the version that the record of the process has, written in the same way, or an older one. An older one can be told only if both are numbers divided by dots or hyphens, perhaps after a `v`. Otherwise the command stops, because the checks would refuse the record.
-- The text of the record has tables: the events by name, how often each outcome was taken, and the cases without an activity. `discovery_settings` says how the counts were made, and holds the notes.
+- The text of the record has tables: the events by name, how often each outcome was taken, the skipped activities, and the cases without an activity. `discovery_settings` says how the counts were made, and holds the notes.
 - The record names no case, because a case may identify a person. The output on the screen does.
 - The `id` is made from the digest of the log, the process and the `entity_id`, so the same three always give the same `id`.
 - It has no `run_outcome`. Add one yourself if you want it.
