@@ -15,3 +15,4 @@ The ontology is a draft and is not published. The skill in `skills/extract-proce
 - `activity_type` can be `not-stated`, for an activity whose sources do not say how it is done.
 - `skipped_counts` of a run: in how many cases an activity was left out, or came too late, although the process requires it.
 - `assessor_kind` of an assessment can be `code`: the rules of `business-process assess` weighed the records.
+- `tool_rules`, `workflow_steps`, `stop_rules` and `duplicate_key` of an automation specification, and `threshold_test` of its approval: what it may do, in which order, when it stops and who approves, in a form that a program checks before each action. An approved specification needs `tool_rules` and `workflow_steps`.

@@ -313,6 +313,7 @@ fn automation(records: &Records, record: &Record) -> Vec<String> {
         .flatten();
     let line = |step| format!("a test case passes through {step}, which is not in the set");
     found.extend(unknown(records, steps).into_iter().map(line));
+    found.extend(exact_actions(record));
     let status = record.text("status");
     if !matches!(status, "approved" | "running") {
         return found;
@@ -325,5 +326,82 @@ fn automation(records: &Records, record: &Record) -> Vec<String> {
     if record.list("test_cases").is_empty() {
         found.push(format!("is {status} but has no test cases"));
     }
+    found.extend(unfinished(record).map(|lack| format!("is {status} but {lack}")));
     found
+}
+
+/// Where the exact form of the actions of an automation contradicts itself or the text for people.
+fn exact_actions(record: &Record) -> Vec<String> {
+    let mut found = Vec::new();
+    for rule in record.list("tool_rules") {
+        let list = match rule["rule"].as_str() {
+            Some("permit") => "permitted_actions",
+            Some("forbid") => "forbidden_actions",
+            _ => continue,
+        };
+        if !record.list(list).contains(&rule["action"]) {
+            let action = shown(&rule["action"]);
+            found.push(format!(
+                "has a tool rule for {action}, which is not in {list}"
+            ));
+        }
+    }
+    let keys = record.list("duplicate_key");
+    for step in record.list("workflow_steps") {
+        let rules = record.list("tool_rules").iter();
+        let rules = rules
+            .filter(|one| one["tool"] == step["tool"] && one["operation"] == step["operation"]);
+        let rules: Vec<&Value> = rules.collect();
+        let is = |rule: &str| rules.iter().any(|one| one["rule"].as_str() == Some(rule));
+        let name = format!("{} in {}", shown(&step["operation"]), shown(&step["tool"]));
+        if is("forbid") || !is("permit") {
+            found.push(format!(
+                "has the step {name}, which its tool rules do not permit"
+            ));
+        }
+        let commits = rules
+            .iter()
+            .any(|one| one["effect"].as_str() == Some("commit"));
+        let inputs = step["inputs"].as_array().map_or(&[][..], Vec::as_slice);
+        let missing = keys.iter().filter(|key| commits && !inputs.contains(key));
+        found.extend(missing.map(|key| {
+            format!(
+                "the step {name} commits, but {} of the duplicate_key is none of its inputs",
+                shown(key)
+            )
+        }));
+    }
+    found
+}
+
+/// What an automation still lacks before code can control it.
+fn unfinished(record: &Record) -> impl Iterator<Item = String> {
+    let mut found = Vec::new();
+    for (list, rule) in [
+        ("permitted_actions", "permit"),
+        ("forbidden_actions", "forbid"),
+    ] {
+        for action in record.list(list) {
+            let mut rules = record.list("tool_rules").iter();
+            if !rules.any(|one| &one["action"] == action && one["rule"].as_str() == Some(rule)) {
+                found.push(format!("has no tool rule to {rule} {}", shown(action)));
+            }
+        }
+    }
+    let mut rules = record.list("tool_rules").iter();
+    if rules.any(|one| one["rule"].as_str() == Some("permit") && one["effect"].is_null()) {
+        found.push("has a tool rule that permits without an effect".to_owned());
+    }
+    if record.list("workflow_steps").is_empty() {
+        found.push("has no workflow_steps".to_owned());
+    }
+    let approval = &record.entity()["approval"];
+    let needed = approval["needed"].as_str().unwrap_or_default();
+    if needed != "none" && shown(&approval["approver_role"]) == "nothing" {
+        found.push("does not say which role approves".to_owned());
+    }
+    if needed == "above-threshold" && approval["threshold_test"].is_null() {
+        found.push("has no threshold_test".to_owned());
+    }
+    found.into_iter()
 }

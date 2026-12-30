@@ -1,6 +1,7 @@
 //! The `business-process` command.
 
 mod assess;
+mod check_action;
 mod compare;
 mod export_github;
 mod import_desktop;
@@ -95,6 +96,14 @@ enum Command {
     /// Exit status: 0 done, 2 wrong use, 3 the file for the record is already there, 4 a record
     /// could not be used, 5 writing failed. If that was the output only, the record is there.
     Assess(assess::Assess),
+    /// Says whether an automation may do one action now, by its approved control sheet and what
+    /// happened before: permissions, order, inputs, approvals, stop rules and repeated work. A program
+    /// that carries out the work asks this before each action, and acts only on status 0. Prints JSON,
+    /// with the reason for a refusal and what to do then. It does nothing itself.
+    ///
+    /// Exit status: 0 allowed, 1 refused, 2 wrong use, 4 a record, the log or the action could not be
+    /// used, so the action is not allowed, 5 writing failed, so the action is not allowed.
+    CheckAction(check_action::CheckAction),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -157,6 +166,7 @@ fn main() -> ExitCode {
         },
         Command::ReadBack(read_back) => read_back.run(),
         Command::Assess(assess) => assess.run(),
+        Command::CheckAction(check) => check.run(),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {

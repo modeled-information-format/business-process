@@ -1004,6 +1004,147 @@ entity_types:
           items:
             type: string
           description: "Limits on money, volume, time, or cost"
+        tool_rules:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [action, tool, operation, rule]
+            additionalProperties: false
+            properties:
+              action:
+                type: string
+                minLength: 1
+                description: "The entry of permitted_actions or forbidden_actions that this rule makes exact, in the same words"
+              tool:
+                type: string
+                minLength: 1
+              operation:
+                type: string
+                minLength: 1
+              rule:
+                type: string
+                enum: [permit, forbid]
+              effect:
+                type: string
+                enum: [none, read, draft, commit]
+                description: "What the operation changes, as side_effect of an activity. State it with permit"
+          description: "The permitted and the forbidden actions in a form that a program checks before each action. A program refuses every operation that no rule permits, and a rule that forbids wins. An approved specification needs a rule for each entry of the two lists"
+        workflow_steps:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [tool, operation]
+            additionalProperties: false
+            properties:
+              tool:
+                type: string
+                minLength: 1
+              operation:
+                type: string
+                minLength: 1
+              inputs:
+                type: array
+                uniqueItems: true
+                items:
+                  type: string
+                  minLength: 1
+                description: "Labels of what the step needs. If one is missing, the step is refused, and the case goes to a person"
+              gives:
+                type: array
+                uniqueItems: true
+                items:
+                  type: string
+                  minLength: 1
+                description: "Labels of what the step finds out or makes"
+          description: "The operations of one case, in their order. A program refuses a step out of its order, whatever a model says. An operation that is permitted but is not in this list may come at any time"
+        stop_rules:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [label, then]
+            additionalProperties: false
+            properties:
+              label:
+                type: string
+                minLength: 1
+              test:
+                type: object
+                description: "Something about the case. Where it holds, the rule applies"
+                required: [input, operator, value]
+                additionalProperties: false
+                properties:
+                  input:
+                    type: string
+                    minLength: 1
+                    description: "Label of an input of the step, or of something the case is known to have"
+                  operator:
+                    type: string
+                    enum: [equal, not-equal, less, greater, between, one-of]
+                    description: "Between includes both ends. Less, greater and between compare numbers or dates"
+                  value:
+                    description: "As in the test of an outcome of a decision-point"
+                allOf:
+                  - if: {required: [operator], properties: {operator: {enum: [equal, not-equal]}}}
+                    then:
+                      properties:
+                        value:
+                          type: [number, string, boolean]
+                          minLength: 1
+                          if: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+                          then: {format: date}
+                  - if: {required: [operator], properties: {operator: {enum: [less, greater]}}}
+                    then: {properties: {value: {anyOf: [{type: number}, {type: string, format: date}]}}}
+                  - if: {required: [operator], properties: {operator: {const: between}}}
+                    then:
+                      properties:
+                        value:
+                          type: array
+                          minItems: 2
+                          maxItems: 2
+                          anyOf: [{items: {type: number}}, {items: {type: string, format: date}}]
+                  - if: {required: [operator], properties: {operator: {const: one-of}}}
+                    then:
+                      properties:
+                        value:
+                          type: array
+                          minItems: 1
+                          uniqueItems: true
+                          anyOf:
+                            - {items: {type: number}}
+                            - {items: {type: boolean}}
+                            - {items: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}}
+                            - {items: {type: string, minLength: 1, not: {pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}}}
+                          items: {if: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}, then: {format: date}}
+              count_of:
+                type: string
+                enum: [failed, timed-out, refused, done]
+                description: "What is counted in the log of the automation, over all cases"
+              at_least:
+                type: integer
+                minimum: 1
+              within_minutes:
+                type: integer
+                minimum: 1
+                description: "Only what happened in this time before the action counts. Without it, everything counts"
+              then:
+                type: string
+                enum: [stop, hand-over]
+                description: "Stop: no further action in any case, until a person starts it again. Hand over: this case goes to a person"
+            oneOf:
+              - required: [test]
+              - required: [count_of, at_least]
+          description: "When the automation has to stop by itself, in a form that a program checks before each action. A person can also stop it at any time: stop_method says how"
+        duplicate_key:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+          description: "Labels of the inputs that tell one piece of work from another. An operation that commits is refused if it was done before with the same values. duplicate_protection says the same to people"
         approval:
           type: object
           required: [needed]
@@ -1017,6 +1158,54 @@ entity_types:
             threshold:
               type: string
               description: "The limit above which approval is needed. State it where needed is above-threshold"
+            threshold_test:
+              type: object
+              description: "The threshold in a form that a program can decide. Approval is needed where the test holds, and also where the input is not known"
+              required: [input, operator, value]
+              additionalProperties: false
+              properties:
+                input:
+                  type: string
+                  minLength: 1
+                  description: "Label of an input of the step, or of something the case is known to have"
+                operator:
+                  type: string
+                  enum: [equal, not-equal, less, greater, between, one-of]
+                  description: "Between includes both ends. Less, greater and between compare numbers or dates"
+                value:
+                  description: "As in the test of an outcome of a decision-point"
+              allOf:
+                - if: {required: [operator], properties: {operator: {enum: [equal, not-equal]}}}
+                  then:
+                    properties:
+                      value:
+                        type: [number, string, boolean]
+                        minLength: 1
+                        if: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+                        then: {format: date}
+                - if: {required: [operator], properties: {operator: {enum: [less, greater]}}}
+                  then: {properties: {value: {anyOf: [{type: number}, {type: string, format: date}]}}}
+                - if: {required: [operator], properties: {operator: {const: between}}}
+                  then:
+                    properties:
+                      value:
+                        type: array
+                        minItems: 2
+                        maxItems: 2
+                        anyOf: [{items: {type: number}}, {items: {type: string, format: date}}]
+                - if: {required: [operator], properties: {operator: {const: one-of}}}
+                  then:
+                    properties:
+                      value:
+                        type: array
+                        minItems: 1
+                        uniqueItems: true
+                        anyOf:
+                          - {items: {type: number}}
+                          - {items: {type: boolean}}
+                          - {items: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}}
+                          - {items: {type: string, minLength: 1, not: {pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}}}
+                        items: {if: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}, then: {format: date}}
             approver_sees:
               type: array
               items:

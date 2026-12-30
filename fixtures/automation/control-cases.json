@@ -1,0 +1,76 @@
+{
+  "about": "Written by hand before the code. The records are those of examples/supplier-invoice, with the changes of `approved` in the control sheet AUTO-1. Each rule has a case that is allowed and one that is refused. `log` is what happened before the action. `started` and `read` stand for the events below. The digest of the records is added to each `started` that has no `made_from`. `why` is null where the action is allowed.",
+  "approved": {"status": "approved"},
+  "events": {
+    "started": {"at": "2026-12-30T09:00:00Z", "case": "I-1", "event": "started", "after": "PAY-E1", "known": {"Invoice number": "4711"}},
+    "read": {"at": "2026-12-30T09:01:00Z", "case": "I-1", "event": "done", "tool": "Mailbox", "operation": "Read invoice", "inputs": {"Invoice number": "4711"}, "outputs": {"Order number": "P-9", "Invoice amount": 900}},
+    "ordered": {"at": "2026-12-30T09:02:00Z", "case": "I-1", "event": "done", "tool": "Finance system", "operation": "Read purchase order", "inputs": {"Order number": "P-9"}, "outputs": {"Order amount": 900}}
+  },
+  "actions": {
+    "read": {"at": "2026-12-30T10:00:00Z", "case": "I-1", "tool": "Mailbox", "operation": "Read invoice", "inputs": {"Invoice number": "4711"}},
+    "order": {"at": "2026-12-30T10:00:00Z", "case": "I-1", "tool": "Finance system", "operation": "Read purchase order", "inputs": {"Order number": "P-9"}},
+    "write": {"at": "2026-12-30T10:00:00Z", "case": "I-1", "tool": "Finance system", "operation": "Write match result", "inputs": {"Invoice number": "4711", "Match result": "agrees"}},
+    "pay": {"at": "2026-12-30T10:00:00Z", "case": "I-1", "tool": "Finance system", "operation": "Send payment", "inputs": {"Invoice number": "4711"}}
+  },
+  "cases": [
+    {"case": "Permission: a permitted operation", "log": ["started"], "action": "read", "why": null},
+    {"case": "Permission: a forbidden operation", "log": ["started", "read", "ordered"], "action": "pay", "why": "forbidden"},
+    {"case": "Permission: an operation that no rule names", "log": ["started"], "action": "read", "with": {"operation": "Delete invoice"}, "why": "not-permitted"},
+    {"case": "Permission: the same operation of another tool", "log": ["started"], "action": "read", "with": {"tool": "Finance system"}, "why": "not-permitted"},
+    {"case": "Permission: other capitals are another operation", "log": ["started"], "action": "read", "with": {"operation": "read invoice"}, "why": "not-permitted"},
+    {"case": "Permission: a rule that forbids wins over one that permits", "log": ["started", "read", "ordered"], "action": "write", "also_forbid": ["Finance system", "Write match result"], "why": "forbidden"},
+
+    {"case": "Approved sheet: a draft may do nothing", "sheet": {"status": "draft"}, "log": ["started"], "action": "read", "why": "not-approved"},
+    {"case": "Approved sheet: a suspended one may do nothing", "sheet": {"status": "suspended"}, "log": ["started"], "action": "read", "why": "not-approved"},
+    {"case": "Approved sheet: a running one goes on", "sheet": {"status": "running"}, "log": ["started"], "action": "read", "why": null},
+
+    {"case": "Order: the next step", "log": ["started", "read"], "action": "order", "why": null},
+    {"case": "Order: a step is left out", "log": ["started", "read"], "action": "write", "why": "out-of-order"},
+    {"case": "Order: a step is done twice", "log": ["started", "read"], "action": "read", "why": "out-of-order"},
+    {"case": "Order: a failed step may be tried again", "log": ["started", {"at": "2026-12-30T09:01:00Z", "case": "I-1", "event": "failed", "tool": "Mailbox", "operation": "Read invoice", "inputs": {"Invoice number": "4711"}}], "action": "read", "why": null},
+    {"case": "Order: a permitted operation that is no step may come at any time", "sheet": {"workflow_steps": [{"tool": "Finance system", "operation": "Read purchase order", "inputs": ["Order number"]}]}, "log": ["started"], "action": "read", "why": null},
+    {"case": "Order: the case was not started", "log": [], "action": "read", "why": "not-started"},
+    {"case": "Order: the case came from the wrong place in the process", "log": [{"at": "2026-12-30T09:00:00Z", "case": "I-1", "event": "started", "after": "PAY-A3"}], "action": "read", "why": "wrong-start"},
+    {"case": "Order: after a decision, with the outcome that leads here", "automates": "PAY-A2", "log": [{"at": "2026-12-30T09:00:00Z", "case": "I-1", "event": "started", "after": "PAY-D1", "outcome": "Agree"}], "action": "read", "why": null},
+    {"case": "Order: after a decision, with another outcome", "automates": "PAY-A2", "log": [{"at": "2026-12-30T09:00:00Z", "case": "I-1", "event": "started", "after": "PAY-D1", "outcome": "Differ"}], "action": "read", "why": "wrong-start"},
+    {"case": "Order: another case has no say", "log": ["started", {"at": "2026-12-30T09:01:00Z", "case": "I-2", "event": "done", "tool": "Mailbox", "operation": "Read invoice", "inputs": {"Invoice number": "4712"}}], "action": "order", "why": "out-of-order"},
+
+    {"case": "Inputs: one is missing", "log": ["started", "read"], "action": "order", "with": {"inputs": {}}, "why": "missing-input"},
+    {"case": "Inputs: one is empty", "log": ["started", "read"], "action": "order", "with": {"inputs": {"Order number": " "}}, "why": "missing-input"},
+    {"case": "Inputs: another value than the case has", "log": ["started"], "action": "read", "with": {"inputs": {"Invoice number": "4712"}}, "why": "other-value"},
+
+    {"case": "Stopped by a person: everything", "log": ["started", {"at": "2026-12-30T09:30:00Z", "event": "stopped"}], "action": "read", "why": "stopped"},
+    {"case": "Stopped by a person: another case only", "log": ["started", {"at": "2026-12-30T09:30:00Z", "case": "I-2", "event": "stopped"}], "action": "read", "why": null},
+    {"case": "Stopped by a person, and started again", "log": ["started", {"at": "2026-12-30T09:30:00Z", "event": "stopped"}, {"at": "2026-12-30T09:40:00Z", "event": "resumed"}], "action": "read", "why": null},
+    {"case": "Stopped by a person as a whole: only the case was started again", "log": ["started", {"at": "2026-12-30T09:30:00Z", "event": "stopped"}, {"at": "2026-12-30T09:40:00Z", "case": "I-1", "event": "resumed"}], "action": "read", "why": "stopped"},
+    {"case": "The case was given to a person", "log": ["started", {"at": "2026-12-30T09:30:00Z", "case": "I-1", "event": "handed-over"}], "action": "read", "why": "case-ended"},
+    {"case": "The case is finished", "log": ["started", {"at": "2026-12-30T09:30:00Z", "case": "I-1", "event": "finished"}], "action": "read", "why": "case-ended"},
+
+    {"case": "Stop rule: 19 failures in the hour", "failures": [19, "2026-12-30T09:30:00Z"], "log": ["started"], "action": "read", "why": null},
+    {"case": "Stop rule: 20 failures in the hour", "failures": [20, "2026-12-30T09:30:00Z"], "log": ["started"], "action": "read", "why": "stop-rule"},
+    {"case": "Stop rule: 20 failures, but before the hour", "failures": [20, "2026-12-30T08:59:59Z"], "log": ["started"], "action": "read", "why": null},
+    {"case": "Stop rule about the case: it holds", "sheet": {"stop_rules": [{"label": "Large invoice", "test": {"input": "Invoice amount", "operator": "greater", "value": 800}, "then": "hand-over"}]}, "log": ["started", "read"], "action": "order", "why": "stop-rule"},
+    {"case": "Stop rule about the case: it does not hold", "sheet": {"stop_rules": [{"label": "Large invoice", "test": {"input": "Invoice amount", "operator": "greater", "value": 900}, "then": "hand-over"}]}, "log": ["started", "read"], "action": "order", "why": null},
+    {"case": "Stop rule about the case: the value cannot be compared", "sheet": {"stop_rules": [{"label": "Large invoice", "test": {"input": "Order number", "operator": "greater", "value": 900}, "then": "hand-over"}]}, "log": ["started", "read"], "action": "order", "why": "stop-rule"},
+
+    {"case": "Approval: none needed", "sheet": {"approval": {"needed": "none"}}, "log": ["started", "read", "ordered"], "action": "write", "why": null},
+    {"case": "Approval: needed before a commit, and there is none", "sheet": {"approval": {"needed": "before-each-commit", "approver_role": "Accounts clerk"}}, "log": ["started", "read", "ordered"], "action": "write", "why": "approval-needed"},
+    {"case": "Approval: needed before a commit, but this only reads", "sheet": {"approval": {"needed": "before-each-commit", "approver_role": "Accounts clerk"}}, "log": ["started"], "action": "read", "why": null},
+    {"case": "Approval: given for exactly this", "sheet": {"approval": {"needed": "before-each-commit", "approver_role": "Accounts clerk"}}, "log": ["started", "read", "ordered", {"at": "2026-12-30T09:50:00Z", "case": "I-1", "event": "approved", "role": "Accounts clerk", "tool": "Finance system", "operation": "Write match result", "inputs": {"Match result": "agrees", "Invoice number": "4711"}}], "action": "write", "why": null},
+    {"case": "Approval: given for another value", "sheet": {"approval": {"needed": "before-each-commit", "approver_role": "Accounts clerk"}}, "log": ["started", "read", "ordered", {"at": "2026-12-30T09:50:00Z", "case": "I-1", "event": "approved", "role": "Accounts clerk", "tool": "Finance system", "operation": "Write match result", "inputs": {"Match result": "differs", "Invoice number": "4711"}}], "action": "write", "why": "approval-needed"},
+    {"case": "Approval: given by another role", "sheet": {"approval": {"needed": "before-each-commit", "approver_role": "Accounts clerk"}}, "log": ["started", "read", "ordered", {"at": "2026-12-30T09:50:00Z", "case": "I-1", "event": "approved", "role": "Buyer", "tool": "Finance system", "operation": "Write match result", "inputs": {"Match result": "agrees", "Invoice number": "4711"}}], "action": "write", "why": "approval-needed"},
+    {"case": "Approval: refused, so the case is over", "sheet": {"approval": {"needed": "before-each-commit", "approver_role": "Accounts clerk"}}, "log": ["started", "read", "ordered", {"at": "2026-12-30T09:50:00Z", "case": "I-1", "event": "denied", "role": "Accounts clerk", "tool": "Finance system", "operation": "Write match result", "inputs": {"Match result": "agrees", "Invoice number": "4711"}}], "action": "write", "why": "case-ended"},
+    {"case": "Approval above a limit: below it", "sheet": {"approval": {"needed": "above-threshold", "approver_role": "Accounts clerk", "threshold": "900", "threshold_test": {"input": "Invoice amount", "operator": "greater", "value": 900}}}, "log": ["started", "read", "ordered"], "action": "write", "why": null},
+    {"case": "Approval above a limit: above it", "sheet": {"approval": {"needed": "above-threshold", "approver_role": "Accounts clerk", "threshold": "899", "threshold_test": {"input": "Invoice amount", "operator": "greater", "value": 899}}}, "log": ["started", "read", "ordered"], "action": "write", "why": "approval-needed"},
+    {"case": "Approval above a limit: the amount is not known", "sheet": {"approval": {"needed": "above-threshold", "approver_role": "Accounts clerk", "threshold": "900", "threshold_test": {"input": "Tax", "operator": "greater", "value": 900}}}, "log": ["started", "read", "ordered"], "action": "write", "why": "approval-needed"},
+
+    {"case": "Twice: the same invoice in another case", "log": ["started", "read", "ordered", {"at": "2026-12-30T09:03:00Z", "case": "I-0", "event": "done", "tool": "Finance system", "operation": "Write match result", "inputs": {"Invoice number": "4711", "Match result": "differs"}}], "action": "write", "why": "duplicate"},
+    {"case": "Twice: another invoice", "log": ["started", "read", "ordered", {"at": "2026-12-30T09:03:00Z", "case": "I-0", "event": "done", "tool": "Finance system", "operation": "Write match result", "inputs": {"Invoice number": "4710", "Match result": "differs"}}], "action": "write", "why": null},
+    {"case": "Half finished: a write timed out, so nobody knows whether it was done", "log": ["started", "read", "ordered", {"at": "2026-12-30T09:03:00Z", "case": "I-1", "event": "timed-out", "tool": "Finance system", "operation": "Write match result", "inputs": {"Invoice number": "4711", "Match result": "agrees"}}], "action": "write", "why": "half-finished"},
+    {"case": "A read timed out, which changes nothing", "log": ["started", {"at": "2026-12-30T09:03:00Z", "case": "I-1", "event": "timed-out", "tool": "Mailbox", "operation": "Read invoice", "inputs": {"Invoice number": "4711"}}], "action": "read", "why": null},
+
+    {"case": "Out of date: the definition has a newer version", "definition": {"definition_version": "2"}, "log": ["started"], "action": "read", "why": "out-of-date"},
+    {"case": "Out of date: the records changed after the case began", "log": [{"at": "2026-12-30T09:00:00Z", "case": "I-1", "event": "started", "after": "PAY-E1", "made_from": "sha256:0"}], "action": "read", "why": "out-of-date"},
+    {"case": "Out of date: the case does not say which records it began with", "log": [{"at": "2026-12-30T09:00:00Z", "case": "I-1", "event": "started", "after": "PAY-E1", "made_from": null}], "action": "read", "why": "out-of-date"}
+  ]
+}

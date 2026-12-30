@@ -1,0 +1,467 @@
+//! Whether an automation may do one action now.
+
+use jiff::{SignedDuration, Timestamp};
+use serde_json::{Map, Value, json};
+
+use super::sheet::{Sheet, SheetError, is_operation};
+use crate::outcomes::meets;
+use crate::records::Record;
+use crate::rules::shown;
+
+/// What an event in the log of an automation can be.
+const EVENTS: [&str; 11] = [
+    "started",
+    "done",
+    "failed",
+    "timed-out",
+    "refused",
+    "approved",
+    "denied",
+    "stopped",
+    "resumed",
+    "handed-over",
+    "finished",
+];
+
+/// What to do after a refusal.
+#[derive(Debug, Clone, Copy)]
+enum Then {
+    /// Nothing but leave this action out.
+    LeaveOut,
+    /// Ask the role that approves.
+    Ask,
+    /// Give the case to a person.
+    HandOver,
+    /// Do nothing more in any case.
+    Stop,
+}
+
+/// Whether an action is allowed, and if not, why.
+#[derive(Debug)]
+pub struct Verdict {
+    refusal: Option<(&'static str, String, Then)>,
+    made_from: String,
+    fallback: String,
+}
+
+impl Verdict {
+    /// Whether the action may be done.
+    pub const fn is_allowed(&self) -> bool {
+        self.refusal.is_none()
+    }
+
+    /// The verdict as JSON: `allowed`, the digest of the records in `made_from`, and for a refusal
+    /// its reason in `why` and `says`, and what to do in `then`.
+    pub fn to_json(&self) -> Value {
+        let mut found = json!({"allowed": self.is_allowed()});
+        if let Some((why, says, then)) = &self.refusal {
+            found["why"] = json!(why);
+            found["says"] = json!(says);
+            found["then"] = json!(match then {
+                Then::LeaveOut => "leave-out",
+                Then::Ask => "ask",
+                Then::HandOver => "hand-over",
+                Then::Stop => "stop",
+            });
+            if matches!(then, Then::HandOver | Then::Stop) {
+                found["fallback"] = json!(self.fallback);
+            }
+        }
+        found["made_from"] = json!(self.made_from);
+        found
+    }
+}
+
+type Refusal = (&'static str, String, Then);
+
+/// Says whether the automation may do `action` after what `log` holds, the oldest event first.
+///
+/// # Errors
+///
+/// Fails if the action or an event cannot be read. The action is not allowed then.
+pub fn check_action(
+    sheet: &Sheet<'_>,
+    log: &[Value],
+    action: &Value,
+) -> Result<Verdict, SheetError> {
+    for (number, event) in log.iter().enumerate() {
+        let place = format!("line {} of the log", number + 1);
+        usable(event, &place)?;
+        if !EVENTS.contains(&event["event"].as_str().unwrap_or_default()) {
+            let reason = format!("{} is no event", shown(&event["event"]));
+            return Err(SheetError::Unusable { place, reason });
+        }
+    }
+    let now = usable(action, "the action")?;
+    let missing = ["case", "tool", "operation"].into_iter();
+    let missing = missing.filter(|name| action[*name].as_str().is_none_or(str::is_empty));
+    if let Some(name) = missing.into_iter().next() {
+        return Err(SheetError::Unusable {
+            place: "the action".to_owned(),
+            reason: format!("has no {name}"),
+        });
+    }
+    let made_from = sheet.made_from();
+    let check = Check {
+        sheet,
+        log,
+        action,
+        now,
+        made_from: &made_from,
+    };
+    Ok(Verdict {
+        refusal: check.all().err(),
+        made_from,
+        fallback: sheet.record.text("fallback").to_owned(),
+    })
+}
+
+/// The time of an action or event, if its parts have the right form.
+fn usable(one: &Value, place: &str) -> Result<Timestamp, SheetError> {
+    let wrong = |reason: &str| SheetError::Unusable {
+        place: place.to_owned(),
+        reason: reason.to_owned(),
+    };
+    for name in ["inputs", "outputs", "known"] {
+        if !one[name].is_null() && !one[name].is_object() {
+            return Err(wrong(&format!("its {name} are no object")));
+        }
+    }
+    let at = one["at"].as_str().and_then(|at| at.parse().ok());
+    at.ok_or_else(|| wrong("has no time in `at`, such as 2026-12-30T09:00:00Z"))
+}
+
+/// The parts of an object, or none.
+fn parts(value: &Value) -> impl Iterator<Item = (&String, &Value)> {
+    value.as_object().into_iter().flatten()
+}
+
+fn is_empty(value: &Value) -> bool {
+    value.is_null() || value.as_str().is_some_and(|text| text.trim().is_empty())
+}
+
+/// The name of an operation for a person.
+fn title(one: &Value) -> String {
+    format!("{} in {}", shown(&one["operation"]), shown(&one["tool"]))
+}
+
+struct Check<'a> {
+    sheet: &'a Sheet<'a>,
+    log: &'a [Value],
+    action: &'a Value,
+    now: Timestamp,
+    made_from: &'a str,
+}
+
+impl<'a> Check<'a> {
+    /// The first reason against the action.
+    fn all(&self) -> Result<(), Refusal> {
+        self.approved_sheet()?;
+        let effect = self.permission()?;
+        self.not_stopped()?;
+        self.case()?;
+        self.not_half_finished()?;
+        self.order()?;
+        self.values()?;
+        self.stop_rules()?;
+        if effect == "commit" {
+            self.not_twice()?;
+            self.approval()?;
+        }
+        Ok(())
+    }
+
+    fn rules(&self, name: &str) -> &'a [Value] {
+        self.sheet.record.list(name)
+    }
+
+    /// The events of this case, the oldest first.
+    fn of_case(&self) -> impl Iterator<Item = &'a Value> {
+        let case = &self.action["case"];
+        self.log.iter().filter(move |one| &one["case"] == case)
+    }
+
+    /// The events of the kind with the same operation as the action.
+    fn same<'b>(
+        &self,
+        events: impl Iterator<Item = &'b Value>,
+        kinds: &'static [&'static str],
+    ) -> impl Iterator<Item = &'b Value> {
+        events.filter(move |one| is(one, kinds) && is_operation(one, self.action))
+    }
+
+    fn approved_sheet(&self) -> Result<(), Refusal> {
+        let status = self.sheet.record.text("status");
+        let id = self.sheet.record.name();
+        if !matches!(status, "approved" | "running") {
+            let says = format!("{id} is {status}, not approved");
+            return Err(("not-approved", says, Then::Stop));
+        }
+        if self.sheet.current_version().is_none() {
+            let from = shown(&self.sheet.record.entity()["source_definition_version"]);
+            let says =
+                format!("{id} was made from version {from}, and that is not the version now");
+            return Err(("out-of-date", says, Then::Stop));
+        }
+        Ok(())
+    }
+
+    /// What the operation changes, if a rule permits it and none forbids it.
+    fn permission(&self) -> Result<&'a str, Refusal> {
+        let mine = self.rules("tool_rules").iter();
+        let mine: Vec<&Value> = mine.filter(|one| is_operation(one, self.action)).collect();
+        let find = |rule: &str| mine.iter().find(|one| one["rule"].as_str() == Some(rule));
+        let what = title(self.action);
+        if let Some(rule) = find("forbid") {
+            let says = format!("{what} is forbidden: {}", shown(&rule["action"]));
+            return Err(("forbidden", says, Then::LeaveOut));
+        }
+        let Some(rule) = find("permit") else {
+            let says = format!("no rule permits {what}");
+            return Err(("not-permitted", says, Then::LeaveOut));
+        };
+        // Without a word on it, it counts as the one that needs the most care
+        Ok(rule["effect"].as_str().unwrap_or("commit"))
+    }
+
+    fn not_stopped(&self) -> Result<(), Refusal> {
+        // Only the whole automation can end a stop of the whole, and only the case one of the case
+        let is_stopped = |case: &Value| {
+            let turns = self.log.iter().rev().filter(|one| &one["case"] == case);
+            let mut turns = turns.filter(|one| is(one, &["stopped", "resumed"]));
+            turns.next().is_some_and(|one| is(one, &["stopped"]))
+        };
+        if is_stopped(&Value::Null) || is_stopped(&self.action["case"]) {
+            let says = "a person stopped the automation".to_owned();
+            return Err(("stopped", says, Then::Stop));
+        }
+        Ok(())
+    }
+
+    /// Whether the case is open, and began at the right place with these records.
+    fn case(&self) -> Result<(), Refusal> {
+        let case = shown(&self.action["case"]);
+        let ends = ["handed-over", "finished", "denied"];
+        if let Some(end) = self.of_case().find(|one| is(one, &ends)) {
+            let says = format!("case {case} is over: {}", shown(&end["event"]));
+            return Err(("case-ended", says, Then::HandOver));
+        }
+        let Some(start) = self.of_case().find(|one| is(one, &["started"])) else {
+            let says = format!("case {case} was not started");
+            return Err(("not-started", says, Then::LeaveOut));
+        };
+        if start["made_from"].as_str() != Some(self.made_from) {
+            let says = format!(
+                "the records changed after case {case} began, or it does not say from which it was made"
+            );
+            return Err(("out-of-date", says, Then::HandOver));
+        }
+        if !self.leads_here(start) {
+            let says = format!(
+                "case {case} came from {}, which does not lead to this work",
+                shown(&start["after"])
+            );
+            return Err(("wrong-start", says, Then::HandOver));
+        }
+        Ok(())
+    }
+
+    /// Whether the process goes on from where the case came to the work of this automation.
+    fn leads_here(&self, start: &Value) -> bool {
+        let records = self.sheet.records;
+        let Some(from) = start["after"].as_str().and_then(|id| records.by_id(id)) else {
+            return false;
+        };
+        let work = records.targets(self.sheet.record, "automates");
+        let is_work = |one: &Record| work.iter().any(|work| work.path == one.path);
+        let next = records.targets(from, "followed-by");
+        let mut next = next.into_iter().filter(|one| is_work(one));
+        if from.text("direction") != "split" {
+            return next.next().is_some();
+        }
+        let label = &start["outcome"];
+        let outcomes = from.list("outcomes").iter();
+        let mut chosen = outcomes.filter(|one| !label.is_null() && &one["label"] == label);
+        next.any(|next| chosen.any(|one| one["target_id"].as_str() == Some(next.name())))
+    }
+
+    fn not_half_finished(&self) -> Result<(), Refusal> {
+        let is_commit = |one: &&Value| {
+            let rules = self.rules("tool_rules").iter();
+            let mut rules = rules.filter(|rule| is_operation(rule, one));
+            is(one, &["timed-out"]) && rules.any(|rule| rule["effect"].as_str() == Some("commit"))
+        };
+        if let Some(one) = self.of_case().find(is_commit) {
+            let says = format!(
+                "{} gave no answer in time, so nobody knows whether it was done",
+                title(one)
+            );
+            return Err(("half-finished", says, Then::HandOver));
+        }
+        Ok(())
+    }
+
+    /// The step that the action is, if it is one, and only if it is the next one.
+    fn order(&self) -> Result<(), Refusal> {
+        let steps = self.rules("workflow_steps");
+        if !steps.iter().any(|step| is_operation(step, self.action)) {
+            return Ok(());
+        }
+        let mut next = steps.iter().peekable();
+        for done in self.of_case().filter(|one| is(one, &["done"])) {
+            next.next_if(|step| is_operation(step, done));
+        }
+        let Some(next) = next.next() else {
+            let says = "every step of this case is done".to_owned();
+            return Err(("out-of-order", says, Then::LeaveOut));
+        };
+        if !is_operation(next, self.action) {
+            let says = format!("the next step is {}", title(next));
+            return Err(("out-of-order", says, Then::LeaveOut));
+        }
+        let needed = next["inputs"].as_array().into_iter().flatten();
+        let mut missing = needed.filter_map(Value::as_str);
+        let missing = missing.find(|name| is_empty(&self.action["inputs"][*name]));
+        missing.map_or(Ok(()), |name| Err(missing_input(name)))
+    }
+
+    /// What is known about the case: what it began with and what its steps gave. The last one counts.
+    fn known(&self) -> Map<String, Value> {
+        let mut known = Map::new();
+        for event in self.of_case() {
+            let given = match event["event"].as_str() {
+                Some("started") => &event["known"],
+                Some("done") => &event["outputs"],
+                _ => &Value::Null,
+            };
+            known.extend(parts(given).map(|(name, value)| (name.clone(), value.clone())));
+        }
+        known
+    }
+
+    /// A value that the case has cannot become another one on the way.
+    fn values(&self) -> Result<(), Refusal> {
+        let known = self.known();
+        for (name, value) in parts(&self.action["inputs"]) {
+            let has = known.get(name).filter(|has| *has != value);
+            if let Some(has) = has {
+                let says = format!(
+                    "the {name} of this case is {}, not {}",
+                    shown(has),
+                    shown(value)
+                );
+                return Err(("other-value", says, Then::LeaveOut));
+            }
+        }
+        Ok(())
+    }
+
+    /// A value of the action, or else of the case.
+    fn value(&self, name: &str) -> Option<Value> {
+        let own = &self.action["inputs"][name];
+        let value = if own.is_null() {
+            self.known().remove(name)?
+        } else {
+            own.clone()
+        };
+        (!is_empty(&value)).then_some(value)
+    }
+
+    fn stop_rules(&self) -> Result<(), Refusal> {
+        for rule in self.rules("stop_rules") {
+            let holds = if rule["test"].is_object() {
+                let value = self.value(rule["test"]["input"].as_str().unwrap_or_default());
+                // What is not known yet cannot be tested yet. What cannot be compared is stopped
+                value.is_some_and(|value| meets(&rule["test"], &value).unwrap_or(true))
+            } else {
+                self.count(rule) >= rule["at_least"].as_u64().unwrap_or_default()
+            };
+            if holds {
+                let hands_over = rule["then"].as_str() == Some("hand-over");
+                let then = [Then::Stop, Then::HandOver][usize::from(hands_over)];
+                let says = format!("a stop rule holds: {}", shown(&rule["label"]));
+                return Err(("stop-rule", says, then));
+            }
+        }
+        Ok(())
+    }
+
+    /// How often it happened in the time of the rule, since a person last started the automation again.
+    fn count(&self, rule: &Value) -> u64 {
+        let minutes = rule["within_minutes"].as_i64();
+        let since = minutes.map(|minutes| self.now - SignedDuration::from_mins(minutes));
+        let is_recent = |one: &&Value| {
+            let at = one["at"].as_str().and_then(|at| at.parse().ok());
+            since.is_none_or(|since| at.is_none_or(|at: Timestamp| at >= since))
+        };
+        let restarts = |one: &Value| is(one, &["resumed"]) && one["case"].is_null();
+        let from = self.log.iter().rposition(restarts).unwrap_or_default();
+        let events = self.log.iter().skip(from);
+        let events = events.filter(|one| one["event"] == rule["count_of"]);
+        events.filter(is_recent).fold(0, |count, _| count + 1)
+    }
+
+    /// Whether the same work was done before, in any case.
+    fn not_twice(&self) -> Result<(), Refusal> {
+        let names = self.rules("duplicate_key").iter();
+        let names: Vec<&str> = names.filter_map(Value::as_str).collect();
+        if names.is_empty() {
+            return Ok(());
+        }
+        let own = &self.action["inputs"];
+        if let Some(name) = names.iter().find(|name| is_empty(&own[**name])) {
+            return Err(missing_input(name));
+        }
+        let has = |one: &Value| names.iter().all(|name| own[*name] == one["inputs"][*name]);
+        let mut before = self.same(self.log.iter(), &["done", "timed-out"]);
+        if let Some(before) = before.find(|one| has(one)) {
+            let says = format!(
+                "{} was done for the same {} in case {}",
+                title(self.action),
+                names.join(" and "),
+                shown(&before["case"])
+            );
+            return Err(("duplicate", says, Then::HandOver));
+        }
+        Ok(())
+    }
+
+    fn approval(&self) -> Result<(), Refusal> {
+        let approval = &self.sheet.record.entity()["approval"];
+        let is_needed = match approval["needed"].as_str() {
+            Some("none" | "sampled-after") => false,
+            Some("above-threshold") => {
+                let test = &approval["threshold_test"];
+                let value = self.value(test["input"].as_str().unwrap_or_default());
+                value.and_then(|value| meets(test, &value)).unwrap_or(true)
+            },
+            _ => true,
+        };
+        let role = &approval["approver_role"];
+        let is_this = |one: &&Value| one["inputs"] == self.action["inputs"];
+        let given = self.same(self.of_case(), &["approved"]);
+        let given = given.filter(|one| !role.is_null() && &one["role"] == role);
+        let used = self.same(self.of_case(), &["done", "timed-out"]);
+        // One approval is for one action
+        if !is_needed || given.filter(is_this).count() > used.filter(is_this).count() {
+            return Ok(());
+        }
+        let says = format!(
+            "{} needs the approval of {} for exactly these inputs",
+            title(self.action),
+            shown(role)
+        );
+        Err(("approval-needed", says, Then::Ask))
+    }
+}
+
+fn missing_input(name: &str) -> Refusal {
+    let says = format!("the {name} is missing");
+    ("missing-input", says, Then::HandOver)
+}
+
+fn is(event: &Value, kinds: &[&str]) -> bool {
+    event["event"]
+        .as_str()
+        .is_some_and(|event| kinds.contains(&event))
+}

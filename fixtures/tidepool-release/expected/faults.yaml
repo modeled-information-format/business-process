@@ -57,6 +57,38 @@
   record: rel
   set: {definition_version: '2'}
   expect: "was made from REL version 1"
+- fault: An approved automation whose forbidden action no program can check
+  record: auto-1
+  set: {tool_rules: [{action: Read the commit, tool: Repository, operation: Read commit, rule: permit, effect: read}, {action: Write the check result, tool: Build system, operation: Write check result, rule: permit, effect: commit}, {action: Push a tag, tool: Repository, operation: Push tag, rule: forbid}]}
+  expect: "has no tool rule to forbid Publish a package"
+- fault: A tool rule for an action that people did not read
+  record: auto-1
+  set: {permitted_actions: [Read the commit]}
+  expect: "has a tool rule for Write the check result, which is not in permitted_actions"
+- fault: A tool rule that does not say what the operation changes
+  record: auto-1
+  set: {tool_rules: [{action: Read the commit, tool: Repository, operation: Read commit, rule: permit, effect: read}, {action: Write the check result, tool: Build system, operation: Write check result, rule: permit}, {action: Push a tag, tool: Repository, operation: Push tag, rule: forbid}, {action: Publish a package, tool: Package index, operation: Publish package, rule: forbid}]}
+  expect: "has a tool rule that permits without an effect"
+- fault: A step that the automation may not do
+  record: auto-1
+  set: {workflow_steps: [{tool: Repository, operation: Push tag}]}
+  expect: "has the step Push tag in Repository, which its tool rules do not permit"
+- fault: An approved automation without its steps
+  record: auto-1
+  set: {workflow_steps: null}
+  expect: "has no workflow_steps"
+- fault: A commit that cannot be told from a repeated one
+  record: auto-1
+  set: {duplicate_key: [Version]}
+  expect: "Version of the duplicate_key is none of its inputs"
+- fault: An approval by nobody
+  record: auto-1
+  set: {approval: {needed: before-each-commit}}
+  expect: "does not say which role approves"
+- fault: An approval above a limit that no program can test
+  record: auto-1
+  set: {approval: {needed: above-threshold, approver_role: Maintainer}}
+  expect: "has no threshold_test"
 - fault: A run of a version that the process does not have yet
   record: run-1
   set: {definition_version: '2'}

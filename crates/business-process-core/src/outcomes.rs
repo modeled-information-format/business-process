@@ -1,5 +1,6 @@
 //! The tests of a split's outcomes: what a program compares to choose one.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
@@ -247,6 +248,42 @@ pub(crate) fn date(value: &Value) -> Option<&str> {
     };
     let form = text.len() == 10 && text.get(4..5) == Some("-") && text.get(7..8) == Some("-");
     (form && year > 0 && (1..=days).contains(&day)).then_some(text)
+}
+
+/// Whether a value meets a test. Nothing where the two cannot be compared.
+pub(crate) fn meets(test: &Value, value: &Value) -> Option<bool> {
+    let limit = &test["value"];
+    let order = |limit: &Value| match (value, limit) {
+        (Value::Number(one), Value::Number(other)) => one.as_f64()?.partial_cmp(&other.as_f64()?),
+        _ => Some(date(value)?.cmp(date(limit)?)),
+    };
+    let is_same = |one: &Value| {
+        let is_kind = std::mem::discriminant(one) == std::mem::discriminant(value);
+        let numbers = one.as_f64().zip(value.as_f64());
+        is_kind.then(|| {
+            numbers.map_or_else(
+                || one == value,
+                |(one, other)| one.total_cmp(&other).is_eq(),
+            )
+        })
+    };
+    match test["operator"].as_str()? {
+        "equal" => is_same(limit),
+        "not-equal" => is_same(limit).map(|same| !same),
+        "less" => order(limit).map(Ordering::is_lt),
+        "greater" => order(limit).map(Ordering::is_gt),
+        "between" => {
+            let [low, high] = limit.as_array()?.as_slice() else {
+                return None;
+            };
+            Some(order(low)?.is_ge() && order(high)?.is_le())
+        },
+        "one-of" => {
+            let all: Option<Vec<bool>> = limit.as_array()?.iter().map(is_same).collect();
+            Some(all?.contains(&true))
+        },
+        _ => None,
+    }
 }
 
 fn empty_range(test: &Value) -> Option<String> {

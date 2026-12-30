@@ -23,7 +23,7 @@ and checks:
   matched by a link, a test of an outcome that names one work output of an
   earlier step and a value it can have, no two outcomes with the same test where only one is taken, one performer or more for each activity, an owner, evidence
   and its level for each element past draft, a level that the evidence or the confirmations can bear, roles of the set behind each confirmation, a run whose version the process has or had, and whose counts fit together and name its
-  activities, splits and outcomes, a log name that belongs to one activity, an automation made from the current version, and an assessment and owner behind each approved automation.
+  activities, splits and outcomes, a log name that belongs to one activity, an automation made from the current version, an assessment and owner behind each approved automation, and actions that its tool rules make exact.
 
 The Rust command `business-process check` holds the records to the same rules. docs/reference/two-checkers.md lists where the two differ.
 
@@ -224,6 +224,49 @@ def rows(entity, name):
 def text_of(fields, name):
     value = fields.get(name)
     return value if isinstance(value, str) else ""
+
+
+def listed(entity, name):
+    """The entries of a list attribute, whatever they are."""
+    value = entity.get(name)
+    return value if isinstance(value, list) else []
+
+
+def exact_actions(entity):
+    """Where the exact form of the actions of an automation contradicts itself or the text for people."""
+    rules = rows(entity, "tool_rules")
+    for rule in rules:
+        of = {"permit": "permitted_actions", "forbid": "forbidden_actions"}.get(text_of(rule, "rule"))
+        if of and rule.get("action") not in listed(entity, of):
+            yield f"has a tool rule for {shown(rule.get('action'))}, which is not in {of}"
+    for step in rows(entity, "workflow_steps"):
+        mine = [r for r in rules if (r.get("tool"), r.get("operation")) == (step.get("tool"), step.get("operation"))]
+        name = f"{shown(step.get('operation'))} in {shown(step.get('tool'))}"
+        said = {text_of(rule, "rule") for rule in mine}
+        if "forbid" in said or "permit" not in said:
+            yield f"has the step {name}, which its tool rules do not permit"
+        if any(rule.get("effect") == "commit" for rule in mine):
+            for key in listed(entity, "duplicate_key"):
+                if key not in listed(step, "inputs"):
+                    yield f"the step {name} commits, but {shown(key)} of the duplicate_key is none of its inputs"
+
+
+def unfinished(entity):
+    """What an automation still lacks before code can control it."""
+    rules = rows(entity, "tool_rules")
+    for of, kind in (("permitted_actions", "permit"), ("forbidden_actions", "forbid")):
+        for action in listed(entity, of):
+            if not any(rule.get("action") == action and rule.get("rule") == kind for rule in rules):
+                yield f"has no tool rule to {kind} {shown(action)}"
+    if any(rule.get("rule") == "permit" and rule.get("effect") is None for rule in rules):
+        yield "has a tool rule that permits without an effect"
+    if not listed(entity, "workflow_steps"):
+        yield "has no workflow_steps"
+    approval = entity.get("approval") if isinstance(entity.get("approval"), dict) else {}
+    if approval.get("needed") != "none" and approval.get("approver_role") is None:
+        yield "does not say which role approves"
+    if approval.get("needed") == "above-threshold" and approval.get("threshold_test") is None:
+        yield "has no threshold_test"
 
 
 def comparable(name):
@@ -1042,12 +1085,16 @@ def check_processes(docs, entity_problems=(), roles=()):
             for ref in [ref for path in paths if isinstance(path, list) for ref in path]:
                 if shown(ref) not in by_id:
                     bad(f"a test case passes through {shown(ref)}, which is not in the set")
+            for line in exact_actions(entity):
+                bad(line)
         if k == "automation-specification" and entity.get("status") in ("approved", "running"):
             for need in ("based-on-assessment", "process-owned-by", "automates"):
                 if not links[(path, need)]:
                     bad(f"is {entity['status']} but has no {need} link")
             if not rows(entity, "test_cases"):
                 bad(f"is {entity['status']} but has no test cases")
+            for lack in unfinished(entity):
+                bad(f"is {entity['status']} but {lack}")
     return out
 
 
