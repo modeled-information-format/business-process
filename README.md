@@ -20,7 +20,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
 | `fixtures/event-logs/` | Two small invented logs with gaps, and [their counts made by hand](fixtures/event-logs/expected.yaml) |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
-| `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub |
+| `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub, and the log that they have to give |
 | `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), and [makes such a log from GitHub records](#make-an-event-log-from-github-records) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from splits, and hold it to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |

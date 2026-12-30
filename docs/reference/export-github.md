@@ -7,7 +7,7 @@ title: "What export-github writes, and how"
 
 # What export-github writes, and how
 
-`business-process export-github` reads the pull requests, workflow runs and releases of GitHub repositories, and writes them as an event log in the JSON form of OCEL 2.0 (Object-Centric Event Log). [`import-log`](import-log.md) can count that log. It finds an activity of the process only if the record has exactly the name in this page. This page says for each event and each link where it comes from, so that you can make the log again by other means. The [README](../../README.md#make-an-event-log-from-github-records) shows the first use.
+`business-process export-github` reads the pull requests, workflow runs and releases of GitHub repositories, and writes them as an event log in the JSON form of OCEL 2.0 (Object-Centric Event Log). [`import-log`](import-log.md) can count that log. It finds an activity of the process only by the exact names in this page: put them in the `log_names` of the activity, if its own name is another one. This page says for each event and each link where it comes from, so that you can make the log again by other means. The [README](../../README.md#make-an-event-log-from-github-records) shows the first use.
 
 ```text
 business-process export-github --repo <OWNER/NAME> --since <DATE> --out <FILE>

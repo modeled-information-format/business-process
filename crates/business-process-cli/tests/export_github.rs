@@ -202,7 +202,9 @@ cat "$file"
                 "Run the workflow Release": 2,
                 "Close the pull request without a merge": 1,
             },
-            "outcome_shares": {"D": {"Passed": [1, 2], "Failed": [1, 2]}},
+            "unclear_counts": {"D": 0},
+            "activity_counts": {"open": 3, "check": 2, "review": 2, "merge": 2},
+            "decision_counts": {"D": {"Passed": [1, 2], "Failed": [1, 2]}},
             "unmatched_activities": ["Run the workflow Release", "Close the pull request without a merge"],
             "without": [],
             "notes": [
