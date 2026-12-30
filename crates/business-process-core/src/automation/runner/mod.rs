@@ -169,23 +169,9 @@ impl<W: Worker> Runner<W> {
         self.journal.locked(|_| Ok(()))?;
         let log = self.journal.events();
         let turn = match state(log, case) {
-            State::Again(action) => self.source.with(|sheet, _| {
-                let steps = sheet.record.list("workflow_steps");
-                let tries = Since::of(steps, log, case).tries(&action);
-                // The gate hands over a change that may have been made, and says so
-                let is_known = half_finished(Some(sheet), log, case).is_none();
-                Ok(if tries >= TRIES && is_known {
-                    ending(
-                        sheet,
-                        log,
-                        case,
-                        "handed-over",
-                        "it did not work in three tries",
-                    )
-                } else {
-                    Turn::Act(action)
-                })
-            })?,
+            State::Again(action) => self
+                .source
+                .with(|sheet, _| Ok(again(sheet, log, case, action)))?,
             State::Next => self
                 .source
                 .with(|sheet, _| Ok(next(sheet, log, case, &self.instructions)))?,
@@ -246,6 +232,26 @@ fn merge(action: &mut Value, mut parts: Map<String, Value>) {
     if let (Some(all), Some(Value::Object(own))) = (action["inputs"].as_object_mut(), own) {
         all.extend(own);
     }
+}
+
+/// Whether an action is tried again. The limit holds by itself, without the check.
+fn again(sheet: &Sheet<'_>, log: &[Value], case: &str, action: Value) -> Turn {
+    let steps = sheet.record.list("workflow_steps");
+    if Since::of(steps, log, case).tries(&action) < TRIES {
+        return Turn::Act(action);
+    }
+    let Some(says) = half_finished(Some(sheet), log, case) else {
+        return ending(
+            sheet,
+            log,
+            case,
+            "handed-over",
+            "it did not work in three tries",
+        );
+    };
+    let mut more = reason("half-finished");
+    more.insert("says".to_owned(), json!(says));
+    Turn::End("handed-over", more)
 }
 
 /// The end of a case, unless a stop rule holds for what it came to. No action follows that would test it.
