@@ -1,0 +1,33 @@
+elements:
+  - {id: E1, type: start, at: the changes for a version are merged}
+  - {id: A1, type: activity, at: chooses the version number, words: [choose, pick, select, decide, version number], by: [release manager]}
+  - {id: A2, type: activity, at: runs the release check, words: [check], by: [build system]}
+  - {id: D1, type: choice, at: If the check fails}
+  - {id: A3, type: activity, at: corrects the fault, words: [correct, fix, fault], by: [maintainer]}
+  - {id: R1, type: rule, at: Never release a commit that has not passed the check}
+  - {id: A4, type: activity, at: approves or refuses the release, words: [approv, refus, decide], by: [maintainer]}
+  - {id: R2, type: rule, at: The person who approves a release must not be the person who pushes its tag}
+  - {id: D2, type: choice, at: [approves or refuses the release, If the release is refused]}
+  - {id: E2, type: end, at: stop. The changes wait for a later version}
+  - {id: A5, type: activity, at: pushes the version tag, words: [push], by: [release manager]}
+  - {id: S1, type: split, at: The tag starts two jobs at the same time}
+  - {id: A6, type: activity, at: publishes the package, words: [publish]}
+  - {id: A7, type: activity, at: builds and signs the downloads, words: [build, sign]}
+  - {id: J1, type: join, at: When both jobs are done}
+  - {id: A8, type: activity, at: verifies their signatures, words: [verif, signature], by: [release manager]}
+  - {id: D3, type: choice, at: If a signature does not verify}
+  - {id: A9, type: activity, at: withdraws the release, words: [withdraw], by: [release manager]}
+  - {id: A10, type: activity, at: warns users not to install it, words: [warn], by: [release manager]}
+  - {id: A11, type: activity, at: announces the version, words: [announc], by: [release manager]}
+optional:
+  - {id: O1, type: activity, at: downloads the files, words: [download], by: [release manager]}
+  - {id: O2, type: end, at: warns users not to install it}
+  - {id: O3, type: end, at: announces the version when every signature verifies}
+  - {id: O4, type: rule, at: A change that breaks existing use raises the first number}
+  - {id: O5, type: rule, at: A new feature raises the second number}
+  - {id: O6, type: rule, at: A correction raises the third number}
+  - {id: O7, type: rule, at: A pushed tag cannot be taken back}
+  - {id: O8, type: rule, at: A published package can never be replaced}
+  - {id: O9, type: rule, at: on the exact commit to be released}
+  - {id: O10, type: activity, at: builds and signs the downloads, words: [sign]}
+before: [[A1, A2], [A2, A4], [A4, A5], [A5, A6], [A6, A8], [A8, A11]]

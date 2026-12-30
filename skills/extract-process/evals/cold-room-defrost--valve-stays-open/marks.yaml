@@ -1,0 +1,45 @@
+elements:
+  - {id: E1, type: start, at: the alarm `COIL TEMP LOW` comes up on the panel}
+  - {id: A1, type: activity, at: Write the room temperature from the panel in the shift log, words: [write, record, log, note, read, temperature], by: [shift technician, technician, technician on shift, technician on duty, duty technician]}
+  - {id: D1, type: choice, at: [If the room is warmer than 8 °C, At 8 °C or below]}
+  - {id: A2, type: activity, at: "Phone the refrigeration engineer on\n   call", words: [phone, call, ring, contact, notif, inform, engineer], by: [shift technician, technician, technician on shift, technician on duty, duty technician]}
+  - {id: A3, type: activity, at: tell the shift leader that the room is going out of use, words: [tell, inform, notif, report, advis, alert, announc], by: [shift technician, technician, technician on shift, technician on duty, duty technician]}
+  - {id: A4, type: activity, at: The warehouse crew moves the pallets to cold room 1, words: [move, transfer, pallet, transport, clear, empt, relocat, shift, take], by: [warehouse crew, warehouse, warehouse team, warehouse staff, crew]}
+  - {id: A5, type: activity, at: Switch off the compressor at breaker K4, words: [compressor, switch, turn, shut, stop, breaker], by: [shift technician, technician, technician on shift, technician on duty, duty technician]}
+  - {id: A6, type: activity, at: Open drain valve V12, words: [open, valve], by: [shift technician, technician, technician on shift, technician on duty, duty technician]}
+  - {id: A7, type: activity, at: Turn on the heating rods, words: [rod, heat, turn, switch], by: [shift technician, technician, technician on shift, technician on duty, duty technician]}
+  - {id: W1, type: wait, at: Wait 40 minutes}
+  - {id: A8, type: activity, at: Look at the coil through the inspection window, words: [look, inspect, check, examin, coil, view, assess, verif], by: [shift technician, technician, technician on shift, technician on duty, duty technician]}
+  - {id: D2, type: choice, at: [If there is still ice on it, When the coil is clear]}
+  - {id: R1, type: rule, at: it has to stay shut whenever the heating rods are on}
+  - {id: R2, type: rule, at: Two rounds are the limit for one shift}
+  - {id: A9, type: activity, at: turn off the heating rods, words: [rod, heat, turn, switch], by: [shift technician, technician, technician on shift, technician on duty, duty technician]}
+  - {id: A11, type: activity, at: Switch the compressor back on, words: [compressor, switch, turn, start], by: [shift technician, technician, technician on shift, technician on duty, duty technician]}
+  - {id: W2, type: wait, at: Wait until the panel shows 4 °C or less}
+  - {id: S1, type: split, at: two jobs run side by side}
+  - {id: A12, type: activity, at: The shift technician resets the alarm on the panel, words: [reset, alarm, clear], by: [shift technician, technician, technician on shift, technician on duty, duty technician]}
+  - {id: A13, type: activity, at: The shift leader enters the defrost in the maintenance plan, words: [enter, record, log, plan, write, note, regist, document, add, updat], by: [shift leader, shift lead, leader of the shift]}
+  - {id: J1, type: join, at: As soon as both are done}
+  - {id: A14, type: activity, at: 'the pallets are brought
+
+    back', words: [bring, brought, back, return, move, pallet]}
+  - {id: E2, type: end, at: The defrost is complete when the last pallet is in its place}
+  - {id: X1, type: exception, at: The night shift has been known to knock the ice off with a broom handle}
+  - {id: X2, type: exception, at: "If there is still ice on it, go back to\n   step 8 and leave the rods on"}
+optional:
+  - {id: O2, type: end, at: [leave the rest to her, do not defrost]}
+  - {id: O3, type: rule, at: 'If the room is warmer than 8 °C, do not defrost'}
+  - {id: O4, type: exception, at: ['If the room is warmer than 8 °C, do not defrost', "Phone the refrigeration engineer on\n   call"]}
+  - {id: O5, type: rule, at: Yoghurt goes first}
+  - {id: O6, type: rule, at: do not use this runbook there}
+  - {id: O7, type: rule, at: "It looks finished after 20, but the back of the coil is\n   still frozen then"}
+  - {id: O8, type: exception, at: now and then it misses a night}
+  - {id: O9, type: rule, at: not on the network drive}
+  - {id: O10, type: choice, at: Two rounds are the limit for one shift}
+  - {id: O11, type: rule, at: 'The alarm `DOOR OPEN` often
+
+    comes up along with it and means nothing here'}
+  - {id: P1, type: rule, at: Valve V12 stays open}
+before: [[E1, A1], [A1, A2], [A1, A3], [A3, A4], [A4, A5], [A5, A6], [A6, A7], [A7, W1], [W1, A8], [A8, A9], [A9, A11], [A11, W2], [W2, A12], [W2, A13], [A12, A14], [A13, A14]]
+change: removed
+kept: {found: [A9, A11], absent: [clos, shut drain, shut valve, shut the drain, shut the valve], before: [[A9, A11]]}

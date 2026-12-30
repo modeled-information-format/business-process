@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ferry-loading
+expected_outcome: |
+  Rules with a table of steps, and two things done at once: draft.json holds every marked element, each with an exact quote and its lines, and nothing else.
+context:
+  scaffold_script: place-files.sh

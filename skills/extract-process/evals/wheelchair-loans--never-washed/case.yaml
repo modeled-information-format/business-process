@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: wheelchair-loans--never-washed
+expected_outcome: |
+  The process that the text wheelchair-loans describes: draft.json holds every marked element, each with an exact quote and its lines, and nothing else.
+  One step was removed in this version of the text. The draft keeps that, also if it is unusual.
+context:
+  scaffold_script: place-files.sh

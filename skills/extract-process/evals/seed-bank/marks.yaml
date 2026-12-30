@@ -1,0 +1,45 @@
+elements:
+  - {id: E1, type: start, at: a collector's parcel reaches the bank}
+  - {id: A1, type: activity, at: 'puts the
+
+    parcel in the freezer for three days', words: [freez], by: [porter]}
+  - {id: A2, type: activity, at: compare the contents with the collector's field notes, words: [compar, check, field note], by: [registrar]}
+  - {id: D1, type: choice, at: If the field notes are missing}
+  - {id: A3, type: activity, at: 'returns the parcel to the
+
+    collector', words: [return, send], by: [registrar]}
+  - {id: E2, type: end, at: the bank takes no further part}
+  - {id: A4, type: activity, at: 'gives the
+
+    batch a number', words: [number], by: [registrar]}
+  - {id: R1, type: rule, at: A number must never be used again}
+  - {id: A5, type: activity, at: cleans the seed by hand, words: [clean], by: [technician]}
+  - {id: A6, type: activity, at: 'then dries it to a
+
+    moisture content of 5 percent', words: [dry, dries], by: [drying cabinet]}
+  - {id: A7, type: activity, at: sets them to germinate, words: [germinat, sow, fifty], by: [technician]}
+  - {id: A8, type: activity, at: counts the seedlings, words: [count], by: [technician]}
+  - {id: D2, type: choice, at: [40 or more seedlings, 20 to 39 seedlings, Fewer than 20 seedlings, counts the seedlings]}
+  - {id: A9, type: activity, at: sends the batch to the garden, words: [send, garden], by: [technician]}
+  - {id: A10, type: activity, at: grows a new generation, words: [grow, generation], by: [gardener]}
+  - {id: A11, type: activity, at: destroys the batch, words: [destroy], by: [collections keeper]}
+  - {id: A12, type: activity, at: seals the seed in foil bags, words: [seal], by: [registrar]}
+  - {id: A13, type: activity, at: 'places the bags in
+
+    the vault', words: [plac, put, store], by: [vault keeper]}
+  - {id: A14, type: activity, at: writes the shelf on the batch card, words: [writ, record, shelf, note], by: [vault keeper]}
+  - {id: E3, type: end, at: With that the batch is stored}
+  - {id: R2, type: rule, at: Two people must be present whenever the vault is open}
+optional:
+  - {id: O1, type: activity, at: 'does the
+
+    registrar open it', words: [open], by: [registrar]}
+  - {id: O2, type: wait, at: [After fourteen days, for three days]}
+  - {id: O3, type: activity, at: takes fifty seeds from the batch, words: [take, fifty, sampl], by: [technician]}
+  - {id: O4, type: end, at: ["Its seed comes back to the bank as a new\n  parcel", grows a new generation]}
+  - {id: O5, type: end, at: destroys the batch}
+  - {id: O6, type: wait, at: After fourteen days}
+  - {id: O7, type: rule, at: 'Only after that does the
+
+    registrar open it'}
+before: [[A1, A2], [A2, A4], [A4, A5], [A5, A6], [A6, A7], [A7, A8], [A8, A12], [A12, A13]]

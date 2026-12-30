@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: seed-bank
+expected_outcome: |
+  A procedure with an unusual order and lines of fixed width: draft.json holds every marked element, each with an exact quote and its lines, and nothing else.
+context:
+  scaffold_script: place-files.sh
