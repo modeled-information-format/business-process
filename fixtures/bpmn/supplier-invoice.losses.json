@@ -2,6 +2,8 @@
  "process": "PAY",
  "drawn": {"activities": 3, "decisions": 1, "events": 3, "exceptions": 1, "flows": 7},
  "shown_otherwise": [
+  {"what": "A result of the work. It is a data output of its step, which the drawing does not show", "elements": ["PAY-A1"]},
+  {"what": "The `allowed_values` of a result. BPMN has no list for them, so each is a text of the data output", "elements": ["PAY-A1"]},
   {"what": "The records do not say who is responsible, so it stands in the lane of a neighbor and belongs to no lane", "elements": ["PAY-E1", "PAY-E2", "PAY-E3"]}
  ],
  "lost": [
@@ -26,7 +28,6 @@
   {"what": "`tool_bindings` of a process-activity", "elements": ["PAY-A1"]},
   {"what": "`undo_method` of a process-activity", "elements": ["PAY-A1", "PAY-A2", "PAY-A3"]},
   {"what": "`work_inputs` of a process-activity", "elements": ["PAY-A1"]},
-  {"what": "`work_outputs` of a process-activity", "elements": ["PAY-A1"]},
   {"what": "`evidence_level` of a decision-point", "elements": ["PAY-D1"]},
   {"what": "`judgment_needed` of a decision-point", "elements": ["PAY-D1"]},
   {"what": "`status` of a decision-point", "elements": ["PAY-D1"]},

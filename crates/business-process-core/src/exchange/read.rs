@@ -10,6 +10,8 @@ use super::ids::{Ids, name as name_of};
 use super::import::ImportError;
 use crate::log::record::uuid;
 
+pub(super) mod work;
+
 const BPMN: &str = "http://www.omg.org/spec/BPMN/20100524/MODEL";
 const DRAWING: &str = "http://www.omg.org/spec/BPMN/20100524/DI";
 /// The attributes that `export-bpmn` writes beside those of BPMN.
@@ -17,19 +19,35 @@ const MIF: &str = "urn:mif:business-process";
 const XSI: &str = "http://www.w3.org/2001/XMLSchema-instance";
 
 /// Elements that say the same as others, or that are read with the element around them.
-const KNOWN: [&str; 3] = ["incoming", "outgoing", "flowNodeRef"];
+const KNOWN: [&str; 5] = [
+    "incoming",
+    "outgoing",
+    "flowNodeRef",
+    "inputSet",
+    "outputSet",
+];
 
 /// Whether an attribute of this element is read, or says nothing about the work.
 fn is_read(of: &str, name: &str) -> bool {
     match name {
         "id" => true,
         "name" => {
-            let others = ["process", "participant", "lane", "sequenceFlow"];
+            let others = [
+                "process",
+                "participant",
+                "lane",
+                "sequenceFlow",
+                "resource",
+                "dataOutput",
+                "dataObject",
+                "dataObjectReference",
+            ];
             step(of).is_some() || others.contains(&of)
         },
         "targetNamespace" | "exporter" | "exporterVersion" | "expressionLanguage"
         | "typeLanguage" => of == "definitions",
         "processRef" => of == "participant",
+        "dataObjectRef" => of == "dataObjectReference",
         "isExecutable" => of == "process",
         "sourceRef" | "targetRef" => of == "sequenceFlow",
         "attachedToRef" | "cancelActivity" => of == "boundaryEvent",
@@ -53,7 +71,8 @@ const STEPS: [&str; 4] = [
     "process-exception",
 ];
 /// What BPMN takes an attribute to be if it is missing. Written out, it says nothing new.
-const USUAL: [(&str, &str); 12] = [
+const USUAL: [(&str, &str); 13] = [
+    ("isCollection", "false"),
     ("completionQuantity", "1"),
     ("startQuantity", "1"),
     ("isForCompensation", "false"),
@@ -143,6 +162,9 @@ pub(super) struct Found {
     pub(super) otherwise: Said,
     pub(super) left: Said,
     pub(super) flows: usize,
+    /// How many drafts are of somebody whom only a step names.
+    pub(super) performers: usize,
+    pub(super) results: usize,
 }
 
 struct Reader<'a, 'i> {
@@ -156,6 +178,12 @@ struct Reader<'a, 'i> {
     of: HashMap<NodeId, usize>,
     /// The lane of each step.
     lanes: HashMap<NodeId, usize>,
+    /// The roles and systems with each name.
+    people: HashMap<String, Vec<usize>>,
+    /// The record that the file names for each lane or resource, also if that is a copy.
+    records: HashMap<usize, &'a str>,
+    /// The steps that name their own performer.
+    performed: HashSet<NodeId>,
     /// The pools, by the process that they show.
     pools: HashMap<&'a str, Node<'a, 'i>>,
     seen: HashSet<NodeId>,
@@ -329,6 +357,9 @@ pub(super) fn read(text: &str, digest: &str) -> Result<Found, ImportError> {
         nodes: HashMap::new(),
         of: HashMap::new(),
         lanes: HashMap::new(),
+        people: HashMap::new(),
+        records: HashMap::new(),
+        performed: HashSet::new(),
         pools: HashMap::new(),
         seen: HashSet::from([root.id()]),
         copied: copied(root),
@@ -340,6 +371,9 @@ pub(super) fn read(text: &str, digest: &str) -> Result<Found, ImportError> {
     for node in root.descendants().filter(|node| is_bpmn(*node)) {
         if let Some(id) = stated(node, "id") {
             reader.nodes.entry(id).or_insert(node);
+        }
+        if work::is_performer(node) {
+            reader.performed.extend(node.parent().map(|of| of.id()));
         }
     }
     reader.find_borders(root);
@@ -360,7 +394,7 @@ pub(super) fn read(text: &str, digest: &str) -> Result<Found, ImportError> {
         return Err(ImportError::NoProcess);
     }
     for scope in &scopes {
-        reader.connect(*scope);
+        reader.connect(*scope)?;
     }
     reader.name_unused_pools();
     reader.name_the_rest(root);
@@ -595,24 +629,16 @@ impl<'a, 'i> Reader<'a, 'i> {
         Ok(())
     }
 
-    /// A lane is a role, if the file does not say that it is something else.
     fn add_lane(&mut self, node: Node<'a, 'i>) -> Result<(), ImportError> {
         if named(node, "childLaneSet").next().is_some() {
             self.leave("That a lane is a part of another one", node);
         }
-        let kind = match node.attribute((MIF, "type")) {
-            Some("nobody") if plain(node, "name") == Some(NOBODY) => {
-                self.seen.insert(node.id());
-                return Ok(());
-            },
-            Some("organization-unit") => "organization-unit",
-            Some("component") => "component",
-            Some("technology") => "technology",
-            _ => "role",
-        };
-        let place = self.add_draft(node, kind)?;
-        self.set_name(node, place, None);
-        self.add_texts(node, place);
+        let is_nobody = node.attribute((MIF, "type")) == Some("nobody");
+        if is_nobody && plain(node, "name") == Some(NOBODY) {
+            self.seen.insert(node.id());
+            return Ok(());
+        }
+        let place = self.add_person(node)?;
         for part in named(node, "flowNodeRef") {
             let id = text_of(part);
             let member = self.nodes.get(self.target(id.trim())).copied();
@@ -855,7 +881,7 @@ impl<'a, 'i> Reader<'a, 'i> {
     }
 
     /// Adds the links between the steps of a process, which all have a draft now.
-    fn connect(&mut self, scope: Node<'a, 'i>) {
+    fn connect(&mut self, scope: Node<'a, 'i>) -> Result<(), ImportError> {
         let flows: Vec<_> = named(scope, "sequenceFlow").collect();
         // How many flows lead to each step and leave it, and the steps that some leave on a condition
         let mut ends: HashMap<usize, [usize; 2]> = HashMap::new();
@@ -883,6 +909,16 @@ impl<'a, 'i> Reader<'a, 'i> {
                 _ => {},
             }
             self.set_performer(node, place);
+            if self
+                .draft(node)
+                .is_some_and(|draft| draft.kind == "process-activity")
+            {
+                self.add_performers(node, place)?;
+                self.add_results(node, place);
+            }
+            if !self.lanes.contains_key(&node.id()) {
+                self.inherit_lane(node, place);
+            }
             if ends[1] > 1 && !node.tag_name().name().ends_with("Gateway") {
                 self.note_flows(node, chosen.contains(&place));
             }
@@ -890,6 +926,7 @@ impl<'a, 'i> Reader<'a, 'i> {
         for flow in flows {
             self.add_flow(flow);
         }
+        Ok(())
     }
 
     /// Notes that several flows leave a step without a gateway.

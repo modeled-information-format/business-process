@@ -28,6 +28,17 @@
       <bpmn:incoming>PAY-E1_to_PAY-A1</bpmn:incoming>
       <bpmn:incoming>PAY-X1_to_PAY-A1</bpmn:incoming>
       <bpmn:outgoing>PAY-A1_to_PAY-D1</bpmn:outgoing>
+      <bpmn:ioSpecification id="PAY-A1_results">
+        <bpmn:dataOutput id="PAY-A1_result_1" name="Match result">
+          <bpmn:documentation id="PAY-A1_result_1_done_when">The result is recorded on the invoice</bpmn:documentation>
+          <bpmn:documentation id="PAY-A1_result_1_value_1">agrees</bpmn:documentation>
+          <bpmn:documentation id="PAY-A1_result_1_value_2">differs</bpmn:documentation>
+        </bpmn:dataOutput>
+        <bpmn:inputSet id="PAY-A1_inputs"/>
+        <bpmn:outputSet id="PAY-A1_outputs">
+          <bpmn:dataOutputRefs>PAY-A1_result_1</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
     </bpmn:userTask>
     <bpmn:boundaryEvent id="PAY-X1" name="Purchase order number is missing" attachedToRef="PAY-A1" mif:record="urn:mif:4dc95630-0ad9-5e88-a9b3-9956523bdc4f" mif:entity="PAY-X1">
       <bpmn:documentation id="PAY-X1_handling">The clerk phones the buyer and writes the number on the invoice</bpmn:documentation>

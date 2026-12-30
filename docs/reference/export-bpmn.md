@@ -35,6 +35,8 @@ The report goes to the standard output, as JSON. The same records give the same 
 |---|---|
 | The process definition | A pool and its process. The `purpose` is its documentation |
 | A role or system that is the first `activity-performed-by` or `decided-by` of a step | A lane. Steps that name nobody, or `Not stated in the sources`, stand in a lane `Not stated`. If no step names anybody, there are no lanes |
+| Everybody who does an activity, if there are several | A `performer` of the task for each. The first also has the lane |
+| The `work_outputs` of an activity | Data outputs of the task. `done_when` and each of the `allowed_values` are texts of the data output |
 | An activity: `user`, `manual`, `service`, `rule` | A user task, manual task, service task, business rule task |
 | An activity: `agent`, `model-call` | A service task, as BPMN 2.0.2 has none for AI |
 | An activity: `not-stated` | A task of no kind |
@@ -51,6 +53,8 @@ Only the steps that the definition names with `has-element`, or that belong to i
 **To find the record of an element,** look at its `mif:record`, which holds the address of the record. `mif:entity` is its `entity_id`. The `id` of an element is the `entity_id` too, unless that is not made of plain letters, digits, `_`, `-` and `.`, or something else has it already. The `id` of a lane starts with `lane_`, and `mif:type` says whether the record is a role, a system or something else. The lane `Not stated` has the type `nobody`. BPMN allows such attributes of other namespaces, but a tool that saves the file again may drop them.
 
 **An event with a condition** needs one in BPMN. If the records state none in `detected_when`, its name stands there, and the report says so. The attribute `mif:stands-for` marks it, so that an import does not take it for a condition.
+
+**The results of a step** are in the file, but not in the drawing. BPMN draws data only as data objects, and the export writes none. BPMN also has no list for allowed values. The report says both. If several people make a decision, only the first is in the file, as a gateway has no performers.
 
 **A retired step** is drawn like any other. Its documentation and the report say that its record is retired.
 
