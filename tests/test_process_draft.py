@@ -24,6 +24,20 @@ def said(lines, text, who="Clerk"):
     return {**quote(lines, text), "said_by": who}
 
 
+def with_rework(at: str) -> dict:
+    """The draft, with work in one branch that is done again. `at` is the step that the exception departs from."""
+    draft = fresh()
+    element(draft, "A3")["next"] = "D2"
+    here = [quote("8", "the clerk writes the contract")]
+    draft["elements"] += [
+        step("D2", "choice", "Is it signed?", here, question="Is it signed?",
+             outcomes=[{"label": "No", "condition": "It is not", "next": "A7"}, {"label": "Yes", "condition": None, "next": "M1"}]),
+        step("A7", "activity", "Ask again", here, performer="clerk", done_by="person", next="A3"),
+        step("M1", "merge", "Signed", [quote("9", "When both are done")], next="J1"),
+        step("X2", "exception", "Not signed", here, exception_kind="rework", at=at, handled_by="A7", handling="The clerk asks again")]
+    return draft
+
+
 class Command(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
@@ -225,18 +239,12 @@ class Check(Command):
         self.finds({"sources": draft["sources"]}, "the draft has no process")
         self.finds({**fresh(), "elements": []}, "the draft has no elements")
 
-    def test_a_fault_in_one_branch_can_be_a_choice_and_an_exception(self):
-        """The handler has its place in the branch already, so the exception opens no second way into it."""
-        draft = fresh()
-        element(draft, "A3")["next"] = "D2"
-        draft["elements"] += [
-            step("D2", "choice", "Is it signed?", [quote("8", "the clerk writes the contract")], question="Is it signed?",
-                 outcomes=[{"label": "No", "condition": "It is not", "next": "A7"}, {"label": "Yes", "condition": None, "next": "M1"}]),
-            step("A7", "activity", "Ask again", [quote("8", "the clerk writes the contract")], performer="clerk", done_by="person", next="A3"),
-            step("M1", "merge", "Signed", [quote("9", "When both are done")], next="J1"),
-            step("X2", "exception", "Not signed", [quote("8", "the clerk writes the contract")], exception_kind="rework",
-                 at="A1", handled_by="A7", handling="The clerk asks again")]
-        self.assertEqual(self.check(draft)[:2], (0, "17 elements checked, 0 problems\n"))
+    def test_an_exception_before_a_split_cannot_be_handled_inside_a_branch(self):
+        """The way from A1 into the branch would leave the other branch out. At the choice itself it is right."""
+        self.assertEqual(self.check(with_rework(at="D2"))[:2], (0, "17 elements checked, 0 problems\n"))
+        status, out = self.check(with_rework(at="A1"))[:2]
+        self.assertEqual(status, 1)
+        self.assertIn("J1: can wait for ever", out)
 
     def test_a_purpose_that_no_source_gives_is_null_and_shows_as_a_gap(self):
         draft = fresh()
@@ -503,6 +511,13 @@ class Records(Command):
         self.assertEqual({doc["ontology"]["version"] for doc in found.values()}, {ontology["version"]})
         self.assertEqual(found["BOAT-D1"]["summary"], "Is there a licence? A draft taken from the sources.")
         self.assertEqual(found["BOAT-SYS-pump"]["entity"]["entity_type"], "component")
+
+    def test_rework_in_a_branch_passes_both_checkers(self):
+        self.assertEqual(self.make(with_rework(at="D2"))[0], 0)
+        self.assertEqual(records_check.run(ROOT / ".mif" / "ontologies", self.folder / "out")[0], [])
+        done = subprocess.run([records_check.command(), "check", "--ontologies", ROOT / ".mif" / "ontologies", self.folder / "out"],
+                              capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stdout)
 
     def test_a_merge_and_a_choice_without_conditions_pass_both_checkers(self):
         draft = fresh()

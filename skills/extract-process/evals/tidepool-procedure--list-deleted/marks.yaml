@@ -1,3 +1,6 @@
+process:
+  at: "How to release Tidepool"
+  purpose: "publish a version that users can install and trust"
 elements:
   - {id: E1, type: start, at: the changes for a version are merged}
   - {id: A1, type: activity, at: chooses the version number, words: [choose, pick, select, decide, version number], by: [release manager]}

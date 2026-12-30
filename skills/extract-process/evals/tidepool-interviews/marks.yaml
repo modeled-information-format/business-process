@@ -1,3 +1,6 @@
+process:
+  at: "What is your part in a release?"
+  purpose: null
 elements:
   - {id: A1, type: activity, at: I looked at the changes and picked the number, words: [pick, choos, select, number], by: [release manager]}
   - {id: A2, type: activity, at: Then the check ran, words: [check]}
@@ -12,6 +15,7 @@ elements:
   - {id: A6, type: activity, at: I check them, words: [signature, check, verif], by: [release manager]}
   - {id: X3, type: exception, at: Once I was in a hurry and announced it without checking}
   - {id: A7, type: activity, at: announced it without checking, words: [announc], by: [release manager]}
+  - {id: X9, type: exception, at: [it was red the first time, One of the maintainers fixed it and we ran it again, That is normal]}
 optional:
   - {id: O1, type: activity, at: I read the changes, words: [read, review], by: [maintainer]}
   - {id: O2, type: activity, at: I looked at the changes, words: [look, review], by: [release manager]}
@@ -20,7 +24,6 @@ optional:
   - {id: O5, type: rule, at: [We always approve first, A maintainer should]}
   - {id: O6, type: start, at: [What is your part in a release, I looked at the changes and picked the number, I read the changes]}
   - {id: O7, type: end, at: announced it without checking}
-  - {id: O8, type: exception, at: [it was red the first time, That is normal], words: [check, red, fail, fix]}
   - {id: O9, type: exception, at: A migration was missing}
   - {id: O10, type: wait, at: I wait ten minutes}
   - {id: O11, type: choice, at: If nobody is around}

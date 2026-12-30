@@ -35,7 +35,7 @@ Then work through the sources from top to bottom, once for each group. Do not go
 1. **Activities.** Go verb by verb. One activity for each piece of work with a result of its own, with its performer.
 2. **Start, ends and waits.**
 3. **Choices, splits and joins,** with the condition of every outcome in the words of the source.
-4. **Rules and exceptions.** Go through your choices as well: the same passage can also state a limit, which is a rule, or work that goes wrong or is done again, which is an exception.
+4. **Rules and exceptions.** Go through your choices as well: the same passage can also state a limit, which is a rule, or work that fails or is done again, which is an exception.
 5. **Order.** Set each `next` from the words that give the order, such as "then", "after", "before", "once", and the numbers of steps. The order of the sentences counts only where the source says nothing else.
 
 Give each element the shortest quote of two words or more that shows it, copied from the source with every character and line break. Write the draft as a JSON file. The paths of its sources start at the folder of the draft.

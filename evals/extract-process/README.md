@@ -62,7 +62,7 @@ An element under `optional` is one that a careful reader could add or leave out.
 
 `before` lists pairs: the second element can only happen once the first has happened.
 
-`process` says what the draft has to quote for the process itself. `at` is a passage that says which process this is. `purpose` is the passage that says why it exists, or `null` if no text says it. Then a draft that gives a purpose is wrong. Every text of the set `reported-2` needs `process`. Both are shown, but they have no target.
+`process` says what the draft has to quote for the process itself. `at` is a passage that says which process this is. `purpose` is the passage that says why it exists, or `null` if no text says it. Then a draft that gives a purpose is wrong. The set `reported` has no such marks. Both are shown, but they have no target.
 
 In a changed version, one step was moved, removed or replaced, often against common sense. A model that writes down the usual process instead of the text fails here. `change` says which: `moved`, `removed` or `replaced`. `kept` says what shows that the draft kept it: `found`, the marks that it has to have, and `absent`, words that no activity may have, or `before`, pairs in order. It can only name marks under `elements`.
 

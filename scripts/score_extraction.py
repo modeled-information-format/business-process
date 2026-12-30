@@ -114,13 +114,13 @@ def shows(case: cases.Case, passages: Iterable[str], places: Iterable[tuple[str,
 def of_the_process(case: cases.Case, process: dict, places: list[tuple[str, int, int]]) -> tuple[int, int, list[str]]:
     """Whether the quotes of the process name it, whether its purpose is that of the text, and what is wrong."""
     named = shows(case, case.whole, places)
-    given = drafts.is_text(process.get("purpose"))
+    purpose = process.get("purpose")
     wrong = [] if named else ["no quote of the process names it"]
     if "purpose" not in process:
         wrong.append("the draft does not say whether there is a purpose")
-    elif case.purpose is None and given:
-        wrong.append(f"no text gives a purpose, but the draft does: {process['purpose']!r}")
-    elif case.purpose is not None and not (given and shows(case, case.purpose, places)):
+    elif case.purpose is None and purpose is not None:
+        wrong.append(f"no text gives a purpose, but the draft does: {purpose!r}")
+    elif case.purpose is not None and not (drafts.is_text(purpose) and shows(case, case.purpose, places)):
         wrong.append("the purpose is not given with the passage that states it")
     return int(named), int(len(wrong) == int(not named)), wrong
 
@@ -144,8 +144,14 @@ def pair_up(options: Sequence[Sequence[int]]) -> dict[int, int]:
 
 
 def comes_before(draft: dict, first: str, then: str) -> bool:
-    """Whether `then` can happen, but only once `first` has happened."""
+    """Whether `then` can happen, but only once `first` has happened.
+
+    If a choice leads to the activity that handles an exception, that is the way to it. The draft may name an earlier
+    step as the one that the exception departs from, but that is no second way.
+    """
     elements = drafts.elements_of(draft)
+    chosen = {step for e in elements if e.get("type") == "choice" for step in drafts.leads_to(e)}
+    elements = [e for e in elements if e.get("type") != "exception" or e.get("handled_by") not in chosen]
     usual, without = (drafts.play(elements, (first, then), blocked) for blocked in ("", first))
     if drafts.TOO_MUCH in without[1]:
         return False  # the search was cut off, so it does not show that `then` cannot happen

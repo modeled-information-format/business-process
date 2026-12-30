@@ -51,7 +51,7 @@ This is its draft:
     {"id": "X1", "type": "exception", "name": "Rolls bought in", "exception_kind": "workaround", "at": "A4",
      "handled_by": null, "handling": "The baker buys in rolls",
      "quotes": [{"source": "S1", "lines": "9", "text": "On market days the baker sometimes buys in rolls."}]},
-    {"id": "X2", "type": "exception", "name": "Dough too dry", "exception_kind": "rework", "at": "A2",
+    {"id": "X2", "type": "exception", "name": "Dough too dry", "exception_kind": "rework", "at": "D1",
      "handled_by": "A3", "handling": "The baker adds water, and the machine kneads the dough again",
      "quotes": [{"source": "S1", "lines": "4-5", "text": "If the dough is too dry, the baker\nadds water and the machine kneads it again."}]}
   ],
@@ -92,4 +92,4 @@ Every element has an `id` of letters, digits, `-` and `_`, a `type`, a `name` an
 | `split` | `outcomes`: two or more, each with `label` and `next` |
 | `end` | None |
 | `rule` | `statement`: a sentence with "shall". `applies_to`: ids of steps, or `[]` for the whole process. `rule_kind`: `organizational`, `security`, `financial`, `temporal`, `data`, `regulatory`, `contractual`, `technical-platform`, `architectural`, `accessibility` or `interoperability`. `strength`: `hard` for "must" and "never", `firm` if exceptions need a yes, `soft` for "should" |
-| `exception` | `exception_kind`: `exception`, `workaround` or `rework`. `at`: the id of the step it departs from. `handled_by`: the id of an activity, or `null`. `handling`: what is done about it, or `null` |
+| `exception` | `exception_kind`: `exception`, `workaround` or `rework`. `at`: the id of the step it departs from, or of the choice that sends the work to its handling. `handled_by`: the id of an activity, or `null`. `handling`: what is done about it, or `null` |

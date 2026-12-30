@@ -221,6 +221,10 @@ class TheProcessItself(unittest.TestCase):
         nothing = scorer.score(case, {})
         self.assertEqual((nothing.wholes, nothing.named, nothing.purposes_right), (1, 0, 0))
         self.assertIn("boat: the draft does not say whether there is a purpose", nothing.notes)
+        for odd in ("", 3):
+            draft = fresh()
+            draft["process"]["purpose"] = odd
+            self.assertEqual(scorer.score(dataclasses.replace(case, purpose=None), draft).purposes_right, 0)
         told = scorer.grade(dataclasses.replace(case, purpose=None), fresh(), TARGETS)
         self.assertIn("no text gives a purpose, but the draft does", told[2]["evidence"])
 
@@ -231,6 +235,10 @@ class TheProcessItself(unittest.TestCase):
                                       at="A1", handled_by="A2", handling="The clerk says no"))
         self.assertTrue(scorer.comes_before(fresh(), "D1", "A2"))
         self.assertTrue(scorer.comes_before(draft, "D1", "A2"))
+        draft["elements"].append(step("X3", "exception", "Boat ready", [quote("6", "If there is no licence")], exception_kind="workaround",
+                                      at="E1", handled_by="A3", handling="The clerk writes at once"))
+        self.assertTrue(scorer.comes_before(fresh(), "A1", "A3"))
+        self.assertFalse(scorer.comes_before(draft, "A1", "A3"), "a shortcut to a step that no choice leads to is a second way")
 
     def test_the_page_shows_them_only_where_they_are_marked(self):
         def page(case):

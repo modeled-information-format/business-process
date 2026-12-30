@@ -1,3 +1,6 @@
+process:
+  at: "# Repairs at the Millbrook bicycle workshop"
+  purpose: null
 elements:
   - {id: E1, type: start, at: a customer hands over a bicycle at the counter}
   - {id: A1, type: activity, at: ties a numbered tag to the frame, words: [tag, tie], by: [clerk]}

@@ -127,9 +127,9 @@ def problems(case: Case) -> Iterator[str]:
     if case.purpose == ():
         yield "process: purpose is empty. Give null if no text says it"
     for name, given in (("at", case.whole), ("purpose", case.purpose or ())):
-        there = [any(passage in text for text in case.texts.values()) for passage in given]
-        if given and not (any(there) if case.change else all(there)):
-            yield f"process: a passage of {name} is not in the text"
+        for passage in given:
+            if not any(passage in text for text in case.texts.values()):
+                yield f"process: the passage {passage!r} of {name} is not in the text"
     named = {i for pair in case.before for i in pair}
     if case.change not in (None, *KINDS):
         yield f"{case.change} is no kind of change"

@@ -144,7 +144,7 @@ class PlantedFaults(unittest.TestCase):
         self.assertEqual(self.check(), (0, ""))
         self.assertIsNone(cases.load_cases(self.folder)[0].purpose)
         self.marks["process"]["purpose"] = "Nobody waits outside"
-        self.fails("process: a passage of purpose is not in the text")
+        self.fails("process: the passage 'Nobody waits outside' of purpose is not in the text")
         self.marks["process"]["purpose"] = []
         self.fails("process: purpose is empty")
         self.marks["process"] = {"at": None, "purpose": "Kim opens"}
