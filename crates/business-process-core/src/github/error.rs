@@ -59,7 +59,7 @@ impl GitHubError {
             Self::Limit => {
                 "wait until the time that `gh api rate_limit` shows as reset, or a few minutes if it shows that requests are left"
             },
-            Self::Failed { .. } => "try again later, or with a later --since",
+            Self::Failed { .. } => "try again later",
             Self::Refused { .. } => "check the connection and `gh auth status`, then try again",
             Self::Form { .. } => "check that `gh` talks to GitHub, then try again",
         }

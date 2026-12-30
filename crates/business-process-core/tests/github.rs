@@ -230,10 +230,43 @@ mod github {
         assert_eq!(
             log.notes()[5..],
             [
-                "tidepool/tidepool@v1.0.1: GitHub no longer has its tag, so its pull requests and runs are not known, and a later release may have them"
+                "tidepool/tidepool@v1.0.1: GitHub did not give the commits of its tag, so its pull requests are not known, and a later release may have them"
             ]
         );
         assert!(has(&log, "03-04T10:00 #2/merged #2 @v1.1.0"));
+
+        // An old release is named only if a release in the log may have its commits
+        let old = format!("{COMMITS}v1.0.0&per_page=100&page=1");
+        let mut github = records();
+        github.answers.remove(&old);
+        assert!(export(&github).unwrap().notes()[5].contains("@v1.0.0"));
+        let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
+        let next = &mut github.answers.get_mut(releases).unwrap()[2];
+        next["published_at"] = json!("2026-02-20T12:00:00Z");
+        assert_eq!(export(&github).unwrap().notes().len(), 5);
+    }
+
+    #[test]
+    fn what_github_fails_to_give_is_named_or_stops_the_export() {
+        let fails = |part| StandIn {
+            fails: Some(part),
+            ..records()
+        };
+        let notes = export(&fails("/commits?")).unwrap().notes();
+        let gaps = notes
+            .iter()
+            .filter(|note| note.contains("did not give the commits"));
+        assert_eq!(gaps.count(), 3);
+        for part in ["/reviews", "/releases", "/runs", "/workflows", "/pulls"] {
+            let failed = export(&fails(part));
+            assert!(matches!(failed, Err(GitHubError::Failed { .. })), "{part}");
+        }
+        // A history that ends too soon would give wrong links
+        for commits in [&[][..], &[("c3", &["c2"][..])]] {
+            let mut github = records();
+            set_commits(&mut github, "v1.1.0", commits);
+            assert!(matches!(export(&github), Err(GitHubError::Form { .. })));
+        }
     }
 
     #[test]
@@ -294,7 +327,7 @@ mod github {
             "03-10T11:50 /actions/runs/90/attempts/2 #2 /actions/runs/90 @v1.1.0"
         ));
 
-        // A push to a branch with the name of the tag belongs to its pull request only
+        // Of a push on another commit nobody knows whether it was the tag or a branch of that name
         let mut github = records();
         github.answers.get_mut(runs).unwrap()["workflow_runs"][2]["head_sha"] = json!("h2");
         let log = export(&github).unwrap();
@@ -302,6 +335,8 @@ mod github {
             &log,
             "03-10T11:50 /actions/runs/90/attempts/2 #2 /actions/runs/90 @v1.0.1"
         ));
+        let note = "left out: 1 x link to a release, of a run that a push";
+        assert!(log.notes().iter().any(|found| found.starts_with(note)));
     }
 
     #[test]
@@ -324,14 +359,22 @@ mod github {
             .insert(workflows.to_owned(), json!({"workflows": []}));
         let runs = "repos/tidepool/tidepool/actions/runs?per_page=100&page=1";
         let run = &mut github.answers.get_mut(runs).unwrap()["workflow_runs"][2];
+        // It is so whatever commit the tag has now
         run["event"] = json!("release");
+        run["head_sha"] = json!("c7");
         let log = export(&github).unwrap().to_ocel();
         let text = log.to_string();
         assert!(text.contains("\"Run the workflow release.yml\""), "{text}");
         assert!(!text.to_lowercase().contains("invented"));
         // A run that the publication started belongs to the release
-        let expected = "03-10T11:50 /actions/runs/90/attempts/2 #3 /actions/runs/90 @v1.1.0";
+        let expected = "03-10T11:50 /actions/runs/90/attempts/2 /actions/runs/90 @v1.1.0";
         assert!(events(&log).contains(&expected.to_owned()));
+
+        // GitHub gives the path of its file as the name of a workflow without one
+        let unnamed = json!({"workflows": [{"id": 2, "name": ".github/workflows/release.yml"}]});
+        github.answers.insert(workflows.to_owned(), unnamed);
+        let log = export(&github).unwrap().to_ocel().to_string();
+        assert!(log.contains("\"Run the workflow release.yml\""), "{log}");
     }
 
     #[test]

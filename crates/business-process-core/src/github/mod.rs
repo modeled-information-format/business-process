@@ -96,10 +96,32 @@ struct Reader<'a> {
 /// The releases of a repository.
 #[derive(Default)]
 struct Releases {
-    /// The object of each release in the log, by its tag and the commit of the tag.
-    by_tag: BTreeMap<(String, String), String>,
+    /// The commit and the object of each release in the log, by its tag. The commit is empty if it
+    /// is not known.
+    by_tag: BTreeMap<String, (String, String)>,
     /// For each commit, the first published release that holds it.
     by_commit: BTreeMap<String, String>,
+}
+
+impl Releases {
+    /// The release that started a run, by its publication or by the push of its tag.
+    fn of_run(&self, run: &Value, log: &mut GitHubLog) -> Option<&String> {
+        // GitHub gives the tag as the branch
+        let (commit, object) = self.by_tag.get(text(run, "head_branch"))?;
+        match text(run, "event") {
+            "release" => Some(object),
+            "push" if commit == text(run, "head_sha") => Some(object),
+            "push" => {
+                // The tag was moved, or a branch has the same name. GitHub does not say which
+                log.left_out(
+                    1,
+                    "link to a release, of a run that a push to the name of its tag started on another commit",
+                );
+                None
+            },
+            _ => None,
+        }
+    }
 }
 
 /// What a workflow run belongs to by its commit: pull requests, and the releases that hold them.
@@ -165,7 +187,11 @@ impl Reader<'_> {
             (all.iter()).partition(|r| r["draft"] == Value::Bool(true));
         log.left_out(drafts.len(), "draft release");
         published.sort_by_key(|r| (time(&r["published_at"]), r["id"].as_u64()));
+        // Older releases whose commits are not known, until another one from before the first day
+        // has taken them
+        let mut gaps = Vec::new();
         for release in published {
+            let is_old = self.is_before(release, "published_at");
             let tag = text(release, "tag_name");
             let object = format!("{}@{tag}", self.repository);
             // Also for the releases that are too old, so that a later one does not get their commits
@@ -174,18 +200,22 @@ impl Reader<'_> {
                     found
                         .by_commit
                         .extend(new.into_iter().map(|c| (c, object.clone())));
+                    gaps.retain(|_| !is_old);
                     commit
                 },
-                Err(GitHubError::NotFound { .. }) => {
-                    log.note(format!(
-                        "{object}: GitHub no longer has its tag, so its pull requests and runs are not known, and a later release may have them"
+                Err(GitHubError::NotFound { .. } | GitHubError::Failed { .. }) => {
+                    gaps.push(format!(
+                        "{object}: GitHub did not give the commits of its tag, so its pull requests are not known, and a later release may have them"
                     ));
                     String::new()
                 },
                 Err(error) => return Err(error),
             };
-            if self.is_before(release, "published_at") {
+            if is_old {
                 continue;
+            }
+            for gap in std::mem::take(&mut gaps) {
+                log.note(gap);
             }
             log.object(&object, Kind::Release);
             log.event(NewEvent {
@@ -200,7 +230,7 @@ impl Reader<'_> {
                 ],
                 objects: &[object.clone()].into(),
             });
-            found.by_tag.insert((tag.to_owned(), commit), object);
+            found.by_tag.insert(tag.to_owned(), (commit, object));
         }
         Ok(found)
     }
@@ -236,7 +266,11 @@ impl Reader<'_> {
                 break;
             }
         }
-        Ok((commit.unwrap_or_default(), new))
+        match commit {
+            Some(commit) if awaited.is_empty() => Ok((commit, new)),
+            // A part of the history is missing
+            _ => Err(GitHubError::Form { path }),
+        }
     }
 
     fn pull_requests(
@@ -254,7 +288,8 @@ impl Reader<'_> {
             let of_merge = merged.and_then(|commit| releases.by_commit.get(commit));
             let mut objects = BTreeSet::from([object.clone()]);
             // A release from before the first day is not in the log
-            let is_in_log = |release: &&String| releases.by_tag.values().any(|r| r == *release);
+            let is_in_log =
+                |release: &&String| (releases.by_tag.values()).any(|(_, r)| r == *release);
             objects.extend(of_merge.filter(is_in_log).cloned());
             let commits = merged.into_iter().chain([text(&pull["head"], "sha")]);
             for commit in commits.filter(|commit| !commit.is_empty()) {
@@ -363,15 +398,12 @@ impl Reader<'_> {
             let object = format!("{}/actions/runs/{}", self.repository, run["id"]);
             log.object(&object, Kind::WorkflowRun);
             let of_commit = pulls.get(text(&run, "head_sha"));
-            // For a run that a tag or a release started, GitHub gives the tag as the branch. A
-            // branch can have the same name, so the commit has to be that of the tag too
-            let tag = ["head_branch", "head_sha"].map(|name| text(&run, name).to_owned());
-            let of_tag = (releases.by_tag.get(&tag.into()))
-                .filter(|_| matches!(text(&run, "event"), "push" | "release"));
+            let of_tag = releases.of_run(&run, log);
             let mut objects = BTreeSet::from([object.clone()]);
             // Two releases can have one commit. Then the tag says which of them the run is for
             let is_other = |object: &&String| {
-                of_tag.is_some() && releases.by_tag.values().any(|release| release == *object)
+                of_tag.is_some()
+                    && (releases.by_tag.values()).any(|(_, release)| release == *object)
             };
             let of_commit = of_commit.into_iter().flatten();
             objects.extend(of_commit.filter(|o| !is_other(o)).chain(of_tag).cloned());
