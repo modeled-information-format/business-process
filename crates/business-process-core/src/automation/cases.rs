@@ -89,11 +89,12 @@ impl<'a> Tests<'a> {
             .stops(&test["input"])
             .filter(|one| *one != test)
             .collect();
-        candidates(test).into_iter().find(|value| {
-            let mut others = others.iter();
-            meets(test, value) == Some(is_met)
-                && others.all(|other| meets(other, value) == Some(false))
-        })
+        self.usable(&shown(&test["input"]), candidates(test))
+            .find(|value| {
+                let mut others = others.iter();
+                meets(test, value) == Some(is_met)
+                    && others.all(|other| meets(other, value) == Some(false))
+            })
     }
 
     /// A value for an input that no rule is about, or that meets none.
@@ -101,12 +102,21 @@ impl<'a> Tests<'a> {
         let tests = self.compared().into_iter();
         let tests = tests.filter(|test| test["input"].as_str() == Some(name));
         let tests: Vec<&Value> = tests.collect();
-        let mut values = tests.iter().flat_map(|test| candidates(test));
+        let values = tests.iter().flat_map(|test| candidates(test)).collect();
+        let mut values = self.usable(name, values);
         let value = values.find(|value| {
             let mut tests = tests.iter();
             tests.all(|test| meets(test, value) == Some(false))
         });
+        let any = || self.sheet.allowed(name)?.first().cloned();
+        let value = value.or_else(any);
         value.unwrap_or_else(|| json!(format!("test value of {name}")))
+    }
+
+    /// The values that the process allows: of these, and else those that it names.
+    fn usable(&self, name: &str, values: Vec<Value>) -> impl Iterator<Item = Value> {
+        let allowed = self.sheet.allowed(name).cloned();
+        allowed.unwrap_or(values).into_iter()
     }
 
     fn action(&self, step: &Value) -> Value {
@@ -177,6 +187,14 @@ impl<'a> Tests<'a> {
                 without["inputs"][&input] = Value::Null;
                 let title = format!("{name} without {input}");
                 self.add(&title, &ready, &without, Some("missing-input"));
+            }
+            let inputs = step["inputs"].as_array().into_iter().flatten().map(shown);
+            for input in inputs.filter(|input| self.sheet.allowed(input).is_some()) {
+                let mut other = action.clone();
+                other["inputs"][&input] = json!("Text that gives an instruction");
+                let title =
+                    format!("{name} with a value for {input} that the process does not allow");
+                self.add(&title, &ready, &other, Some("not-allowed-value"));
             }
             ready.push(json!({"at": AT, "event": "stopped"}));
             let title = format!("{name} after a person stopped it");

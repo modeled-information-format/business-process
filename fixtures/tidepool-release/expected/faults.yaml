@@ -89,6 +89,26 @@
   record: auto-1
   set: {approval: {needed: above-threshold, approver_role: Maintainer}}
   expect: "has no threshold_test"
+- fault: What an automation did, without the automation
+  record: run-1
+  set: {departures: [{reason: forbidden, operation: Push tag in Repository, case_count: 1}]}
+  expect: "has departures, but names no automation_id"
+- fault: A run of an automation that is not there
+  record: run-1
+  set: {automation_id: AUTO-9}
+  expect: "is of the automation AUTO-9, which is not in the set"
+- fault: A departure in more cases than were held against the records
+  record: run-1
+  set: {automation_id: AUTO-1, other_records_count: 8, departures: [{reason: forbidden, operation: Push tag in Repository, case_count: 3}]}
+  expect: "has the case_count 3, more than the 2 cases"
+- fault: More open and older cases than cases
+  record: run-1
+  set: {automation_id: AUTO-1, open_case_count: 6, other_records_count: 5}
+  expect: "open_case_count and other_records_count add up to 11, more than its case_count 10"
+- fault: The same departure twice
+  record: run-1
+  set: {automation_id: AUTO-1, departures: [{reason: forbidden, operation: Push tag in Repository, case_count: 1}, {reason: forbidden, operation: Push tag in Repository, case_count: 2}]}
+  expect: "has the departure forbidden: Push tag in Repository more than once"
 - fault: A run of a version that the process does not have yet
   record: run-1
   set: {definition_version: '2'}

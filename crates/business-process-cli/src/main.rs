@@ -8,6 +8,7 @@ mod generate;
 mod import_desktop;
 mod import_log;
 mod read_back;
+mod replay;
 
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -113,6 +114,13 @@ enum Command {
     /// Exit status: 0 allowed, 1 refused, 2 wrong use, 4 a record, the log or the action could not be
     /// used, so the action is not allowed, 5 writing failed, so the action is not allowed.
     CheckAction(check_action::CheckAction),
+    /// Reads the log of an automation, and holds each action that was done against the approved
+    /// records, as check-action would have. Prints the actions that were not as approved. With --out it
+    /// writes them as a record of the run, which `compare` turns into disagreements.
+    ///
+    /// Exit status: 0 all as approved, 1 something was not, or it cannot be told, 2 wrong use, 3 the
+    /// file for the record is already there, 4 a record or the log could not be used, 5 writing failed.
+    Replay(replay::Replay),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -176,6 +184,7 @@ fn main() -> ExitCode {
         Command::ReadBack(read_back) => read_back.run(),
         Command::Assess(assess) => assess.run(),
         Command::Generate(generate) => generate.run(),
+        Command::Replay(replay) => replay.run(),
         Command::CheckAction(check) => check.run(),
         Command::ExportGitHub(export) => export.run(),
     };

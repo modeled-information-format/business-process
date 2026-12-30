@@ -71,6 +71,14 @@ impl<'a> Sheet<'a> {
         })
     }
 
+    /// The values that a result of the automated work can have, if the process names them.
+    pub(super) fn allowed(&self, label: &str) -> Option<&'a Vec<Value>> {
+        let work = self.records.targets(self.record, "automates");
+        let mut outputs = work.into_iter().flat_map(|one| one.list("work_outputs"));
+        let output = outputs.find(|one| one["label"].as_str() == Some(label))?;
+        output["allowed_values"].as_array()
+    }
+
     /// The version of the definition now, if it is the one that the sheet was made from.
     pub(super) fn current_version(&self) -> Option<&'a Value> {
         let now = &self.definition?.entity()["definition_version"];
@@ -95,7 +103,12 @@ impl<'a> Sheet<'a> {
         all.dedup_by_key(|one| one.address());
         let content = all.into_iter().map(|one| {
             let links = &one.data()["relationships"];
-            sorted(&json!([one.address(), one.entity(), links]))
+            let mut entity = one.entity().clone();
+            // An approved automation that starts to run is still the one that was approved
+            if one.path == self.record.path && one.text("status") == "running" {
+                entity["status"] = json!("approved");
+            }
+            sorted(&json!([one.address(), entity, links]))
         });
         let content: Value = content.collect();
         format!("sha256:{}", hex(&Sha256::digest(content.to_string())))

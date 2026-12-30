@@ -832,6 +832,26 @@ def wrong_counts(entity, processes):
     return out
 
 
+def wrong_automation(entity, is_there):
+    """What is wrong with what a run says about an automation. `is_there` tells whether the set has that automation."""
+    ref, departures = entity.get("automation_id"), rows(entity, "departures")
+    if ref is None:
+        fields = (name for name in ("open_case_count", "other_records_count", "departures") if entity.get(name) is not None)
+        return [f"has {name}, but names no automation_id" for name in list(fields)[:1]]
+    out = [] if is_there else [f"is of the automation {shown(ref)}, which is not in the set"]
+    if not is_number(entity.get("case_count")):
+        return [*out, "is of an automation, but has no case_count"]
+    cases = float(entity["case_count"])
+    left, others = (float(entity[name]) if is_number(entity.get(name)) else 0.0 for name in ("open_case_count", "other_records_count"))
+    if left + others > cases:
+        out.append(f"open_case_count and other_records_count add up to {plain(left + others)}, more than its case_count {plain(cases)}")
+    names = [f"{shown(row.get('reason'))}: {shown(row.get('operation'))}" for row in departures]
+    known = cases - others
+    out += [f"the departure {name} has the case_count {plain(float(row['case_count']))}, more than the {plain(known)} cases that were held against the records"
+            for name, row in zip(names, departures, strict=True) if is_number(row.get("case_count")) and row["case_count"] > known]
+    return out + [f"has the departure {name} more than once" for name in repeated(names)]
+
+
 def is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
@@ -1074,6 +1094,9 @@ def check_processes(docs, entity_problems=(), roles=()):
                     bad(f"applies to {ref}, which is not in the set")
         if k == "process-run":
             for line in wrong_counts(entity, followed(path)):
+                bad(line)
+            followed_sheet = (by_id.get(shown(entity.get("automation_id")), {}).get("entity") or {})
+            for line in wrong_automation(entity, followed_sheet.get("entity_type") == "automation-specification"):
                 bad(line)
         if k == "automation-specification":
             source = text_of(entity, "source_definition_id")

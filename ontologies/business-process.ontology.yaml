@@ -780,6 +780,38 @@ entity_types:
           items:
             type: string
           description: "Names of events in the log that are no log name of any recorded activity. log_names says which names an activity has"
+        automation_id:
+          type: string
+          minLength: 1
+          description: "entity_id of the automation-specification that the run is of, if it is one. What open_case_count, other_records_count and departures say comes from its log, held against the approved specification"
+        open_case_count:
+          type: integer
+          minimum: 0
+          description: "How many cases of the automation had no end when the log was read: not finished, not given to a person, and no approval was refused"
+        other_records_count:
+          type: integer
+          minimum: 0
+          description: "How many cases of the automation began with other records than those that the run was held against. Nothing else is said about them"
+        departures:
+          type: array
+          items:
+            type: object
+            required: [reason, operation, case_count]
+            additionalProperties: false
+            properties:
+              reason:
+                type: string
+                enum: [forbidden, not-permitted, stopped, case-ended, not-started, wrong-start, half-finished, out-of-order, missing-input, other-value, not-allowed-value, stop-rule, duplicate, approval-needed, unfinished]
+                description: "Why the action should have been refused, in the words of check-action. Unfinished: the case was finished without this step"
+              operation:
+                type: string
+                minLength: 1
+                description: "The operation and its tool, such as Send payment in Finance system"
+              case_count:
+                type: integer
+                minimum: 1
+                description: "In how many cases it happened at least once"
+          description: "What an automation did although its approved specification does not allow it. An action that was refused and not done is no departure"
 
   - name: evidence-item
     description: "One piece of support for a process record: the exact words, document passage, log extract, or observation, with how and under what terms it was captured"

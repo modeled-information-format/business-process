@@ -32,7 +32,7 @@ impl CheckAction {
         let stopped = |error: SheetError| Stopped::new(&error.to_string(), error.fix(), 4);
         let sheet = Sheet::find(&records, &self.automation).map_err(stopped)?;
         let problems = check_records(&records, &self.ontologies)?;
-        let log = events(&self.log)?;
+        let log = events(&self.log, &text(&self.log)?)?;
         let action = json(&self.action, &text(&self.action)?, 1)?;
         let verdict = check_action(&sheet, &problems, &log, &action).map_err(stopped)?;
         let code = u8::from(!verdict.is_allowed());
@@ -41,8 +41,7 @@ impl CheckAction {
 }
 
 /// The events of a log, one in each line. An empty line holds none.
-pub fn events(file: &Path) -> Result<Vec<Value>, Stopped> {
-    let text = text(file)?;
+pub fn events(file: &Path, text: &str) -> Result<Vec<Value>, Stopped> {
     let lines = text.lines().enumerate();
     let lines = lines.filter(|(_, line)| !line.trim().is_empty());
     lines
@@ -50,7 +49,7 @@ pub fn events(file: &Path) -> Result<Vec<Value>, Stopped> {
         .collect()
 }
 
-fn text(file: &Path) -> Result<String, Stopped> {
+pub fn text(file: &Path) -> Result<String, Stopped> {
     std::fs::read_to_string(file).map_err(|error| {
         let problem = format!("cannot read '{}': {error}", file.display());
         let fix = "check that the file is there and that you may read it";

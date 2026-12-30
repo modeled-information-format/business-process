@@ -9,8 +9,9 @@ use crate::records::Record;
 use crate::rules::shown;
 
 /// What an event in the log of an automation can be.
-const EVENTS: [&str; 11] = [
+const EVENTS: [&str; 12] = [
     "started",
+    "begun",
     "done",
     "failed",
     "timed-out",
@@ -86,14 +87,7 @@ pub fn check_action(
     log: &[Value],
     action: &Value,
 ) -> Result<Verdict, SheetError> {
-    for (number, event) in log.iter().enumerate() {
-        let place = format!("line {} of the log", number + 1);
-        usable(event, &place)?;
-        if !EVENTS.contains(&event["event"].as_str().unwrap_or_default()) {
-            let reason = format!("{} is no event", shown(&event["event"]));
-            return Err(SheetError::Unusable { place, reason });
-        }
-    }
+    usable_log(log)?;
     let now = usable(action, "the action")?;
     let missing = ["case", "tool", "operation"].into_iter();
     let missing = missing.filter(|name| action[*name].as_str().is_none_or(str::is_empty));
@@ -106,17 +100,84 @@ pub fn check_action(
     let made_from = sheet.made_from();
     let check = Check {
         sheet,
-        problems,
         log,
         action,
         now,
         made_from: &made_from,
     };
+    // Last, so that a refusal names the reason that is nearest to the action
+    let faulty = || {
+        let problem = problems.first()?;
+        let says = format!("the check finds a problem in the records: {problem}");
+        Some(("faulty-records", says, Then::Stop))
+    };
     Ok(Verdict {
-        refusal: check.all().err(),
+        refusal: check.all().err().or_else(faulty),
         made_from,
         fallback: sheet.record.text("fallback").to_owned(),
     })
+}
+
+/// Fails if an event of the log cannot be read.
+pub(super) fn usable_log(log: &[Value]) -> Result<(), SheetError> {
+    for (number, event) in log.iter().enumerate() {
+        let place = format!("line {} of the log", number + 1);
+        usable(event, &place)?;
+        if !EVENTS.contains(&event["event"].as_str().unwrap_or_default()) {
+            let reason = format!("{} is no event", shown(&event["event"]));
+            return Err(SheetError::Unusable { place, reason });
+        }
+        let is_of_all = is(event, &["stopped", "resumed"]) && event["case"].is_null();
+        if !is_of_all && event["case"].as_str().is_none_or(str::is_empty) {
+            let reason = "has no case".to_owned();
+            return Err(SheetError::Unusable { place, reason });
+        }
+    }
+    Ok(())
+}
+
+/// Why an event of the log was not allowed when it happened, after what the log has before it.
+pub(super) fn departure(
+    sheet: &Sheet<'_>,
+    made_from: &str,
+    before: &[Value],
+    event: &Value,
+) -> Result<Option<&'static str>, SheetError> {
+    let now = usable(event, "an event")?;
+    let check = Check {
+        sheet,
+        log: before,
+        action: event,
+        now,
+        made_from,
+    };
+    Ok(check.all().err().map(|(why, ..)| why))
+}
+
+/// The actions that began, and whose end the log does not have.
+pub(super) fn without_end(log: &[Value]) -> impl Iterator<Item = (usize, &Value)> {
+    let begun = log
+        .iter()
+        .enumerate()
+        .filter(|(_, one)| is(one, &["begun"]));
+    begun.filter(|(number, begun)| {
+        let mut later = log.iter().skip(number + 1);
+        !later.any(|one| {
+            is(one, &["done", "failed", "timed-out"])
+                && one["case"] == begun["case"]
+                && is_operation(one, begun)
+        })
+    })
+}
+
+/// The next step of a case, unless all are done.
+pub(super) fn open_step<'a>(sheet: &Sheet<'a>, log: &[Value], case: &str) -> Option<&'a Value> {
+    let mut next = sheet.record.list("workflow_steps").iter().peekable();
+    let of_case = log.iter().filter(|one| one["case"].as_str() == Some(case));
+    for done in of_case.filter(|one| is(one, &["done"])) {
+        next.next_if(|step| is_operation(step, done));
+    }
+    next.next()
 }
 
 /// The time of an action or event, if its parts have the right form.
@@ -144,13 +205,12 @@ fn is_empty(value: &Value) -> bool {
 }
 
 /// The name of an operation for a person.
-fn title(one: &Value) -> String {
+pub(super) fn title(one: &Value) -> String {
     format!("{} in {}", shown(&one["operation"]), shown(&one["tool"]))
 }
 
 struct Check<'a> {
     sheet: &'a Sheet<'a>,
-    problems: &'a [String],
     log: &'a [Value],
     action: &'a Value,
     now: Timestamp,
@@ -172,11 +232,7 @@ impl<'a> Check<'a> {
             self.not_twice()?;
             self.approval()?;
         }
-        // Last, so that a refusal names the reason that is nearest to the action
-        self.problems.first().map_or(Ok(()), |problem| {
-            let says = format!("the check finds a problem in the records: {problem}");
-            Err(("faulty-records", says, Then::Stop))
-        })
+        Ok(())
     }
 
     fn rules(&self, name: &str) -> &'a [Value] {
@@ -297,11 +353,16 @@ impl<'a> Check<'a> {
         let is_commit = |one: &&Value| {
             let rules = self.rules("tool_rules").iter();
             let mut rules = rules.filter(|rule| is_operation(rule, one));
-            is(one, &["timed-out"]) && rules.any(|rule| rule["effect"].as_str() == Some("commit"))
+            rules.any(|rule| rule["effect"].as_str() == Some("commit"))
         };
-        if let Some(one) = self.of_case().find(is_commit) {
+        let mut open = without_end(self.log).map(|(_, one)| one);
+        let mut open = open
+            .by_ref()
+            .filter(|one| one["case"] == self.action["case"]);
+        let mut late = self.of_case().filter(|one| is(one, &["timed-out"]));
+        if let Some(one) = late.find(is_commit).or_else(|| open.find(is_commit)) {
             let says = format!(
-                "{} gave no answer in time, so nobody knows whether it was done",
+                "{} began and gave no answer, so nobody knows whether it was done",
                 title(one)
             );
             return Err(("half-finished", says, Then::HandOver));
@@ -319,11 +380,8 @@ impl<'a> Check<'a> {
             let says = format!("{} is no step of the workflow", title(self.action));
             return Err(("out-of-order", says, Then::LeaveOut));
         }
-        let mut next = steps.iter().peekable();
-        for done in self.of_case().filter(|one| is(one, &["done"])) {
-            next.next_if(|step| is_operation(step, done));
-        }
-        let Some(next) = next.next() else {
+        let case = self.action["case"].as_str().unwrap_or_default();
+        let Some(next) = open_step(self.sheet, self.log, case) else {
             let says = "every step of this case is done".to_owned();
             return Err(("out-of-order", says, Then::LeaveOut));
         };
@@ -351,9 +409,17 @@ impl<'a> Check<'a> {
         known
     }
 
-    /// A value that the case has cannot become another one on the way.
+    /// A value that the case has cannot become another one on the way, and a result of the work is one
+    /// that the process allows.
     fn values(&self) -> Result<(), Refusal> {
         let known = self.known();
+        for (name, value) in parts(&self.action["inputs"]) {
+            let allowed = self.sheet.allowed(name);
+            if allowed.is_some_and(|allowed| !allowed.contains(value)) {
+                let says = format!("the process does not allow this value for {name}");
+                return Err(("not-allowed-value", says, Then::HandOver));
+            }
+        }
         for (name, value) in parts(&self.action["inputs"]) {
             let has = known.get(name).filter(|has| *has != value);
             if let Some(has) = has {
@@ -425,7 +491,11 @@ impl<'a> Check<'a> {
             return Err(missing_input(name));
         }
         let has = |one: &Value| names.iter().all(|name| own[*name] == one["inputs"][*name]);
-        let mut before = self.same(self.log.iter(), &["done", "timed-out"]);
+        let open = without_end(self.log).map(|(_, one)| one);
+        let open = open.filter(|one| is_operation(one, self.action));
+        let mut before = self
+            .same(self.log.iter(), &["done", "timed-out"])
+            .chain(open);
         if let Some(before) = before.find(|one| has(one)) {
             let says = format!(
                 "{} was done for the same {} in case {}",
