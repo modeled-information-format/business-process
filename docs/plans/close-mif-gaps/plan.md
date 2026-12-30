@@ -224,7 +224,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 - **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`, which is merged. The check of each record against its ontology in Rust needs the `mif-rs` check, and that check needs the `MIF` rules and the crate from `mif-rs` 332.
 - **Phase 1:** the shared cases in `MIF` come before `mif-rs` 325, which is tested against them. They are merged.
-- **Phase 2:** the log import and the extraction wait for nothing. Their records are held to the two checkers of Phase 1 that are merged.
+- **Phase 2:** the log import and the extraction wait for nothing. Their records are held to the two checkers of Phase 1 that are merged. The comparison and the capture of the real process need both.
 - **Phase 3:** the process graph needs the `MIF` and `mif-rs` work.
 - **Phase 4:** the DMN export needs the structured conditions from Phase 1.
 - **Phase 5:** automation needs the structured conditions from Phase 1 and the index age from Phase 3.
@@ -261,6 +261,9 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 ## Still open
 
+- **How the GitHub records of the real process become a log.** The log import reads OCEL 2.0 and XES, and no planned part turns GitHub records into either. I propose that the log import stack also exports them to OCEL 2.0, with tests on invented records. Needed before the real process is captured.
+- **How many repeated runs** the target for the extraction is measured on. More runs make the worst one stricter. Settled before the first scored run.
+- **When the other two stacks of Phase 2 start:** the skill in `mif-docs-plugin` and the diagram in `obsidian-plugin`.
 - **How the plans are carried out:** the parts of [that page](../execution.md) that do not name you as their source are a proposal: "Your requirements" and "(Owner, 2026-12-29)" mark what you decided. Phase 1 follows it.
 - **Where BPMN, DMN and OCEL support lives:** the process system is proposed in Phase 4.
 - **When the work of the [other plan](../other-mif-gaps/plan.md) is done,** before, between or after these phases.

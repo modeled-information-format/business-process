@@ -52,7 +52,7 @@ The orchestrating session compares it with your intent and the plans. The work p
 
 ## Stacks
 
-All work goes through the `stacked-prs` skill, in both plans: one stack for each repository in each phase, or several where a part has to wait for another repository or two parts are built at the same time. `business-process` 7 is such a case.
+All work goes through the `stacked-prs` skill, in both plans: one stack for each repository in each phase, or several where a part has to wait for another repository or two parts are built at the same time. `business-process` 7 is a case of the first, and 8 of the second.
 
 - **The parts are those the epic lists, lowest first.** For `business-process` 7, the main plan is newer than the epic and decides. The merge order below says which of them wait for another repository. The cases are the lowest part and the code builds on them, so even work with one item in the plan is a stack of at least two parts.
 - **Each part passes the repository's full check by itself.** Cases still waiting for code are on the pending list, so the lowest part passes too.
@@ -103,7 +103,7 @@ A stack that is ready does not wait for one it does not need. Before each merge,
 
 **One step or several:** in `business-process`, a whole stack merges in one step. In a repository that asks for an approval, GitHub's admin bypass merges one part at a time.
 
-**After the last merge of a stack,** the orchestrating session ticks off what is done in the epic, and asks you before it closes the epic. The next stack in this repository brings the status of the plans and the [tracing table](gap-tracing.md) up to date.
+**After the last merge of a stack,** the orchestrating session ticks off what is done in the epic, and asks you before it closes the epic. The next stack that merges in `business-process` brings the status of the plans and the [tracing table](gap-tracing.md) up to date, after it has been brought up to date with `main`. Stacks that run at the same time leave these pages alone until then.
 
 **Releases are separate and later.** `MIF` is released before `ontologies`. In this work, neither the orchestrating session nor its forks cut or tag a release, or start a release workflow, without your explicit involvement, each time.
 
