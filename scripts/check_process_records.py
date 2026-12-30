@@ -717,24 +717,33 @@ def is_older(version, than):
 
 
 def wrong_counts(entity, processes):
-    """What is wrong with the version and the counts of a run. `processes` has those that it is of, each as its entity and
-    the entities of its elements."""
+    """What is wrong with the version and the counts of a run. `processes` has those that it is of: the entity of each,
+    the entities of its elements, and whether the run names it directly."""
     version, activities, decisions = entity.get("definition_version"), rows(entity, "activity_counts"), rows(entity, "decision_counts")
     if version is None and not activities and not decisions:
         return []
     if not processes:
         return ["has counts or a version, but no run-of link that leads to a process"]
-    out, versions = [], [shown(process.get("definition_version")) for process, _ in processes]
+    out, versions = [], [shown(process.get("definition_version")) for process, _, _ in processes]
     # The set no longer holds an older version, so nobody can tell what elements it had
-    held = [parts for (_, parts), now in zip(processes, versions, strict=True) if version is None or not is_older(shown(version), now)]
-    whole = len(held) == len(processes)
-    if version is not None and whole and shown(version) not in versions:
+    moved_on = [version is not None and is_older(shown(version), now) for now in versions]
+    same = [version is None or shown(version) == now for now in versions]
+    whole = not any(moved_on)
+    # Of the processes that share the activity that the run is of, the version tells which one it was
+    chosen = any(is_same and not direct for (_, _, direct), is_same in zip(processes, same, strict=True))
+    held = [e for (_, parts, direct), is_same, moved in zip(processes, same, moved_on, strict=True)
+            if not moved and (direct or is_same or not chosen) for e in parts]
+    changed = [e for (_, parts, _), moved in zip(processes, moved_on, strict=True) if moved for e in parts]
+    if whole and not any(same):
         out.append(f"followed version {shown(version)}, which is not the version in the set and no older one; "
                    f"the set holds {', '.join(sorted(set(versions)))}")
 
     def part(kind, ref):
-        return next((e for parts in held for e in parts
-                     if text_of(e, "entity_type") == kind and ref and text_of(e, "entity_id") == ref), None)
+        def is_it(e):
+            return text_of(e, "entity_type") == kind and ref and text_of(e, "entity_id") == ref
+
+        # An element of a process that has moved on may have changed with it
+        return None if any(map(is_it, changed)) else next(filter(is_it, held), None)
 
     counted = [shown(row.get("activity_id")) for row in activities]
     out += [f"counts activity {ref} more than once" for ref in repeated(counted)]
@@ -845,7 +854,7 @@ def check_processes(docs, entity_problems=()):
     def followed(run):
         """The processes that a run is of, directly or by one of their activities, with their elements."""
         of = set(links[(run, "run-of")])
-        return [(docs[p]["entity"], [ends[part].get("entity") or {} for part in links[(p, "has-element")]]) for p in docs
+        return [(docs[p]["entity"], [ends[part].get("entity") or {} for part in links[(p, "has-element")]], p in of) for p in docs
                 if kind(p) == "process-definition" and of & {p, *links[(p, "has-element")]}]
 
     def inputs(split):

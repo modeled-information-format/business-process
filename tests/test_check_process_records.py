@@ -519,6 +519,7 @@ class PlantedErrors(unittest.TestCase):
                               self.decide(0, ("Agree", number), ("Differ", 0)))
 
     def test_counts_are_added_alike_by_both_checkers(self):
+        # Above 2^53, neither adds every whole number exactly. No log has so many events
         self.edit("pay-d1", lambda d: d["entity"]["outcomes"].append({"label": "Later", "target_id": "PAY-A2"}))
         for count, numbers, total in ((0.6, (0.1, 0.2, 0.3), "0.6000000000000001"), (2**53 + 2, (2**53, 1, 1), "9007199254740992"),
                                       (1, (1e308, 1e308, 0), "inf")):
@@ -532,22 +533,41 @@ class PlantedErrors(unittest.TestCase):
         self.assertEqual(self.decide(-0.0), [])
         self.assertEqual(self.decide(5), ["the outcomes of PAY-D1 add up to 0, not to 5, the times that its outcome is clear"])
 
-    def test_run_of_an_activity_that_two_processes_share(self):
-        activity = self.address("pay-a1")
-        self.edit("pay", lambda d: d["entity"].update(definition_version="2"))
-        self.edit("auto-1", lambda d: d["entity"].update(source_definition_version="2"))
+    def test_run_of_two_processes(self):
+        """PAY and PAY2 share the activity PAY-A1 and the split PAY-D1. Only PAY has PAY-A2, and only PAY2 has PAY-A3."""
         other = rust.front(self.docs / "pay.md")
-        other.update(id="other", relationships=[{"type": "has-element", "target": activity}])
-        other["entity"].update(entity_id="PAY2", definition_version="1", flow_style="mixed")
+        elements = {name: {"type": "has-element", "target": self.address(name)} for name in ("pay-a1", "pay-d1", "pay-a3")}
+        other.update(id="other", relationships=list(elements.values()))
+        other["entity"].update(entity_id="PAY2", flow_style="mixed")
         (self.docs / "other.md").write_text(f"---\n{yaml.safe_dump(other)}---\nOther.\n")
-        self.edit("run-01", lambda d: d["relationships"][0].update(target=activity))
-        self.assertEqual(self.count(definition_version="1", activity_counts=[{"activity_id": "PAY-A0", "count": 1}]), [])
-        unknown = ["counts activity PAY-A0, which is no activity of the process"]
-        self.assertEqual(self.count(definition_version="2"), unknown)
-        # A run of two processes counts the elements of both, whichever version it states
-        self.edit("other", lambda d: d.update(relationships=[{"type": "has-element", "target": self.address("pay-a3")}]))
-        self.edit("run-01", lambda d: d.update(relationships=[{"type": "run-of", "target": to} for to in (self.address("pay"), "urn:mif:other")]))
-        self.assertEqual(self.count(definition_version="2", activity_counts=[{"activity_id": "PAY-A1", "count": 1}, {"activity_id": "PAY-A3", "count": 1}]), [])
+        self.edit("pay", lambda d: d["relationships"].remove(elements["pay-a3"]))
+        both, shared = [self.address("pay"), "urn:mif:other"], [self.address("pay-a1")]
+
+        def unknown(*names):
+            return [f"counts activity {name}, which is no activity of the process" for name in names]
+
+        now = [{"outcome_label": label, "count": 1} for label in ("Agree", "Differ")]
+        once = [{"outcome_label": label, "count": 1} for label in ("Yes", "No")]
+        other_outcomes = [f"counts outcome {label} of PAY-D1, which it does not have" for label in ("No", "Yes")] + [
+            f"has no count for outcome {label} of PAY-D1" for label in ("Agree", "Differ")]
+        for pay, pay2, run, of, counted, outcomes, found in (
+                ("2", "1", "2", both, ("PAY-A2", "PAY-A3"), now, []),  # it names both, so it counts both
+                ("2", "1", "2", both, ("PAY-A0",), now, unknown("PAY-A0")),
+                ("2", "1", "2", shared, ("PAY-A2",), now, []),
+                ("2", "1", "2", shared, ("PAY-A3",), now, unknown("PAY-A3")),  # the version says that it was PAY
+                ("2", "2", "2", shared, ("PAY-A2", "PAY-A3"), now, []),
+                ("2", "2", "2", shared, (), once, other_outcomes),
+                ("2", "1", "1", shared, ("PAY-A0", "PAY-A2"), once, []),  # an older PAY can have had these
+                ("2", "draft", "1", shared, ("PAY-A0",), once, []),
+                ("2", "0.9", "1", both, ("PAY-A0",), once, []),
+                ("2", "2", "1", both, ("PAY-A0",), once, [])):
+            for name, version in (("pay", pay), ("other", pay2)):
+                self.edit(name, lambda d, version=version: d["entity"].update(definition_version=version))
+            self.edit("run-01", lambda d, of=of: d.update(relationships=[{"type": "run-of", "target": to} for to in of]))
+            decision = {"decision_id": "PAY-D1", "count": 2, "outcome_counts": outcomes}
+            with self.subTest(pay=pay, pay2=pay2, run=run, direct=of is both, counted=counted, outcomes=outcomes):
+                self.assertEqual(self.count(definition_version=run, decision_counts=[decision], activity_counts=[
+                    {"activity_id": name, "count": 1} for name in counted]), found)
 
     def test_run_of_an_activity_or_of_nothing(self):
         self.edit("run-01", lambda d: d["relationships"][0].update(target=self.address("pay-a1")))

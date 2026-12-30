@@ -108,7 +108,7 @@ entity_types:
           description: "As described: what people say. As documented: what a document says, whether or not anyone approved it. As observed: what logs or observation show. As prescribed: the approved way. To be: a proposed future way"
         definition_version:
           type: string
-          description: "Version of this definition. An automation specification can be made only from a definition that has one"
+          description: "Version of this definition, best as numbers divided by dots or hyphens, such as 1.10. Only then can the checks tell that a run followed an older one. An automation specification can be made only from a definition that has a version"
         status:
           type: string
           enum: [draft, confirmed, disputed, retired]
@@ -609,7 +609,7 @@ entity_types:
         definition_version:
           type: string
           minLength: 1
-          description: "definition_version of the process definition that the runs followed. A log cannot show it, so a person states it. The check compares it with the record: the same version, written in the same way, or an older one is right. The record of an older version is no longer there, so its activities and outcomes are not checked. Without a version, the counts are held to the record as it is now"
+          description: "definition_version of the process definition that the runs followed. A log cannot show it, so a person states it. The check compares it with the record: the same version, written in the same way, or an older one is right. An older one can be told only if both are numbers divided by dots or hyphens, perhaps after a v, such as 1.9 and 1.10. The record of an older version is no longer there, so its activities and outcomes are not checked. Without a version, the counts are held to the record as it is now"
         activity_counts:
           type: array
           items:

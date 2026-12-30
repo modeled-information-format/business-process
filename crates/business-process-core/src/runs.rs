@@ -9,7 +9,7 @@ use crate::records::Record;
 use crate::rules::shown;
 
 /// What is wrong with the version and the counts of one run.
-pub(crate) fn run(records: &Records, record: &Record) -> Vec<String> {
+pub(crate) fn run<'a>(records: &'a Records, record: &Record) -> Vec<String> {
     let version = &record.entity()["definition_version"];
     let activities = record.list("activity_counts");
     let decisions = record.list("decision_counts");
@@ -23,15 +23,19 @@ pub(crate) fn run(records: &Records, record: &Record) -> Vec<String> {
     }
     let mut found = Vec::new();
     let version_of = |process: &Record| shown(&process.entity()["definition_version"]);
+    let is_followed = |p: &&Record| version.is_null() || version_of(p) == shown(version);
     // The set no longer holds an older version, so nobody can tell what elements it had
-    let has_moved_on =
-        |p: &&Record| !version.is_null() && is_older(&shown(version), &version_of(p));
-    let held: Vec<&Record> = (followed.iter().copied())
-        .filter(|p| !has_moved_on(p))
-        .collect();
-    let is_whole = held.len() == followed.len();
-    let now: BTreeSet<String> = followed.iter().map(|p| version_of(p)).collect();
-    if !version.is_null() && is_whole && !now.contains(&shown(version)) {
+    let (moved_on, mut held): (Vec<&Record>, Vec<&Record>) = (followed.iter().copied())
+        .partition(|p| !version.is_null() && is_older(&shown(version), &version_of(p)));
+    let is_whole = moved_on.is_empty();
+    let direct = paths(&records.targets(record, "run-of"));
+    let is_direct = |p: &&Record| direct.contains(p.path.as_str());
+    // Of the processes that share the activity that the run is of, the version tells which one it was
+    if held.iter().any(|p| !is_direct(p) && is_followed(p)) {
+        held.retain(|p| is_direct(p) || is_followed(p));
+    }
+    if is_whole && !followed.iter().any(is_followed) {
+        let now: BTreeSet<String> = followed.iter().map(|p| version_of(p)).collect();
         let now: Vec<String> = now.into_iter().collect();
         found.push(format!(
             "followed version {}, which is not the version in the set and no older one; the set holds {}",
@@ -39,12 +43,19 @@ pub(crate) fn run(records: &Records, record: &Record) -> Vec<String> {
             now.join(", ")
         ));
     }
-    let parts: Vec<&Record> = (held.iter())
-        .flat_map(|p| records.targets(p, "has-element"))
-        .collect();
+    let parts_of = |processes: &[&'a Record]| -> Vec<&'a Record> {
+        let parts = processes.iter();
+        parts
+            .flat_map(|p| records.targets(p, "has-element"))
+            .collect()
+    };
+    let (parts, changed) = (parts_of(&held), parts_of(&moved_on));
     let part = |kind: &str, id: &str| {
-        let mut parts = parts.iter().copied();
-        parts.find(|p| p.kind() == kind && !id.is_empty() && p.id() == id)
+        let is_it = |p: &&&Record| p.kind() == kind && !id.is_empty() && p.id() == id;
+        // An element of a process that has moved on may have changed with it
+        let is_changed = changed.iter().any(|p| is_it(&p));
+        let mut parts = parts.iter().filter(|_| !is_changed);
+        parts.find(is_it).copied()
     };
     let counted = named(activities, "activity_id");
     let twice = repeated(&counted).into_iter();
@@ -72,10 +83,13 @@ pub(crate) fn run(records: &Records, record: &Record) -> Vec<String> {
     found
 }
 
+fn paths<'a>(records: &[&'a Record]) -> BTreeSet<&'a str> {
+    records.iter().map(|r| r.path.as_str()).collect()
+}
+
 /// The processes that a run is of, directly or by one of their activities.
 fn processes<'a>(records: &'a Records, run: &Record) -> Vec<&'a Record> {
-    let of = records.targets(run, "run-of");
-    let of: BTreeSet<&str> = of.iter().map(|r| r.path.as_str()).collect();
+    let of = paths(&records.targets(run, "run-of"));
     let is_of = |process: &&Record| {
         let mut parts = records.targets(process, "has-element").into_iter();
         of.contains(process.path.as_str()) || parts.any(|p| of.contains(p.path.as_str()))
