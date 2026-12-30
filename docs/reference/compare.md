@@ -26,6 +26,8 @@ The runs are all `process-run` records with a `run-of` link to the first definit
 
 ## The output
 
+A difference is **sure** if the records alone show it. If it could also be the same thing in other words, or if the import of a log left it open, it is **not sure**.
+
 The output is JSON with three lists:
 
 | List | What one entry is |
@@ -64,6 +66,7 @@ A record that both definitions name is the same on both sides. Two records are t
 - It is a disagreement if it leads to different steps, and each of the two steps has a match on the other side.
 - It is a disagreement if both have a `test` with the same `input`, the tests do not mean the same, and all their values are numbers, dates, or true and false.
 - Other tests that do not mean the same are not sure. So are conditions in different words, unless the two tests mean the same. Whether two wordings mean the same is for a person to say.
+- If only one side says when the outcome applies, there is no difference.
 
 **Rules** with different `statements` are not sure, for the same reason.
 
@@ -75,7 +78,7 @@ It is compared if both definitions are ordered (`flow_style`), for each two reco
 - They run at the same time: they lie on two ways of a parallel or inclusive split, as [import-log](import-log.md#2-which-values-count) has it.
 - Neither: a loop has both, or no way leads from one to the other.
 
-If the two sides say different things, and neither says the last one, it is a disagreement. If one of them says the last one, it is not sure. Pairs that have a record in common are one entry. So a step that was moved past three others gives one disagreement, not three.
+If the two sides say different things, and neither says the last one, it is a disagreement. If one of them says the last one, or one has a loop and the other no way, it is not sure. Pairs that have a record in common are one entry. So a step that was moved past three others gives one disagreement, not three.
 
 ## What is compared with runs
 
@@ -100,7 +103,7 @@ Each side needs evidence in the folder: for a definition, the `evidence-item` re
 
 If several sources differ from the first definition in the same way, they are one disagreement with several claims.
 
-**The claims** are first those of the first definition, one for each source behind its evidence, then those of the others in the order of their `entity_id`. A claim about a record that a source has ends with the exact quote, if there is one. If it rests on `--same` or `--rest-differs`, it says what a person stated.
+**The claims** are first those of the first definition, one for each source behind its evidence, then those of the others in the order of their `entity_id`. A claim about a record that a source has holds the exact quote, if there is one. A claim about the order, or that a source does not have something, stands once and has no quote. If it rests on `--same` or `--rest-differs`, it says what a person stated.
 
 **The suspected cause** comes only from the records:
 
@@ -108,7 +111,10 @@ If several sources differ from the first definition in the same way, they are on
 - otherwise `workaround`, if a `process-exception` with that `exception_kind` is one of the elements, or is an `exception-of` one of them;
 - otherwise `unknown`.
 
-Every new record is `open`. Who settles it changes the state, and adds a `decided-by` link.
+## Keep and settle the new records
+
+1. Move the new files into the folder with the records. Otherwise the next comparison reports the same differences as new.
+2. Every new record is `open`. To settle one, set `resolution_state` to `resolved` or `accepted-as-variant`, write the answer in `resolution` and the day in `resolved_on`, and add a `decided-by` link to the role that decided. `business-process check` reports a settled record without that link.
 
 ## The same difference again
 
@@ -138,4 +144,4 @@ The `id` and the `entity_id` of a record are made from its kind, what it asks, a
 | 2 | Wrong use |
 | 3 | The folder for the records is already there. Nothing is written into it |
 | 4 | A record or an option could not be used. The message says why, and what to do |
-| 5 | Writing failed. No new record is left |
+| 5 | Writing failed. If that was only the output, for example to a closed pipe, the new records are there. Otherwise none is left |

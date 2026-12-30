@@ -188,7 +188,7 @@ Without `--with`, the other definitions are those with the same `process_key`. T
 | `not_sure` | What may be a difference, and why that is open, such as two steps that may be the same under other names |
 | `already_recorded` | Differences that a record in the folder holds already. If one was settled, and newer runs still show it, they are named |
 
-With `--out`, each new disagreement is also written as a `source-disagreement` record, with what each source says and its evidence. The command does not say which source is right: a person settles it. What is not sure never becomes a record.
+With `--out`, each new disagreement is also written as a `source-disagreement` record, with what each source says and its evidence. Move these into the folder with the records, so that the next comparison knows them. The command does not say which source is right: [a person settles it](docs/reference/compare.md#keep-and-settle-the-new-records). What is not sure never becomes a record.
 
 If two records are the same step, role or rule under different names, say so with `--same <entity_id> <entity_id>`. The new records then say that a person matched them. The command ends with status 0 if there is nothing to look at, and with 1 if there is. [What compare finds, and how](docs/reference/compare.md) has every rule and the other statuses.
 
