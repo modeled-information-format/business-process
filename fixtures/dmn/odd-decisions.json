@@ -13,7 +13,8 @@
     "D5",
     "D6",
     "A2",
-    "A3"
+    "A3",
+    "D7"
    ]
   },
   "A1": {
@@ -42,7 +43,14 @@
      "label": "Due on"
     },
     {
-     "label": "Mixed"
+     "label": "Mixed",
+     "allowed_values": [
+      "2026-12-31",
+      "open"
+     ]
+    },
+    {
+     "label": "Fee__EUR_"
     }
    ],
    "followed-by": [
@@ -180,7 +188,7 @@
   },
   "D4": {
    "type": "decision-point",
-   "name": "Is it worth it?",
+   "name": "Is it worth > 5% (EUR)?",
    "gateway_kind": "exclusive",
    "direction": "split",
    "outcomes": [
@@ -272,12 +280,54 @@
    "status": "active",
    "governs-work": [
     "D1",
-    "D2"
+    "D2",
+    "A2"
    ]
   },
   "NOBODY": {
    "type": "role",
    "name": "Not stated in the sources"
+  },
+  "D7": {
+   "type": "decision-point",
+   "name": "When is it back?",
+   "gateway_kind": "exclusive",
+   "direction": "split",
+   "judgment_needed": true,
+   "outcomes": [
+    {
+     "label": "2027-03-31",
+     "test": {
+      "input": "Mixed",
+      "operator": "less",
+      "value": "2027-01-01"
+     },
+     "target_id": "A2"
+    },
+    {
+     "label": "Dear",
+     "test": {
+      "input": "Fee__EUR_",
+      "operator": "greater",
+      "value": 5
+     },
+     "target_id": "A3"
+    },
+    {
+     "label": "Never",
+     "target_id": "A3"
+    },
+    {
+     "label": "Later",
+     "is_default": true,
+     "target_id": "A2"
+    }
+   ],
+   "followed-by": [
+    "A2",
+    "A3",
+    "D6"
+   ]
   }
  }
 }

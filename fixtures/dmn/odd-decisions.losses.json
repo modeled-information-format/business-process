@@ -1,32 +1,40 @@
 {
  "process": "P",
- "drawn": {"decisions": 4, "tables": 3, "rows": 7, "inputs": 5, "rules": 1, "roles": 2},
+ "drawn": {"decisions": 5, "tables": 4, "rows": 9, "inputs": 7, "rules": 1, "roles": 2},
  "shown_otherwise": [
   {
    "what": "An outcome without a `test` has no row in the table. It stands in the description, so the table alone does not decide",
-   "elements": ["D2"]
+   "elements": ["D2", "D7"]
+  },
+  {
+   "what": "An outcome without a row can apply where no row fits. So the table does not give the default, which stands in the description",
+   "elements": ["D7"]
   },
   {
    "what": "No outcome has a `test` that a table could hold, so there is no table. The outcomes stand in the description",
    "elements": ["D4"]
   },
   {"what": "The name of an input has signs that FEEL could read in another way, so it is written with `_`", "elements": ["D3"]},
-  {"what": "The record of this decision is retired. It is there like any other, and its description says so", "elements": ["D3"]}
+  {"what": "The name of the decision has signs that FEEL does not allow, so they are `_`. Its `label` has the name", "elements": ["D4"]},
+  {"what": "The record of this decision is retired. It is there like any other, and its description says so", "elements": ["D3"]},
+  {"what": "Two inputs would have one name in FEEL, so one has a `_` more", "elements": ["D7"]}
  ],
  "lost": [
+  {"what": "A link `followed-by` that no outcome leads along", "elements": ["D7"]},
   {"what": "A link to a stand-in for somebody whom the sources do not name", "elements": ["D3"]},
   {
    "what": "Nobody chooses here: all ways are taken, the first event decides, or ways only meet. DMN has no decision for that",
    "elements": ["D5", "D6"]
   },
   {"what": "The `test` of an outcome that is the default, or that FEEL has no way to write", "elements": ["D4"]},
-  {"what": "`judgment_needed` of a decision-point", "elements": ["D4"]},
+  {"what": "What a rule governs beside the decisions in the file", "elements": ["R1"]},
+  {"what": "`judgment_needed` of a decision-point", "elements": ["D4", "D7"]},
   {"what": "`status` of a decision-point", "elements": ["D3"]},
   {"what": "`status` of a process-rule", "elements": ["R1"]},
   {"what": "The links `has-element`", "elements": ["P"]},
   {
    "what": "The text of a record, and what its front matter has beside `entity` and `relationships`",
-   "elements": ["D1", "D2", "D3", "D4", "DESK", "HEAD", "P", "R1"]
+   "elements": ["D1", "D2", "D3", "D4", "D7", "DESK", "HEAD", "P", "R1"]
   },
   {"what": "Records of the type decision-point", "elements": ["D5", "D6"]},
   {"what": "Records of the type process-activity", "elements": ["A1", "A2", "A3"]},

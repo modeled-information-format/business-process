@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<definitions xmlns="https://www.omg.org/spec/DMN/20240513/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" xmlns:mif="urn:mif:business-process" id="PAY_decisions" name="Pay a supplier invoice" namespace="urn:mif:business-process" exporter="business-process" exporterVersion="0.1.0" mif:record="urn:mif:16dcd319-d2f7-5d02-82be-dc4c76884cbe">
+<definitions xmlns="https://www.omg.org/spec/DMN/20240513/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" xmlns:mif="urn:mif:business-process" id="PAY_decisions" name="Pay a supplier invoice" namespace="urn:mif:business-process" exporter="business-process" exporterVersion="0.1.0" mif:record="urn:mif:16dcd319-d2f7-5d02-82be-dc4c76884cbe" mif:entity="PAY">
   <inputData id="PAY_input_1" name="Match result">
     <variable id="PAY_input_1_variable" name="Match result" typeRef="string"/>
   </inputData>

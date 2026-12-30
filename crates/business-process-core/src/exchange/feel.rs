@@ -105,6 +105,27 @@ pub(super) fn name(label: &str) -> String {
     name
 }
 
+/// A name for a decision: the signs that a name in FEEL cannot have are `_`.
+pub(super) fn title(label: &str) -> String {
+    let is_allowed = |sign: char| {
+        is_first(sign)
+            || sign.is_ascii_digit()
+            || matches!(sign, '?' | ' ' | '.' | '/' | '-' | '\u{2019}' | '+' | '*')
+    };
+    let signs = label.trim().chars();
+    let mut name: String = signs
+        .map(|sign| if is_allowed(sign) { sign } else { '_' })
+        .collect();
+    let is_kept = name
+        .split(' ')
+        .next()
+        .is_some_and(|word| KEPT.contains(&word));
+    if is_kept || !name.starts_with(is_first) {
+        name.insert(0, '_');
+    }
+    name
+}
+
 /// The test as a cell of a decision table, or nothing if FEEL has no way to write it.
 pub(super) fn cell(test: &Value) -> Option<String> {
     let given = &test["value"];

@@ -26,10 +26,12 @@ Each decision that is a split of the kind `exclusive` or `inclusive`. At a `para
 | A decision | A decision with its `question`. The labels of its outcomes are the allowed answers |
 | The `input` of a test | Input data, and a column of the table. If every step that gives this output has `allowed_values`, these are the values of the column |
 | An outcome with a `test` | A row. The label is the answer, and the `condition` is the description. A note in the row says which step comes next |
-| The outcome with `is_default` | The answer if no row fits. Its `condition` stands in the description of the decision |
-| Any other outcome | The description of the decision, with the `condition`. The table then cannot decide alone, and the report says so |
+| The outcome with `is_default` | The answer if no row fits. The description of the decision has it too |
+| Any other outcome | The description of the decision, with the `condition` and the next step. The table then cannot decide alone, and the report says so |
 | `decided-by` | The role as an organization unit that makes the decision. All of them, not only the first |
-| A rule that names the decision in `governs-work` | A knowledge source, with the statements of the rule |
+| A rule that names the decision in `governs-work` or `applies_to_ids` | A knowledge source, with the statements of the rule. The report says if it governs something else too |
+
+**If an outcome has no row,** because its condition is only in words, the table does not give the default either. Else it would answer with the default although the other outcome may apply. So for some values the table gives no answer, and a person has to read the description. The report names these decisions.
 
 A decision without any `test` has no table. An outcome that is the default needs no `test`. If it has one, that is lost, and the report says so.
 
@@ -47,7 +49,9 @@ A decision without any `test` has no table. An outcome that is the default needs
 
 A text of the form `2026-12-29` is a date, and is written `date("2026-12-29")`. The [mappings of the ontology](../../ontologies/business-process.mappings.ttl) give the same rules.
 
-**The names of inputs.** FEEL, the language of DMN, could read a name such as `Fee (EUR)` in another way. So it is written `Fee__EUR_`, and the label of the column has the name from the records. Whoever runs the table has to give the value under the changed name. The report lists these decisions.
+**The names of inputs.** FEEL, the language of DMN, could read a name such as `Fee (EUR)` in another way. So it is written `Fee__EUR_`, and the label of the column has the name from the records. Whoever runs the table has to give the value under the changed name. The report lists these decisions. A column has no type if the allowed values of the input are of several types.
+
+**The names of decisions** may have fewer signs in DMN than in the records. Each sign that FEEL does not allow is written `_`, and the `label` of the decision has the name from the records.
 
 ## Is it right?
 

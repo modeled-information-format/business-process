@@ -41,9 +41,13 @@ struct Input<'a> {
 struct Decision<'a> {
     record: &'a Record,
     id: String,
+    /// Its name in FEEL.
+    name: String,
     /// The outcomes that are rows of the table: the outcome, its input, and the cell.
     rows: Vec<(&'a Value, usize, String)>,
     default: Option<&'a Value>,
+    /// Whether another outcome than the default has no row.
+    is_open: bool,
     /// Its rules and people, by their places.
     rules: Vec<usize>,
     people: Vec<usize>,
@@ -103,6 +107,8 @@ impl<'a> Decisions<'a> {
                 found.add(records, &steps, step, &rules);
             }
         }
+        found.name_decisions();
+        found.note_rules(records);
         found
     }
 
@@ -147,16 +153,23 @@ impl<'a> Decisions<'a> {
             let what = "`is_default` of every outcome but the first that has it";
             self.notes.lost(what, step);
         }
-        let without = outcomes
-            .iter()
-            .filter(|one| one["test"].is_null() && one["is_default"] != true);
+        let is_open = |one: &&Value| {
+            let has_row = rows.iter().any(|(row, _, _)| std::ptr::eq(*row, *one));
+            !has_row && one["is_default"] != true
+        };
+        let is_open = outcomes.iter().any(|one| is_open(&one));
         if rows.is_empty() {
             let what = "No outcome has a `test` that a table could hold, so there is no table. The outcomes stand in the description";
             self.notes.shown(what, step);
-        } else if without.count() > 0 {
+        } else if is_open {
             let what = "An outcome without a `test` has no row in the table. It stands in the description, so the table alone does not decide";
             self.notes.shown(what, step);
         }
+        if default.is_some() && is_open && !rows.is_empty() {
+            let what = "An outcome without a row can apply where no row fits. So the table does not give the default, which stands in the description";
+            self.notes.shown(what, step);
+        }
+        self.note_next(records, step);
         let about = rules.iter().copied().filter(|rule| {
             governed(records, rule)
                 .iter()
@@ -173,11 +186,65 @@ impl<'a> Decisions<'a> {
         self.all.push(Decision {
             record: step,
             id,
+            name: String::new(),
             rows,
             default,
+            is_open,
             rules,
             people,
         });
+    }
+
+    /// Notes what the file does not say about the steps after a decision.
+    fn note_next(&mut self, records: &'a Records, step: &'a Record) {
+        let outcomes = step.list("outcomes");
+        let next = after(records, step);
+        if outcomes
+            .iter()
+            .any(|one| !next.iter().any(|to| leads_to(one, to)))
+        {
+            let what = "An outcome that does not lead to a step in the folder";
+            self.notes.lost(what, step);
+        }
+        if next
+            .iter()
+            .any(|to| !outcomes.iter().any(|one| leads_to(one, to)))
+        {
+            let what = "A link `followed-by` that no outcome leads along";
+            self.notes.lost(what, step);
+        }
+    }
+
+    /// Gives each decision a name that nothing else in the file has.
+    fn name_decisions(&mut self) {
+        let mut used: Vec<String> = self.inputs.iter().map(|input| input.name.clone()).collect();
+        for decision in &mut self.all {
+            let given = decision.record.text("name");
+            let mut name = feel::title(given);
+            while used.contains(&name) {
+                name.push('_');
+            }
+            if name != given {
+                let what = "The name of the decision has signs that FEEL does not allow, so they are `_`. Its `label` has the name";
+                self.notes.shown(what, decision.record);
+            }
+            used.push(name.clone());
+            decision.name = name;
+        }
+    }
+
+    /// Notes the rules that are about more than the decisions in the file.
+    fn note_rules(&mut self, records: &'a Records) {
+        let is_here = |path: &str| self.all.iter().any(|one| one.record.path == path);
+        for (_, rule) in &self.rules {
+            let ids = rule.list("applies_to_ids").iter().filter_map(Value::as_str);
+            let mut unknown = ids.filter(|id| records.by_id(id).is_none());
+            let mut others = governed(records, rule).into_iter();
+            if others.any(|one| !is_here(&one.path)) || unknown.next().is_some() {
+                let what = "What a rule governs beside the decisions in the file";
+                self.notes.lost(what, rule);
+            }
+        }
     }
 
     /// The place of what a test compares.
@@ -187,7 +254,21 @@ impl<'a> Decisions<'a> {
             let what = "The name of an input has signs that FEEL could read in another way, so it is written with `_`";
             self.notes.shown(what, step);
         }
-        let kind = feel::kind(&test["value"]);
+        let place = self.input_place(steps, label, feel::kind(&test["value"]));
+        let given = self.inputs.get(place).map(|input| input.name.as_str());
+        if given != Some(&feel::name(label)) {
+            let what = "Two inputs would have one name in FEEL, so one has a `_` more";
+            self.notes.shown(what, step);
+        }
+        place
+    }
+
+    fn input_place(
+        &mut self,
+        steps: &Steps<'a>,
+        label: &'a str,
+        kind: Option<&'static str>,
+    ) -> usize {
         if let Some(place) = self.inputs.iter().position(|input| input.label == label) {
             if let Some(input) = self
                 .inputs
@@ -213,6 +294,8 @@ impl<'a> Decisions<'a> {
                 allowed.push(value);
             }
         }
+        // A type that one of its own values does not have would be wrong
+        let kind = kind.filter(|kind| allowed.iter().all(|one| feel::kind(one) == Some(kind)));
         let number = self.inputs.len() + 1;
         let id = self
             .ids
@@ -263,8 +346,8 @@ impl<'a> Decisions<'a> {
             ("namespace", "urn:mif:business-process"),
             ("exporter", "business-process"),
             ("exporterVersion", env!("CARGO_PKG_VERSION")),
-            ("mif:record", self.definition.urn.as_str()),
         ]);
+        attributes.extend(origin(self.definition, &self.id));
         xml.open("definitions", &attributes);
         for input in &self.inputs {
             let id = self.ids.of(&format!("{}_variable", input.id));
@@ -309,16 +392,18 @@ impl<'a> Decisions<'a> {
             return;
         };
         let (id, record) = (decision.id.as_str(), decision.record);
-        let mut attributes = vec![("id", id), ("name", record.text("name"))];
+        let mut attributes = vec![("id", id), ("name", decision.name.as_str())];
+        let label = Some(record.text("name")).filter(|label| *label != decision.name);
+        attributes.extend(label.map(|label| ("label", label)));
         attributes.extend(origin(record, id));
         xml.open("decision", &attributes);
-        tell(xml, "description", &decision.description());
+        tell(xml, "description", &decision.description(records));
         tell(xml, "question", record.text("question"));
         let labels = record.list("outcomes").iter();
         let labels: Vec<&str> = labels.filter_map(|one| one["label"].as_str()).collect();
         tell(xml, "allowedAnswers", &labels.join(", "));
         let variable = self.ids.of(&format!("{id}_variable"));
-        let mut attributes = vec![("id", variable.as_str()), ("name", record.text("name"))];
+        let mut attributes = vec![("id", variable.as_str()), ("name", decision.name.as_str())];
         // An inclusive decision can have several answers, which is a list
         let is_one = record.text("gateway_kind") == "exclusive";
         attributes.extend(is_one.then_some(("typeRef", "string")));
@@ -364,7 +449,7 @@ impl<'a> Decisions<'a> {
         let decisions = self
             .all
             .iter()
-            .map(|one| (one.id.clone(), one.record.text("name")));
+            .map(|one| (one.id.clone(), one.name.as_str()));
         let inputs = self
             .inputs
             .iter()
@@ -442,7 +527,7 @@ struct Need {
 
 impl Decision<'_> {
     /// What the table does not hold: the default, and outcomes without a row.
-    fn description(&self) -> String {
+    fn description(&self, records: &Records) -> String {
         let mut lines = Vec::new();
         if !self.record.is_current() {
             lines.push("The record of this decision is retired.".to_owned());
@@ -458,21 +543,28 @@ impl Decision<'_> {
             let label = outcome["label"].as_str().unwrap_or_default();
             let condition = outcome["condition"].as_str().unwrap_or_default().trim();
             let is_default = self.default.is_some_and(|one| std::ptr::eq(one, outcome));
-            let when = if is_default {
-                "if no other outcome applies"
-            } else {
-                ""
+            let when = match (is_default, condition) {
+                (true, _) => "if no other outcome applies",
+                (false, "") => "no condition is stated",
+                _ => "",
             };
-            let parts: Vec<&str> = [when, condition]
-                .into_iter()
-                .filter(|part| !part.is_empty())
-                .collect();
-            if !parts.is_empty() {
-                lines.push(format!("{label}: {}", parts.join(". ")));
-            }
+            let next = next_step(records, self.record, outcome);
+            let next = next
+                .map(|next| format!("Next step: {next}"))
+                .unwrap_or_default();
+            let parts = [when, condition.trim_end_matches('.'), &next].into_iter();
+            let parts: Vec<&str> = parts.filter(|part| !part.is_empty()).collect();
+            lines.push(format!("{label}: {}", parts.join(". ")));
         }
         lines.join("\n")
     }
+}
+
+/// The step that an outcome leads to, for people.
+fn next_step(records: &Records, decision: &Record, outcome: &Value) -> Option<String> {
+    let mut next = after(records, decision).into_iter();
+    let next = next.find(|to| leads_to(outcome, to))?;
+    Some(format!("{} ({})", next.text("name"), next.name()))
 }
 
 fn table(
@@ -503,13 +595,12 @@ fn table(
     }
     let id = ids.of(&format!("{of}_answer"));
     xml.open("output", &[("id", &id), ("typeRef", "string")]);
-    let labels: Vec<&Value> = record
-        .list("outcomes")
-        .iter()
-        .map(|one| &one["label"])
-        .collect();
-    values(xml, "outputValues", &labels);
-    if let Some(default) = decision.default {
+    let labels = record.list("outcomes").iter();
+    let labels = labels.filter_map(|one| one["label"].as_str());
+    // A label is always a text, also if it looks like a date
+    let labels: Vec<String> = labels.map(feel::text).collect();
+    entry(xml, "outputValues", &labels.join(", "));
+    if let Some(default) = decision.default.filter(|_| !decision.is_open) {
         entry(
             xml,
             "defaultOutputEntry",
@@ -534,10 +625,7 @@ fn table(
             "outputEntry",
             &feel::text(outcome["label"].as_str().unwrap_or_default()),
         );
-        let next = after(records, record)
-            .into_iter()
-            .find(|to| leads_to(outcome, to));
-        let next = next.map(|to| format!("{} ({})", to.text("name"), to.name()));
+        let next = next_step(records, record, outcome);
         entry(xml, "annotationEntry", &next.unwrap_or_default());
         xml.close();
     }

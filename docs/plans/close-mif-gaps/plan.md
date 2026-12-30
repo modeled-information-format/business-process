@@ -186,7 +186,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 **Validations**
 - Every exported file passes the official schema, and every imported record passes the Phase 1 checks.
-- One independent BPMN tool opens the file through a script, so that this can be repeated. The tool is not chosen yet.
+- One independent BPMN tool opens the file through a script, so that this can be repeated. The tests use `bpmn-moddle` for it, the reader inside the BPMN tool bpmn-js.
 
 **Evaluation:** none needed, because every result is exact.
 
@@ -271,5 +271,5 @@ Interviews and desktop samples are therefore tested on invented material only.
 - **Where BPMN, DMN and OCEL support lives:** the process system is proposed in Phase 4.
 - **When the work of the [other plan](../other-mif-gaps/plan.md) is done,** before, between or after these phases.
 - **What carries out an automated workflow** in Phase 5: which program starts each step, waits for approvals and records what happened. Settled with you before Phase 5 begins.
-- **The licences** of the BPMN, DMN and OCEL schemas, and **the independent BPMN tool** that opens the exported files. Both are needed for Phase 4.
+- **The licences** of the BPMN, DMN and OCEL schemas. They are needed for Phase 4. The repository holds no copy of the BPMN and DMN schemas: a script fetches them.
 - **Target scores** for search and agent runs. They are settled with you before the first scored run of each. Quotes, kept changes and refused actions already have a target of every case.

@@ -42,7 +42,10 @@ pub(super) const DMN: Carried = Carried {
             "decision-point",
             &["question", "gateway_kind", "direction", "outcomes"],
         ),
-        ("process-rule", &["statements", "constraint_type"]),
+        (
+            "process-rule",
+            &["statements", "constraint_type", "applies_to_ids"],
+        ),
     ],
     links: &["followed-by", "decided-by", "governs-work"],
 };
