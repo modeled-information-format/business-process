@@ -1,5 +1,6 @@
 //! The `business-process` command.
 
+mod assess;
 mod compare;
 mod export_github;
 mod import_desktop;
@@ -87,6 +88,13 @@ enum Command {
     /// Exit status: 0 done, 2 wrong use, 4 the process is not clear or a record could not be read,
     /// 5 writing the result failed.
     ReadBack(read_back::ReadBack),
+    /// Says for one activity or decision whether to automate it, to assist the person, to simplify it
+    /// first, or to leave it with a person, with the reasons that its records give. Prints JSON.
+    /// With --out it also writes the assessment as a record. It advises, and a person decides.
+    ///
+    /// Exit status: 0 done, 2 wrong use, 3 the file for the record is already there, 4 a record
+    /// could not be used, 5 writing failed. If that was the output only, the record is there.
+    Assess(assess::Assess),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -148,6 +156,7 @@ fn main() -> ExitCode {
             Err(stopped) => Err(stopped),
         },
         Command::ReadBack(read_back) => read_back.run(),
+        Command::Assess(assess) => assess.run(),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {

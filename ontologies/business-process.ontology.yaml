@@ -947,7 +947,8 @@ entity_types:
           description: "What was weighed, such as volume, exception rate, stability of rules, harm if wrong, and workers' preference"
         assessor_kind:
           type: string
-          enum: [person, model, both]
+          enum: [person, model, both, code]
+          description: "Who weighed the factors. Code: the rules of business-process assess, from the records alone. Both: a person and a model"
         system_assessed:
           type: string
           description: "Model or tool version the judgment is about"

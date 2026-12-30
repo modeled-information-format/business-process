@@ -1,7 +1,9 @@
 //! Checks a set of MIF process records as a process, which no single record can show, and counts
 //! event logs into run summaries. It also makes such a log from GitHub
-//! records, turns short desktop samples into evidence, compares the sources of a process, and tells it in plain sentences.
+//! records, turns short desktop samples into evidence, compares the sources of a process, tells it in
+//! plain sentences, and says whether to automate it.
 
+mod automation;
 mod compare;
 mod desktop;
 mod entities;
@@ -19,6 +21,7 @@ mod rules;
 mod runs;
 mod splits;
 
+pub use automation::{Assessment, AssessmentError, assess};
 pub use compare::{CompareError, Comparing, Comparison};
 pub use desktop::{DesktopError, DesktopImport, DesktopSample, Statement};
 pub use error::CheckError;

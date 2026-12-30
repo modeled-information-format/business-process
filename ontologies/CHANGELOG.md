@@ -14,3 +14,4 @@ The ontology is a draft and is not published. The skill in `skills/extract-proce
 - `confirmations`, on all six types that have an `evidence_level`: the role in which someone confirmed the record, and the day.
 - `activity_type` can be `not-stated`, for an activity whose sources do not say how it is done.
 - `skipped_counts` of a run: in how many cases an activity was left out, or came too late, although the process requires it.
+- `assessor_kind` of an assessment can be `code`: the rules of `business-process assess` weighed the records.
