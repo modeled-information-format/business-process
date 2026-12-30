@@ -1,0 +1,11 @@
+{
+  "name": "business-process-other-tools",
+  "private": true,
+  "description": "Independent open-source tools that the tests hold our BPMN and DMN files to",
+  "type": "module",
+  "engines": { "node": ">=20.12" },
+  "dependencies": {
+    "bpmn-moddle": "10.4.0",
+    "feelin": "8.10.0"
+  }
+}

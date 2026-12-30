@@ -16,6 +16,14 @@ updates:
     commit-message:
       prefix: "chore(deps)"
 
+  - package-ecosystem: "npm"
+    directory: "/tests/other-tools"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore(deps)"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
