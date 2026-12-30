@@ -32,7 +32,7 @@ The rules under "What governs development" in the main plan apply here too: case
 
 1. **Link names:** 14 ontologies have names with underscores, which no document can use. Rename them with hyphens, as ADR-023 says. This needs ADR-023 to be accepted.
 2. **Example** (done with `ontologies` 155)**:** `resolved_by` in `docs/how-to/add-a-domain-ontology.md` is now `resolved-by`.
-3. **Corpus check:** report trait conflicts, unknown keys, and link names that documents cannot use.
+3. **Corpus check:** report conflicts between traits, relationships and namespace type hints, unknown keys, and link names that documents cannot use.
 
 **Tests:** one planted fault for each kind of problem, each with a correct twin that passes. These extend `scripts/tests/test_ontology_validation.py`.
 
@@ -70,8 +70,9 @@ This builds on the shared cases of [MIF 424](https://github.com/modeled-informat
 
 1. **Attribute values:** check them, including trait fields. Today the plugin checks only that required ones are present.
 2. **Strict mode:** an optional setting that refuses to save a faulty record through the plugin's own commands. Warnings are only advice today.
+3. **Inheritance rules:** follow what `MIF` 432 settled for discovery patterns and for the type hints of namespaces, once it is published.
 
-**Tests:** the shared cases for ontology checks give the same result here as in `mif-rs`.
+**Tests:** the shared cases for ontology checks give the same result here as in `mif-rs`. Discovery patterns have no shared cases yet, so the plugin needs a test of its own for them.
 
 **Validations:** the plugin's own example files still give the same result, apart from the new problems expected.
 
