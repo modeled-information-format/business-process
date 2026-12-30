@@ -216,7 +216,7 @@ entity_types:
           items:
             type: string
             minLength: 1
-          description: "The names that events of this activity have in a log. They are compared exactly. Without this list, the name of the activity counts. With it, only the names in it count. In one process, a name can belong to one activity only"
+          description: "The names that events of this activity have in a log. They are compared exactly. Without this list, the name of the activity counts. With it, only the names in it count. In one process, a name can belong to one activity only. The checks report one that does not, unless it is only the name of several activities without a list"
         display_order:
           type: integer
           minimum: 1
@@ -642,7 +642,7 @@ entity_types:
               unclear_count:
                 type: integer
                 minimum: 0
-                description: "How many of these times the log shows no single outcome. If it is missing, there were none"
+                description: "How many of these times the logged value does not say what was decided, for example because it is not an allowed value. Several outcomes at once are clear where the split allows them. If it is missing, it is 0"
               outcome_counts:
                 type: array
                 items:

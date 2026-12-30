@@ -438,7 +438,7 @@ class PlantedErrors(unittest.TestCase):
     def count(self, **fields):
         """Sets fields of the run, and returns what both checkers say of it."""
         self.edit("run-01", lambda d: d["entity"].update(fields))
-        return [p.partition("run-01.md: ")[2] for p in self.problems()]
+        return [p.partition("run-01.md: ")[2] for p in self.problems() if "run-01.md: " in p]
 
     def decide(self, count, *taken, **more):
         """The run with these counts for the outcomes of the decision."""
@@ -454,7 +454,7 @@ class PlantedErrors(unittest.TestCase):
                 ("exclusive", 10, 6, 2, {"unclear_count": 0}, [f"the outcomes of PAY-D1 add up to 8, not to 10, {clear}"]),
                 ("exclusive", 8, 6, 3, {}, [f"the outcomes of PAY-D1 add up to 9, not to 8, {clear}"]),
                 ("event-based", 8, 6, 3, {}, [f"the outcomes of PAY-D1 add up to 9, not to 8, {clear}"]),
-                ("exclusive", 1, 0, 0, {"unclear_count": 2}, ["PAY-D1 came up 1 times, but is unclear 2 times"]),
+                ("exclusive", 1, 0, 0, {"unclear_count": 2}, ["PAY-D1 has the count 1, but the higher unclear_count 2"]),
                 ("parallel", 8, 8, 8, {}, []),
                 ("parallel", 8, 8, 7, {}, [f"outcome Differ of PAY-D1 has the count 7, less than 8, {clear}"]),
                 ("parallel", 8, 9, 8, {}, [over]),
@@ -511,6 +511,30 @@ class PlantedErrors(unittest.TestCase):
         self.assertEqual(self.decide(2, ("Yes", 1), ("No", 0)), [])
         self.assertEqual(self.decide(2, ("Yes", 3), ("Yes", 0)), ["counts outcome Yes of PAY-D1 more than once"])
         self.assertEqual(self.decide(2, ("Yes", 3)), ["outcome Yes of PAY-D1 has the count 3, more than 2, the times that its outcome is clear"])
+
+    def test_counts_are_written_alike_by_both_checkers(self):
+        for number, text in ((2**60, "1152921504606847000"), (1e30, "1" + "0" * 30), (1e-7, "0.0000001"), (0.00001, "0.00001"), (2.5, "2.5")):
+            with self.subTest(number):
+                self.assertIn(f"the outcomes of PAY-D1 add up to {text}, not to 0, the times that its outcome is clear",
+                              self.decide(0, ("Agree", number), ("Differ", 0)))
+
+    def test_decision_without_outcomes_yet(self):
+        self.edit("pay-d1", lambda d: d["entity"].update(outcomes=[]))
+        self.assertEqual(self.decide(0), [])
+        self.assertEqual(self.decide(-0.0), [])
+        self.assertEqual(self.decide(5), ["the outcomes of PAY-D1 add up to 0, not to 5, the times that its outcome is clear"])
+
+    def test_run_of_an_activity_that_two_processes_share(self):
+        activity = self.address("pay-a1")
+        self.edit("pay", lambda d: d["entity"].update(definition_version="2"))
+        self.edit("auto-1", lambda d: d["entity"].update(source_definition_version="2"))
+        other = rust.front(self.docs / "pay.md")
+        other.update(id="other", relationships=[{"type": "has-element", "target": activity}])
+        other["entity"].update(entity_id="PAY2", definition_version="1", flow_style="mixed")
+        (self.docs / "other.md").write_text(f"---\n{yaml.safe_dump(other)}---\nOther.\n")
+        self.edit("run-01", lambda d: d["relationships"][0].update(target=activity))
+        self.assertEqual(self.count(definition_version="1", activity_counts=[{"activity_id": "PAY-A0", "count": 1}]), [])
+        self.assertEqual(self.count(definition_version="2"), ["counts activity PAY-A0, which is no activity of the process"])
 
     def test_run_of_an_activity_or_of_nothing(self):
         self.edit("run-01", lambda d: d["relationships"][0].update(target=self.address("pay-a1")))

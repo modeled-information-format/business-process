@@ -725,12 +725,13 @@ def wrong_counts(entity, processes):
         return ["has counts or a version, but no run-of link that leads to a process"]
     out, versions = [], [shown(process.get("definition_version")) for process, _ in processes]
     held = [parts for (_, parts), now in zip(processes, versions, strict=True) if version is None or now == shown(version)]
-    if not held and not any(is_older(shown(version), now) for now in versions):
+    # The set no longer holds an older version, so nobody can tell what elements it had
+    whole = version is None or not any(is_older(shown(version), now) for now in versions)
+    if not held and whole:
         out.append(f"followed version {shown(version)}, which is not the version in the set and no older one; "
                    f"the set holds {', '.join(sorted(set(versions)))}")
         held = [parts for _, parts in processes]
 
-    # The set no longer holds an older version, so nobody can tell what elements it had
     def part(kind, ref):
         return next((e for parts in held for e in parts
                      if text_of(e, "entity_type") == kind and ref and text_of(e, "entity_id") == ref), None)
@@ -738,12 +739,13 @@ def wrong_counts(entity, processes):
     counted = [shown(row.get("activity_id")) for row in activities]
     out += [f"counts activity {ref} more than once" for ref in repeated(counted)]
     out += [f"counts activity {ref}, which is no activity of the process" for ref in sorted(set(counted))
-            if held and part("process-activity", ref) is None]
+            if whole and part("process-activity", ref) is None]
     out += [f"counts decision {ref} more than once" for ref in repeated(shown(row.get("decision_id")) for row in decisions)]
     for row in decisions:
         ref = shown(row.get("decision_id"))
         split = part("decision-point", ref)
-        if held and (split or {}).get("direction") != "split":
+        split = split if split and split.get("direction") == "split" else None
+        if whole and split is None:
             out.append(f"counts decision {ref}, which is no split of the process")
         else:
             out += wrong_decision(ref, row, split)
@@ -764,18 +766,18 @@ def wrong_decision(ref, row, split):
     # The check against the ontology reports a number that is missing or of the wrong kind
     if out or not all(isinstance(one, (int, float)) and not isinstance(one, bool) for one in numbers):
         return out
-    count, unclear, *numbers = map(float, numbers)  # as the Rust command reads them
+    count, unclear, *numbers = (float(one) + 0.0 for one in numbers)  # as the Rust command reads them, with 0 for -0
     return wrong_sums(ref, text_of(split or {}, "gateway_kind"), count, unclear, dict(zip(labels, numbers, strict=True)))
 
 
 def wrong_sums(ref, kind, count, unclear, taken):
     """Whether the counts of the outcomes fit how often the decision came up."""
     def plain(number):
-        return str(int(number)) if number.is_integer() else str(number)
+        return f"{Decimal(repr(number)):f}".removesuffix(".0")  # as the Rust command writes it
 
     clear, total = count - unclear, sum(taken.values(), 0.0)
     if clear < 0:
-        return [f"{ref} came up {plain(count)} times, but is unclear {plain(unclear)} times"]
+        return [f"{ref} has the count {plain(count)}, but the higher unclear_count {plain(unclear)}"]
     times = f"{plain(clear)}, the times that its outcome is clear"
     if kind in ("exclusive", "event-based"):
         return [f"the outcomes of {ref} add up to {plain(total)}, not to {times}"] if total != clear else []

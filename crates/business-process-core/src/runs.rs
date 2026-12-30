@@ -26,7 +26,9 @@ pub(crate) fn run(records: &Records, record: &Record) -> Vec<String> {
     let is_followed = |p: &&Record| version.is_null() || version_of(p) == shown(version);
     let mut held: Vec<&Record> = followed.iter().copied().filter(is_followed).collect();
     let now: BTreeSet<String> = followed.iter().map(|p| version_of(p)).collect();
-    if held.is_empty() && !now.iter().any(|now| is_older(&shown(version), now)) {
+    // The set no longer holds an older version, so nobody can tell what elements it had
+    let is_whole = version.is_null() || !now.iter().any(|now| is_older(&shown(version), now));
+    if held.is_empty() && is_whole {
         let now: Vec<String> = now.into_iter().collect();
         found.push(format!(
             "followed version {}, which is not the version in the set and no older one; the set holds {}",
@@ -35,8 +37,6 @@ pub(crate) fn run(records: &Records, record: &Record) -> Vec<String> {
         ));
         held = followed;
     }
-    // The set no longer holds an older version, so nobody can tell what elements it had
-    let is_held = !held.is_empty();
     let parts: Vec<&Record> = (held.iter())
         .flat_map(|p| records.targets(p, "has-element"))
         .collect();
@@ -50,7 +50,7 @@ pub(crate) fn run(records: &Records, record: &Record) -> Vec<String> {
     let counted: BTreeSet<String> = counted.into_iter().collect();
     let unknown = counted
         .iter()
-        .filter(|id| is_held && part("process-activity", id).is_none());
+        .filter(|id| is_whole && part("process-activity", id).is_none());
     found.extend(
         unknown.map(|id| format!("counts activity {id}, which is no activity of the process")),
     );
@@ -59,7 +59,7 @@ pub(crate) fn run(records: &Records, record: &Record) -> Vec<String> {
     for row in decisions {
         let id = shown(&row["decision_id"]);
         let split = part("decision-point", &id).filter(|d| d.text("direction") == "split");
-        if is_held && split.is_none() {
+        if is_whole && split.is_none() {
             found.push(format!(
                 "counts decision {id}, which is no split of the process"
             ));
@@ -103,13 +103,13 @@ fn decision(id: &str, row: &Value, split: Option<&Record>) -> Vec<String> {
         found.extend(left_out.map(|label| format!("has no count for outcome {label} of {id}")));
     }
     // The check against the ontology reports a number that is missing or of the wrong kind
-    let numbers: Option<Vec<f64>> = rows.iter().map(|o| o["count"].as_f64()).collect();
+    let numbers: Option<Vec<f64>> = rows.iter().map(|o| number(&o["count"])).collect();
     let unclear = match &row["unclear_count"] {
         Value::Null => Some(0.0),
-        other => other.as_f64(),
+        other => number(other),
     };
     if let (true, Some(numbers), Some(unclear), Some(count)) =
-        (found.is_empty(), numbers, unclear, row["count"].as_f64())
+        (found.is_empty(), numbers, unclear, number(&row["count"]))
     {
         let kind = split.map_or("", |s| s.text("gateway_kind"));
         return sums(id, kind, count, unclear, &labels, &numbers);
@@ -129,15 +129,15 @@ fn sums(
     let clear = count - unclear;
     if clear < 0.0 {
         return vec![format!(
-            "{id} came up {count} times, but is unclear {unclear} times"
+            "{id} has the count {count}, but the higher unclear_count {unclear}"
         )];
     }
     let times = format!("{clear}, the times that its outcome is clear");
-    let sum: f64 = numbers.iter().sum();
+    let sum = numbers.iter().fold(0.0, |sum, number| sum + number);
     if matches!(kind, "exclusive" | "event-based") {
         let line = format!("the outcomes of {id} add up to {sum}, not to {times}");
-        let is_same = sum.total_cmp(&clear).is_eq();
-        return if is_same { Vec::new() } else { vec![line] };
+        let is_other = sum.total_cmp(&clear).is_ne();
+        return if is_other { vec![line] } else { Vec::new() };
     }
     let mut found = Vec::new();
     if kind == "inclusive" && sum < clear {
@@ -158,6 +158,11 @@ fn sums(
         ));
     }
     found
+}
+
+/// A number, with 0 for -0, which would be another value in a message.
+fn number(value: &Value) -> Option<f64> {
+    value.as_f64().map(|number| number + 0.0)
 }
 
 fn named(rows: &[Value], name: &str) -> Vec<String> {
