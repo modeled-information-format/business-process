@@ -8,8 +8,8 @@ use sha2::{Digest, Sha256};
 
 use super::controls::{departure, open_step, title, usable_log, without_end};
 use super::sheet::{Sheet, SheetError, is_operation};
-use crate::log::hex;
 use crate::log::record::{plain, uuid, yaml};
+use crate::log::{count, hex};
 
 /// The events that end a case.
 const ENDS: [&str; 3] = ["finished", "handed-over", "denied"];
@@ -179,7 +179,8 @@ impl Replay<'_> {
         }
         let (sheet, digest) = (self.sheet.record, hex(&Sha256::digest(bytes)));
         let created = run.created.to_string();
-        let name = format!("What {} did in {} cases", sheet.text("name"), self.cases());
+        let cases = count(self.cases(), "case");
+        let name = format!("{cases} of the automation {}", sheet.text("name"));
         let mut entity = json!({
             "name": name,
             "entity_type": "process-run",

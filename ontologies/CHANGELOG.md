@@ -16,3 +16,4 @@ The ontology is a draft and is not published. The skill in `skills/extract-proce
 - `skipped_counts` of a run: in how many cases an activity was left out, or came too late, although the process requires it.
 - `assessor_kind` of an assessment can be `code`: the rules of `business-process assess` weighed the records.
 - `tool_rules`, `workflow_steps`, `stop_rules` and `duplicate_key` of an automation specification, and `threshold_test` of its approval: what it may do, in which order, when it stops and who approves, in a form that a program checks before each action. An approved specification needs `tool_rules` and `workflow_steps`.
+- `automation_id`, `departures`, `open_case_count` and `other_records_count` of a run: what an automation did that its approved specification does not allow. `business-process replay` writes them.
