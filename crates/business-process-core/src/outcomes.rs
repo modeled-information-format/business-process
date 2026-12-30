@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::Records;
 use crate::records::Record;
-use crate::rules::{handlers, shown};
+use crate::rules::{Handlers, handlers, shown};
 
 /// The work outputs that a split can test in one process that it is in.
 struct Inputs<'a> {
@@ -21,9 +21,9 @@ struct Inputs<'a> {
 ///
 /// The ontology says which shape a test has and which values an operator takes, so an input or a
 /// value of the wrong shape is passed over here.
-pub(crate) fn wrong_tests(records: &Records, split: &Record) -> Vec<String> {
+pub(crate) fn wrong_tests(records: &Records, split: &Record, around: &Around<'_>) -> Vec<String> {
     let mut found = equal_tests(split);
-    let processes = inputs(records, split);
+    let processes = inputs(records, split, around);
     for outcome in split.list("outcomes") {
         let test = &outcome["test"];
         let name = test["input"].as_str().unwrap_or_default();
@@ -93,16 +93,12 @@ pub(crate) fn whole(value: &Value) -> Option<String> {
 }
 
 /// What the split can test, for each process that it is in.
-fn inputs<'a>(records: &'a Records, split: &Record) -> Vec<Inputs<'a>> {
-    let before = before(records, split, |_| false);
-    let split = split.path.as_str();
-    let has_split = |p: &&Record| {
-        let parts = records.targets(p, "has-element");
-        p.kind() == "process-definition" && parts.iter().any(|p| p.path == split)
-    };
-    let processes: Vec<&Record> = records.iter().filter(has_split).collect();
+fn inputs<'a>(records: &'a Records, split: &Record, around: &Around<'a>) -> Vec<Inputs<'a>> {
+    let before = around.before(split);
+    let processes = around.processes.get(split.path.as_str());
+    let processes = processes.map_or(&[][..], Vec::as_slice);
     let mut found = Vec::new();
-    for process in &processes {
+    for process in processes {
         let parts = records.targets(process, "has-element");
         let ordered = matches!(process.text("flow_style"), "" | "ordered");
         let gives = |p: &Record| {
@@ -131,30 +127,55 @@ fn inputs<'a>(records: &'a Records, split: &Record) -> Vec<Inputs<'a>> {
     found
 }
 
-/// The files of the steps from which the flow leads to `step`, also by way of a loop. The steps
-/// that `ends` names are found too, but not those that lead there only by way of one of them.
-pub(crate) fn before<'a>(
-    records: &'a Records,
-    step: &Record,
-    ends: impl Fn(&str) -> bool,
-) -> BTreeSet<&'a str> {
-    let handlers = handlers(records);
-    let mut ways: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for from in records.iter() {
-        let handled = handlers.get(from.path.as_str()).into_iter().flatten();
-        let next = records.targets(from, "followed-by").into_iter();
-        for to in next.chain(handled.copied()) {
-            ways.entry(&to.path).or_default().push(&from.path);
+/// What stands around each step. Making it goes through every record, so it is made once for a set
+/// and not for each step.
+pub(crate) struct Around<'a> {
+    pub(crate) handlers: Handlers<'a>,
+    /// The files of the steps that lead straight to a step, by its file.
+    ways: BTreeMap<&'a str, Vec<&'a str>>,
+    /// The processes that a record is an element of, by its file, in the order of the set.
+    processes: BTreeMap<&'a str, Vec<&'a Record>>,
+}
+
+impl<'a> Around<'a> {
+    pub(crate) fn new(records: &'a Records) -> Self {
+        let handlers = handlers(records);
+        let mut ways: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        let mut processes: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
+        for from in records.iter() {
+            let handled = handlers.get(from.path.as_str()).into_iter().flatten();
+            let next = records.targets(from, "followed-by").into_iter();
+            for to in next.chain(handled.copied()) {
+                ways.entry(&to.path).or_default().push(&from.path);
+            }
+        }
+        for process in records.iter().filter(|r| r.kind() == "process-definition") {
+            let parts = records.targets(process, "has-element").into_iter();
+            // A process that names an element twice is still one
+            let parts: BTreeSet<&str> = parts.map(|part| part.path.as_str()).collect();
+            for part in parts {
+                processes.entry(part).or_default().push(process);
+            }
+        }
+        Self {
+            handlers,
+            ways,
+            processes,
         }
     }
-    let mut seen = BTreeSet::new();
-    let mut todo = ways.get(step.path.as_str()).cloned().unwrap_or_default();
-    while let Some(here) = todo.pop() {
-        if seen.insert(here) && !ends(here) {
-            todo.extend(ways.get(here).into_iter().flatten());
+
+    /// The files of the steps from which the flow leads to `step`, also by way of a loop.
+    pub(crate) fn before(&self, step: &Record) -> BTreeSet<&'a str> {
+        let leading = |to: &str| self.ways.get(to).into_iter().flatten().copied();
+        let mut seen = BTreeSet::new();
+        let mut todo: Vec<&str> = leading(&step.path).collect();
+        while let Some(here) = todo.pop() {
+            if seen.insert(here) {
+                todo.extend(leading(here));
+            }
         }
+        seen
     }
-    seen
 }
 
 fn wrong_input(name: &str, test: &Value, process: &Inputs<'_>) -> Vec<String> {

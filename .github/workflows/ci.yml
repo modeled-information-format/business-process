@@ -59,4 +59,4 @@ jobs:
 
   # Every action must be pinned to a full commit SHA. The organization's shared check tests it.
   pins:
-    uses: modeled-information-format/.github/.github/workflows/pin-check.yml@9011068f67e68245e402fbe75464bd3251512d76
+    uses: modeled-information-format/.github/.github/workflows/pin-check.yml@cb5e75834f217d797b09282e9b5ca096cc2413d8
