@@ -9,7 +9,7 @@ namespace: semantic/business-architecture/motivation
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.2.0
+  version: 0.3.0
 entity:
   name: Pay suppliers on time
   entity_type: goal

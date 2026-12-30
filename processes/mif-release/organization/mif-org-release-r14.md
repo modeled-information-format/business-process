@@ -9,7 +9,7 @@ namespace: "_semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.2.0"
+  version: "0.3.0"
 entity:
   name: "No long-lived branches and no back-merge"
   entity_type: "process-rule"

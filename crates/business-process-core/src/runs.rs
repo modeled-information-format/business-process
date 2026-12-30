@@ -10,6 +10,7 @@ use crate::rules::shown;
 
 /// What is wrong with the version and the counts of one run.
 pub(crate) fn run<'a>(records: &'a Records, record: &Record) -> Vec<String> {
+    let mut found = automation(records, record);
     let version = &record.entity()["definition_version"];
     let activities = record.list("activity_counts");
     let decisions = record.list("decision_counts");
@@ -19,14 +20,14 @@ pub(crate) fn run<'a>(records: &'a Records, record: &Record) -> Vec<String> {
             .iter()
             .all(|l| l.is_empty())
     {
-        return Vec::new();
+        return found;
     }
     let followed = processes(records, record);
     if followed.is_empty() {
         let line = "has counts or a version, but no run-of link that leads to a process";
-        return vec![line.to_owned()];
+        found.push(line.to_owned());
+        return found;
     }
-    let mut found = Vec::new();
     let version_of = |process: &Record| shown(&process.entity()["definition_version"]);
     let is_followed = |p: &&Record| version.is_null() || version_of(p) == shown(version);
     // The set no longer holds an older version, so nobody can tell what elements it had
@@ -92,6 +93,54 @@ pub(crate) fn run<'a>(records: &'a Records, record: &Record) -> Vec<String> {
             found.extend(decision(&id, row, split));
         }
     }
+    found
+}
+
+/// What is wrong with what a run says about an automation.
+fn automation(records: &Records, record: &Record) -> Vec<String> {
+    let mut found = Vec::new();
+    let id = &record.entity()["automation_id"];
+    let departures = record.list("departures");
+    let fields = ["open_case_count", "other_records_count", "departures"];
+    if id.is_null() {
+        let mut fields = fields
+            .iter()
+            .filter(|name| !record.entity()[**name].is_null());
+        found.extend(
+            fields
+                .next()
+                .map(|name| format!("has {name}, but names no automation_id")),
+        );
+        return found;
+    }
+    let sheet = records.by_id(&shown(id));
+    if sheet.is_none_or(|one| one.kind() != "automation-specification") {
+        found.push(format!(
+            "is of the automation {}, which is not in the set",
+            shown(id)
+        ));
+    }
+    let Some(cases) = number(&record.entity()["case_count"]) else {
+        found.push("is of an automation, but has no case_count".to_owned());
+        return found;
+    };
+    let [open, others] = ["open_case_count", "other_records_count"]
+        .map(|name| number(&record.entity()[name]).unwrap_or_default());
+    if open + others > cases {
+        found.push(format!("open_case_count and other_records_count add up to {}, more than its case_count {cases}", open + others));
+    }
+    let names: Vec<String> = departures
+        .iter()
+        .map(|row| format!("{}: {}", shown(&row["reason"]), shown(&row["operation"])))
+        .collect();
+    for (name, row) in names.iter().zip(departures) {
+        let known = cases - others;
+        if let Some(count) = number(&row["case_count"]).filter(|count| *count > known) {
+            found.push(format!("the departure {name} has the case_count {count}, more than the {known} cases that were held against the records"));
+        }
+    }
+    let twice = repeated(&names).into_iter();
+    found.extend(twice.map(|name| format!("has the departure {name} more than once")));
     found
 }
 

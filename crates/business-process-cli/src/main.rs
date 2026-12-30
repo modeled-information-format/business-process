@@ -1,13 +1,17 @@
 //! The `business-process` command.
 
 mod ask;
+mod assess;
+mod check_action;
 mod compare;
 mod export;
 mod export_github;
+mod generate;
 mod graph;
 mod import_desktop;
 mod import_log;
 mod read_back;
+mod replay;
 
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -90,6 +94,36 @@ enum Command {
     /// Exit status: 0 done, 2 wrong use, 4 the process is not clear or a record could not be read,
     /// 5 writing the result failed.
     ReadBack(read_back::ReadBack),
+    /// Says for one activity or decision whether to automate it, to assist the person, to simplify it
+    /// first, or to leave it with a person, with the reasons that its records give. Prints JSON.
+    /// With --out it also writes the assessment as a record. It advises, and a person decides.
+    ///
+    /// Exit status: 0 done, 2 wrong use, 3 the file for the record is already there, 4 a record
+    /// could not be used, 5 writing failed. If that was the output only, the record is there.
+    Assess(assess::Assess),
+    /// Makes the files of an approved automation: `instructions.md` for whoever does the work,
+    /// `workflow.json` with the order and the controls, and `tests.json`. Each names the version of the
+    /// process and the digest of the records that it was made from. The same records always give the
+    /// same bytes. With --check it says whether files that were made before are out of date.
+    ///
+    /// Exit status: 0 done, or up to date, 1 out of date, 2 wrong use, 3 the folder for the files is
+    /// already there, 4 the automation is not ready or a record could not be used, 5 writing failed.
+    Generate(generate::Generate),
+    /// Says whether an automation may do one action now, by its approved control sheet and what
+    /// happened before: permissions, order, inputs, approvals, stop rules and repeated work. A program
+    /// that carries out the work asks this before each action, and acts only on status 0. Prints JSON,
+    /// with the reason for a refusal and what to do then. It does nothing itself.
+    ///
+    /// Exit status: 0 allowed, 1 refused, 2 wrong use, 4 a record, the log or the action could not be
+    /// used, so the action is not allowed, 5 writing failed, so the action is not allowed.
+    CheckAction(check_action::CheckAction),
+    /// Reads the log of an automation, and holds each action that was done against the approved
+    /// records, as check-action would have. Prints the actions that were not as approved. With --out it
+    /// writes them as a record of the run, which `compare` turns into disagreements.
+    ///
+    /// Exit status: 0 all as approved, 1 something was not, or it cannot be told, 2 wrong use, 3 the
+    /// file for the record is already there, 4 a record or the log could not be used, 5 writing failed.
+    Replay(replay::Replay),
     /// Answers a question about the records of a process: what comes next and when, the paths between
     /// two steps, who does which step, the processes inside a process, what a change affects, and which evidence
     /// supports a record. Each answer says which records it comes from. It reads only.
@@ -183,6 +217,10 @@ fn main() -> ExitCode {
             Err(stopped) => Err(stopped),
         },
         Command::ReadBack(read_back) => read_back.run(),
+        Command::Assess(assess) => assess.run(),
+        Command::Generate(generate) => generate.run(),
+        Command::Replay(replay) => replay.run(),
+        Command::CheckAction(check) => check.run(),
         Command::Ask(ask) => ask.run(),
         Command::Graph(graph) => return graph.run(),
         Command::Context(context) => context.run(),
@@ -276,6 +314,32 @@ fn write_new(path: &Path, text: &str) -> Result<(), Stopped> {
     })
 }
 
+/// Writes files by their names into a new folder: all of them, or none.
+fn new_folder(folder: &Path, files: &[(String, String)]) -> Result<(), Stopped> {
+    if folder.exists() {
+        return Err(Stopped::exists(folder));
+    }
+    std::fs::create_dir(folder).map_err(|error| {
+        let problem = format!("cannot make '{}': {error}", folder.display());
+        let fix = "check that the folder above it is there and that you may write to it";
+        Stopped::new(&problem, fix, 5)
+    })?;
+    let mut made = Vec::new();
+    for (name, text) in files {
+        let file = folder.join(name);
+        if let Err(stopped) = write_new(&file, text) {
+            // Some of the files without the others would stop the next try
+            for file in made {
+                let _ = std::fs::remove_file(file);
+            }
+            let _ = std::fs::remove_dir(folder);
+            return Err(stopped);
+        }
+        made.push(file);
+    }
+    Ok(())
+}
+
 /// Writes the text. A stream that cannot be written to is a failure, whatever the check found.
 fn written(stream: &mut dyn Write, text: &str, code: u8) -> ExitCode {
     ExitCode::from(if stream.write_all(text.as_bytes()).is_ok() {
@@ -283,4 +347,17 @@ fn written(stream: &mut dyn Write, text: &str, code: u8) -> ExitCode {
     } else {
         5
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::new_folder;
+
+    #[test]
+    fn if_one_file_cannot_be_written_none_is_left() {
+        let folder = std::env::temp_dir().join(format!("new-folder-{}", std::process::id()));
+        let record = |id: &str| (id.to_owned(), "text".to_owned());
+        assert!(new_folder(&folder, &[record("DIS-1"), record("no/folder")]).is_err());
+        assert!(!folder.exists());
+    }
 }

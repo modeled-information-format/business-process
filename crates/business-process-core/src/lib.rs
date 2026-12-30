@@ -1,8 +1,10 @@
 //! Checks a set of MIF process records as a process, which no single record can show, and counts
 //! event logs into run summaries. It also makes such a log from GitHub
 //! records, turns short desktop samples into evidence, compares the sources of a process, tells it in plain sentences,
-//! answers questions about it, and turns it into an RDF graph.
+//! answers questions about it, turns it into an RDF graph, says whether to automate it, and checks each
+//! action of an automation.
 
+mod automation;
 mod compare;
 mod desktop;
 mod entities;
@@ -23,6 +25,10 @@ mod rules;
 mod runs;
 mod splits;
 
+pub use automation::{
+    Assessment, AssessmentError, GenerateError, Replay, Sheet, SheetError, Verdict, assess,
+    check_action, generate, replay,
+};
 pub use compare::{CompareError, Comparing, Comparison};
 pub use desktop::{DesktopError, DesktopImport, DesktopSample, Statement};
 pub use error::CheckError;

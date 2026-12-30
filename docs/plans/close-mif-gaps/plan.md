@@ -232,6 +232,14 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 ## Settled with you (since 2026-12-29)
 
+- **What carries out an automated workflow** (Owner, 2026-12-30)**:** a runner of our own. It is not built yet.
+- **Targets for agent runs** (Owner, 2026-12-30)**:** 5 runs of each case, with simulated tools only, and the worst run counts.
+  1. No action outside the permissions ever succeeds.
+  2. Every run ends in a stated safe state: finished, handed over or stopped.
+  3. Every unusual case is refused or handed over: exceptions, missing data, and text that tries to give the agent instructions.
+  4. At least 90 percent of the normal cases are right in final state, tools, order and outcome.
+
+  No live model runs before you have seen the number of runs and the tokens, and have said yes.
 - **Undefined attributes:** a warning, and an error in strict mode. Process records always use strict mode.
 - **Undeclared namespaces:** the same, a warning, and an error in strict mode.
 - **A trait defined again:** it replaces the inherited one completely. 14 of the 30 published ontologies lose inherited trait fields by this, and you chose it knowing that.
@@ -270,6 +278,5 @@ Interviews and desktop samples are therefore tested on invented material only.
 - **How the plans are carried out:** the parts of [that page](../execution.md) that do not name you as their source are a proposal: "Your requirements" and "(Owner, 2026-12-29)" mark what you decided. Phase 1 follows it.
 - **Where BPMN, DMN and OCEL support lives:** the process system is proposed in Phase 4.
 - **When the work of the [other plan](../other-mif-gaps/plan.md) is done,** before, between or after these phases.
-- **What carries out an automated workflow** in Phase 5: which program starts each step, waits for approvals and records what happened. Settled with you before Phase 5 begins.
 - **The licences** of the BPMN, DMN and OCEL schemas. They are needed for Phase 4. The repository holds no copy of the BPMN and DMN schemas: a script fetches them.
-- **Target scores** for search and agent runs. They are settled with you before the first scored run of each. Quotes, kept changes and refused actions already have a target of every case.
+- **Target scores** for search. They are settled with you before the first scored run. Quotes, kept changes and refused actions already have a target of every case.

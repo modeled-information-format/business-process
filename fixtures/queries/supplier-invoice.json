@@ -132,10 +132,10 @@
       "question": "What does it affect if the finance system is replaced?",
       "ask": ["affects", "--element", "Finance system"],
       "answer": [
+        {"element": "AUTO-1", "distance": 1, "because": [{"from": "AUTO-1", "field": "tool_rules.tool", "to": "SYS-FIN", "value": "Finance system"}, {"from": "AUTO-1", "field": "workflow_steps.tool", "to": "SYS-FIN", "value": "Finance system"}]},
         {"element": "PAY-A1", "distance": 1, "because": [{"from": "PAY-A1", "field": "tool_bindings.tool", "to": "SYS-FIN", "value": "Finance system"}, {"from": "PAY-A1", "field": "work_inputs.source_system", "to": "SYS-FIN", "value": "Finance system"}, {"from": "PAY-A1", "link": "supported-by-system", "to": "SYS-FIN"}]},
         {"element": "PAY-A3", "distance": 1, "because": [{"from": "PAY-A3", "link": "activity-performed-by", "to": "SYS-FIN"}]},
         {"element": "ASM-1", "distance": 2, "because": [{"from": "ASM-1", "link": "assesses", "to": "PAY-A1"}]},
-        {"element": "AUTO-1", "distance": 2, "because": [{"from": "AUTO-1", "link": "automates", "to": "PAY-A1"}]},
         {"element": "PAY", "distance": 2, "because": [{"from": "PAY", "link": "has-element", "to": "PAY-A1"}, {"from": "PAY", "link": "has-element", "to": "PAY-A3"}]},
         {"element": "PAY-X1", "distance": 2, "because": [{"from": "PAY-X1", "link": "exception-of", "to": "PAY-A1"}]},
         {"element": "COM-1", "distance": 3, "because": [{"from": "COM-1", "link": "commitment-under", "to": "PAY"}]}

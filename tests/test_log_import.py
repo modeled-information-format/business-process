@@ -39,7 +39,7 @@ def example_records(folder, example):
 
     def write(name, entity, links=()):
         front = {"id": id_of(name), "type": "procedural", "entity": {"entity_id": name, "name": name, **entity},
-                 "ontology": {"@type": "OntologyReference", "id": "business-process", "version": "0.2.0"},
+                 "ontology": {"@type": "OntologyReference", "id": "business-process", "version": "0.3.0"},
                  "relationships": [{"type": kind, "target": f"urn:mif:{id_of(to)}"} for kind, to in links]}
         (folder / f"{name}.md").write_text(f"---\n{json.dumps(front)}\n---\n")
     steps = {name: to.split(",") for name, to in (step.split(">") for step in example["flow"].split())}
