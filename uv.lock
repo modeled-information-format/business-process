@@ -30,7 +30,9 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "jsonschema", extra = ["format-nongpl"] },
+    { name = "jsonschema-specifications" },
     { name = "pyyaml" },
+    { name = "referencing" },
 ]
 
 [package.dev-dependencies]
@@ -42,7 +44,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "jsonschema", extras = ["format-nongpl"], specifier = ">=4.23" },
+    { name = "jsonschema-specifications", specifier = ">=2023.12.1" },
     { name = "pyyaml", specifier = ">=6" },
+    { name = "referencing", specifier = ">=0.35" },
 ]
 
 [package.metadata.requires-dev]

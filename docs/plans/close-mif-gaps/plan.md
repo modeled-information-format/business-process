@@ -7,7 +7,7 @@ title: "Capture business processes in MIF, and close the tool gaps that stand in
 
 # Capture business processes in MIF, and close the tool gaps that stand in the way
 
-**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424 the first parts of `business-process` 7 and ontology 0.2.0 are merged, but not released. Last changed 2026-12-29.
+**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7 and ontology 0.2.0 are merged, but not released. The shared cases are built. Last changed 2026-12-29.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
@@ -63,7 +63,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 3. **Closed splits** (merged)**:** every branch reaches a join or an end, and branches that run at the same time meet only at a join. No join can wait for a branch that never comes. The Rust command checks this; the Python checker does not.
 4. **Ontology 0.2.0** (merged)**:** evidence strength, `technology` for purchased systems, and a structured `test` (`input`, `operator`, `value`) beside the text condition of each outcome that one comparison can decide.
 5. **Record check in Rust:** each record is held to its ontology in strict mode by the Rust command too. This waits for `mif-rs` 325.
-6. **Shared cases:** the Python checker runs the shared cases of `MIF`, and each difference is corrected or listed with its reason. The differences known so far are the traits that extend others, conflicts between traits, some forbidden ends and conflicts between relationships, and records without an ontology, a version or an entity type. This waits for nothing.
+6. **Shared cases** (built)**:** the Python checker runs the 106 shared cases of `MIF`, and gives the expected result on 104. The other two follow links into another bundle. Here a process is one complete set of records, so such a target counts as missing. [The list](../../../tests/shared_cases.yaml) says so, and which rules the checker adds.
 
 **Tests**
 - One case or more for each inheritance rule above, each defect in the research's test table, and each problem code. Each has a matching case that must pass.

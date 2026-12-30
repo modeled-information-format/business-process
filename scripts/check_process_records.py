@@ -7,11 +7,13 @@ The MIF validators check the format of a document. They do not check it against
 its ontology. This script loads the ontologies in DIR (default .mif/ontologies)
 and checks:
 
-- ontology, for each one a document names: every trait, parent type, and relationship end it names exists, a
-  subtype requires all that its parent requires, and unrelated parents do not state one relationship differently.
+- ontology, for each one that a document names and all that it extends: every trait, parent type, and relationship
+  end it names exists, each schema in it is valid (a pattern or a reference is tried only when a record needs it),
+  a subtype requires all that its parent requires, nothing extends itself, and nothing is in conflict: two traits of a type that define one
+  attribute, or two unrelated parents that state one relationship or type hint.
 - document: known entity type, right base type, declared namespace, right ontology
   version (`latest` is always right), unique entity_id, no unknown attribute, and values that fit the type's schema
-  and its traits.
+  and its traits, and the MIF fields that these traits require.
 - link: a declared relationship, allowed ends (a subtype stands for its parent, and a
   symmetric relationship may run either way), and a target that is in the set. The nine
   core types of MIF, and types declared in the bundle's .mif/config.yaml, need no
@@ -38,7 +40,8 @@ from decimal import Decimal
 from pathlib import Path
 
 import yaml
-from jsonschema import Draft202012Validator, SchemaError
+from jsonschema import Draft202012Validator, FormatChecker, SchemaError
+from jsonschema_specifications import REGISTRY
 from referencing.exceptions import Unresolvable
 from yaml.constructor import ConstructorError
 
@@ -50,7 +53,16 @@ OBSERVED = ("in-person-observation", "event-log", "desktop-observation")
 # The core relationship types of MIF (SPECIFICATION.md 8.2)
 CORE_LINKS = {"relates-to", "derived-from", "supersedes", "conflicts-with", "part-of", "implements", "uses", "created",
               "mentioned-in"}
+SYMMETRIC_CORE = {"relates-to", "conflicts-with"}
+# What nobody can tell of a record while an ontology that its own one extends is not there
+UNKNOWN = {"unknown-type", "undeclared-attribute", "undeclared-namespace", "undeclared-relationship"}
 FORMATS = Draft202012Validator.FORMAT_CHECKER
+NO_FORMATS = FormatChecker(formats=())
+REFERENCE_ERRORS = (Unresolvable, RecursionError, TypeError, AttributeError, LookupError, ValueError)
+# What jsonschema raises for a schema that it cannot use, and what to say of it. Its own texts are for programmers.
+UNUSABLE = {SchemaError: "it is not valid", re.error: "it has a pattern that Python does not know",
+            ArithmeticError: "it has a limit or a pattern that is too large to use",
+            REFERENCE_ERRORS: "it has a reference that does not lead to a schema, or something is nested too deep"}
 # These namespace roots mean the same with and without the underscore.
 ROOTS = {"_semantic", "_episodic", "_procedural"}
 # What the checks read of an ontology and of .mif/config.yaml. A part that is empty is null in YAML.
@@ -75,7 +87,7 @@ ONTOLOGY = {
         "entity_types": rows_of(["name", "base"], name=TEXT, base=TEXT, traits=TEXTS, subtype_of=TEXTS,
                                 schema={**PART, "properties": {"required": TEXTS, "properties": PART}}),
         "relationships": named(**{"from": TEXTS, "to": TEXTS, "symmetric": {"type": ["boolean", "null"]}}),
-        "traits": named(requires=TEXTS, fields=PART),
+        "traits": named(requires=TEXTS, extends=TEXTS, fields=PART),
         "namespaces": {"$ref": "#/$defs/spaces"}}}
 CONFIG = {**PART, "properties": {"relationship_types": rows_of(["name"], name=TEXT, namespace=SOME_TEXT, inverse=SOME_TEXT)}}
 
@@ -220,9 +232,43 @@ def config_links(folder):
     return set()
 
 
-def same_value(value):
-    """A value to compare: the order of the names in `from` and `to` means nothing."""
-    return sorted(value) if isinstance(value, list) else value
+def nearest(stating, above):
+    """Those that no other one of them has above it. What these state holds; if it differs, that is a conflict."""
+    return [one for one in stating if not any(one != by and one in above(by) for by in stating)]
+
+
+def same(one, other):
+    """Whether two parts of a definition say the same. For Python alone, true is 1."""
+    if isinstance(one, dict) and isinstance(other, dict):
+        return one.keys() == other.keys() and all(same(one[key], other[key]) for key in one)
+    if isinstance(one, list) and isinstance(other, list):
+        return len(one) == len(other) and all(map(same, one, other))
+    return isinstance(one, bool) == isinstance(other, bool) and one == other
+
+
+def with_extended(traits, names):
+    """The traits with these names, and all that they extend."""
+    found, todo = [], list(names or [])
+    while todo:
+        name = todo.pop(0)
+        if name in traits and name not in found:
+            found.append(name)
+            todo += traits[name].get("extends") or []
+    return found
+
+
+def attributes(chain, kind):
+    """The definition of each attribute of an entity type, and the traits that differ on one, by attribute."""
+    traits, spec = chain["traits"], chain["types"][kind]
+    own = (spec.get("schema") or {}).get("properties") or {}
+    found, conflicts, having = dict(own), {}, with_extended(traits, spec.get("traits"))
+    for field in sorted({field for trait in having for field in traits[trait].get("fields") or {}} - set(own)):
+        near = nearest([t for t in having if field in (traits[t].get("fields") or {})], lambda t: with_extended(traits, [t]))
+        stated = [traits[trait]["fields"][field] for trait in near]
+        if not all(same(one, stated[0]) for one in stated):
+            conflicts[field] = sorted(near)
+        found[field] = stated[0] if stated and field not in conflicts else {}
+    return found, conflicts
 
 
 class Ontologies:
@@ -238,80 +284,67 @@ class Ontologies:
             self.files[oid] = data
         if not self.files:
             raise Unreadable(f"no *.ontology.yaml in {folder}")
-        self.chains = {}
+        self.spaces = {oid: self.own_spaces(data.get("namespaces")) for oid, data in self.files.items()}
+        self.stated = {oid: dict(self.statements(oid)) for oid in self.files}
+        self.members, self.chain = functools.cache(self.members), functools.cache(self.chain)
 
-    def chain(self, oid):
-        if oid in self.chains:
-            return self.chains[oid]
-        merged = {"types": {}, "traits": {}, "spaces": set(), "missing": []}
-        seen = set()
+    def parents(self, oid):
+        return self.files[oid]["ontology"].get("extends") or []
 
-        def spaces(tree, prefix=""):
-            for name, node in (tree or {}).items():
-                path = f"{prefix}{name}"
-                merged["spaces"].add(space_key(path))
-                spaces((node or {}).get("children"), path + "/")
+    def members(self, oid):
+        """The ontology and all that it extends, parents first. Each is read once, at its first place."""
+        order, seen = [], set()
 
         def visit(name):
-            if name in seen:
-                return
-            seen.add(name)
-            data = self.files.get(name)
-            if data is None:
-                merged["missing"].append(name)
-                return
-            for parent in data["ontology"].get("extends") or []:
-                visit(parent)
-            merged["types"].update({t["name"]: t for t in data.get("entity_types") or []})
-            merged["traits"].update(data.get("traits") or {})
-            spaces(data.get("namespaces"))
+            if name in self.files and name not in seen:
+                seen.add(name)
+                for parent in self.parents(name):
+                    visit(parent)
+                order.append(name)
 
         visit(oid)
-        merged["rels"], merged["conflicts"] = self.relationships(oid, seen)
-        self.chains[oid] = merged
-        return merged
+        return order
 
-    def stated(self, oid, name, field, path=()):
-        """The nearest ontologies that state a field of a relationship, with what each one says."""
-        data = self.files.get(oid)
-        if data is None or oid in path:
-            return {}
-        own = (data.get("relationships") or {}).get(name) or {}
-        if field in own:
-            return {oid: own[field]}
+    def own_spaces(self, tree, prefix=""):
+        """The namespaces that an ontology declares, by path. The two forms of a base-type root are one path."""
         found = {}
-        for parent in data["ontology"].get("extends") or []:
-            found.update(self.stated(parent, name, field, (*path, oid)))
-        # One that another of them extends is further away, so it does not count.
-        return {o: v for o, v in found.items() if not any(self.extends(other, o) for other in found if other != o)}
+        for name, node in (tree or {}).items():
+            found.setdefault(space_key(f"{prefix}{name}"), {}).update(node or {})
+            for path, inner in self.own_spaces((node or {}).get("children"), f"{prefix}{name}/").items():
+                found.setdefault(path, {}).update(inner)
+        return found
 
-    def extends(self, oid, ancestor):
-        todo, seen = [oid], set()
-        while todo:
-            here = todo.pop()
-            if here not in seen and here in self.files:
-                seen.add(here)
-                todo += self.files[here]["ontology"].get("extends") or []
-                if ancestor in (self.files[here]["ontology"].get("extends") or []):
-                    return True
-        return False
+    def statements(self, oid):
+        """What an ontology itself says of its relationships and namespaces, by (kind, name, field)."""
+        for name, rel in self.files[oid]["relationships"].items():
+            for field, value in rel.items():
+                if field in ("from", "to"):  # the order means nothing, and an empty list is a statement too
+                    yield ("relationship", name, field), sorted(set(value or []))
+                elif field != "description" and value is not None:  # a description is for people
+                    yield ("relationship", name, field), value
+        for path, node in self.spaces[oid].items():
+            if node.get("type_hint") is not None:
+                yield ("namespace", path, "type_hint"), node["type_hint"]
 
-    def relationships(self, oid, members):
-        """Each relationship of the chain, field by field, and the fields that unrelated parents state differently."""
-        fields = defaultdict(set)
-        for member in members & set(self.files):
-            for name, rel in (self.files[member].get("relationships") or {}).items():
-                fields[name] |= set(rel or {})
-        rels, conflicts = {name: {} for name in fields}, []
-        for name in sorted(fields):
-            for field in sorted(fields[name]):
-                stated = self.stated(oid, name, field)
-                values = [same_value(v) for v in stated.values()]
-                if any(v != values[0] for v in values):
-                    conflicts.append((name, field, sorted(stated)))
-                elif stated:
-                    rels[name][field] = next(iter(stated.values()))
-        return rels, conflicts
+    def chain(self, oid):
+        """What holds for the records of an ontology, with all that it extends."""
+        members = self.members(oid)
+        merged = {"types": {}, "traits": {}, "rels": {}, "conflicts": {}, "spaces": {p for m in members for p in self.spaces[m]},
+                  "whole": all(parent in self.files for m in members for parent in self.parents(m))}
+        for data in (self.files[member] for member in members):  # a later definition replaces an earlier one
+            merged["types"].update({t["name"]: t for t in data.get("entity_types") or []})
+            merged["traits"].update(data["traits"])
+            merged["rels"].update({name: {} for name in data["relationships"]})
+        for key in sorted({key for member in members for key in self.stated[member]}):
+            near = nearest([m for m in members if key in self.stated[m]], self.members)
+            values = [self.stated[one][key] for one in near]
+            if not all(same(value, values[0]) for value in values):
+                merged["conflicts"][key] = sorted(near)
+            elif values and key[0] == "relationship":
+                merged["rels"][key[1]][key[2]] = values[0]
+        for kind in merged["types"]:
+            merged["conflicts"].update({("type", kind, f): traits for f, traits in attributes(merged, kind)[1].items()})
+        return merged
 
 
 def ancestors(types, name):
@@ -325,36 +358,73 @@ def ancestors(types, name):
     return found
 
 
-def check_ontology(data, chain):
+def in_circles(traits):
+    """The traits that extend themselves, directly or through others."""
+    return {name for name in traits if name in with_extended(traits, traits[name].get("extends"))}
+
+
+def check_circles(onts, oid):
+    """What extends itself, so that nobody can tell what holds."""
+    parents = [parent for parent in onts.parents(oid) if parent in onts.files]
+    out = [(None, "", "extends itself")] if any(oid in onts.members(parent) for parent in parents) else []
+    above = {name for parent in parents for name in in_circles(onts.chain(parent)["traits"])}
+    return out + [(None, "", f"trait {name}: extends itself") for name in sorted(in_circles(onts.chain(oid)["traits"]) - above)]
+
+
+def check_conflicts(onts, oid):
+    """The conflicts that arise in this ontology. One that a parent has already is reported there, and only there, as in
+    the checker of MIF: also if other traits or ontologies differ on the same field here."""
+    out, above = [], {key for parent in onts.parents(oid) if parent in onts.files for key in onts.chain(parent)["conflicts"]}
+    for (kind, name, field), sources in sorted(onts.chain(oid)["conflicts"].items()):
+        between = " and ".join(sources)
+        if (kind, name, field) in above:
+            continue
+        if kind == "type":
+            out.append(("trait-conflict", f"entity_types.{name}.{field}",
+                        f"type {name}: the traits {between} define {field} differently; define it in the type"))
+        else:
+            path = f"_{name}" if kind == "namespace" and f"_{name.partition('/')[0]}" in ROOTS else name
+            out.append((f"{kind}-conflict", f"{kind}s.{path}.{field}",
+                        f"{kind} {path}: {field} differs between {between}; state it here"))
+    return out
+
+
+def check_ontology(onts, oid):
     """(code, place, message) for each problem. A rule that the shared cases of MIF do not have gives no code."""
-    out = [("ontology-not-found", f"ontology.extends[{i}]", f"extends {m}, which is not in the folder")
-           for i, m in enumerate(chain["missing"])]
-    types = chain["types"]
+    data, chain = onts.files[oid], onts.chain(oid)
+    out = [("ontology-not-found", f"ontology.extends[{i}]", f"extends {parent}, which is not in the folder")
+           for i, parent in enumerate(onts.parents(oid)) if parent not in onts.files]
+    types, whole = chain["types"], chain["whole"]  # what an ontology that is not there defines, nobody can tell
     for t in data.get("entity_types") or []:
         for trait in t.get("traits") or []:
-            if trait not in chain["traits"]:
+            if whole and trait not in chain["traits"]:
                 out.append((None, "", f"type {t['name']}: trait {trait} is not defined"))
         required = set((t.get("schema") or {}).get("required") or [])
         for parent in t.get("subtype_of") or []:
-            if parent not in types:
+            if whole and parent not in types:
                 out.append((None, "", f"type {t['name']}: parent type {parent} is not defined"))
-                continue
-            for field in (types[parent].get("schema") or {}).get("required") or []:
+            for field in ((types.get(parent) or {}).get("schema") or {}).get("required") or []:
                 if field not in required:
                     out.append((None, "", f"type {t['name']}: must require {field}, as {parent} does"))
         try:
-            Draft202012Validator.check_schema({"type": "object", **(t.get("schema") or {})})
+            check_schema({"type": "object", **(t.get("schema") or {})})
         except SchemaError as error:
             out.append((None, "", f"type {t['name']}: schema is not valid: {error.message}"))
-    for name, rel in (data.get("relationships") or {}).items():
+    for name, trait in data["traits"].items():
+        for field, schema in (trait.get("fields") or {}).items():
+            try:
+                check_schema(schema)
+            except SchemaError as error:
+                out.append((None, "", f"trait {name}: the schema of {field} is not valid: {error.message}"))
+        for other in trait.get("extends") or []:
+            if whole and other not in chain["traits"]:
+                out.append((None, "", f"trait {name}: extends {other}, which is not defined"))
+    for name, rel in data["relationships"].items():
         for side in ("from", "to"):
             for end in rel.get(side) or []:
-                if end not in types:
+                if whole and end not in types:
                     out.append((None, "", f"relationship {name}: {side} names {end}, which is not defined"))
-    for name, field, parents in chain["conflicts"]:
-        out.append(("relationship-conflict", f"relationships.{name}.{field}",
-                    f"relationship {name}: {field} differs between {' and '.join(parents)}; state it here"))
-    return out
+    return out + check_circles(onts, oid) + check_conflicts(onts, oid)
 
 
 def tidy(doc, targets):
@@ -366,6 +436,7 @@ def tidy(doc, targets):
         if not isinstance(doc.get(name, {}), (dict, type(None))):
             out.append(f"{name} is not a set of fields")
             doc[name] = {}
+    doc["_absent"] = {name for name, value in doc.items() if value is None} | ({"relationships"} - doc.keys())
     links = [] if doc.get("relationships") is None else doc["relationships"]
     fine = [link for link in links if isinstance(link, dict) and text_of(link, "type") and text_of(link, "target")
             ] if isinstance(links, list) else []
@@ -377,72 +448,140 @@ def tidy(doc, targets):
     return out
 
 
-def wrong_ends(types, rel, ends):
+def demands(doc):
+    """What each record of a process has to name. MIF leaves these to the record."""
     out = []
-    for side, role, end in zip(("from", "to"), ("source", "target"), ends, strict=True):
-        allowed = set(rel.get(side) or [])
-        if allowed and not allowed & ancestors(types, end):
-            out.append((role, f"{side} may not be {end}; allowed: {', '.join(sorted(allowed))}"))
+    if not text_of(doc.get("ontology") or {}, "id"):
+        out.append(f"ontology {shown((doc.get('ontology') or {}).get('id'))} is not loaded")
+    elif doc["ontology"].get("version") is None:
+        out.append("names no version of its ontology")
+    if doc.get("namespace") is None:
+        out.append("namespace nothing is not declared")
+    if not text_of(doc.get("entity") or {}, "entity_type"):
+        out.append(f"entity type {shown((doc.get('entity') or {}).get('entity_type'))} is not defined")
     return out
+
+
+def end_of(doc):
+    """The entity type of a record at one end of a link, and the ontology that it names."""
+    doc = doc or {}
+    return text_of(doc.get("entity") or {}, "entity_type"), text_of(doc.get("ontology") or {}, "id")
+
+
+def fits(onts, oid, allowed, end):
+    """Whether a link of the ontology `oid` allows this end. Its own ontology may also say what it is a subtype of.
+
+    An end is not judged without an entity type, or if an ontology that is not there could say more about it."""
+    name, own = end
+    if not allowed or not name:
+        return True
+    known, kinds = [], set()
+    for chain in [onts.chain(one) if one in onts.files else None for one in (oid, own or oid)]:
+        types = chain["types"] if chain else {}
+        above = ancestors(types, name)
+        kinds |= above
+        known.append(above <= types.keys())
+        if name in types and not known[-1] and not chain["whole"]:
+            return True
+    whole = all(one in onts.files and onts.chain(one)["whole"] for one in (oid, own or oid))
+    return bool(kinds & set(allowed)) or not (any(known) or whole)
+
+
+def wrong_ends(onts, oid, name, rel, ends):
+    """(end, message) for each end of a link that its relationship type does not allow."""
+    sides = tuple(zip(("from", "to"), ("source", "target"), ends, strict=True))
+    if (name in SYMMETRIC_CORE or rel.get("symmetric")) and all(
+            fits(onts, oid, rel.get(side), end) for side, end in zip(("to", "from"), ends, strict=True)):
+        return []
+    return [(role, f"{side} may not be {end[0]}; allowed: {', '.join(rel[side])}")
+            for side, role, end in sides if not fits(onts, oid, rel.get(side), end)]
+
+
+def check_schema(schema):
+    """Raises SchemaError for one that is not valid. As in MIF, the text of a pattern or an address is not judged here,
+    because one that is right for JavaScript can be unknown to Python."""
+    Draft202012Validator.check_schema(schema, format_checker=NO_FORMATS)
+
+
+def value_errors(schema, value, part=None):
+    """(what the schema does not allow, None), or (None, the reason) if it cannot be used. Nothing is fetched: a reference
+    to another place leads nowhere, because the registry has only the schemas of JSON Schema itself. `part` is the part of the
+    schema to hold the value to, if not all of it."""
+    try:
+        check_schema(schema)
+        validator = Draft202012Validator(schema, registry=REGISTRY, format_checker=FORMATS)
+        return list(validator.iter_errors(value) if part is None else validator.descend(value, part)), None
+    except (SchemaError, re.error, ArithmeticError, *REFERENCE_ERRORS) as error:
+        return None, next(reason for kinds, reason in UNUSABLE.items() if isinstance(error, kinds))
+
+
+def apart(schema, entity):
+    """What can be said of an entity whose schema cannot be used as a whole: what is missing, and each value alone."""
+    parts = {"required": schema.get("required")}, *({"properties": {name: one}} for name, one in (schema.get("properties") or {}).items())
+    return [error for part in parts for error in value_errors(schema, entity, part)[0] or []]
+
+
+def check_values(entity, chain, kind):
+    """The attributes of a record against its entity type and the traits of that."""
+    spec = chain["types"][kind]
+    own = {"type": "object", **(spec.get("schema") or {})}
+    found, _ = attributes(chain, kind)
+    out = [("undeclared-attribute", f"entity.{extra}", f"attribute {extra} is not defined for {kind}")
+           for extra in sorted(set(entity) - {"name", "entity_type", "entity_id", *found, *(own.get("required") or [])})]
+    # The definition of a trait's field is a schema of its own, as in MIF: a $ref in it leads to a part of itself.
+    schemas = [(kind, own, entity, [])] + [
+        (f"{field}, from a trait of {kind},", one, entity[field], [field])
+        for field, one in found.items() if field in entity and field not in (own.get("properties") or {})]
+    for name, schema, value, start in schemas:
+        errors, reason = value_errors(schema, value)
+        if errors is None:
+            out.append((None, "", f"the schema of {name} cannot be used, so not every value is checked: {reason}"))
+            errors = apart(schema, value) if name == kind else []
+        for error in errors:
+            path = [*start, *error.absolute_path]
+            if error.validator == "required" and not path:
+                out += [("missing-attribute", f"entity.{gone}", f"entity: {gone!r} is a required property")
+                        for gone in error.validator_value if gone not in entity]
+            else:  # the place is the attribute, also for a value inside it
+                out.append(("wrong-value", ".".join(["entity", *map(str, path[:1])]),
+                            f"{'.'.join(map(str, path)) or 'entity'}: {error.message}"))
+    return list(dict.fromkeys(out))  # each missing one is an error of its own, and names them all
 
 
 def check_document(doc, onts, docs, declared=frozenset()):
     """(code, place, message) for each problem, as in check_ontology."""
     out = []
-    ref, entity = doc.get("ontology") or {}, doc.get("entity") or {}
-    oid = text_of(ref, "id")
+    ref, (kind, oid) = doc.get("ontology") or {}, end_of(doc)
+    if not oid:
+        return out  # `demands` reports it
     if oid not in onts.files:
-        return [("ontology-not-found", "ontology.id", f"ontology {shown(ref.get('id'))} is not loaded")]
-    chain, kind = onts.chain(oid), text_of(entity, "entity_type")
-    have = onts.files[oid]["ontology"]["version"]
-    if str(ref.get("version")) not in (str(have), "latest"):
-        out.append(("version-mismatch", "ontology.version", f"names ontology version {ref.get('version')}, but {have} is loaded"))
-    if space_key(str(doc.get("namespace", ""))) not in chain["spaces"]:
-        out.append(("undeclared-namespace", "namespace", f"namespace {doc.get('namespace')} is not declared"))
+        return [("ontology-not-found", "ontology.id", f"ontology {oid} is not loaded")]
+    chain, have = onts.chain(oid), onts.files[oid]["ontology"]["version"]
+    if ref.get("version") is not None and str(ref["version"]) not in (str(have), "latest"):
+        out.append(("version-mismatch", "ontology.version", f"names ontology version {ref['version']}, but {have} is loaded"))
+    space = doc.get("namespace")
+    if space is not None and (not isinstance(space, str) or space_key(space) not in chain["spaces"]):
+        out.append(("undeclared-namespace", "namespace", f"namespace {space} is not declared"))
     spec = chain["types"].get(kind)
-    if spec is None:
-        return [*out, ("unknown-type", "entity.entity_type", f"entity type {shown(entity.get('entity_type'))} is not defined")]
-    if doc.get("type") != spec["base"]:
-        out.append(("wrong-base-type", "type", f"type is {doc.get('type')}, but {kind} is {spec['base']}"))
-    schemas = [{"type": "object", **(spec.get("schema") or {})}]
-    for trait in spec.get("traits") or []:
-        own = (spec.get("schema") or {}).get("properties") or {}
-        fields = (chain["traits"].get(trait) or {}).get("fields") or {}
-        schemas.append({"type": "object", "properties": {k: v for k, v in fields.items() if k not in own}})
-        for need in (chain["traits"].get(trait) or {}).get("requires") or []:
-            if not doc.get(need):
-                out.append(("missing-attribute", need, f"trait {trait} needs {need}"))
-    fields = {"name", "entity_type", "entity_id"}.union(*(s.get("properties") or {} for s in schemas))
-    for extra in sorted(set(entity) - fields):
-        out.append(("undeclared-attribute", f"entity.{extra}", f"attribute {extra} is not defined for {kind}"))
-    for schema in schemas:
-        try:
-            Draft202012Validator.check_schema(schema)
-            errors = list(Draft202012Validator(schema, format_checker=FORMATS).iter_errors(entity))
-        except (SchemaError, Unresolvable, RecursionError):  # the last for a schema that refers to itself
-            out.append((None, "", f"the schema of {kind} is not valid, so its values are not checked"))
-            continue
-        for error in errors:
-            where = ".".join(str(p) for p in error.absolute_path)
-            if error.validator == "required" and not where:
-                gone = next(name for name in error.validator_value if name not in entity and f"'{name}'" in error.message)
-                out.append(("missing-attribute", f"entity.{gone}", f"entity: {error.message}"))
-            else:
-                out.append(("wrong-value", f"entity.{where}", f"{where or 'entity'}: {error.message}"))
+    if spec:
+        if doc.get("type") != spec["base"]:
+            out.append(("wrong-base-type", "type", f"type is {doc.get('type')}, but {kind} is {spec['base']}"))
+        needs = {need: trait for trait in reversed(with_extended(chain["traits"], spec.get("traits")))
+                 for need in chain["traits"][trait].get("requires") or []}  # a field that two of them need is named once
+        out += [("missing-attribute", need, f"trait {trait} needs {need}")
+                for need, trait in sorted(needs.items()) if need not in doc or need in doc["_absent"]]
+        out += check_values(doc["entity"], chain, kind)
+    elif kind:
+        out.append(("unknown-type", "entity.entity_type", f"entity type {kind} is not defined"))
     for link in doc.get("relationships") or []:
-        name, target, place = link.get("type"), docs.get(link["_to"]), f"relationships[{link['_at']}]"
+        name, place = link["type"], f"relationships[{link['_at']}]"
         rel = chain["rels"].get(name)
         if rel is None and name not in CORE_LINKS | declared:
             out.append(("undeclared-relationship", place, f"relationship {name} is not declared"))
-            continue
-        if target is None:
-            continue  # check_processes names it
-        ends = (kind, text_of(target.get("entity") or {}, "entity_type"))
-        wrong = wrong_ends(chain["types"], rel or {}, ends)
-        if wrong and rel.get("symmetric") and not wrong_ends(chain["types"], rel, ends[::-1]):
-            wrong = []
-        out += [(f"forbidden-{end}", place, f"{name}: {line}") for end, line in wrong]
-    return out
+        # A target that is not in the set is not judged here; check_processes names it.
+        ends = end_of(doc), end_of(docs.get(link["_to"]))
+        out += [(f"forbidden-{end}", place, f"{name}: {line}") for end, line in wrong_ends(onts, oid, name, rel or {}, ends)]
+    return [problem for problem in out if chain["whole"] or problem[0] not in UNKNOWN]
 
 
 def equal_tests(entity):
@@ -714,10 +853,11 @@ def check_processes(docs):
 
 
 def against_ontologies(onts, docs):
-    """(ontology or file, code, place, message) for each problem of the records and of the ontologies that they name."""
+    """(ontology or file, code, place, message) for each problem of the records, of the ontologies that they name, and of
+    all that these extend."""
     found, links_near = [], functools.cache(config_links)
-    for oid in sorted({text_of(d.get("ontology") or {}, "id") for d in docs.values()} & set(onts.files)):
-        found += [(f"ontology {oid}", *problem) for problem in check_ontology(onts.files[oid], onts.chain(oid))]
+    for oid in sorted({member for doc in docs.values() for member in onts.members(end_of(doc)[1])}):
+        found += [(f"ontology {oid}", *problem) for problem in check_ontology(onts, oid)]
     for path, doc in docs.items():
         found += [(path, *problem) for problem in check_document(doc, onts, docs, links_near(Path(path).parent))]
     return found
@@ -728,7 +868,7 @@ def read_set(folder):
     problems, docs = [], {}
     for record in read_records(folder):
         path, doc = record["path"], record["data"]
-        problems += [f"{path}: {line}" for line in tidy(doc, record["targets"])]
+        problems += [f"{path}: {line}" for line in tidy(doc, record["targets"]) + demands(doc)]
         doc["_urn"] = f"urn:mif:{doc['id']}"
         docs[path] = doc
     return problems, docs

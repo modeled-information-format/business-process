@@ -3,7 +3,7 @@ name = "business-process"
 version = "0.1.0"
 description = "Capture business processes as MIF records, and check them"
 requires-python = ">=3.12"
-dependencies = ["pyyaml>=6", "jsonschema[format-nongpl]>=4.23"]
+dependencies = ["pyyaml>=6", "jsonschema[format-nongpl]>=4.23", "jsonschema-specifications>=2023.12.1", "referencing>=0.35"]
 
 [dependency-groups]
 dev = ["coverage>=7", "ruff>=0.6"]

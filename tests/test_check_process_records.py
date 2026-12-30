@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -436,18 +437,25 @@ class PlantedErrors(unittest.TestCase):
 
     def test_ontology_with_a_broken_type(self):
         def change(data):
-            data["ontology"]["extends"].append("no-such-ontology")
             kinds = {t["name"]: t for t in data["entity_types"]}
             kinds["process-definition"]["subtype_of"].append("no-such-parent")
             kinds["process-rule"]["schema"]["required"].remove("statements")
             kinds["process-measure"]["schema"]["properties"]["unit"]["type"] = "no-such-kind"
 
         found = "\n".join(self.problems(self.changed_ontology(change)))
-        for text in ("extends no-such-ontology, which is not in the folder", "parent type no-such-parent is not defined",
+        for text in ("parent type no-such-parent is not defined",
                      "type process-rule: must require statements, as constraint does",
                      "type process-measure: schema is not valid",
-                     "meas-1.md: the schema of process-measure is not valid, so its values are not checked"):
+                     "meas-1.md: the schema of process-measure cannot be used, so not every value is checked: it is not valid"):
             self.assertIn(text, found)
+
+    def test_nothing_is_called_undefined_while_an_extended_ontology_is_missing(self):
+        def change(data):
+            data["ontology"]["extends"].append("no-such-ontology")
+            data["entity_types"][0]["subtype_of"] = ["no-such-parent"]
+
+        self.assertEqual(self.problems(self.changed_ontology(change)), [
+            "ontology business-process: extends no-such-ontology, which is not in the folder"])
 
     def test_process_without_a_start_or_an_end(self):
         self.edit("pay-e1", lambda d: d["entity"].update(event_position="intermediate"))
@@ -805,6 +813,10 @@ class HarborRecords(unittest.TestCase):
     def problems(self):
         return [p.removeprefix(f"{self.records}/") for p in check.run(self.tmp / "ontologies", self.records)[0]]
 
+    def expect_unusable(self, name, reason, others=()):
+        self.assertEqual(self.problems(), [
+            *others, f"bell.md: the schema of {name} cannot be used, so not every value is checked: it {reason}"])
+
     def test_files_of_the_wrong_shape_stop_the_check(self):
         self.record("quay", "berth")
         about = "ontology: {id: harbor, version: 1.0.0}\n"
@@ -839,13 +851,13 @@ class HarborRecords(unittest.TestCase):
         kind = {"name": "buoy", "base": "semantic", "schema": {"properties": {"name": {"$ref": "#/$defs/none"}}}}
         self.ontology("harbor", ["coast"], entity_types=[kind])
         self.record("bell", "buoy")
-        self.assertEqual(self.problems(), ["bell.md: the schema of buoy is not valid, so its values are not checked"])
+        self.expect_unusable("buoy", "has a reference that does not lead to a schema, or something is nested too deep")
 
     def test_schema_that_refers_to_itself(self):
         kind = {"name": "buoy", "base": "semantic", "schema": {"allOf": [{"$ref": "#"}]}}
         self.ontology("harbor", ["coast"], entity_types=[kind])
         self.record("bell", "buoy")
-        self.assertIn("bell.md: the schema of buoy is not valid, so its values are not checked", self.problems())
+        self.expect_unusable("buoy", "has a reference that does not lead to a schema, or something is nested too deep")
 
     def test_core_links_need_no_declaration(self):
         self.ontology("harbor", ["coast"])
@@ -943,6 +955,159 @@ class HarborRecords(unittest.TestCase):
         self.assertEqual(self.problems(), ["bell.md: trait described needs summary"])
         self.record("bell", "buoy", summary="An invented buoy")
         self.assertEqual(self.problems(), [])
+
+    def buoy(self, *traits):
+        return [{"name": "buoy", "base": "semantic", "traits": list(traits), "schema": {"required": ["name"]}}]
+
+    def test_empty_list_is_a_value_and_null_is_none(self):
+        self.ontology("harbor", ["coast"], traits={"cited": {"requires": ["citations"]}}, entity_types=self.buoy("cited"))
+        self.record("bell", "buoy", citations=[])
+        self.assertEqual(self.problems(), [])
+        self.record("bell", "buoy", citations=None)
+        self.assertEqual(self.problems(), ["bell.md: trait cited needs citations"])
+
+    def test_field_that_two_traits_require_is_reported_once(self):
+        self.ontology("harbor", ["coast"], entity_types=self.buoy("cited", "sourced"), traits={
+            "cited": {"requires": ["citations"]}, "sourced": {"requires": ["citations"]}})
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), ["bell.md: trait cited needs citations"])
+
+    def test_each_record_names_its_ontology_namespace_and_entity_type(self):
+        self.ontology("harbor", ["coast"])
+        self.record("quay", None, oid=None, namespace=None)
+        self.assertEqual(self.problems(), [
+            "quay.md: ontology nothing is not loaded", "quay.md: namespace nothing is not declared",
+            "quay.md: entity type nothing is not defined"])
+
+    def test_record_names_the_version_of_its_ontology(self):
+        self.ontology("harbor", ["coast"])
+        self.record("quay", "berth", ontology={"id": "harbor"})
+        self.assertEqual(self.problems(), ["quay.md: names no version of its ontology"])
+
+    def test_required_links_may_not_be_left_out(self):
+        self.ontology("harbor", ["coast"], traits={"linked": {"requires": ["relationships"]}}, entity_types=self.buoy("linked"))
+        for links, found in ((None, ["bell.md: trait linked needs relationships"]), ([], [])):
+            self.record("bell", "buoy", relationships=links)
+            self.assertEqual(self.problems(), found)
+
+    def test_missing_attribute_with_a_quote_in_its_name(self):
+        kind = {"name": "buoy", "base": "semantic", "schema": {"required": ["name", "owner's role", "depth"]}}
+        self.ontology("harbor", ["coast"], entity_types=[kind])
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), ["bell.md: entity: \"owner's role\" is a required property",
+                                           "bell.md: entity: 'depth' is a required property"])
+
+    def test_true_is_not_the_number_one(self):
+        self.ontology("harbor", ["coast"], entity_types=self.buoy("lit", "marked"), traits={
+            "lit": {"fields": {"side": {"enum": [0, 1]}}}, "marked": {"fields": {"side": {"enum": [False, True]}}}})
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), [
+            "ontology harbor: type buoy: the traits lit and marked define side differently; define it in the type"])
+
+    def test_broken_field_of_a_trait_does_not_hide_the_others(self):
+        self.ontology("harbor", ["coast"], entity_types=self.buoy("lit", "counted"), traits={
+            "lit": {"fields": {"side": {"type": "no-such-kind"}}}, "counted": {"fields": {"count": {"type": "integer"}}}})
+        self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "count": "many"})
+        broken = "ontology harbor: trait lit: the schema of side is not valid: "
+        self.assertEqual([p.split(broken)[0] for p in self.problems()], ["", "bell.md: count: 'many' is not of type 'integer'"])
+        self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "side": "left"})
+        self.expect_unusable("side, from a trait of buoy,", "is not valid", self.problems()[:1])
+
+    def test_field_of_a_trait_may_refer_to_a_part_of_itself(self):
+        field = {"$defs": {"side": {"type": "string"}}, "type": "array", "items": {"$ref": "#/$defs/side"}}
+        self.ontology("harbor", ["coast"], traits={"lit": {"fields": {"sides": field}}}, entity_types=self.buoy("lit"))
+        for sides, found in ((["left"], []), (["left", 5], [("wrong-value", "entity.sides", "sides.1: 5 is not of type 'string'")])):
+            self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "sides": sides})
+            onts, docs = check.Ontologies(self.tmp / "ontologies"), check.read_set(self.records)[1]
+            self.assertEqual([problem[1:] for problem in check.against_ontologies(onts, docs)], found)
+
+    def test_definition_that_cannot_be_used(self):
+        reference, pattern = "has a reference that does not lead to a schema, or something is nested too deep", "has a pattern that Python does not know"
+        definitions = (({"type": "string", "pattern": r"^\p{L}+$"}, "left", pattern),
+                       ({"pattern": "[\ud83d\ude00-\ud83d\ude4f]"}, "left", pattern),
+                       ({"$ref": "#/$defs/a/minimum", "$defs": {"a": {"minimum": 1}}}, "left", reference))
+        self.assertEqual(check.value_errors({"multipleOf": 0.5}, float("inf")),
+                         (None, "it has a limit or a pattern that is too large to use"))
+        for field, value, reason in definitions:
+            self.ontology("harbor", ["coast"], traits={"lit": {"fields": {"side": field}}}, entity_types=self.buoy("lit"))
+            self.record("bell", "buoy")
+            with self.subTest(field):
+                self.assertEqual(self.problems(), [])
+                self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "side": value})
+                self.expect_unusable("side, from a trait of buoy,", reason)
+
+    def test_attribute_that_cannot_be_checked_does_not_hide_the_others(self):
+        schema = {"required": ["name", "depth"], "properties": {"mark": {"pattern": r"^\p{L}+$"}, "count": {"type": "integer"}}}
+        self.ontology("harbor", ["coast"], entity_types=[{"name": "buoy", "base": "semantic", "schema": schema}])
+        self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "mark": "k", "count": "many"})
+        unusable, *others = self.problems()
+        self.assertIn("cannot be used, so not every value is checked: it has a pattern that Python does not know", unusable)
+        self.assertEqual(others, ["bell.md: entity: 'depth' is a required property", "bell.md: count: 'many' is not of type 'integer'"])
+
+    def test_nothing_is_fetched(self):
+        self.addCleanup(socket.setdefaulttimeout, socket.getdefaulttimeout())
+        socket.setdefaulttimeout(0.2)  # so that a request fails the test, and does not wait without end
+        with socket.create_server(("127.0.0.1", 0)) as server:
+            schema = {"$ref": f"http://127.0.0.1:{server.getsockname()[1]}/schema.json"}
+            self.ontology("harbor", ["coast"], traits={"lit": {"fields": {"side": schema}}}, entity_types=self.buoy("lit"))
+            self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "side": "left"})
+            self.expect_unusable("side, from a trait of buoy,", "has a reference that does not lead to a schema, or something is nested too deep")
+            self.assertRaises(TimeoutError, server.accept)
+
+    def test_empty_text_is_a_value_too(self):
+        self.ontology("harbor", ["coast"], traits={"told": {"requires": ["summary"]}}, entity_types=self.buoy("told"))
+        self.record("bell", "buoy", summary="")
+        self.assertEqual(self.problems(), [])
+
+    def test_place_of_a_problem_with_the_whole_entity(self):
+        kind = {"name": "buoy", "base": "semantic", "schema": {"anyOf": [{"required": ["depth"]}]}}
+        self.ontology("harbor", ["coast"], entity_types=[kind])
+        self.record("bell", "buoy")
+        found = check.against_ontologies(check.Ontologies(self.tmp / "ontologies"), check.read_set(self.tmp / "records")[1])
+        self.assertEqual([(code, place) for _, code, place, _ in found], [("wrong-value", "entity")])
+
+    def test_traits_that_differ_are_a_conflict(self):
+        traits = {"lit": {"fields": {"side": {"type": "string"}}}, "marked": {"fields": {"side": {"type": "integer"}}}}
+        self.ontology("harbor", ["coast"], traits=traits, entity_types=self.buoy("marked", "lit"))
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), [
+            "ontology harbor: type buoy: the traits lit and marked define side differently; define it in the type"])
+
+    def test_type_hints_of_unrelated_parents_that_differ_are_a_conflict(self):
+        for name, hint in (("east", "semantic"), ("west", "episodic")):
+            self.ontology(name, ["coast"], namespaces={"semantic": {"children": {"tides": {"type_hint": hint}}}})
+        self.ontology("harbor", ["east", "west"])
+        self.record("quay", "berth")
+        self.assertEqual(self.problems(), [
+            "ontology harbor: namespace _semantic/tides: type_hint differs between east and west; state it here"])
+
+    def test_problem_of_an_extended_ontology_is_reported_there(self):
+        self.ontology("bay", ["coast"], **self.moors(to=["pier"]))
+        self.ontology("harbor", ["bay"])
+        self.record("quay", "berth")
+        self.assertEqual(self.problems(), ["ontology bay: relationship moors-at: to names pier, which is not defined"])
+
+    def test_what_extends_itself_is_reported_once(self):
+        traits = {"lit": {"extends": ["marked"], "fields": {"side": {"type": "string"}}},
+                  "marked": {"extends": ["lit"], "fields": {"side": {"type": "integer"}}}}
+        self.ontology("bay", ["coast"], traits=traits, entity_types=self.buoy("lit"))
+        self.ontology("harbor", ["bay"])
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), ["ontology bay: trait lit: extends itself", "ontology bay: trait marked: extends itself"])
+        self.ontology("bay", ["harbor", "coast"])
+        self.record("bell", "berth")
+        self.assertEqual(self.problems(), ["ontology bay: extends itself", "ontology harbor: extends itself"])
+
+    def test_trait_that_extends_an_unknown_one(self):
+        self.ontology("harbor", ["coast"], traits={"lit": {"extends": ["seen"]}})
+        self.record("quay", "berth")
+        self.assertEqual(self.problems(), ["ontology harbor: trait lit: extends seen, which is not defined"])
+
+    def test_source_of_a_link_is_judged_without_its_target(self):
+        self.ontology("harbor", ["coast"], **self.moors(**{"from": ["ferry"]}))
+        self.record("quay", "berth", ("moors-at", "gone"))
+        self.assertEqual(self.problems(), ["quay.md: moors-at: from may not be berth; allowed: ferry",
+                                           "quay.md: moors-at: target urn:mif:gone is not in the set"])
 
 
 if __name__ == "__main__":

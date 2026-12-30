@@ -92,8 +92,8 @@ The orchestrating session runs this. Each stack moves through these states, and 
 1. **`ontologies` 155.** Merged. The published copies change only with the next release.
 2. **`MIF` 424.** Merged. Each merge there makes `mif-spec.dev` build again, with all that is merged in `.github` and `doc-site`.
 3. **`business-process` 7, first parts,** with the process rules in Rust. Merged, and so is ontology 0.2.0.
-4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from `main` of `MIF`. They include those of `MIF` 431, which came after 424.
-5. **`business-process` 7, the check of each record against its ontology in Rust,** after `mif-rs` 325 is merged. The shared cases for the Python checker come sooner, because they wait for nothing.
+4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from `main` of `MIF`. They include those of `MIF` 431 and 432, which came after 424.
+5. **`business-process` 7, the check of each record against its ontology in Rust,** after `mif-rs` 325 is merged. The shared cases for the Python checker are built, in a stack of their own that merges next.
 
 A stack that is ready does not wait for one it does not need. Before each merge, the stack is brought up to date with `main` and its checks run again. After it, the forks that depend on it are told to go on.
 
