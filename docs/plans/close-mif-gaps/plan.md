@@ -97,7 +97,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 2. **Log import** from OCEL 2.0 and XES to run summaries, with counts and shares calculated by code. The log stays outside MIF.
 3. **Desktop samples:** import short recordings whose start and end the worker marks.
 4. **Comparison:** differences between what people say, documents state and logs show become `source-disagreement` records.
-5. **Read-back:** short plain sentences for the people who do the work to correct. Each record then says which roles confirmed it, so that a checker can hold the two "confirmed" levels of evidence to it. Today nothing records that.
+5. **Read-back:** short plain sentences for the people who do the work to correct. Each record then says which roles confirmed it, so that a checker can hold the two "confirmed" levels of evidence to it. Today only a process definition has a field for a confirming role, `confirmed_by_role`, and it holds one role.
 
 **Tests**
 - Quotes: each one must be found character for character at the place the record gives. One changed character fails.

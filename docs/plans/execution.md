@@ -116,7 +116,7 @@ Each stack goes through these in order, before its pull requests are opened:
 
 **A review passes when it reaches its stopping point** (Owner, 2026-12-29). Either it ended healthy, or its passes are used and every important defect is fixed. Your workspace rules treat such a review as finished. Minor defects are fixed in both cases. In the second case, the pull requests say plainly that it did not end healthy. In both, they say what no reviewer read. Only a review that runs out of passes with an important defect that is not fixed comes to you.
 
-**When a review ends:** at its stopping point, by your workspace rules. Both skills also ask the owner to agree the plan and to close the review. Those rules answer that, so nobody asks you again. The fork records it as a choice made by the rules, and never as your words.
+**When a review ends:** at its stopping point, as above. Your workspace rules say so for `health-review`, and here it holds for `project-docs` too. Both skills also ask the owner to agree the plan and to close the review. That is answered by this, so nobody asks you again. The fork records it as a choice made by the rules, and never as your words.
 
 **Between repositories:** at the end of each phase, the shared cases and the phase's example run through all the changed tools together. Separate reviews cannot see faults between repositories.
 
@@ -150,5 +150,5 @@ The orchestrating session compares the list and the project with the plans at th
 ## What it costs
 
 - The main plan has at least 15 stacks: seven in Phase 1, three in Phase 2, three in Phase 3, one in Phase 4 and one in Phase 5. Phase 1 has seven because `business-process` 7 needs four: the first parts, ontology 0.2.0, the shared cases and the record check. The other plan has five groups of work, one for each repository.
-- Each of these 20 gets both reviews. One small addition, `MIF` 431, was a single pull request with one `low` code review. The limits are six code passes for each slice and three documentation rounds. A review ends sooner when a pass finds nothing important.
+- Each of these 20 gets both reviews. Three small additions were single pull requests with code reviews only: `MIF` 431 with one at `low`, `MIF` 432 with two at `low`, and `ontologies` 164 with one at `low` and one at `medium`. The limits are six code passes for each slice and three documentation rounds. A review ends sooner when a pass finds nothing important.
 - You are asked when a plan leaves something open, when a review runs out of passes with an important defect that is not fixed, when a check of a finished stack needs your decision, before an epic closes, and before each release. No stack needs an approval.

@@ -7,7 +7,7 @@ title: "Close the other MIF gaps the research found"
 
 # Close the other MIF gaps the research found
 
-**Status:** draft, still being worked on. One small part is done, and nothing else has been started. Last changed 2026-12-29.
+**Status:** draft, still being worked on. Two small parts are done, and nothing else has been started. Last changed 2026-12-29.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
@@ -18,7 +18,7 @@ The rules under "What governs development" in the main plan apply here too: case
 ## Format (`MIF`)
 
 1. **Inverse names and weights:** complete ADR-023, which is still "proposed", and add both fields to the schema.
-2. **Discovery patterns:** the specification does not say whether they are inherited. State that they are, and that the child's pattern wins, as the corpus README already says.
+2. **Discovery patterns** (merged with `MIF` 432, not released)**:** they are inherited, and of two with the same text, the one in the extending ontology holds. Still open: two unrelated ontologies that have the same pattern with different suggestions. The test below is still to be written.
 3. **Search routes:** complete ADR-024, which is still "proposed". `mif-docs` already uses `discovery.strategies`, but no schema defines it and the converter drops it.
 4. **When a link is valid:** complete ADR-027, which is still "proposed", so that a link can state from when and until when it holds.
 
