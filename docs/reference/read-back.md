@@ -58,7 +58,7 @@ The text cannot ask for a step that no source names. So ask the reader for that 
 ## After the answers
 
 1. Correct the records where the reader says that they are wrong. Keep the answer as an `evidence-item`, as for any other source.
-2. For each record that the reader says is right, add an entry to `confirmations`: the `entity_id` of the role in which the person answered, and the day. Never write the name of the person.
+2. For each record that the reader says is right, add an entry to `confirmations`: the `entity_id` of the role in which the person answered, and the day. Never write the name of the person. If the `status` of the record is `draft`, set it to `confirmed`: one person who does the work is enough. The status does not say how strong the confirmation is. That is in `evidence_level`, see the next step.
 3. Raise `evidence_level` if it now holds: `confirmed-by-one-person` needs one entry, and `confirmed-by-two-roles` needs entries of two roles.
 4. If an answer settles a disagreement, [settle its record](compare.md#keep-and-settle-the-new-records).
 5. Run `business-process check`. It says where a level has too few entries.
