@@ -48,7 +48,7 @@ After you have changed the records, run `business-process check` again.
 |---|---|
 | A process | A process definition. Its documentation is the `purpose`. If it has no name, the name of its pool counts |
 | A lane | A role. In a file of ours, `mif:type` can say that it is a system or an organization unit. The lane `Not stated` is nobody, unless somebody gave it another name |
-| A `performer`, `humanPerformer` or `potentialOwner` of a task | A role that does the activity, beside the lane. It has to be a `resource` or a lane of the file. A `resource` with the name of a lane is taken for the same role |
+| A `performer`, `humanPerformer` or `potentialOwner` of a task | A role that does the activity, beside the lane. It has to be a `resource` or a lane of the file. A `resource` with the name of the step's lane is the same role. So is one whose name only one other role or system of the file has |
 | A data output of a task, or a data object that it writes | One of the `work_outputs` of the activity. The name of the data object counts first. In a file of ours, the `done_when` and the `allowed_values` return too |
 | User task, manual task, business rule task | An activity: `user`, `manual`, `rule` |
 | Service task, script task | An activity: `service` |
@@ -64,7 +64,7 @@ After you have changed the records, run `business-process check` again.
 | The condition of such a flow | The `test`, if it is one comparison in FEEL as `export-bpmn` writes it, and the ontology allows it. Else its text is the `condition` |
 | Documentation | The `instructions` of an activity, the `question` of a decision, the `handling` of an exception |
 
-**A step in a subprocess** that has no lane and no performer of its own gets the lane of the subprocess. BPMN does not state this rule, so the report names each such step.
+**A step in a subprocess** that has no lane and no performer of its own gets the lane of the subprocess. It gets none if a subprocess that is nearer names its own performer. BPMN does not state this rule, so the report names each such step.
 
 **Not read:** what a task needs, a data store, the state of a data object, and a `resourceRole`, as it does not say which part somebody has.
 
