@@ -16,7 +16,7 @@ echo >> "$ANSWERS/asked"
 [ -z "$SAYS" ] || { echo "$SAYS" >&2; exit 1; }
 file="$ANSWERS/$(printf %s "$5" | tr '/?&=' '____')"
 [ -f "$file" ] || { printf 'hint: something for a person\ngh: Not Found (HTTP 404)\n' >&2; exit 1; }
-[ "$CLICOLOR_FORCE$GH_FORCE_TTY" = 0 ] || { echo "gh: colors are on" >&2; exit 1; }
+[ "$CLICOLOR_FORCE$GH_FORCE_TTY$GH_DEBUG$DEBUG" = 0 ] || { echo "gh: colors are on" >&2; exit 1; }
 printf 'HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n'
 [ ! -f "${file%1}2" ] || printf 'Link: <https://api.github.com/?page=2>; rel="next", <https://api.github.com/?page=2>; rel="last"\r\n'
 printf '\r\n'
@@ -59,6 +59,8 @@ cat "$file"
             .env("SAYS", says)
             .env("CLICOLOR_FORCE", "1")
             .env("GH_FORCE_TTY", "1")
+            .env("GH_DEBUG", "1")
+            .env("DEBUG", "1")
             .args([
                 "export-github",
                 "--since",
@@ -135,10 +137,7 @@ cat "$file"
         }
         let (code, _, err) = run(&folder, "", "tidepool/none");
         assert_eq!(code, Some(5));
-        assert!(
-            err.contains("GitHub has no 'repos/tidepool/none/releases"),
-            "{err}"
-        );
+        assert!(err.contains("GitHub has no 'repos/tidepool/none'"), "{err}");
         let (code, _, err) = run(&folder, "", "tidepool");
         assert_eq!(code, Some(2));
         assert!(err.contains("is not the name of a repository"), "{err}");
@@ -165,7 +164,7 @@ cat "$file"
                 "2026-03-01",
                 "none/log.json",
                 5,
-                "the folder of 'none/log.json' is not there",
+                "cannot write 'none/log.json'",
             ),
             ("9999-12-31", "log.json", 2, "has not come yet"),
             ("26-12-01", "log.json", 2, "write the day as 2026-12-01"),

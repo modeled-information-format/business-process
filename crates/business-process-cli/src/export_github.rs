@@ -27,16 +27,12 @@ pub struct ExportGitHub {
 
 impl ExportGitHub {
     pub fn run(self) -> Result<(String, u8), Stopped> {
-        // Reading can take minutes, so say at once if the result could not be written
-        // A link that leads nowhere is in the way too
-        if self.out.symlink_metadata().is_ok() {
-            return Err(Stopped::exists(&self.out));
-        }
-        let folder = self.out.parent().filter(|f| !f.as_os_str().is_empty());
-        if folder.is_some_and(|folder| !folder.is_dir()) {
-            let problem = format!("the folder of '{}' is not there", self.out.display());
-            return Err(Stopped::new(&problem, "make the folder first", 5));
-        }
+        // Reading can take minutes, so first see whether the result can be written
+        write_new(&self.out, "")?;
+        std::fs::remove_file(&self.out).map_err(|error| {
+            let problem = format!("cannot write '{}': {error}", self.out.display());
+            Stopped::new(&problem, "choose another folder", 5)
+        })?;
         let since = TimeZone::UTC.to_timestamp(self.since.into()).ok();
         let since = since
             .filter(|since| *since <= Timestamp::now())
@@ -104,6 +100,9 @@ fn ask(path: &str) -> Result<Answer, GitHubError> {
         // Colors would make the answer unreadable
         .env("CLICOLOR_FORCE", "0")
         .env_remove("GH_FORCE_TTY")
+        // Their output would hide what went wrong
+        .env_remove("GH_DEBUG")
+        .env_remove("DEBUG")
         .output()
         .map_err(|source| GitHubError::Program { source })?;
     let path = path.to_owned();

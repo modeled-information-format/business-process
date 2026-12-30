@@ -58,8 +58,7 @@ mod github {
     fn export(github: &StandIn) -> Result<GitHubLog, GitHubError> {
         let repository: Repository = "tidepool/tidepool".parse().unwrap();
         let since = "2026-03-01T00:00:00Z".parse().unwrap();
-        let same = "Tidepool/TidePool".parse().unwrap();
-        export_github(github, &[same, repository], since)
+        export_github(github, &[repository], since)
     }
 
     /// Each event as its time without the year, its id, and the objects besides its own.
@@ -184,6 +183,8 @@ mod github {
     #[test]
     fn every_page_is_read_and_an_item_that_moves_to_the_next_one_counts_once() {
         let mut github = StandIn::default();
+        let repository = json!({"full_name": "tidepool/tidepool"});
+        (github.answers).insert("repos/tidepool/tidepool".to_owned(), repository);
         let run = |id: usize| json!({"id": id, "name": "CI", "status": "completed", "conclusion": "success", "created_at": "2026-03-02T00:00:00Z", "updated_at": "2026-03-02T00:01:00Z"});
         let mut answer = |path: &str, answer| {
             let path = format!("repos/tidepool/tidepool/{path}");
@@ -203,137 +204,115 @@ mod github {
         );
         let log = export(&github).unwrap();
         assert_eq!(log.size(), "199 events of 199 objects");
-        assert_eq!(github.asked.borrow().len(), 6);
+        assert_eq!(github.asked.borrow().len(), 7);
+    }
+
+    const COMMITS: &str = "repos/tidepool/tidepool/commits?sha=refs%2Ftags%2F";
+
+    /// Puts in the commits of a tag, each with those before it.
+    fn set_commits(github: &mut StandIn, tag: &str, commits: &[(&str, &[&str])]) {
+        let shas = |all: &[&str]| all.iter().map(|sha| json!({"sha": sha})).collect::<Value>();
+        let one = |(sha, before): &(&str, &[&str])| json!({"sha": sha, "parents": shas(before)});
+        let path = format!("{COMMITS}{tag}&per_page=100&page=1");
+        let answer = commits.iter().map(one).collect();
+        github.answers.insert(path, answer);
+    }
+
+    fn has(log: &GitHubLog, event: &str) -> bool {
+        events(&log.to_ocel()).contains(&event.to_owned())
     }
 
     #[test]
-    fn a_release_that_cannot_be_compared_is_named() {
+    fn a_release_whose_tag_is_gone_is_named() {
         let mut github = records();
-        (github.answers).retain(|path, _| !path.contains("v1.0.0...v1.0.1"));
-        let not_known = "its pull requests are not known, because";
-        // v1.1.0 can still be compared with v1.0.1, so only its doubt is named
-        let notes = export(&github).unwrap().notes();
+        (github.answers).remove(&format!("{COMMITS}v1.0.1&per_page=100&page=1"));
+        let log = export(&github).unwrap();
         assert_eq!(
-            notes[5..],
+            log.notes()[5..],
             [
-                format!(
-                    "tidepool/tidepool@v1.0.1: {not_known} GitHub cannot compare it with v1.0.0"
-                ),
-                "tidepool/tidepool@v1.1.0: some of its pull requests may belong to v1.0.0, because GitHub cannot compare it with v1.0.0".to_owned(),
+                "tidepool/tidepool@v1.0.1: GitHub no longer has its tag, so its pull requests and runs are not known, and a later release may have them"
             ]
         );
-        let log = export(&github).unwrap().to_ocel();
-        let merged = "03-09T10:00 #3/merged #3 @v1.1.0".to_owned();
-        assert!(events(&log).contains(&merged));
-
-        // The next release on that line does not say it again, and one without commits has no doubt
-        for (commits, doubts) in [(json!([{"sha": "c9"}]), 1), (json!([]), 1)] {
-            let mut github = records();
-            (github.answers).retain(|path, _| !path.contains("v1.0.0...v1.0.1"));
-            let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
-            let draft = &mut github.answers.get_mut(releases).unwrap()[0];
-            draft["draft"] = json!(false);
-            draft["published_at"] = json!("2026-03-20T12:00:00Z");
-            let next = "repos/tidepool/tidepool/compare/v1.1.0...v1.2.0?per_page=100&page=1";
-            let answer = json!({"status": "ahead", "commits": commits});
-            github.answers.insert(next.to_owned(), answer);
-            let notes = export(&github).unwrap().notes();
-            let found = notes
-                .iter()
-                .filter(|note| note.contains("may belong"))
-                .count();
-            assert_eq!(found, doubts, "{notes:?}");
-        }
-        let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
-        let all = github.answers.get_mut(releases).unwrap().as_array_mut();
-        all.unwrap().pop();
-        let notes = export(&github).unwrap().notes();
-        assert_eq!(
-            notes[5..],
-            [format!(
-                "tidepool/tidepool@v1.0.1: {not_known} it is the first release"
-            )]
-        );
-    }
-
-    #[test]
-    fn a_comparison_that_github_cannot_make_stops_nothing_else() {
-        let github = StandIn {
-            fails: Some("/compare/"),
-            ..records()
-        };
-        let log = export(&github).unwrap();
-        assert_eq!(log.size(), "14 events of 9 objects");
-        assert_eq!(
-            log.notes()
-                .iter()
-                .filter(|n| n.contains("failed to compare"))
-                .count(),
-            2
-        );
-        let github = StandIn {
-            fails: Some("/reviews"),
-            ..records()
-        };
-        assert!(matches!(export(&github), Err(GitHubError::Failed { .. })));
+        assert!(has(&log, "03-04T10:00 #2/merged #2 @v1.1.0"));
     }
 
     #[test]
     fn a_pull_request_belongs_to_the_first_release_that_holds_it() {
+        // v1.0.1 is a patch of an older line, and v1.1.0 joins both
         let mut github = records();
-        // The release of an older line comes in between, so the next one has all commits again
-        let next = "repos/tidepool/tidepool/compare/v1.0.1...v1.1.0?per_page=100&page=1";
-        let commits = github.answers.get_mut(next).unwrap()["commits"].as_array_mut();
-        commits.unwrap().push(json!({"sha": "c1"}));
-        let log = export(&github).unwrap().to_ocel();
-        assert!(events(&log).contains(&"03-04T10:00 #2/merged #2 @v1.0.1".to_owned()));
-        // The same if the first one was published before the first day
-        let since = "2026-03-06T00:00:00Z".parse().unwrap();
-        let pulls = "repos/tidepool/tidepool/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1";
-        github.answers.get_mut(pulls).unwrap()[2]["updated_at"] = json!("2026-03-07T00:00:00Z");
-        let repository = "tidepool/tidepool".parse().unwrap();
-        let log = export_github(&github, &[repository], since)
-            .unwrap()
-            .to_ocel();
-        assert!(events(&log).contains(&"03-04T10:00 #2/merged #2".to_owned()));
+        set_commits(&mut github, "v1.0.0", &[("c1", &["c0"]), ("c0", &[])]);
+        set_commits(&mut github, "v1.0.1", &[("b1", &["c0"]), ("c0", &[])]);
+        let joined: &[(&str, &[&str])] = &[
+            ("c3", &["c1", "b1"]),
+            ("b1", &["c0"]),
+            ("c1", &["c0"]),
+            ("c0", &[]),
+        ];
+        set_commits(&mut github, "v1.1.0", joined);
+        let log = export(&github).unwrap();
+        // v1.0.0 was published before the first day, so it is not in the log
+        assert!(has(&log, "03-04T10:00 #2/merged #2"));
+        assert!(has(&log, "03-09T10:00 #3/merged #3 @v1.1.0"));
+
+        // Of two releases in one second, the one that was made first comes first
+        let mut github = records();
+        let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
+        github.answers.get_mut(releases).unwrap()[1]["published_at"] =
+            json!("2026-03-05T12:00:00Z");
+        assert!(has(
+            &export(&github).unwrap(),
+            "03-04T10:00 #2/merged #2 @v1.0.1"
+        ));
     }
 
     #[test]
-    fn what_the_first_release_may_hold_is_not_given_to_a_later_one() {
+    fn the_commits_of_a_release_are_read_until_those_of_an_earlier_one() {
         let mut github = records();
-        let mut set = |path: &str, answer| {
-            let path = format!("repos/tidepool/tidepool/{path}?per_page=100&page=1");
-            github.answers.insert(path, answer);
-        };
-        // v1.0.1 is of an older line than v1.0.0, so v1.1.0 has the commits of v1.0.0 again
-        let commits = |all: &[&str]| {
-            let all: Value = all.iter().map(|sha| json!({"sha": sha})).collect();
-            json!({"status": "diverged", "commits": all})
-        };
-        set("compare/v1.0.0...v1.0.1", commits(&["b1"]));
-        set("compare/v1.0.1...v1.1.0", commits(&["c1", "c2", "c3"]));
-        set("compare/v1.0.0...v1.1.0", commits(&["b1", "c2", "c3"]));
-        let log = export(&github).unwrap().to_ocel();
-        let all = events(&log);
-        assert!(
-            all.contains(&"03-04T10:00 #2/merged #2".to_owned()),
-            "{all:?}"
-        );
-        assert!(
-            all.contains(&"03-09T10:00 #3/merged #3 @v1.1.0".to_owned()),
-            "{all:?}"
-        );
+        let page = |number| format!("{COMMITS}v1.1.0&per_page=100&page={number}");
+        set_commits(&mut github, "v1.1.0", &[("c3", &["c2"])]);
+        // The second page ends the search, and the third is there but not needed
+        let next = json!([{"sha": "c2", "parents": [{"sha": "c1"}]}]);
+        github.answers.insert(page(2), next);
+        github.answers.insert(page(3), json!([]));
+        let log = export(&github).unwrap();
+        assert!(has(&log, "03-09T10:00 #3/merged #3 @v1.1.0"));
+        assert!(has(&log, "03-04T10:00 #2/merged #2 @v1.0.1"));
+        let asked = github.asked.borrow();
+        assert!(asked.contains(&page(2)) && !asked.contains(&page(3)));
     }
 
     #[test]
     fn a_run_belongs_to_the_release_of_its_tag_and_not_to_another_of_the_same_commit() {
         let mut github = records();
+        // v1.1.0 is made from the commit of v1.0.1
+        set_commits(&mut github, "v1.1.0", &[("c1", &["c0"]), ("c0", &[])]);
         let runs = "repos/tidepool/tidepool/actions/runs?per_page=100&page=1";
-        let run = &mut github.answers.get_mut(runs).unwrap()["workflow_runs"][2];
-        run["head_branch"] = json!("v1.0.1");
-        let log = export(&github).unwrap().to_ocel();
-        let expected = "03-10T11:50 /actions/runs/90/attempts/2 #3 /actions/runs/90 @v1.0.1";
-        assert!(events(&log).contains(&expected.to_owned()));
+        github.answers.get_mut(runs).unwrap()["workflow_runs"][2]["head_sha"] = json!("c1");
+        let log = export(&github).unwrap();
+        assert!(has(
+            &log,
+            "03-10T11:50 /actions/runs/90/attempts/2 #2 /actions/runs/90 @v1.1.0"
+        ));
+
+        // A push to a branch with the name of the tag belongs to its pull request only
+        let mut github = records();
+        github.answers.get_mut(runs).unwrap()["workflow_runs"][2]["head_sha"] = json!("h2");
+        let log = export(&github).unwrap();
+        assert!(has(
+            &log,
+            "03-10T11:50 /actions/runs/90/attempts/2 #2 /actions/runs/90 @v1.0.1"
+        ));
+    }
+
+    #[test]
+    fn a_repository_goes_by_the_name_that_github_gives() {
+        let mut github = records();
+        let answer = json!({"full_name": "tidepool/tidepool"});
+        github.answers.insert("repos/old/name".to_owned(), answer);
+        let since = "2026-03-01T00:00:00Z".parse().unwrap();
+        let both = ["old/name", "tidepool/tidepool"].map(|name| name.parse().unwrap());
+        let log = export_github(&github, &both, since).unwrap().to_ocel();
+        assert_eq!(log, export(&github).unwrap().to_ocel());
     }
 
     #[test]
@@ -346,13 +325,12 @@ mod github {
         let runs = "repos/tidepool/tidepool/actions/runs?per_page=100&page=1";
         let run = &mut github.answers.get_mut(runs).unwrap()["workflow_runs"][2];
         run["event"] = json!("release");
-        run["head_sha"] = json!("c7");
         let log = export(&github).unwrap().to_ocel();
         let text = log.to_string();
         assert!(text.contains("\"Run the workflow release.yml\""), "{text}");
         assert!(!text.to_lowercase().contains("invented"));
         // A run that the publication started belongs to the release
-        let expected = "03-10T11:50 /actions/runs/90/attempts/2 /actions/runs/90 @v1.1.0";
+        let expected = "03-10T11:50 /actions/runs/90/attempts/2 #3 /actions/runs/90 @v1.1.0";
         assert!(events(&log).contains(&expected.to_owned()));
     }
 
@@ -385,10 +363,8 @@ mod github {
         github.answers.get_mut(releases).unwrap()[1]["tag_name"] = json!("a/ü?");
         export(&github).unwrap();
         let asked = github.asked.borrow().join(" ");
-        assert!(
-            asked.contains("/compare/v1.0.1...a%2F%C3%BC%3F?per_page"),
-            "{asked}"
-        );
+        let expected = format!("{COMMITS}a%2F%C3%BC%3F&per_page");
+        assert!(asked.contains(&expected), "{asked}");
     }
 
     #[test]

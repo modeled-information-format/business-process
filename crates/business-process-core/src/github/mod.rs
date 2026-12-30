@@ -66,14 +66,18 @@ pub fn export_github(
     since: Timestamp,
 ) -> Result<GitHubLog, GitHubError> {
     let mut log = GitHubLog::default();
-    // GitHub takes capitals and small letters in these names as the same
-    let each_once: BTreeMap<String, &Repository> = (repositories.iter())
-        .map(|repository| (repository.0.to_lowercase(), repository))
-        .collect();
-    for repository in each_once.into_values() {
+    // GitHub also finds a repository by other capitals and by a former name, so go by its own name
+    let mut names = BTreeSet::new();
+    for Repository(name) in repositories {
+        let path = format!("repos/{name}");
+        let answer = github.get(&path)?.body;
+        let name: Result<Repository, _> = text(&answer, "full_name").parse();
+        names.insert(name.map_err(|_| GitHubError::Form { path })?);
+    }
+    for Repository(name) in &names {
         let reader = Reader {
             github,
-            repository: &repository.0,
+            repository: name,
             since,
         };
         let releases = reader.releases(&mut log)?;
@@ -89,29 +93,14 @@ struct Reader<'a> {
     since: Timestamp,
 }
 
-/// The releases of a repository: the object of each tag, and of each commit the first release that
-/// holds it.
+/// The releases of a repository.
 #[derive(Default)]
 struct Releases {
-    by_tag: BTreeMap<String, String>,
+    /// The object of each release in the log, by its tag and the commit of the tag.
+    by_tag: BTreeMap<(String, String), String>,
+    /// For each commit, the first published release that holds it.
     by_commit: BTreeMap<String, String>,
 }
-
-/// A release that was published before another one.
-struct Earlier<'a> {
-    tag: &'a str,
-    /// Whether it is known which commits it was the first to hold.
-    is_known: bool,
-    /// What is not known about its pull requests.
-    notes: Vec<String>,
-    /// Releases of which it holds every commit, or which GitHub cannot compare with its line.
-    /// Others may be missing here.
-    holds: BTreeSet<&'a str>,
-}
-
-/// The commits that one release has and another does not, and whether it holds all of the other.
-/// Or why GitHub does not say.
-type Compared = Result<(BTreeSet<String>, bool), String>;
 
 /// What a workflow run belongs to by its commit: pull requests, and the releases that hold them.
 type Pulls = BTreeMap<String, BTreeSet<String>>;
@@ -125,31 +114,12 @@ impl Reader<'_> {
         part: Option<&str>,
         is_old: impl Fn(&Value) -> bool,
     ) -> Result<Vec<Value>, GitHubError> {
-        self.read(path, part, is_old, |_| ())
-    }
-
-    /// As `list`, and `look` gets each whole answer.
-    fn read(
-        &self,
-        path: &str,
-        part: Option<&str>,
-        is_old: impl Fn(&Value) -> bool,
-        mut look: impl FnMut(&Value),
-    ) -> Result<Vec<Value>, GitHubError> {
         let mut all = Vec::new();
         let mut seen = BTreeSet::new();
         for page in 1.. {
-            let sign = if path.contains('?') { '&' } else { '?' };
-            let path = format!(
-                "repos/{}/{path}{sign}per_page={PAGE}&page={page}",
-                self.repository
-            );
-            let answer = self.github.get(&path)?;
-            look(&answer.body);
-            let items = part.map_or(&answer.body, |part| &answer.body[part]);
-            let items = items.as_array().ok_or(GitHubError::Form { path })?;
+            let (items, has_next) = self.page(path, part, page)?;
             let new = items.iter().take_while(|item| !is_old(item));
-            let is_last = !answer.has_next || new.clone().count() < items.len();
+            let is_last = !has_next || new.clone().count() < items.len();
             let mut is_first =
                 |item: &Value| seen.insert(["id", "sha"].map(|n| item[n].to_string()));
             all.extend(new.filter(|item| is_first(item)).cloned());
@@ -158,6 +128,29 @@ impl Reader<'_> {
             }
         }
         Ok(all)
+    }
+
+    /// The items of one page of a list, and whether another page follows.
+    fn page(
+        &self,
+        path: &str,
+        part: Option<&str>,
+        page: usize,
+    ) -> Result<(Vec<Value>, bool), GitHubError> {
+        let sign = if path.contains('?') { '&' } else { '?' };
+        let path = format!(
+            "repos/{}/{path}{sign}per_page={PAGE}&page={page}",
+            self.repository
+        );
+        let mut answer = self.github.get(&path)?;
+        let items = match part {
+            Some(part) => answer.body[part].take(),
+            None => answer.body,
+        };
+        match items {
+            Value::Array(items) => Ok((items, answer.has_next)),
+            _ => Err(GitHubError::Form { path }),
+        }
     }
 
     /// Whether the time with this name is before the first one asked for. A missing time is not.
@@ -171,27 +164,30 @@ impl Reader<'_> {
         let (drafts, mut published): (Vec<_>, Vec<_>) =
             (all.iter()).partition(|r| r["draft"] == Value::Bool(true));
         log.left_out(drafts.len(), "draft release");
-        published.sort_by_key(|r| time(&r["published_at"]));
-        let mut before = Vec::new();
+        published.sort_by_key(|r| (time(&r["published_at"]), r["id"].as_u64()));
         for release in published {
             let tag = text(release, "tag_name");
             let object = format!("{}@{tag}", self.repository);
-            // Also for the releases that are too old, so that a later one does not claim their
-            // commits when an older line gets a release in between
-            let (commits, this) = self.new_commits(&before, tag)?;
-            for commit in commits {
-                let first = found.by_commit.entry(commit);
-                first.or_insert_with(|| object.clone());
-            }
-            let notes = this.notes.clone();
-            before.push(this);
+            // Also for the releases that are too old, so that a later one does not get their commits
+            let commit = match self.new_commits(tag, &found.by_commit) {
+                Ok((commit, new)) => {
+                    found
+                        .by_commit
+                        .extend(new.into_iter().map(|c| (c, object.clone())));
+                    commit
+                },
+                Err(GitHubError::NotFound { .. }) => {
+                    log.note(format!(
+                        "{object}: GitHub no longer has its tag, so its pull requests and runs are not known, and a later release may have them"
+                    ));
+                    String::new()
+                },
+                Err(error) => return Err(error),
+            };
             if self.is_before(release, "published_at") {
                 continue;
             }
             log.object(&object, Kind::Release);
-            for note in notes {
-                log.note(format!("{object}: {note}"));
-            }
             log.event(NewEvent {
                 id: format!("{object}/published"),
                 activity: "Publish the release",
@@ -204,88 +200,43 @@ impl Reader<'_> {
                 ],
                 objects: &[object.clone()].into(),
             });
-            found.by_tag.insert(tag.to_owned(), object);
+            found.by_tag.insert((tag.to_owned(), commit), object);
         }
         Ok(found)
     }
 
-    /// The commits of a release that no earlier one has, or why they are not known.
+    /// The commit of a tag, and all commits that it holds and that are not `known` yet.
     ///
-    /// The release is compared with the one before it. What an earlier one holds is taken out by
-    /// its own commits. Where those are not known, another comparison takes them out, unless the
-    /// release before this one came after them on the same line.
-    fn new_commits<'a>(
+    /// What is known always holds the commits before it as well, so the reading ends there.
+    fn new_commits(
         &self,
-        before: &[Earlier<'a>],
-        tag: &'a str,
-    ) -> Result<(BTreeSet<String>, Earlier<'a>), GitHubError> {
-        let not_known = "its pull requests are not known";
-        let mut this = Earlier {
-            tag,
-            is_known: true,
-            notes: Vec::new(),
-            holds: BTreeSet::new(),
-        };
-        let Some((last, older)) = before.split_last() else {
-            this.is_known = false;
-            this.notes = vec![format!("{not_known}, because it is the first release")];
-            return Ok((BTreeSet::new(), this));
-        };
-        let (mut new, is_after) = match self.compare(last.tag, tag)? {
-            Ok(compared) => compared,
-            Err(gap) => {
-                this.is_known = false;
-                this.notes = vec![format!("{not_known}, because {gap}")];
-                return Ok((BTreeSet::new(), this));
-            },
-        };
-        if is_after {
-            this.holds.insert(last.tag);
-            this.holds.extend(&last.holds);
-        }
-        let unknown = (older.iter()).filter(|r| !r.is_known && !last.holds.contains(r.tag));
-        for earlier in unknown {
-            if new.is_empty() {
+        tag: &str,
+        known: &BTreeMap<String, String>,
+    ) -> Result<(String, BTreeSet<String>), GitHubError> {
+        let path = format!("commits?sha=refs%2Ftags%2F{}", encoded(tag));
+        let mut commit = None;
+        let mut parents: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut new = BTreeSet::new();
+        // Commits that the tag holds, but that no page has shown yet
+        let mut awaited = Vec::new();
+        for page in 1.. {
+            let (items, has_next) = self.page(&path, None, page)?;
+            for item in &items {
+                let of_item = item["parents"].as_array().into_iter().flatten();
+                let of_item = of_item.map(|parent| text(parent, "sha").to_owned());
+                parents.insert(text(item, "sha").to_owned(), of_item.collect());
+            }
+            if commit.is_none() {
+                // The newest one is that of the tag
+                commit = items.first().map(|item| text(item, "sha").to_owned());
+                awaited.extend(commit.clone());
+            }
+            awaited = follow(awaited, &parents, known, &mut new);
+            if awaited.is_empty() || !has_next {
                 break;
             }
-            match self.compare(earlier.tag, tag)? {
-                Ok((commits, is_after)) => {
-                    new.retain(|commit| commits.contains(commit));
-                    this.holds.extend(is_after.then_some(earlier.tag));
-                },
-                // Often they have no common history. The next release need not say it again
-                Err(gap) => {
-                    let earlier = earlier.tag;
-                    this.holds.insert(earlier);
-                    this.notes.push(format!(
-                        "some of its pull requests may belong to {earlier}, because {gap}"
-                    ));
-                },
-            }
         }
-        Ok((new, this))
-    }
-
-    /// The commits that a release has and an earlier one does not, and whether it holds all of the
-    /// earlier one. Or why GitHub does not say.
-    fn compare(&self, earlier: &str, tag: &str) -> Result<Compared, GitHubError> {
-        let path = format!("compare/{}...{}", encoded(earlier), encoded(tag));
-        let mut is_after = false;
-        let look =
-            |answer: &Value| is_after |= matches!(text(answer, "status"), "ahead" | "identical");
-        Ok(match self.read(&path, Some("commits"), |_| false, look) {
-            Ok(commits) => {
-                let commits = commits.iter().map(|commit| text(commit, "sha").to_owned());
-                Ok((commits.collect(), is_after))
-            },
-            Err(GitHubError::NotFound { .. }) => {
-                Err(format!("GitHub cannot compare it with {earlier}"))
-            },
-            Err(GitHubError::Failed { reason, .. }) => Err(format!(
-                "GitHub failed to compare it with {earlier} ({reason})"
-            )),
-            Err(error) => return Err(error),
-        })
+        Ok((commit.unwrap_or_default(), new))
     }
 
     fn pull_requests(
@@ -404,14 +355,18 @@ impl Reader<'_> {
         for run in runs {
             // Not the name of the run, which can hold titles, branches and logins
             let of_file = text(&run, "path").split('@').next().unwrap_or_default();
-            let name = names.get(&run["workflow_id"].to_string()).copied();
-            let name = name.unwrap_or_else(|| of_file.rsplit('/').next().unwrap_or_default());
+            // A workflow without a name has the path of its file as its name
+            let name = (names.get(&run["workflow_id"].to_string()).copied())
+                .filter(|name| *name != of_file)
+                .unwrap_or_else(|| of_file.rsplit('/').next().unwrap_or_default());
             let activity = format!("Run the workflow {name}");
             let object = format!("{}/actions/runs/{}", self.repository, run["id"]);
             log.object(&object, Kind::WorkflowRun);
             let of_commit = pulls.get(text(&run, "head_sha"));
-            // For a run that a tag or a release started, GitHub gives the tag as the branch
-            let of_tag = (releases.by_tag.get(text(&run, "head_branch")))
+            // For a run that a tag or a release started, GitHub gives the tag as the branch. A
+            // branch can have the same name, so the commit has to be that of the tag too
+            let tag = ["head_branch", "head_sha"].map(|name| text(&run, name).to_owned());
+            let of_tag = (releases.by_tag.get(&tag.into()))
                 .filter(|_| matches!(text(&run, "event"), "push" | "release"));
             let mut objects = BTreeSet::from([object.clone()]);
             // Two releases can have one commit. Then the tag says which of them the run is for
@@ -472,6 +427,29 @@ impl Reader<'_> {
             objects,
         });
     }
+}
+
+/// Goes from these commits to those before them, up to `known` ones, and adds them to `new`. What
+/// comes back are the commits whose parents are not there yet.
+fn follow(
+    mut next: Vec<String>,
+    parents: &BTreeMap<String, Vec<String>>,
+    known: &BTreeMap<String, String>,
+    new: &mut BTreeSet<String>,
+) -> Vec<String> {
+    let mut awaited = Vec::new();
+    while let Some(one) = next.pop() {
+        if known.contains_key(&one) || new.contains(&one) {
+            continue;
+        }
+        if let Some(before) = parents.get(&one) {
+            next.extend(before.iter().cloned());
+            new.insert(one);
+        } else {
+            awaited.push(one);
+        }
+    }
+    awaited
 }
 
 /// Whether a person or a program did it. The name stays out of the log.

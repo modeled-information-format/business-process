@@ -1,4 +1,58 @@
 {
+ "repos/tidepool/tidepool": {
+  "id": 7,
+  "full_name": "tidepool/tidepool"
+ },
+ "repos/tidepool/tidepool/commits?sha=refs%2Ftags%2Fv1.0.0&per_page=100&page=1": [
+  {
+   "sha": "c0",
+   "parents": []
+  }
+ ],
+ "repos/tidepool/tidepool/commits?sha=refs%2Ftags%2Fv1.0.1&per_page=100&page=1": [
+  {
+   "sha": "c1",
+   "parents": [
+    {
+     "sha": "c0"
+    }
+   ]
+  },
+  {
+   "sha": "c0",
+   "parents": []
+  }
+ ],
+ "repos/tidepool/tidepool/commits?sha=refs%2Ftags%2Fv1.1.0&per_page=100&page=1": [
+  {
+   "sha": "c3",
+   "parents": [
+    {
+     "sha": "c2"
+    }
+   ]
+  },
+  {
+   "sha": "c2",
+   "parents": [
+    {
+     "sha": "c1"
+    }
+   ]
+  },
+  {
+   "sha": "c1",
+   "parents": [
+    {
+     "sha": "c0"
+    }
+   ]
+  },
+  {
+   "sha": "c0",
+   "parents": []
+  }
+ ],
  "repos/tidepool/tidepool/releases?per_page=100&page=1": [
   {
    "id": 4,
@@ -57,25 +111,6 @@
    "html_url": "https://github.com/tidepool/tidepool/releases/tag/v1.0.0"
   }
  ],
- "repos/tidepool/tidepool/compare/v1.0.0...v1.0.1?per_page=100&page=1": {
-  "status": "ahead",
-  "commits": [
-   {
-    "sha": "c1"
-   }
-  ]
- },
- "repos/tidepool/tidepool/compare/v1.0.1...v1.1.0?per_page=100&page=1": {
-  "status": "ahead",
-  "commits": [
-   {
-    "sha": "c2"
-   },
-   {
-    "sha": "c3"
-   }
-  ]
- },
  "repos/tidepool/tidepool/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1": [
   {
    "id": 1004,
