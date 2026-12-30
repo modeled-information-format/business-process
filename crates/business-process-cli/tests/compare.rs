@@ -59,7 +59,9 @@ mod compare {
     ) -> PathBuf {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("compare-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
+        // A bundle of its own. Else the records of all tests would count as one set
+        std::fs::create_dir_all(folder.join(".mif")).unwrap();
+        std::fs::write(folder.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
         for (place, (id, record)) in records.iter().enumerate() {
             let mut entity = record.clone();
             let links = entity.as_object_mut().unwrap().remove("links");
