@@ -229,6 +229,15 @@ def nearest(stating, above):
     return [one for one in stating if not any(one != by and one in above(by) for by in stating)]
 
 
+def same(one, other):
+    """Whether two parts of a definition say the same. For Python alone, true is 1."""
+    if isinstance(one, dict) and isinstance(other, dict):
+        return one.keys() == other.keys() and all(same(one[key], other[key]) for key in one)
+    if isinstance(one, list) and isinstance(other, list):
+        return len(one) == len(other) and all(map(same, one, other))
+    return isinstance(one, bool) == isinstance(other, bool) and one == other
+
+
 def with_extended(traits, names):
     """The traits with these names, and all that they extend."""
     found, todo = [], list(names or [])
@@ -248,7 +257,7 @@ def attributes(chain, kind):
     for field in sorted({field for trait in having for field in traits[trait].get("fields") or {}} - set(own)):
         near = nearest([t for t in having if field in (traits[t].get("fields") or {})], lambda t: with_extended(traits, [t]))
         stated = [traits[trait]["fields"][field] for trait in near]
-        if any(one != stated[0] for one in stated):
+        if not all(same(one, stated[0]) for one in stated):
             conflicts[field] = sorted(near)
         found[field] = stated[0] if stated and field not in conflicts else {}
     return found, conflicts
@@ -321,7 +330,7 @@ class Ontologies:
         for key in sorted({key for member in members for key in self.stated[member]}):
             near = nearest([m for m in members if key in self.stated[m]], self.members)
             values = [self.stated[one][key] for one in near]
-            if any(value != values[0] for value in values):
+            if not all(same(value, values[0]) for value in values):
                 merged["conflicts"][key] = sorted(near)
             elif values and key[0] == "relationship":
                 merged["rels"][key[1]][key[2]] = values[0]
@@ -413,6 +422,7 @@ def tidy(doc, targets):
         if not isinstance(doc.get(name, {}), (dict, type(None))):
             out.append(f"{name} is not a set of fields")
             doc[name] = {}
+    doc["_absent"] = {name for name, value in doc.items() if value is None} | ({"relationships"} - doc.keys())
     links = [] if doc.get("relationships") is None else doc["relationships"]
     fine = [link for link in links if isinstance(link, dict) and text_of(link, "type") and text_of(link, "target")
             ] if isinstance(links, list) else []
@@ -429,6 +439,8 @@ def demands(doc):
     out = []
     if not text_of(doc.get("ontology") or {}, "id"):
         out.append(f"ontology {shown((doc.get('ontology') or {}).get('id'))} is not loaded")
+    elif doc["ontology"].get("version") is None:
+        out.append("names no version of its ontology")
     if doc.get("namespace") is None:
         out.append("namespace nothing is not declared")
     if not text_of(doc.get("entity") or {}, "entity_type"):
@@ -479,21 +491,22 @@ def check_values(entity, chain, kind):
     out = [("undeclared-attribute", f"entity.{extra}", f"attribute {extra} is not defined for {kind}")
            for extra in sorted(set(entity) - {"name", "entity_type", "entity_id", *found, *(own.get("required") or [])})]
     of_traits = {field: one for field, one in found.items() if field not in (own.get("properties") or {})}
-    for schema in (own, {"type": "object", "properties": of_traits}):
+    schemas = [(kind, own)] + [(f"{field}, from a trait of {kind},", {"properties": {field: one}}) for field, one in of_traits.items()]
+    for name, schema in schemas:
         try:
             Draft202012Validator.check_schema(schema)
             errors = list(Draft202012Validator(schema, format_checker=FORMATS).iter_errors(entity))
         except (SchemaError, Unresolvable, RecursionError):  # the last for a schema that refers to itself
-            out.append((None, "", f"the schema of {kind} is not valid, so its values are not checked"))
+            out.append((None, "", f"the schema of {name} is not valid, so its values are not checked"))
             continue
         for error in errors:
             where = ".".join(str(p) for p in error.absolute_path)
             if error.validator == "required" and not where:
-                gone = next(name for name in error.validator_value if name not in entity and f"'{name}'" in error.message)
-                out.append(("missing-attribute", f"entity.{gone}", f"entity: {error.message}"))
+                out += [("missing-attribute", f"entity.{gone}", f"entity: {gone!r} is a required property")
+                        for gone in error.validator_value if gone not in entity]
             else:
-                out.append(("wrong-value", f"entity.{where}", f"{where or 'entity'}: {error.message}"))
-    return out
+                out.append(("wrong-value", f"entity.{where}" if where else "entity", f"{where or 'entity'}: {error.message}"))
+    return list(dict.fromkeys(out))  # each missing one is an error of its own, and names them all
 
 
 def check_document(doc, onts, docs, declared=frozenset()):
@@ -517,7 +530,7 @@ def check_document(doc, onts, docs, declared=frozenset()):
         needs = {need: trait for trait in reversed(with_extended(chain["traits"], spec.get("traits")))
                  for need in chain["traits"][trait].get("requires") or []}  # a field that two of them need is named once
         out += [("missing-attribute", need, f"trait {trait} needs {need}")
-                for need, trait in sorted(needs.items()) if doc.get(need) is None]
+                for need, trait in sorted(needs.items()) if need not in doc or need in doc["_absent"]]
         out += check_values(doc["entity"], chain, kind)
     elif kind:
         out.append(("unknown-type", "entity.entity_type", f"entity type {kind} is not defined"))

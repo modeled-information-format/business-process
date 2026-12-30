@@ -974,6 +974,46 @@ class HarborRecords(unittest.TestCase):
             "quay.md: ontology nothing is not loaded", "quay.md: namespace nothing is not declared",
             "quay.md: entity type nothing is not defined"])
 
+    def test_record_names_the_version_of_its_ontology(self):
+        self.ontology("harbor", ["coast"])
+        self.record("quay", "berth", ontology={"id": "harbor"})
+        self.assertEqual(self.problems(), ["quay.md: names no version of its ontology"])
+
+    def test_required_links_may_not_be_left_out(self):
+        self.ontology("harbor", ["coast"], traits={"linked": {"requires": ["relationships"]}}, entity_types=self.buoy("linked"))
+        for links, found in ((None, ["bell.md: trait linked needs relationships"]), ([], [])):
+            self.record("bell", "buoy", relationships=links)
+            self.assertEqual(self.problems(), found)
+
+    def test_missing_attribute_with_a_quote_in_its_name(self):
+        kind = {"name": "buoy", "base": "semantic", "schema": {"required": ["name", "owner's role", "depth"]}}
+        self.ontology("harbor", ["coast"], entity_types=[kind])
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), ["bell.md: entity: \"owner's role\" is a required property",
+                                           "bell.md: entity: 'depth' is a required property"])
+
+    def test_true_is_not_the_number_one(self):
+        self.ontology("harbor", ["coast"], entity_types=self.buoy("lit", "marked"), traits={
+            "lit": {"fields": {"side": {"enum": [0, 1]}}}, "marked": {"fields": {"side": {"enum": [False, True]}}}})
+        self.record("bell", "buoy")
+        self.assertEqual(self.problems(), [
+            "ontology harbor: type buoy: the traits lit and marked define side differently; define it in the type"])
+
+    def test_broken_field_of_a_trait_does_not_hide_the_others(self):
+        self.ontology("harbor", ["coast"], entity_types=self.buoy("lit", "counted"), traits={
+            "lit": {"fields": {"side": {"type": "no-such-kind"}}}, "counted": {"fields": {"count": {"type": "integer"}}}})
+        self.record("bell", "buoy", entity={"name": "bell", "entity_type": "buoy", "entity_id": "bell", "count": "many"})
+        self.assertEqual(self.problems(), [
+            "bell.md: count: 'many' is not of type 'integer'",
+            "bell.md: the schema of side, from a trait of buoy, is not valid, so its values are not checked"])
+
+    def test_place_of_a_problem_with_the_whole_entity(self):
+        kind = {"name": "buoy", "base": "semantic", "schema": {"anyOf": [{"required": ["depth"]}]}}
+        self.ontology("harbor", ["coast"], entity_types=[kind])
+        self.record("bell", "buoy")
+        found = check.against_ontologies(check.Ontologies(self.tmp / "ontologies"), check.read_set(self.tmp / "records")[1])
+        self.assertEqual([(code, place) for _, code, place, _ in found], [("wrong-value", "entity")])
+
     def test_traits_that_differ_are_a_conflict(self):
         traits = {"lit": {"fields": {"side": {"type": "string"}}}, "marked": {"fields": {"side": {"type": "integer"}}}}
         self.ontology("harbor", ["coast"], traits=traits, entity_types=self.buoy("marked", "lit"))
