@@ -1,13 +1,12 @@
 //! `business-process import-log`: counts an event log, and writes the counts as a record.
 
-use std::io::{ErrorKind, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use business_process_core::{EventLog, LogError, Question, Records, RunRecord, Summary};
 use clap::Args;
 use jiff::Timestamp;
 
-use crate::Stopped;
+use crate::{Stopped, write_new};
 
 #[derive(Debug, Args)]
 pub struct ImportLog {
@@ -76,29 +75,6 @@ impl ImportLog {
         let code = u8::from(!summary.notes().is_empty());
         Ok((format!("{:#}\n", summary.to_json()), code))
     }
-}
-
-/// Writes a file that is not there yet.
-fn write_new(path: &Path, text: &str) -> Result<(), Stopped> {
-    let made = std::fs::File::create_new(path);
-    let write = |mut file: std::fs::File| {
-        let written = file.write_all(text.as_bytes());
-        if written.is_err() {
-            // Half a record would stop the next try and the checks
-            let _ = std::fs::remove_file(path);
-        }
-        written
-    };
-    made.and_then(write).map_err(|error| {
-        let path = path.display();
-        if error.kind() == ErrorKind::AlreadyExists {
-            let fix = "name a new file, or remove the old one first";
-            Stopped::new(&format!("'{path}' is already there"), fix, 3)
-        } else {
-            let fix = "check that the folder is there and that you may write to it";
-            Stopped::new(&format!("cannot write '{path}': {error}"), fix, 5)
-        }
-    })
 }
 
 fn pairs(values: &[String]) -> Vec<(String, String)> {

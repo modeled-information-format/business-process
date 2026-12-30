@@ -13,14 +13,15 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
-| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, and how |
+| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, and what [`export-github`](docs/reference/export-github.md) writes, and how |
 | `findings/` | The 15 main findings, one MIF document each |
 | `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
 | `fixtures/event-logs/` | Two small invented logs with gaps, and [their counts made by hand](fixtures/event-logs/expected.yaml) |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
-| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, and [counts an event log](#count-an-event-log) |
+| `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub, and the log that they have to give |
+| `crates/` | The `business-process` command, in Rust. It checks a set of records as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), and [makes such a log from GitHub records](#make-an-event-log-from-github-records) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from splits, and hold it to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text |
 | `research_notes/` | The notes behind the report, with sources and gaps |
@@ -157,3 +158,25 @@ To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `proc
 **How the outcome of a decision is read.** `--decision REL-D2 decision` says that the attribute `decision` of an event holds the value that shows the outcome of the split `REL-D2`. The tests of the outcomes choose which one was taken, or their labels if they have no tests. A value counts if the split was reached with it, so one that was given again before the split counts only once. Only logged values are counted, not decisions that nobody wrote down: in the example, `notes` says that two releases went on without one.
 
 The command ends with status 0, or with 1 if `notes` names something that was left out or looks wrong. [What import-log counts, and how](docs/reference/import-log.md) has the exact rule for each figure, every option, and the other statuses.
+
+## Make an event log from GitHub records
+
+`business-process export-github` reads the pull requests, workflow runs and releases of GitHub repositories, and writes them as an event log that `import-log` can count:
+
+```bash
+cargo run --quiet -- export-github --repo OWNER/NAME --since 2026-12-01 --out <file>
+```
+
+It needs the [`gh` program](https://cli.github.com), and uses the account that `gh` is signed in with. It only reads from GitHub. Repeat `--repo` for more repositories.
+
+`--since` is a day, from midnight UTC. The log holds the pull requests that changed since then, with all their events, and the workflow runs that were created and the releases that were published since then. To see everything that went into a release, choose a day before the work on it began. GitHub keeps workflow runs for a limited time only, so export the log before that time is over.
+
+The events are: a pull request was opened, reviewed, merged, or closed without a merge; a workflow ran; a release was published. Each has the address of the page that shows it, so that evidence can point there. The objects are of the types `pull request`, `workflow run` and `release`. Use one of them as the case:
+
+```bash
+cargo run --quiet -- import-log <file> --records <folder> --case-type release
+```
+
+**Before you share a log:** it has no logins, titles, or names of branches. But it shows how a repository is worked on, also a private one, and it holds the name of the owner of the repository throughout. Its addresses lead to pages that show names.
+
+The command names what it met and left out, and then ends with status 1, otherwise with 0. If GitHub refuses a request, it writes no log, except for two things that it names instead: the commits of a tag, and earlier attempts of a run. [What export-github writes, and how](docs/reference/export-github.md) says where each event and link comes from, what the log cannot show, such as who approved a deployment, and what the other statuses mean.

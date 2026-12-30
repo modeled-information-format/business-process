@@ -1,0 +1,160 @@
+---
+id: eaa2ffdf-363b-4a24-939a-a96938a85fc9
+type: semantic
+created: '2026-12-30T05:33:06Z'
+title: "What export-github writes, and how"
+---
+
+# What export-github writes, and how
+
+`business-process export-github` reads the pull requests, workflow runs and releases of GitHub repositories, and writes them as an event log in the JSON form of OCEL 2.0 (Object-Centric Event Log). [`import-log`](import-log.md) can count that log. It finds an activity of the process only by the exact names in this page: put them in the `log_names` of the activity, if its own name is another one. This page says for each event and each link where it comes from, so that you can make the log again by other means. The [README](../../README.md#make-an-event-log-from-github-records) shows the first use.
+
+```text
+business-process export-github --repo <OWNER/NAME> --since <DATE> --out <FILE>
+```
+
+| Option | Meaning |
+|---|---|
+| `--repo <OWNER/NAME>` | A repository to read. Repeat it for more. The log uses the name that GitHub gives (`full_name`), so a former name, or one with other capitals, finds the same repository, and each one is read once |
+| `--since <DATE>` | The first day, such as `2026-12-01`, from midnight UTC. It cannot be in the future |
+| `--out <FILE>` | The new file for the log |
+
+Field names in this page, such as `merged_at`, are those of GitHub's REST API. Each repository is read by itself, and nothing is linked from one to another.
+
+## What is in the log
+
+| Object | Its id | It is in the log if |
+|---|---|---|
+| `pull request` | `OWNER/NAME#12` | `updated_at` is on the first day or later. Then all its events are in the log, also older ones |
+| `workflow run` | `OWNER/NAME/actions/runs/345` | `created_at` is on the first day or later |
+| `release` | `OWNER/NAME@v1.0.0` | It is no draft, and `published_at` is on the first day or later |
+
+An object can be there without an event, for example a run that has not finished. `import-log` then names it, and does not count it as a case.
+
+## The events
+
+| Activity | One for each | Its time | Its attributes, besides `repository` and `source` |
+|---|---|---|---|
+| `Open the pull request` | Pull request | `created_at` | `by` |
+| `Review the pull request` | Submitted review | `submitted_at` | `result`, `by`, `by_author` |
+| `Merge the pull request` | Merged pull request | `merged_at` | |
+| `Close the pull request without a merge` | Pull request that is closed now and was not merged | `closed_at` | |
+| `Run the workflow <name>` | Attempt of a run whose `status` is `completed` | `updated_at` of the attempt, its last change | `result`, `trigger`, `attempt`, `started` |
+| `Publish the release` | Release | `published_at` | `prerelease` |
+
+`<name>` is the name of the workflow. If it has none (`null`, blank, or the path of its file), or GitHub no longer has the workflow, it is the name of its file, without the folder. The name of the single run is not used, because it can hold titles and logins.
+
+The `id` of an event begins with the id of the pull request, run or release that it is about:
+
+| Event | The end of its `id` | Example |
+|---|---|---|
+| Opened, merged, closed | `/opened`, `/merged`, `/closed` | `OWNER/NAME#12/merged` |
+| Review | `/review/` and the `id` that GitHub gives the review | `OWNER/NAME#12/review/678` |
+| Attempt of a run | `/attempts/` and its number | `OWNER/NAME/actions/runs/345/attempts/1` |
+| Release | `/published` | `OWNER/NAME@v1.0.0/published` |
+
+All attributes are text:
+
+| Attribute | What it holds |
+|---|---|
+| `repository` | `OWNER/NAME` |
+| `source` | The address of the page that shows it, so that evidence can point there: the `html_url` of the pull request, the review or the release. For an attempt it is the `html_url` of the run with `/attempts/` and the number after it, also if there is only one |
+| `by` | `person` for an account of the type `User`, `program` for `Bot`, otherwise `unknown`. Also `unknown` if GitHub no longer has the account: it gives none then, or the account `ghost` |
+| `by_author` | `true` if the reviewer opened the pull request, `false` if not, and `unknown` if GitHub no longer has one of the two accounts |
+| `result` | Of a review, its `state` in small letters, such as `approved`. Of an attempt, its `conclusion`, such as `success` |
+| `trigger` | What started the run: its `event`, such as `push` |
+| `attempt` | The number of the attempt, from 1 |
+| `started` | `run_started_at` of the attempt. It is left out if GitHub gives none |
+| `prerelease` | `true` or `false` |
+
+Times are in UTC. The events stand in the order of their times. Events of the same moment stand in the order of the work: open, run, review, merge or close, publish. After that, the `id` of the event decides. The numbers in it are compared as numbers, so review `9` comes before review `10`. `import-log` keeps this order for events of the same moment.
+
+## Which objects an event belongs to
+
+An event of a pull request, also of a review, belongs to the pull request and to its release. An event of a release belongs to that release only. Each attempt of a run belongs to the run and to what the run is linked to. Only objects in the log are linked. The `qualifier` of each link is the type of its object, such as `pull request`.
+
+### The release of a pull request
+
+A merged pull request belongs to the first published release that holds its merge commit (`merge_commit_sha`). If that release was published before the first day, it is not in the log, and the pull request has no release there. A pull request that was not merged has none.
+
+Which release is the first is found so:
+
+1. All releases that are no drafts are taken in the order of `published_at`, also those from before the first day. Releases of the same moment are taken in the order of their GitHub `id`.
+2. A release holds the commit of its tag, and all commits before it, by way of every parent.
+3. Each commit belongs to the first release in this order that holds it.
+
+The commits of a release are not known in two cases. Then it holds none in step 2, so a later release may get its commits:
+
+- **The tag was moved.** This is taken to be so if the commit that the tag has now is younger than the release: the date of its committer is later than `published_at`. If the tag was moved to a commit that is not younger than the release, that is not noticed. The release then holds what that commit holds.
+- **GitHub does not give the commits of the tag**, for example because the tag is gone.
+
+`export-github` names each such release in the log. One from before the first day is not in the log. It is named only if it may change a link, because a pull request belongs to a release in the log, but was merged before the older release was published, or at the same moment.
+
+### What a workflow run is linked to
+
+1. **Pull requests:** each one in the log that has the commit of the run (`head_sha`)
+   - among its commits, as GitHub lists them for the pull request now,
+   - as its last commit (`head.sha`), or
+   - as its merge commit, if it was merged.
+2. **The release of its tag:** the release in the log whose tag is the `head_branch` of the run, if
+   - the publication of the release started the run (`event` is `release`), or
+   - a push started it (`event` is `push`), and the commit of the run is the one that the tag has now.
+3. **The releases of the pull requests** in 1, but only if 2 gives no release.
+
+So a check that failed on an early commit of a pull request, and passed on a later one, is there twice. Rule 1 has two effects:
+
+- Several pull requests can have one commit, for example if one builds on the other. Then the run belongs to each of them.
+- What started the run plays no part. A nightly run, or one that a person started, belongs to a pull request too if it ran on one of its commits, for example on its merge commit. The attribute `trigger` tells them apart: it is `pull_request` for a run that the pull request itself started.
+
+If a push started the run, but on another commit than the tag has now, there is no link by 2. The tag was moved after the run then, or a branch has the same name, and the command says how many such runs there are. Rule 3 still holds, so the run can belong to a release by way of a pull request that has its commit. If the commit of the tag is not known, there is no link either, and the line about the release says why.
+
+## What the log leaves out
+
+The command prints how many events and objects it wrote, and how many requests it sent. Then it has one line for each of these that it met:
+
+| The line says | What it is |
+|---|---|
+| `left out: … x draft release` | Releases that are not published |
+| `left out: … x review that is not submitted` | Reviews with the `state` `PENDING` |
+| `left out: … x workflow run that has not finished` | Attempts whose `status` is not `completed` |
+| `left out: … x earlier attempt that GitHub no longer has` | Attempts before the last one that GitHub does not find |
+| `left out: … x event without a time` | Events whose time GitHub does not give |
+| `left out: … x link to a release, of a run that a push to the name of its tag started on another commit` | See [what a workflow run is linked to](#what-a-workflow-run-is-linked-to) |
+| `…: GitHub gives no more than 250 commits of a pull request, so runs on its other commits may lack their link to it` | A pull request for which GitHub lists 250 commits or more |
+| `…: GitHub counts … workflow runs, but gave only … of them` | The list of runs ended before the first day was reached, and has fewer runs than its `total_count` says |
+| `…, so its pull requests are not known, and a later release may have them` | See [the release of a pull request](#the-release-of-a-pull-request) |
+
+The log also lacks the following, and the command does not say so:
+
+- Pull requests that last changed before the first day, also if a release in the log holds them. So a release can seem to have fewer pull requests and reviews than it had.
+- The link of a run to a pull request, if it ran on a commit that the pull request no longer has, because its branch was pushed again by force. GitHub does not list such commits. The run is in the log, but does not belong to the pull request. So a pull request without a failed check in the log may still have had one.
+- Who merged or closed a pull request.
+- Comments, single commits, issues and labels.
+- That a pull request was closed and opened again, or that a review was dismissed later. Such a review has the result `dismissed`, at the time when it was submitted.
+- Approvals of deployments, and the jobs inside a run. So the log shows no approval of a release by a person.
+- Runs that were created before the first day and ran again later.
+- Runs that GitHub has already deleted. It keeps them for a limited time, so export the log before that time is over.
+- What changes while the command reads.
+
+**Names stay out.** The log has no logins, names of people, titles, or names of branches. But every id, address and `repository` holds the name of the owner of the repository, which can be a person, and an address leads to a page that shows names. The names of workflows and tags are in the log as they are.
+
+## How much it asks of GitHub
+
+The command uses the [`gh` program](https://cli.github.com) and the account that it is signed in with, and only reads. For each repository it sends:
+
+- one request for the repository, and one for each 100 of its releases, pull requests, runs and workflows. Pull requests and runs are read from the newest back to the first day;
+- at least two for each pull request in the log, for its reviews and its commits, and one for each earlier attempt of a run;
+- at least one for each release, also those from before the first day. The commits are read 100 at a time, from the newest back, until only commits that an earlier release holds are left. So a long history takes many requests.
+
+A request is sent up to three times if the connection or the server of GitHub fails. After every 50 requests, the command says on standard error how many it has sent. GitHub allows an account a limited number for an hour. If they are used up, the command stops and writes no log.
+
+## Exit status
+
+| Status | Meaning |
+|---|---|
+| 0 | The log is written, and nothing that the command met was left out |
+| 1 | The log is written, and the lines after the first say what was left out or is not known |
+| 2 | Wrong use, for example a day that has not come yet |
+| 3 | The file is already there. It is not replaced |
+| 4 | `gh` could not be started |
+| 5 | GitHub refused or failed, for example because the account has used up its requests for the hour. No log is written, because its counts would be wrong. Two things do not stop the command, but are named: commits of a tag that GitHub does not give, and earlier attempts that it no longer has. Or writing failed. If that was only the output, for example to a closed pipe, the log is there |
