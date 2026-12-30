@@ -19,6 +19,7 @@ import rust
 
 PAGE = ROOT / "docs" / "reference" / "two-checkers.md"
 OTHER = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22"
+EVIDENCE = {"type": "evidenced-by", "target": "urn:mif:8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b24"}
 
 
 class Folder:
@@ -71,7 +72,7 @@ class Folder:
         """The exit status and the problems of the Rust command, and of the Python checker, without the path of the folder."""
         for program in ([check.command(), "check"], [sys.executable, str(ROOT / "scripts" / "check_process_records.py")]):
             done = subprocess.run([*program, "--ontologies", str(self.onts), str(self.docs)], capture_output=True, text=True, check=False)
-            lines = done.stdout.splitlines()[:-1] if done.returncode < 2 else done.stderr.splitlines()[:1]
+            lines = done.stdout.split("\n")[:-2] if done.returncode < 2 else done.stderr.splitlines()[:1]
             yield done.returncode, [line.replace(str(self.top.resolve()), "").replace(str(self.top), "") for line in lines]
 
 
@@ -83,11 +84,11 @@ def value(schema, value):
     return change
 
 
-def entity(text="type: role\nid: clerk\n"):
+def entity(text="type: role\nid: clerk\n", urn="urn:mif:entity:role:clerk"):
     """The activity has a further link to an entity that has a file in `.mif/entities/`."""
     def change(folder):
         folder.write(".mif/entities/clerk.yaml", text)
-        folder.link("pay-a1", "activity-performed-by", "urn:mif:entity:role:clerk")
+        folder.link("pay-a1", "activity-performed-by", urn)
     return change
 
 
@@ -96,6 +97,13 @@ def linked_entity(folder):
     path = folder.top / ".mif" / "entities" / "clerk.yaml"
     path.rename(folder.top / "clerk.yaml")
     path.symlink_to(folder.top / "clerk.yaml")
+
+
+def hidden_entity(folder):
+    entity()(folder)
+    folders = folder.top / ".mif" / "entities"
+    (folders / ".h").mkdir()
+    (folders / "clerk.yaml").rename(folders / ".h" / "clerk.yaml")
 
 
 def without_config(folder):
@@ -138,6 +146,22 @@ def blanks(folder):
     folder.link("pay-a1", "activity-performed-by", "urn:mif:entity:role:ROLE-AC")
 
 
+def out_of_the_bundle(by_path):
+    def change(folder):
+        folder.write("docs/in/.mif/config.yaml", "linked_bundles: []\n")
+        folder.copy("rule-1", "docs/in/r.md")
+        target = "../pay-a2.md" if by_path else f"urn:mif:{folder.id('pay-a2')}"
+        folder.edit("in/r", lambda d: d.update(relationships=[{"type": "governs-work", "target": target}, EVIDENCE]))
+        folder.copy("ev-01", "docs/in/e.md", id=EVIDENCE["target"].removeprefix("urn:mif:"), entity_id="E")
+    return change
+
+
+def linked_bundle_below(folder):
+    out_of_the_bundle(False)(folder)
+    shutil.rmtree(folder.docs / "in" / ".mif")
+    folder.write(".mif/config.yaml", "linked_bundles:\n- {name: in, location: docs/in}\n")
+
+
 def own_bundle_below(folder):
     folder.write("docs/in/.mif/config.yaml", "linked_bundles: []\n")
     folder.copy("role-ac", "docs/in/r.md")
@@ -177,6 +201,7 @@ def missing(at, name="pay-a1"):
 
 
 NOTHING = (0, [])
+WRONG = (1, [r"/docs/rule-1\.md: wrong-value at entity\.extra: .+"])
 CLERK = [missing(1), missing(2, "pay-d1")]
 NOT_COMPLETE = "the check is not complete: "
 # For each row of the page, by its first cell: examples, each with what it changes, and then the exit status and all lines
@@ -197,10 +222,14 @@ ROWS = {
          (1, ["ontology business-process: type process-measure: schema is not valid: .+",
               *(rf"/docs/meas-{n}\.md: the schema of process-measure cannot be used, .+" for n in (1, 2))])),
         (own(lambda d: d["ontology"]["extends"].append("business-process")),
-         (4, [".+ ontology 'business-process' is part of an extends cycle"]), (1, ["ontology business-process: extends itself"]))],
+         (4, [".+ ontology 'business-process' is part of an extends cycle"]), (1, ["ontology business-process: extends itself"])),
+        (lambda f: f.kind("process-measure", lambda t: t.update(aliases=5)), (4, [".+ failed ontology schema validation: .+"]), NOTHING)],
     "A rule for a whole entity type, such as `minProperties`": [
         (lambda f: f.kind("process-rule", lambda t: t["schema"].update(minProperties=1)),
          (1, [NOT_COMPLETE + "the keyword 'minProperties' .+"]), NOTHING)],
+    "The schema of an entity type is not one of an object, such as `type: array`": [
+        (lambda f: f.kind("process-rule", lambda t: t["schema"].update(type="array")),
+         NOTHING, (1, [r"/docs/rule-1\.md: entity: .+ is not of type 'array'"]))],
     "No ontology in the folder": [
         (lambda f: (shutil.rmtree(f.onts), f.onts.mkdir()),
          (4, ["Error: no ontologies in '/ontologies'"]), (2, ["The check could not run: no ontologies in '/ontologies'"]))],
@@ -211,11 +240,17 @@ ROWS = {
     "A date in the year 0": [
         (lambda f: f.edit("pay", lambda d: d["entity"].update(last_confirmed="0000-01-01")),
          NOTHING, (1, [r"/docs/pay\.md: last_confirmed: '0000-01-01' is not a 'date'"]))],
-    r"A `pattern` with `$` or `\d`, and a value with a line end or with digits of another script": [
-        (value({"type": "string", "pattern": "^[a-z]+$"}, "abc\n"),
-         (1, [r"/docs/rule-1\.md: wrong-value at entity\.extra: .+"]), NOTHING),
-        (value({"type": "string", "pattern": r"^\d$"}, "\u0663"),
-         (1, [r"/docs/rule-1\.md: wrong-value at entity\.extra: .+"]), NOTHING)],
+    r"A `pattern` with `$`, `\d`, `\w` or `.`, and a value with a line end or a letter or digit of another script": [
+        (value({"type": "string", "pattern": "^[a-z]+$"}, "abc\n"), WRONG, NOTHING),
+        (value({"type": "string", "pattern": r"^\d$"}, "\u0663"), WRONG, NOTHING),
+        (value({"type": "string", "pattern": r"^\w$"}, "\u00e9"), WRONG, NOTHING),
+        (value({"type": "string", "pattern": "^.$"}, "\u2028"), WRONG, NOTHING)],
+    r"A `pattern` with `\p`, or with `\s` for the character U+FEFF": [
+        (value({"type": "string", "pattern": r"^\p{L}$"}, "\u00e9"), NOTHING, (1, [r"/docs/rule-1\.md: the schema of process-rule cannot be used, .+ a pattern that Python does not know"])),
+        (value({"type": "string", "pattern": r"^\s$"}, "\ufeff"), NOTHING, (1, [r"/docs/rule-1\.md: extra: .+ does not match .+"]))],
+    "The format `email`, or the old keyword `dependencies`": [
+        (value({"type": "string", "format": "email"}, "a@"), WRONG, NOTHING),
+        (value({"type": "object", "dependencies": {"a": ["b"]}}, {"a": 1}), WRONG, NOTHING)],
     "A decimal number with `multipleOf`, such as 0.3 with 0.1": [
         (value({"type": "number", "multipleOf": 0.1}, 0.3), NOTHING, (1, [r"/docs/rule-1\.md: extra: 0\.3 is not a multiple of 0\.1"]))],
     "A trait that requires `content`": [
@@ -228,8 +263,15 @@ ROWS = {
         (blanks, (1, [missing(8)]), NOTHING),
         (renamed("role-ac", "role%20ac.md", "role%20ac.md"), (1, [missing(8)]), NOTHING),
         (renamed("role-ac", "step:b.md", "step:b.md"), (1, [missing(8)]), NOTHING)],
-    "The target is in a subfolder that is a bundle of its own, and the link names its `id`": [
-        (own_bundle_below, (1, [missing(8)]), NOTHING)],
+    "The identifier of an entity holds `#` or `?`, a file name holds `#`, or a path goes through a folder that is not there": [
+        *((entity(f"type: role\nid: 'A{sign}B'\n", f"urn:mif:entity:role:A{sign}B"), (1, [missing(8)]), NOTHING) for sign in "#?"),
+        (renamed("role-ac", "r#1.md", "r#1.md"), (1, [missing(8)]), NOTHING),
+        (lambda f: f.link("pay-a1", "activity-performed-by", "gone/../role-ac.md"), (1, [missing(8)]), NOTHING)],
+    "One end of the link is in a subfolder that is a bundle of its own, by its `config.yaml` or because `linked_bundles` names it": [
+        (own_bundle_below, (1, [missing(8)]), NOTHING),
+        (out_of_the_bundle(False), (1, [missing(0, "in/r")]), NOTHING),
+        (out_of_the_bundle(True), (1, [missing(0, "in/r")]), NOTHING),
+        (linked_bundle_below, (1, [missing(0, "in/r")]), NOTHING)],
     "The target has a type such as `Role` in place of `role`": [
         (lambda f: f.edit("role-ac", lambda d: d["entity"].update(entity_type="Role")),
          (1, [r"/docs/role-ac\.md: unknown-type at .+"]),
@@ -239,11 +281,14 @@ ROWS = {
         (shared_id,
          (1, [r"/docs/pay-a1\.md: forbidden-target at .+", r"/docs/pay-d1\.md: forbidden-target at .+", r"/docs/role-ac\.md: id .+ is also in .+"]),
          (1, [r"/docs/role-ac\.md: id .+ is also in .+"]))],
-    "A file outside the folder that you check claims an entity that a record claims or links to, or has the `id` of a record": [
+    "A file outside the folder that you check claims an entity that a record claims or links to, or has an `id` that a link names": [
         (lambda f: f.copy("role-ac", "out/r.md", entity_id="ROLE-AC"),
          (1, ["repeated-entity at urn:mif:entity:role:ROLE-AC: .+"]), NOTHING),
         (lambda f: f.copy("role-ac", "out/r.md", id=f.id("role-ac")),
          (1, [NOT_COMPLETE + "2 documents have the id .+"]), NOTHING)],
+    "A page in the folder that has no `id` claims the entity of a record": [
+        (lambda f: f.write("docs/n.md", "---\ntitle: A page\nentity: {entity_type: role, entity_id: ROLE-AC}\n---\n"),
+         (1, ["repeated-entity at urn:mif:entity:role:ROLE-AC: .+"]), NOTHING)],
     "A file elsewhere in the bundle, or a linked bundle, that cannot be read": [
         (lambda f: f.write("out/n.md", "---\nid: [\n---\n"), (1, [NOT_COMPLETE + r".+/out/n\.md is not used: .+"]), NOTHING),
         (lambda f: f.write(".mif/config.yaml", "linked_bundles:\n- {name: far, location: 'https://example.com/x'}\n"),
@@ -251,10 +296,14 @@ ROWS = {
     "A `.mif/config.yaml` with a mistake in `linked_bundles`": [
         (lambda f: f.write(".mif/config.yaml", "linked_bundles: 5\n"),
          (4, [".+ cannot use the bundle configuration .+"]), NOTHING)],
+    "A `.mif/config.yaml` that states a name twice, or a relationship type whose name is a number": [
+        *((lambda f, text=text: f.write(".mif/config.yaml", text), NOTHING, (2, ["The check could not run: .+"]))
+          for text in ("a: 1\na: 2\n", "relationship_types:\n- {name: 5}\n"))],
     "A `.mif` folder without a `config.yaml`": [
         (without_config, (1, [missing(8)]), NOTHING),
         (inside_a_bundle, (1, [NOT_COMPLETE + r"/docs/\.mif has no config\.yaml, .+"]), NOTHING)],
-    "A file in `.mif/entities/` that is a symbolic link, or starts with a byte order mark": [
+    "A file in `.mif/entities/` that is a symbolic link, is in a hidden folder, or starts with a byte order mark": [
+        (hidden_entity, (1, [missing(8)]), NOTHING),
         (linked_entity, (1, [missing(8)]), NOTHING),
         (entity("\ufefftype: role\nid: clerk\n"), (1, [missing(8), NOT_COMPLETE + r".+clerk\.yaml is not used: .+"]), NOTHING)],
 }
@@ -292,7 +341,9 @@ class TwoCheckers(unittest.TestCase):
                 folder.link("pay-a1", link, f"urn:mif:{folder.id('role-ac')}")
             return change
 
-        def needs(folder):
+        def needs(folder, field="summary"):
+            if field != "summary":
+                folder.edit("rule-1", lambda d: d.update({field: d.pop("summary")}))
             folder.ontology(lambda d: d.setdefault("traits", {}).update(
                 written={"description": "Has both", "requires": ["timestamp", "description"]}))
             folder.kind("process-rule", lambda t: t.setdefault("traits", []).append("written"))
@@ -311,6 +362,13 @@ class TwoCheckers(unittest.TestCase):
                 (started("2026-02-30T00:00:00Z"), 1), (started("2026-05-01T00:00:00Z\n"), 1),
                 (declared("escalates_to", "escalates-to"), 0), (declared("EscalatesTo", "escalates-to"), 0),
                 (declared("escalates_to", "escalates_to"), 1), (declared("X", "acme:x", ", namespace: Acme"), 0),
+                (declared("BredBy", "farm:bred-by", ", namespace: farm, inverse: 'farm:Breeds'"), 0),
+                (declared("'farm:BredBy'", "farm:bred-by", ", namespace: farm"), 0),
+                (declared("'a_-b'", "a--b"), 0), (declared("ab", "ab", ", namespace: ''"), 1),
+                (lambda f: f.edit("role-ac", lambda d: d.update({"@id": f"urn:mif:{OTHER}"})), 1),
+                (lambda f: f.edit("role-ac", lambda d: d.update({"@id": f"urn:mif:{d['id']}"})), 0),
+                (lambda f: needs(f, "description"), 0), (lambda f: needs(f, "note"), 1),
+                (lambda f: (needs(f), f.edit("rule-1", lambda d: d.update(modified=None))), 1),
                 (needs, 0), (grows, 1), (other_ending, 0)):
             folder = self.folder()
             change(folder)

@@ -81,15 +81,12 @@ pub fn check_records(records: &Records, ontologies: &Path) -> Result<Vec<String>
 fn jsonld(file: &Path) -> std::io::Result<Result<Value, String>> {
     let text = std::fs::read_to_string(file)?;
     let read = mif_frontmatter::parse_markdown(&text);
-    let read = read.and_then(|(front, body)| {
-        let mut document = mif_frontmatter::md_to_jsonld(&front, &body)?;
-        // With an `@id` in the front matter, `id` and `type` are left as they are, and not looked at
-        if let Some(id) = front.get("id").and_then(|id| id.as_str()) {
-            document["@id"] = format!("urn:mif:{id}").into();
-            let kind = front.get("type").and_then(|kind| kind.as_str());
-            document["conceptType"] = kind.into();
+    let read = read.and_then(|(mut front, body)| {
+        // Beside an `@id`, the `id` and the `type` would not be looked at
+        if front.contains_key("id") {
+            front.remove("@id");
         }
-        Ok(document)
+        mif_frontmatter::md_to_jsonld(&front, &body)
     });
     Ok(read.map_err(|error| error.to_string()))
 }
@@ -108,6 +105,10 @@ fn demands(record: &Record) -> Vec<String> {
         found.push(format!("ontology {} is not loaded", shown(id)));
     } else if ontology["version"].is_null() {
         found.push("names no version of its ontology".to_owned());
+    }
+    let other = &record.data()["@id"];
+    if !other.is_null() && other.as_str() != Some(&record.urn) {
+        found.push(format!("the @id {} is not that of its id", shown(other)));
     }
     if record.data()["namespace"].is_null() {
         found.push("namespace nothing is not declared".to_owned());
@@ -172,8 +173,12 @@ fn is_judged(record: &Record, target: &str, records: &Records) -> bool {
     match Identifier::parse(target).identifier {
         Ok(Identifier::Concept(_) | Identifier::Entity { .. }) => true,
         Ok(Identifier::NotAUrn) => {
-            let file = Path::new(&end.path).file_name();
-            is_path(target) && !file.is_some_and(|name| name == "index.md" || name == "log.md")
+            // A symbolic link counts by the file that it leads to
+            let is_page = |file: &Path| {
+                file.file_name()
+                    .is_some_and(|name| name == "index.md" || name == "log.md")
+            };
+            is_path(target) && !is_page(Path::new(&end.path)) && !is_page(&place(&end.path))
         },
         _ => false,
     }
@@ -185,10 +190,7 @@ fn is_elsewhere(problem: &CheckFinding, records: &Records) -> bool {
     if problem.code != ProblemCode::RepeatedEntity {
         return false;
     }
-    let files = files_after(&problem.message, "not judged: ").unwrap_or_default();
-    let is_claimed = records
-        .iter()
-        .any(|record| files.contains(&place(&record.path)));
+    let (_, is_claimed) = files_elsewhere(problem, records);
     let is_linked = records.iter().any(|record| {
         let links = record.data()["relationships"].as_array();
         let mut links = links.into_iter().flatten();
@@ -197,7 +199,7 @@ fn is_elsewhere(problem: &CheckFinding, records: &Records) -> bool {
     !is_claimed && !is_linked
 }
 
-/// Whether a note is about records with one `id` that are all in the set. The rules for a process
+/// Whether a note is about records with one `id` that are all in the set, and in one bundle. The rules for a process
 /// name these.
 fn is_shared_here(note: &str, records: &Records) -> bool {
     let Some((count, rest)) = note.split_once(" documents have the id '") else {
@@ -208,7 +210,8 @@ fn is_shared_here(note: &str, records: &Records) -> bool {
     };
     let urn = urn.to_lowercase();
     let here = records.iter().filter(|record| record.address() == urn);
-    count.parse() == Ok(here.count())
+    let roots: Vec<_> = here.map(|record| &record.root).collect();
+    count.parse() == Ok(roots.len()) && roots.windows(2).all(|two| two.first() == two.last())
 }
 
 /// The bundles whose folder `.mif` has no `config.yaml`, inside one that has it. MIF tools take the
@@ -237,10 +240,24 @@ fn place(file: &str) -> PathBuf {
     file.canonicalize().unwrap_or_else(|_| file.to_path_buf())
 }
 
-/// The files that a line about a repeated entity names after `start`.
-fn files_after(line: &str, start: &str) -> Option<BTreeSet<PathBuf>> {
-    let (_, files) = line.split_once(start)?;
-    Some(files.split(", ").map(place).collect())
+/// What is left of the files that a problem about a repeated entity names, without those of the
+/// set, and whether there was one of the set. A name can hold the comma that divides them.
+fn files_elsewhere(problem: &CheckFinding, records: &Records) -> (String, bool) {
+    let (_, files) = (problem.message.split_once("not judged: ")).unwrap_or_default();
+    let mut claiming = records.claiming(&problem.place);
+    claiming.sort_by_key(|path| std::cmp::Reverse(path.len()));
+    let mut left = files.to_owned();
+    for path in claiming {
+        let resolved = place(path).display().to_string();
+        let file = if left.contains(&resolved) {
+            &resolved
+        } else {
+            path
+        };
+        left = left.replacen(file, "", 1);
+    }
+    let is_ours = left.len() < files.len();
+    (left.replace(", ", ""), is_ours)
 }
 
 /// Whether the rules for a process name the problem already: they too ask for every target, and
@@ -262,13 +279,8 @@ fn is_told(problem: &CheckFinding, records: &Records, told: &[String]) -> bool {
     match problem.code {
         ProblemCode::RepeatedEntity => {
             let start = format!("{}: several files claim this entity", problem.place);
-            let files = files_after(&problem.message, "not judged: ");
-            files.is_some_and(|files| {
-                let mut lines = told.iter().filter(|line| line.starts_with(&start));
-                lines.any(|line| {
-                    files_after(line, "none of them: ").is_some_and(|told| files.is_subset(&told))
-                })
-            })
+            files_elsewhere(problem, records).0.is_empty()
+                && told.iter().any(|line| line.starts_with(&start))
         },
         ProblemCode::MissingTarget | ProblemCode::ForbiddenTarget => link.is_some_and(|link| {
             let (kind, target) = (shown(&link["type"]), shown(&link["target"]));

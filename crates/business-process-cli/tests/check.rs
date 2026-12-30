@@ -317,6 +317,30 @@ mod check {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn names_with_a_comma_and_links_to_a_page_hide_nothing() {
+        const ID: &str = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22";
+        let bundle = folder("comma");
+        let docs = bundle.join("docs, 2026");
+        std::fs::create_dir(&docs).unwrap();
+        linked(&docs, "b.md", "b.md", ID);
+        let other = ACTIVITY.replace("id: a\n", "id: 8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b33\n");
+        std::fs::write(bundle.join("x, y.md"), &other).unwrap();
+        let (_, out, _) = run(&docs);
+        assert_eq!(out.matches("repeated-entity at ").count(), 1, "{out}");
+        // Both in the set: only the process rules say it
+        std::fs::rename(bundle.join("x, y.md"), docs.join("x, y.md")).unwrap();
+        let (_, out, _) = run(&docs);
+        assert_eq!(out.matches("repeated-entity at ").count(), 0, "{out}");
+        assert_eq!(out.matches("several files claim").count(), 1, "{out}");
+        std::fs::remove_file(docs.join("x, y.md")).unwrap();
+        std::fs::rename(docs.join("b.md"), bundle.join("index.md")).unwrap();
+        std::os::unix::fs::symlink(bundle.join("index.md"), docs.join("b.md")).unwrap();
+        let (_, out, _) = run(&docs);
+        assert!(out.contains("missing-target at relationships[0]"), "{out}");
+    }
+
     #[test]
     fn a_folder_that_only_one_side_takes_for_a_bundle_is_a_problem() {
         const ID: &str = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22";

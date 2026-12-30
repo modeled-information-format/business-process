@@ -19,7 +19,7 @@ ONTOLOGIES = check.ROOT / ".mif" / "ontologies"
 CODED = re.compile(r"(?:(.+?): )?([a-z]+(?:-[a-z]+)+) at ([^ ]+): .+")
 # What a record of a process has to name, and MIF does not ask for
 DEMANDS = re.compile(r".+: (ontology .* is not loaded|names no version of its ontology|namespace nothing is not declared|"
-                     r"entity type .* is not defined|.+ is not a set of fields)")
+                     r"entity type .* is not defined|.+ is not a set of fields|the @id .+ is not that of its id)")
 
 
 INCOMPLETE = "the check is not complete: "

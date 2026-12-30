@@ -217,6 +217,11 @@ impl Records {
         index.and_then(|&i| self.all.get(i))
     }
 
+    /// The files of the set that claim this entity.
+    pub(crate) fn claiming(&self, urn: &str) -> Vec<&str> {
+        self.entities.claiming(urn, &self.all)
+    }
+
     /// What is wrong with the entities of the set.
     pub(crate) fn entity_problems(&self) -> &[String] {
         &self.entities.problems

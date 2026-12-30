@@ -97,6 +97,13 @@ impl Entities {
         }
     }
 
+    /// The files that claim this entity, in any bundle.
+    pub(crate) fn claiming<'a>(&'a self, urn: &str, records: &'a [Record]) -> Vec<&'a str> {
+        let described = (records.iter()).filter(|r| described(r).as_deref() == Some(urn));
+        let others = self.others.iter().filter(|r| r.urn == urn && r.path != urn);
+        described.chain(others).map(|r| r.path.as_str()).collect()
+    }
+
     /// Whether this is an entity that no MIF record describes.
     pub(crate) fn is_other(&self, record: &Record) -> bool {
         self.others.iter().any(|one| std::ptr::eq(one, record))

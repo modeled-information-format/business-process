@@ -38,6 +38,7 @@ import json
 import operator
 import os
 import re
+import string
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -75,7 +76,7 @@ UNUSABLE = {SchemaError: "it is not valid", re.error: "it has a pattern that Pyt
             ArithmeticError: "it has a limit or a pattern that is too large to use",
             REFERENCE_ERRORS: "it has a reference that does not lead to a schema, or something is nested too deep"}
 # The fields that a MIF document has by another one
-GIVEN_BY = {"timestamp": ["modified", "created"], "description": ["summary"]}
+GIVEN_BY = {"timestamp": ["modified", "created"], "description": ["summary", "description"]}
 # These namespace roots mean the same with and without the underscore.
 ROOTS = {"_semantic", "_episodic", "_procedural"}
 # What the checks read of an ontology and of .mif/config.yaml. A part that is empty is null in YAML.
@@ -237,9 +238,15 @@ def space_key(path):
 
 
 def link_token(name, prefix=None):
-    """The form in which a record writes a relationship type of .mif/config.yaml (SPECIFICATION.md 8.1.1)."""
-    whole = f"{prefix}:{name}" if prefix else name
-    return re.sub(r"-*[\s_]+-*|(?<![-:\s_])(?=[A-Z])(?<!^)", "-", whole).lower()
+    """The form in which a record writes a relationship type of .mif/config.yaml (SPECIFICATION.md 8.1.1), as MIF tools make it.
+    A name that has a prefix already gets no other one."""
+    token = ""
+    for letter in name if prefix is None or ":" in name else f"{prefix}:{name}":
+        gap = letter.isspace() or letter == "_"
+        if (gap or (letter in string.ascii_uppercase and token and not token.endswith(":"))) and not token.endswith("-"):
+            token += "-"
+        token += "" if gap else letter.lower()
+    return token
 
 
 def config_links(folder):
@@ -480,6 +487,8 @@ def demands(doc):
         out.append(f"ontology {shown((doc.get('ontology') or {}).get('id'))} is not loaded")
     elif doc["ontology"].get("version") is None:
         out.append("names no version of its ontology")
+    if doc.get("@id") not in (None, f"urn:mif:{doc['id']}"):
+        out.append(f"the @id {shown(doc['@id'])} is not that of its id")
     if doc.get("namespace") is None:
         out.append("namespace nothing is not declared")
     if not text_of(doc.get("entity") or {}, "entity_type"):
@@ -594,7 +603,7 @@ def check_document(doc, onts, declared=frozenset()):
         needs = {need: trait for trait in reversed(with_extended(chain["traits"], spec.get("traits")))
                  for need in chain["traits"][trait].get("requires") or []}  # a field that two of them need is named once
         out += [("missing-attribute", need, f"trait {trait} needs {need}")
-                for need, trait in sorted(needs.items()) if not any(name in doc and name not in doc["_absent"] for name in GIVEN_BY.get(need, [need]))]
+                for need, trait in sorted(needs.items()) if doc.keys().isdisjoint(given := [n for n in GIVEN_BY.get(need, [need]) if n in doc][:1]) or given[0] in doc["_absent"]]
         out += check_values(doc["entity"], chain, kind)
     elif kind:
         out.append(("unknown-type", "entity.entity_type", f"entity type {kind} is not defined"))

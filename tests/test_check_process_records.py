@@ -32,7 +32,7 @@ class PlantedErrors(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         self.docs = self.tmp / "docs"
         shutil.copytree(EXAMPLE, self.docs)
-        # Where the two differ about the ontology, as README.md says: what only one of them reports, and why Rust stops
+        # Where the two differ about the ontology, as docs/reference/two-checkers.md says: what only one of them reports, and why Rust stops
         self.only_one_says, self.stops, self.left_out = set(), None, []
 
     def problems(self, ontologies=ROOT / ".mif" / "ontologies"):
