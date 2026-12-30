@@ -98,6 +98,12 @@ pub(super) fn report(records: &Records, model: &Model<'_>) -> Value {
     }
     let mut lost: Entries<'_> = Vec::new();
     lost.extend(model.notes.lost.iter().cloned());
+    let cut = drawn.iter().copied();
+    let cut: Vec<&Record> = cut.filter(|one| records.is_cut(one, &LINKS)).collect();
+    if !cut.is_empty() {
+        let what = "A link to a record that is not in the folder";
+        lost.push((what.to_owned(), cut));
+    }
     let fields = fields.into_iter();
     lost.extend(fields.map(|((_, kind, name), all)| (format!("`{name}` of a {kind}"), all)));
     let links = links.into_iter();

@@ -96,7 +96,8 @@
    "name": "Scan it",
    "activity_type": "agent",
    "activity-performed-by": [
-    "CLERK"
+    "CLERK",
+    "GONE"
    ],
    "followed-by": [
     "J"

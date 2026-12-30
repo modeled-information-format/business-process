@@ -320,6 +320,21 @@ impl Records {
         })
     }
 
+    /// Whether a link of one of these types leads to nothing that the folder has.
+    pub(crate) fn is_cut(&self, from: &Record, types: &[&str]) -> bool {
+        let links = from.data["relationships"].as_array().into_iter().flatten();
+        let mut links = links.filter(|link| {
+            let kind = link["type"].as_str();
+            kind.is_some_and(|kind| types.contains(&kind))
+        });
+        links.any(|link| {
+            let target = link["target"].as_str();
+            target
+                .and_then(|target| self.follow(from, target))
+                .is_none()
+        })
+    }
+
     /// The records that `from` links to by `link`. [`Records::missing`] names the others.
     pub(crate) fn targets(&self, from: &Record, link: &str) -> Vec<&Record> {
         let links = from.data["relationships"].as_array();

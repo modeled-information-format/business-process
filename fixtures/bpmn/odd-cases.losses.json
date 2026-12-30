@@ -10,6 +10,7 @@
   },
   {"what": "BPMN 2.0.2 has no event of this `event_kind` at this place, so it has no kind", "elements": ["E1", "E9", "S"]},
   {"what": "It has steps of its own, so it is a call of that process, whatever its `activity_type`", "elements": ["L"]},
+  {"what": "The definition does not name it with `has-element`, but it belongs to one of its steps", "elements": ["X1", "X2"]},
   {"what": "The record of this step is retired. It is drawn like any other, and its text says so", "elements": ["K"]},
   {
    "what": "The records do not say who is responsible, so it stands in the lane of a neighbor and belongs to no lane",
@@ -37,6 +38,7 @@
    "what": "`is_default` of an outcome. Only the first one counts, and only an exclusive or inclusive decision can have it",
    "elements": ["W"]
   },
+  {"what": "A link to a record that is not in the folder", "elements": ["B"]},
   {"what": "`status` of a process-activity", "elements": ["K"]},
   {
    "what": "The text of a record, and what its front matter has beside `entity` and `relationships`",

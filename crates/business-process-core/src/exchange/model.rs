@@ -188,6 +188,7 @@ impl<'a> Model<'a> {
         model.add_lanes(records);
         model.note_awaited();
         model.note_undrawn(records);
+        model.note_unnamed(records);
         model
     }
 
@@ -331,6 +332,17 @@ impl<'a> Model<'a> {
             } else {
                 self.add_flows(records, from, record);
             }
+        }
+    }
+
+    /// Notes what is drawn although the definition does not name it.
+    fn note_unnamed(&mut self, records: &'a Records) {
+        let named = records.targets(self.definition, "has-element");
+        let nodes = self.nodes.iter().map(|node| node.record);
+        let others = nodes.filter(|one| !named.iter().any(|named| named.path == one.path));
+        for one in others {
+            let what = "The definition does not name it with `has-element`, but it belongs to one of its steps";
+            self.notes.shown(what, one);
         }
     }
 

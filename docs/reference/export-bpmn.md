@@ -46,7 +46,7 @@ The report goes to the standard output, as JSON. The same records give the same 
 | `followed-by` | A flow |
 | An outcome | The name of the flow. Its `condition` is documentation, and its `test` is an expression in FEEL, the language of DMN |
 
-Only the steps that the definition names with `has-element`, or that belong to it through them, are drawn. An event or a decision for which nobody is named stands in the lane of a step next to it, and the report says so. If no flow leads to it or from it, it stands in the lane `Not stated`.
+Only the steps that the definition names with `has-element`, or that belong to it through them, are drawn. The report lists the latter. If a link leads to a record that is not in the folder, the report names the record that has the link. An event or a decision for which nobody is named stands in the lane of a step next to it, and the report says so. If no flow leads to it or from it, it stands in the lane `Not stated`.
 
 **To find the record of an element,** look at its `mif:record`, which holds the address of the record. The `id` of an element is the `entity_id`. If that is not made of plain letters, digits, `_`, `-` and `.`, or something else has it already, the `id` is another one. Then the element also has `mif:entity` with the `entity_id`. Lanes always have it, and `mif:type` says whether the record is a role, a system or something else. The lane `Not stated` has the type `nobody`. BPMN allows such attributes of other namespaces, but a tool that saves the file again may drop them.
 
