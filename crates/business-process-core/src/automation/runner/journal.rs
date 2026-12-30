@@ -25,16 +25,24 @@ pub(super) struct Journal {
 /// The log while no other program can change it. Only so can an event be added.
 pub(super) struct Locked<'a>(&'a mut Journal);
 
-/// How a file is opened that can hold data about people: only its owner can read it, and it only grows.
-pub(super) fn private() -> OpenOptions {
+/// Opens a file that can hold data about people: only its owner can read it, and it only grows.
+pub(super) fn private(path: &Path, is_new: bool) -> std::io::Result<File> {
     let mut options = OpenOptions::new();
-    options.append(true);
+    options.read(true).append(true).create(is_new);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let file = options.mode(0o600).open(path)?;
+        // One that was there before may be open to others
+        let mut rights = file.metadata()?.permissions();
+        if rights.mode() & 0o077 != 0 {
+            rights.set_mode(0o600);
+            file.set_permissions(rights)?;
+        }
+        Ok(file)
     }
-    options
+    #[cfg(not(unix))]
+    options.open(path)
 }
 
 impl Journal {
@@ -45,8 +53,7 @@ impl Journal {
             let source = std::io::ErrorKind::NotFound.into();
             return Err(RunError::read(path)(source));
         }
-        let file = private().read(true).create(is_new).open(path);
-        let file = file.map_err(RunError::write(path))?;
+        let file = private(path, is_new).map_err(RunError::write(path))?;
         if !was_there {
             let folder = path.parent().filter(|one| !one.as_os_str().is_empty());
             let folder = folder.unwrap_or_else(|| Path::new("."));
@@ -138,7 +145,7 @@ impl Journal {
         let mut torn = self.path.clone().into_os_string();
         torn.push(".torn");
         let torn = PathBuf::from(torn);
-        let file = private().create(true).open(&torn);
+        let file = private(&torn, true);
         let saved = file.and_then(|mut file| {
             file.write_all(rest)?;
             file.write_all(b"\n")?;

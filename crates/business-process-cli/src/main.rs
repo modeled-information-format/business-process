@@ -129,7 +129,7 @@ enum Command {
     /// approved records decide on each action, and only the runner can use a tool. The tools are simulated: there is no
     /// way to a real one. It prints where each case stands, as JSON.
     ///
-    /// Exit status: 0 every case has finished, 1 a person is needed, 2 wrong use, 4 nothing was done,
+    /// Exit status: 0 every case has finished, or the decision was written, 1 a person is needed, 2 wrong use, 4 nothing was done,
     /// because something could not be used or does not fit, 5 writing failed, and the runner stopped at once.
     Runner(Box<runner::Run>),
     /// Answers a question about the records of a process: what comes next and when, the paths between

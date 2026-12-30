@@ -206,14 +206,37 @@ pub(super) fn half_finished(
         })
     };
     let is_of_case = |one: &&Value| one["case"].as_str() == Some(case);
-    let mut late = log.iter().filter(|one| is(one, &["timed-out"]));
-    let late = late.find(|one| is_of_case(one) && is_change(one));
+    // Only a reading is repeated. So without the sheet, what was done later was one
+    let is_done = |after: usize, one: &Value| {
+        let mut later = log.iter().skip(after).filter(is_of_case);
+        sheet.is_none() && later.any(|two| is(two, &["done"]) && is_operation(two, one))
+    };
+    let mut late = log.iter().enumerate();
+    let late = late.find(|(number, one)| {
+        is(one, &["timed-out"]) && is_of_case(one) && is_change(one) && !is_done(*number, one)
+    });
+    let late = late.map(|(_, one)| (one, "gave no answer, so nobody knows whether it was done"));
     let mut open = without_end(log).map(|(_, one)| one);
-    let one = late.or_else(|| open.find(|one| is_of_case(one) && is_change(one)))?;
-    Some(format!(
-        "{} began and gave no answer, so nobody knows whether it was done",
-        title(one)
-    ))
+    let mut open = || open.find(|one| is_of_case(one) && is_change(one));
+    let without =
+        "has no end in the log: it may still be at work, or nobody knows whether it was done";
+    let (one, says) = late.or_else(|| open().map(|one| (one, without)))?;
+    Some(format!("{} began and {says}", title(one)))
+}
+
+/// The stop rule that holds for what a case came to, and whether it hands the case over instead of
+/// stopping everything.
+pub(super) fn held_rule(sheet: &Sheet<'_>, log: &[Value], case: &str) -> Option<(String, bool)> {
+    let action = json!({"case": case, "inputs": {}});
+    let check = Check {
+        sheet,
+        log,
+        action: &action,
+        now: log.iter().filter_map(time).max()?,
+        made_from: "",
+    };
+    let (_, says, then) = check.stop_rules(Effect::Nothing).err()?;
+    Some((says, matches!(then, Then::HandOver)))
 }
 
 /// The next step of a case, unless all are done.
@@ -266,7 +289,13 @@ pub(super) fn known<'a>(
             Some("done") => &event["outputs"],
             _ => &Value::Null,
         };
-        known.extend(parts(given).map(|(name, value)| (name.clone(), value.clone())));
+        for (name, value) in parts(given) {
+            // An empty value says that nobody knows it now
+            known.remove(name);
+            if !is_empty(value) {
+                known.insert(name.clone(), value.clone());
+            }
+        }
     }
     known
 }

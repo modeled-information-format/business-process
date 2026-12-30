@@ -105,7 +105,7 @@ impl Simulated {
     }
 
     fn note(&self, action: &Value) -> std::io::Result<()> {
-        let mut file = private().create(true).open(&self.uses)?;
+        let mut file = private(&self.uses, true)?;
         file.write_all(format!("{action}\n").as_bytes())?;
         file.sync_data()
     }
@@ -115,8 +115,15 @@ fn is_answer(one: &Value) -> bool {
     one["gives"].is_object() || one["failed"] == json!(true) || one["nothing"] == json!(true)
 }
 
-/// Waits some seconds, so that a test can stop or end the runner at this place.
+/// Waits some seconds, or until a file is there, so that a test can do something at this place.
 pub(super) fn wait(seconds: &Value) {
+    if let Some(file) = seconds.as_str() {
+        // Not without end, if whoever should make the file has died
+        let mut rounds = 0..6000;
+        while !Path::new(file).exists() && rounds.next().is_some() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
     if let Some(seconds) = seconds.as_u64() {
         std::thread::sleep(Duration::from_secs(seconds));
     }

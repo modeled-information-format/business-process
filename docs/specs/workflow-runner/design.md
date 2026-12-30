@@ -147,17 +147,17 @@ The code is a short digest of the waiting action, so nobody can approve somethin
 The tools are private to the gate, and it has one function that uses them:
 
 ```rust
-/// Does an action if the records allow it. There is no other way to a tool.
-fn act(&mut self, action: &Action) -> Result<Done, GateError>;
+/// Does an action if the records allow it now, and writes what came of it. There is no other way to a tool.
+fn act(&self, journal: &mut Journal, proposed: &Value) -> Result<(), RunError>;
 
 /// What a tool answers.
-enum Answer { Gives(Map), Failed, NoAnswer }
+enum Answer { Gives(Map<String, Value>), Failed, Nothing }
 
-trait Tool { fn use_it(&mut self, operation: &str, inputs: &Map) -> Answer; }
-trait Worker { fn propose(&mut self, request: &Request) -> Result<Proposal, WorkerError>; }
+/// The answer is text, because it may be something that is no proposal.
+trait Worker { fn propose(&mut self, request: &Request) -> Result<String, String>; }
 ```
 
-`Failed` promises that nothing was changed. A tool that is not sure has to say `NoAnswer`.
+`Failed` promises that nothing was changed. A tool that is not sure has to say `Nothing`. There is no trait for tools yet, because the only ones are simulated.
 
 **What this does not protect against:** a person or program that uses the same account on this computer can write to the log, or use a real tool directly. The runner also cannot see whether the program behind `--worker` gives its model tools: whoever sets it up has to make sure of that. Against both, only separate access helps: later, the credentials of real tools go to the runner's account and nowhere else.
 
@@ -213,8 +213,8 @@ If the clock goes back, an event gets the time of the one before it. The file is
 
 | Status | When |
 |---|---|
-| 0 | Every case has finished |
-| 1 | A person is needed: a case waits, was handed over or denied, the automation is stopped, or the run broke off in the middle |
+| 0 | Every case has finished. From `approve`, `deny`, `stop`, `resume` and `take`: it was written |
+| 1 | From `go` and `show`: there is no case, or a person is needed: a case waits, was handed over or denied, the automation is stopped, or the run broke off in the middle |
 | 2 | Wrong use |
 | 4 | Nothing was done: the workflow is out of date, the records or a file cannot be used, another runner works with this log, or a code or role does not fit |
 | 5 | Writing failed. The runner stopped at once |

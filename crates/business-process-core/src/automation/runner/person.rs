@@ -163,8 +163,10 @@ pub(super) fn show(
     let stop = stopped(log, None);
     let view = |sheet: Option<&Sheet<'_>>, note: Option<String>| {
         let found: Vec<Value> = all.iter().map(|case| one(sheet, log, case)).collect();
-        let is_finished = found.iter().all(|one| one["state"] == "finished");
-        let notes: Vec<&String> = journal.notes().iter().chain(&note).collect();
+        let is_finished = !found.is_empty() && found.iter().all(|one| one["state"] == "finished");
+        let empty = found.is_empty().then(|| "the log has no case".to_owned());
+        let notes = journal.notes().iter().chain(&note).chain(&empty);
+        let notes: Vec<&String> = notes.collect();
         json!({
             "all_finished": is_finished && stop.is_none(),
             "stopped": stop,

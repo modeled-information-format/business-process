@@ -20,7 +20,7 @@ pub use person::Person;
 pub use tools::Simulated;
 pub use worker::{Answers, Request, Worker};
 
-use super::controls::{half_finished, is_empty, known};
+use super::controls::{half_finished, held_rule, is_empty, known};
 use super::generate;
 use super::sheet::Sheet;
 use gate::{Gate, end};
@@ -53,7 +53,9 @@ enum Turn {
         action: Value,
         is_agent: bool,
     },
-    End(&'static str, &'static str),
+    End(&'static str, Map<String, Value>),
+    /// A stop rule stops everything.
+    Stop(Map<String, Value>),
 }
 
 impl<W: Worker> Runner<W> {
@@ -83,8 +85,8 @@ impl<W: Worker> Runner<W> {
             Ok(text("instructions.md").unwrap_or_default())
         })?;
         Ok(Self {
-            _only: only(log)?,
             journal: opened(log, true, &source)?,
+            _only: only(log)?,
             gate: Gate::new(source.clone(), tools),
             source,
             worker,
@@ -173,7 +175,13 @@ impl<W: Worker> Runner<W> {
                 // The gate hands over a change that may have been made, and says so
                 let is_known = half_finished(Some(sheet), log, case).is_none();
                 Ok(if tries >= TRIES && is_known {
-                    Turn::End("handed-over", "it did not work in three tries")
+                    ending(
+                        sheet,
+                        log,
+                        case,
+                        "handed-over",
+                        "it did not work in three tries",
+                    )
                 } else {
                     Turn::Act(action)
                 })
@@ -185,7 +193,8 @@ impl<W: Worker> Runner<W> {
         };
         match turn {
             Turn::Act(action) => self.gate.act(&mut self.journal, &action)?,
-            Turn::End(kind, why) => end(&mut self.journal, case, kind, &reason(why))?,
+            Turn::End(kind, more) => end(&mut self.journal, case, kind, &more)?,
+            Turn::Stop(more) => self.journal.locked(|log| log.add("stopped", None, &more))?,
             Turn::Ask {
                 request,
                 action,
@@ -239,6 +248,20 @@ fn merge(action: &mut Value, mut parts: Map<String, Value>) {
     }
 }
 
+/// The end of a case, unless a stop rule holds for what it came to. No action follows that would test it.
+fn ending(sheet: &Sheet<'_>, log: &[Value], case: &str, kind: &'static str, why: &str) -> Turn {
+    let Some((says, hands_over)) = held_rule(sheet, log, case) else {
+        return Turn::End(kind, reason(why));
+    };
+    let mut more = reason("stop-rule");
+    more.insert("says".to_owned(), json!(says));
+    if hands_over {
+        Turn::End("handed-over", more)
+    } else {
+        Turn::Stop(more)
+    }
+}
+
 /// What the next step of a case needs.
 fn next(sheet: &Sheet<'_>, log: &[Value], case: &str, instructions: &str) -> Turn {
     let steps = sheet.record.list("workflow_steps");
@@ -248,15 +271,21 @@ fn next(sheet: &Sheet<'_>, log: &[Value], case: &str, instructions: &str) -> Tur
         let start = all.find(|one| one["event"] == "started" && one["case"] == case);
         let is_same = start.is_some_and(|one| one["made_from"] == json!(sheet.made_from()));
         return if is_same {
-            Turn::End("finished", "every step is done")
+            ending(sheet, log, case, "finished", "every step is done")
         } else {
-            Turn::End("handed-over", "out-of-date")
+            ending(sheet, log, case, "handed-over", "out-of-date")
         };
     };
     let since = Since::of(steps, log, case);
     let refusals = since.refusals();
     if refusals.len() >= REFUSALS {
-        return Turn::End("handed-over", "three proposals were refused");
+        return ending(
+            sheet,
+            log,
+            case,
+            "handed-over",
+            "three proposals were refused",
+        );
     }
     let known = known(sheet, log.iter().filter(|one| one["case"] == case));
     let names = step["inputs"].as_array().into_iter().flatten();
@@ -365,12 +394,24 @@ fn has_same_start(old: &Map<String, Value>, start: &Map<String, Value>) -> bool 
     })
 }
 
-/// Keeps every other runner away from this log. The system ends this if the runner dies.
+/// Keeps every other runner away from this log, whatever name it uses for it. The system ends this if the runner dies.
 fn only(log: &Path) -> Result<File, RunError> {
-    let mut path = log.to_owned().into_os_string();
+    let real = log.canonicalize().map_err(RunError::read(log))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let about = real.metadata().map_err(RunError::read(log))?;
+        if about.nlink() > 1 {
+            let reason =
+                "is there under a second name (a hard link), so a second runner could use it";
+            return Err(RunError::unusable("the log", reason));
+        }
+    }
+    let mut path = real.into_os_string();
     path.push(".lock");
     let path = PathBuf::from(path);
-    let file = File::create(&path).map_err(RunError::write(&path))?;
+    // It may be the file of another program, so its content stays
+    let file = journal::private(&path, true).map_err(RunError::write(&path))?;
     match file.try_lock() {
         Ok(()) => Ok(file),
         Err(TryLockError::WouldBlock) => Err(RunError::Busy {

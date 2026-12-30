@@ -137,7 +137,8 @@ impl Place {
         Ok(Person::open(self.source(), &self.log)?)
     }
 
-    /// Does what the person wants, and shows the case or all of them.
+    /// Does what the person wants, and shows the case or all of them. That it was done is a success, whatever
+    /// the cases still need.
     fn after(
         &self,
         case: Option<&str>,
@@ -145,7 +146,7 @@ impl Place {
     ) -> Result<(String, u8), Stopped> {
         let mut person = self.person()?;
         work(&mut person)?;
-        Ok(shown(&person.show(case)?))
+        Ok((shown(&person.show(case)?).0, 0))
     }
 }
 
@@ -181,7 +182,7 @@ impl Run {
                 runner.go().map_err(halted)?;
                 Ok(shown(&runner.show().map_err(halted)?))
             },
-            What::Show { place, case } => place.after(case.as_deref(), |_| Ok(())),
+            What::Show { place, case } => Ok(shown(&place.person()?.show(case.as_deref())?)),
             What::Approve(decision) => decision.write(true),
             What::Deny(decision) => decision.write(false),
             What::Stop { place, case } => {

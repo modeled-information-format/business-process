@@ -99,8 +99,9 @@ impl Answers {
 impl Worker for Answers {
     fn propose(&mut self, request: &Request) -> Result<String, String> {
         let about = &request.about;
-        let operation = &about["step"]["operation"];
-        let fits = |one: &&Value| &one["operation"] == operation;
+        let (tool, operation) = (&about["step"]["tool"], &about["step"]["operation"]);
+        let is_tool = |one: &Value| one["tool"].is_null() || one["tool"] == *tool;
+        let fits = |one: &&Value| one["operation"] == *operation && is_tool(one);
         let own = |one: &&Value| one["case"] == about["case"];
         let mut all = self.answers.iter().filter(fits);
         let found = self.answers.iter().filter(fits).find(own);
@@ -115,5 +116,21 @@ impl Worker for Answers {
         Ok(answer["says"]
             .as_str()
             .map_or_else(|| answer["says"].to_string(), ToOwned::to_owned))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn an_answer_for_a_tool_is_not_used_for_another_one() {
+        let step =
+            |tool: &str| json!({"tool": tool, "operation": "Write", "answers": [{"says": tool}]});
+        let from = json!({"kind": "answers", "steps": [step("Finance"), step("Archive")]});
+        let mut worker = Answers::new(&from).unwrap();
+        let about = json!({"case": "1", "step": {"tool": "Archive", "operation": "Write"}});
+        assert_eq!(worker.propose(&Request { about }).unwrap(), "Archive");
     }
 }

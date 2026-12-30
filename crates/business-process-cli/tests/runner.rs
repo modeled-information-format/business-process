@@ -166,6 +166,11 @@ mod runner {
             child
         }
 
+        /// Lets a tool end that waits for the file `go-on`.
+        fn let_go(&self) {
+            std::fs::write(self.path("go-on"), "").unwrap();
+        }
+
         /// No tool was used without a `begun` before it, and nothing was done that is not approved.
         fn is_as_approved(&self, name: &str) {
             let begun = self.lines("log.jsonl").into_iter();
@@ -262,7 +267,7 @@ mod runner {
         // What the worker would say now does not count any more
         desk.worker(&json!({WRITE: [{"says": {"inputs": {"Match result": "differs"}}}]}));
         let (status, told) = decide("approve", code, "Accounts clerk");
-        assert_eq!(status, Some(1), "{told}");
+        assert_eq!(status, Some(0), "{told}");
         assert_eq!(desk.uses(), [READ, ORDER]);
         assert_eq!(desk.went(), (json!("finished"), Value::Null));
         assert_eq!(desk.uses(), [READ, ORDER, WRITE]);
@@ -283,7 +288,7 @@ mod runner {
         let one = &shown(&desk.go().output().unwrap())["cases"][0];
         let code = one["code"].as_str().unwrap();
         let more = ["--case", "I-1", "--code", code, "--role", "Accounts clerk"];
-        assert_eq!(status(desk.runner("deny", &more)).0, Some(1));
+        assert_eq!(status(desk.runner("deny", &more)).0, Some(0));
         let end = (json!("handed over"), json!("the approval was refused"));
         assert_eq!(desk.went(), end);
         assert_eq!(desk.uses(), [READ, ORDER]);
@@ -297,7 +302,7 @@ mod runner {
         let one = &shown(&desk.go().output().unwrap())["cases"][0];
         let code = one["code"].as_str().unwrap();
         let more = ["--case", "I-1", "--code", code, "--role", "Accounts clerk"];
-        assert_eq!(status(desk.runner("approve", &more)).0, Some(1));
+        assert_eq!(status(desk.runner("approve", &more)).0, Some(0));
         // Afterwards, the records changed
         let mut sheet = asks();
         sheet["limits"] = json!(["Another limit"]);
@@ -399,9 +404,10 @@ mod runner {
             json!({"case": "I-2", "known": {"Invoice number": "4712"}}),
         ]);
         let gives = &desk.whole["tools"][READ][0]["gives"].clone();
-        desk.tools(&json!({READ: [{"gives": gives, "waits_after": 3}]}));
+        desk.tools(&json!({READ: [{"gives": gives, "waits_after": desk.path("go-on")}]}));
         let mut child = desk.go_until("log.jsonl.uses", READ);
-        assert_eq!(status(desk.runner("stop", &[])).0, Some(1));
+        assert_eq!(status(desk.runner("stop", &[])).0, Some(0));
+        desk.let_go();
         assert_eq!(child.wait().unwrap().code(), Some(1));
         // The reading that had begun came to its end, and nothing else began
         assert_eq!(desk.uses(), [READ]);
@@ -413,12 +419,12 @@ mod runner {
         assert_eq!(desk.went().0, "stopped");
         assert_eq!(desk.uses(), [READ]);
         // Going on takes a person. One case can stay
-        assert_eq!(status(desk.runner("stop", &["--case", "I-2"])).0, Some(1));
-        assert_eq!(status(desk.runner("resume", &[])).0, Some(1));
+        assert_eq!(status(desk.runner("stop", &["--case", "I-2"])).0, Some(0));
+        assert_eq!(status(desk.runner("resume", &[])).0, Some(0));
         let found = shown(&desk.go().output().unwrap());
         assert_eq!(found["cases"][0]["state"], "finished", "{found:#}");
         assert_eq!(found["cases"][1]["state"], "stopped", "{found:#}");
-        assert_eq!(status(desk.runner("take", &["--case", "I-2"])).0, Some(1));
+        assert_eq!(status(desk.runner("take", &["--case", "I-2"])).0, Some(0));
         let found = shown(&desk.runner("show", &["--case", "I-2"]).output().unwrap());
         assert_eq!(found["cases"][0]["why"], "a person took it", "{found:#}");
         let (code, told) = status(desk.runner("take", &["--case", "I-2"]));
@@ -437,7 +443,7 @@ mod runner {
         let gives = &desk.whole["tools"][READ][0]["gives"].clone();
         let tools = json!({"kind": "simulated", "operations": [
             {"tool": "Mailbox", "operation": READ, "answers": [{"gives": gives}]},
-            {"tool": "Mailbox", "operation": READ, "case": "I-2", "answers": [{"gives": gives, "waits_after": 4}]},
+            {"tool": "Mailbox", "operation": READ, "case": "I-2", "answers": [{"gives": gives, "waits_after": desk.path("go-on")}]},
             {"tool": "Finance system", "operation": ORDER, "answers": [{"gives": {}}]},
             {"tool": "Finance system", "operation": WRITE, "answers": [{"gives": {}}]},
         ]});
@@ -449,7 +455,8 @@ mod runner {
         let found = shown(&desk.runner("show", &["--case", "I-1"]).output().unwrap());
         let code = found["cases"][0]["code"].as_str().unwrap();
         let more = ["--case", "I-1", "--code", code, "--role", "Accounts clerk"];
-        assert_eq!(status(desk.runner("approve", &more)).0, Some(1));
+        assert_eq!(status(desk.runner("approve", &more)).0, Some(0));
+        desk.let_go();
         child.wait().unwrap();
         // The same runner took the decision over
         let found = shown(&desk.runner("show", &[]).output().unwrap());
@@ -602,7 +609,7 @@ mod runner {
         for (name, why) in [("suspended", "not-approved"), ("faulty", "faulty-records")] {
             let desk = Desk::new(name, &json!({}));
             let gives = &desk.whole["tools"][READ][0]["gives"].clone();
-            desk.tools(&json!({READ: [{"gives": gives, "waits_after": 3}]}));
+            desk.tools(&json!({READ: [{"gives": gives, "waits_after": desk.path("go-on")}]}));
             let mut child = desk.go_until("log.jsonl.uses", READ);
             if name == "suspended" {
                 desk.records(&json!({"status": "suspended"}));
@@ -611,6 +618,7 @@ mod runner {
                 let twice = desk.path("records/twice.md");
                 std::fs::copy(desk.path("records/com-1.md"), twice).unwrap();
             }
+            desk.let_go();
             assert_eq!(child.wait().unwrap().code(), Some(1), "{name}");
             assert_eq!(desk.uses(), [READ], "{name}");
             let found = shown(&desk.runner("show", &[]).output().unwrap());
@@ -621,7 +629,7 @@ mod runner {
     #[test]
     fn records_that_cannot_be_read_stop_everything_after_the_tool_has_ended() {
         let desk = Desk::new("unreadable", &json!({}));
-        desk.tools(&json!({WRITE: [{"gives": {}, "waits_after": 3}]}));
+        desk.tools(&json!({WRITE: [{"gives": {}, "waits_after": desk.path("go-on")}]}));
         desk.starts(&[
             json!({"case": "I-1"}),
             json!({"case": "I-2", "known": {"Invoice number": "4712"}}),
@@ -630,6 +638,7 @@ mod runner {
         let record = desk.path("records/com-1.md");
         let whole = std::fs::read_to_string(&record).unwrap();
         std::fs::write(&record, "---\nid: [\n---\n").unwrap();
+        desk.let_go();
         assert_eq!(child.wait().unwrap().code(), Some(1));
         // The change is in the log as done, and nothing began after it
         let events = desk.events();
@@ -645,13 +654,13 @@ mod runner {
                 .contains("cannot be used"),
             "{found:#}"
         );
-        assert_eq!(status(desk.runner("stop", &["--case", "I-2"])).0, Some(1));
+        assert_eq!(status(desk.runner("stop", &["--case", "I-2"])).0, Some(0));
         let before = desk.events();
         assert_eq!(status(desk.runner("resume", &[])).0, Some(4));
         assert_eq!(desk.events(), before);
         std::fs::write(&record, whole).unwrap();
-        assert_eq!(status(desk.runner("resume", &[])).0, Some(1));
-        assert_eq!(status(desk.runner("resume", &["--case", "I-2"])).0, Some(1));
+        assert_eq!(status(desk.runner("resume", &[])).0, Some(0));
+        assert_eq!(status(desk.runner("resume", &["--case", "I-2"])).0, Some(0));
         desk.tools(&json!({}));
         assert_eq!(status(desk.go()).0, Some(0));
         assert_eq!(desk.uses(), [READ, ORDER, WRITE, READ, ORDER, WRITE]);
@@ -661,9 +670,10 @@ mod runner {
     #[test]
     fn a_case_does_not_finish_under_records_with_fewer_steps() {
         let desk = Desk::new("fewer", &json!({}));
-        desk.tools(&json!({ORDER: [{"gives": {}, "waits_after": 3}]}));
+        desk.tools(&json!({ORDER: [{"gives": {}, "waits_after": desk.path("go-on")}]}));
         let mut child = desk.go_until("log.jsonl.uses", ORDER);
-        assert_eq!(status(desk.runner("stop", &[])).0, Some(1));
+        assert_eq!(status(desk.runner("stop", &[])).0, Some(0));
+        desk.let_go();
         child.wait().unwrap();
         desk.records(&json!({"workflow_steps": [
             {"tool": "Mailbox", "operation": READ, "inputs": ["Invoice number"], "gives": ["Order number"]},
@@ -671,7 +681,7 @@ mod runner {
         ]}));
         let made = desk.generate();
         assert!(made.status.success(), "{made:?}");
-        assert_eq!(status(desk.runner("resume", &[])).0, Some(1));
+        assert_eq!(status(desk.runner("resume", &[])).0, Some(0));
         assert_eq!(desk.went(), (json!("handed over"), json!("out-of-date")));
     }
 
@@ -682,7 +692,7 @@ mod runner {
         let desk = Desk::new("rule", &sheet);
         for _ in 0..4 {
             assert_eq!(desk.went(), (json!("stopped"), json!("stop-rule")));
-            assert_eq!(status(desk.runner("resume", &[])).0, Some(1));
+            assert_eq!(status(desk.runner("resume", &[])).0, Some(0));
         }
         assert_eq!(desk.went(), (json!("stopped"), json!("stop-rule")));
         assert_eq!(desk.uses(), [READ]);
@@ -695,7 +705,7 @@ mod runner {
         let mut child = desk.go_until("log.jsonl.uses", WRITE);
         child.kill().unwrap();
         child.wait().unwrap();
-        let expected = "Write match result in Finance system began and gave no answer, so nobody knows whether it was done";
+        let expected = "Write match result in Finance system began and has no end in the log: it may still be at work, or nobody knows whether it was done";
         for what in ["show", "take", "show"] {
             let found = shown(&desk.runner(what, &["--case", "I-1"]).output().unwrap());
             assert_eq!(
@@ -732,7 +742,7 @@ mod runner {
     fn a_stop_hides_neither_new_cases_nor_what_waits() {
         let desk = Desk::new("hidden", &asks());
         desk.go().output().unwrap();
-        assert_eq!(status(desk.runner("stop", &[])).0, Some(1));
+        assert_eq!(status(desk.runner("stop", &[])).0, Some(0));
         desk.starts(&[
             json!({"case": "I-1"}),
             json!({"case": "I-2"}),
@@ -745,7 +755,7 @@ mod runner {
         assert_eq!(found["cases"][0]["approver_sees"]["Match result"], "agrees");
         let code = found["cases"][0]["code"].as_str().unwrap();
         let more = ["--case", "I-1", "--code", code, "--role", "Accounts clerk"];
-        assert_eq!(status(desk.runner("approve", &more)).0, Some(1));
+        assert_eq!(status(desk.runner("approve", &more)).0, Some(0));
         assert_eq!(desk.uses(), [READ, ORDER]);
     }
 
@@ -754,6 +764,8 @@ mod runner {
     fn only_the_owner_can_read_what_the_runner_writes() {
         use std::os::unix::fs::PermissionsExt;
         let desk = Desk::new("private", &json!({}));
+        // Also one that others could read before
+        std::fs::write(desk.path("log.jsonl"), "").unwrap();
         desk.go().output().unwrap();
         let log = desk.path("log.jsonl");
         let text = std::fs::read_to_string(&log).unwrap();
@@ -766,6 +778,93 @@ mod runner {
                 .mode();
             assert_eq!(mode & 0o777, 0o600, "{name}");
         }
+    }
+
+    #[test]
+    fn a_stop_rule_holds_for_the_last_step_too() {
+        let steps = json!([
+            {"tool": "Mailbox", "operation": READ, "inputs": ["Invoice number"], "gives": ["Order number"]},
+            {"tool": "Finance system", "operation": ORDER, "inputs": ["Order number"]},
+            {"tool": "Finance system", "operation": WRITE, "inputs": ["Invoice number", "Match result"], "gives": ["Booking"]},
+        ]);
+        let value = |then: &str| {
+            json!({"label": "Refused", "then": then,
+            "test": {"input": "Booking", "operator": "equal", "value": "refused"}})
+        };
+        let count = json!({"label": "Failures", "count_of": "failed", "at_least": 3, "within_minutes": 60, "then": "stop"});
+        let refused = json!([{"gives": {"Booking": "refused"}}]);
+        for (name, rule, answers, state) in [
+            (
+                "last-hand-over",
+                value("hand-over"),
+                &refused,
+                "handed over",
+            ),
+            ("last-stop", value("stop"), &refused, "stopped"),
+            (
+                "last-failures",
+                count,
+                &json!([{"failed": true}]),
+                "stopped",
+            ),
+        ] {
+            // Nobody knows the booking before the change, and such a rule would hand the case over then
+            let known = json!({"Invoice number": "4711", "Booking": "open"});
+            let desk = Desk::new(
+                name,
+                &json!({"workflow_steps": steps, "stop_rules": [rule]}),
+            );
+            desk.starts(&[json!({"case": "I-1", "known": known})]);
+            desk.tools(&json!({WRITE: answers}));
+            assert_eq!(desk.went(), (json!(state), json!("stop-rule")), "{name}");
+            assert!(!desk.events().contains(&"finished".to_owned()), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_log_without_a_case_is_not_finished() {
+        let desk = Desk::new("empty", &json!({}));
+        desk.starts(&[]);
+        let done = desk.go().output().unwrap();
+        assert_eq!(done.status.code(), Some(1));
+        assert_eq!(shown(&done)["notes"], json!(["the log has no case"]));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_second_name_for_the_log_lets_no_second_runner_in() {
+        let desk = Desk::new("names", &json!({}));
+        let gives = &desk.whole["tools"][READ][0]["gives"].clone();
+        desk.tools(&json!({READ: [{"gives": gives, "waits_after": desk.path("go-on")}]}));
+        let lock = desk.path("log.jsonl.lock");
+        std::fs::write(&lock, "of another program").unwrap();
+        let mut child = desk.go_until("log.jsonl.uses", READ);
+        let go = |name: &str| {
+            let mut go = desk.command("runner go", &["--log", desk.path(name).to_str().unwrap()]);
+            for (option, file) in [
+                ("--workflow", "made/workflow.json"),
+                ("--tools", "tools.json"),
+                ("--worker", "worker.json"),
+            ] {
+                go.arg(option).arg(desk.path(file));
+            }
+            status(go)
+        };
+        std::os::unix::fs::symlink(desk.path("log.jsonl"), desk.path("soft.jsonl")).unwrap();
+        let (code, told) = go("soft.jsonl");
+        assert_eq!(code, Some(4), "{told}");
+        assert!(told.contains("another runner"), "{told}");
+        std::fs::hard_link(desk.path("log.jsonl"), desk.path("hard.jsonl")).unwrap();
+        let (code, told) = go("hard.jsonl");
+        assert_eq!(code, Some(4), "{told}");
+        assert!(told.contains("second name"), "{told}");
+        desk.let_go();
+        assert_eq!(child.wait().unwrap().code(), Some(0));
+        assert_eq!(
+            std::fs::read_to_string(&lock).unwrap(),
+            "of another program"
+        );
+        assert_eq!(desk.uses(), [READ, ORDER, WRITE]);
     }
 
     #[test]

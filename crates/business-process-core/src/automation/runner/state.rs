@@ -159,6 +159,15 @@ mod tests {
     }
 
     #[test]
+    fn without_the_records_a_reading_that_was_repeated_is_no_open_change() {
+        use crate::automation::controls::half_finished;
+        let mut log: Vec<Value> = ["begun", "timed-out"].into_iter().map(event).collect();
+        assert!(half_finished(None, &log, "1").is_some());
+        log.extend(["begun", "done"].into_iter().map(event));
+        assert_eq!(half_finished(None, &log, "1"), None);
+    }
+
+    #[test]
     fn an_approved_action_stays_the_one_to_do_after_a_stop() {
         let mut refused = event("refused");
         refused["then"] = json!("stop");
