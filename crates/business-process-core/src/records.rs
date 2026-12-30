@@ -320,6 +320,20 @@ impl Records {
         })
     }
 
+    /// The links of `from` that lead to a record or an entity, each with its type. [`Records::missing`] names the others.
+    pub(crate) fn links<'a>(
+        &'a self,
+        from: &'a Record,
+    ) -> impl Iterator<Item = (&'a str, &'a Record)> {
+        let links = from.data["relationships"].as_array().into_iter().flatten();
+        links.filter_map(|link| {
+            Some((
+                link["type"].as_str()?,
+                self.follow(from, link["target"].as_str()?)?,
+            ))
+        })
+    }
+
     /// The records that `from` links to by `link`. [`Records::missing`] names the others.
     pub(crate) fn targets(&self, from: &Record, link: &str) -> Vec<&Record> {
         let links = from.data["relationships"].as_array();

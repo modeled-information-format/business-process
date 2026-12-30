@@ -1,5 +1,6 @@
 //! The `business-process` command.
 
+mod ask;
 mod compare;
 mod export_github;
 mod import_desktop;
@@ -87,6 +88,14 @@ enum Command {
     /// Exit status: 0 done, 2 wrong use, 4 the process is not clear or a record could not be read,
     /// 5 writing the result failed.
     ReadBack(read_back::ReadBack),
+    /// Answers a question about the records of a process: what comes next and when, the paths between
+    /// two steps, who does which step, the processes inside a process, what a change affects, and which evidence
+    /// supports a record. Each answer says which records it comes from. It reads only.
+    ///
+    /// Exit status: 0 answered, 1 there is no answer, or a note or a problem in the records stands beside
+    /// it, 2 wrong use, 4 what was asked for is not there or a record could not be read, 5 writing
+    /// the result failed.
+    Ask(ask::Ask),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -148,6 +157,7 @@ fn main() -> ExitCode {
             Err(stopped) => Err(stopped),
         },
         Command::ReadBack(read_back) => read_back.run(),
+        Command::Ask(ask) => ask.run(),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {

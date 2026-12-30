@@ -1,6 +1,7 @@
 //! Checks a set of MIF process records as a process, which no single record can show, and counts
 //! event logs into run summaries. It also makes such a log from GitHub
-//! records, turns short desktop samples into evidence, compares the sources of a process, and tells it in plain sentences.
+//! records, turns short desktop samples into evidence, compares the sources of a process, tells it in plain sentences,
+//! and answers questions about it.
 
 mod compare;
 mod desktop;
@@ -13,6 +14,7 @@ mod log;
 mod ontology;
 mod outcomes;
 mod parts;
+mod query;
 mod readback;
 mod records;
 mod rules;
@@ -27,6 +29,7 @@ pub use flow::{Flow, Gateway, Step};
 pub use github::{Answer, GitHub, GitHubError, GitHubLog, Repository, export_github};
 pub use log::{EventLog, LogError, Question, RunRecord, Summary};
 pub use ontology::check_records;
+pub use query::{Found, Query, QueryError, Who, ask};
 pub use readback::{Form, ReadBackError, read_back};
 pub use records::Records;
 pub use rules::check_processes;
