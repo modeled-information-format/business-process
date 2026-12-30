@@ -208,6 +208,13 @@ cat "$file"
             "unclear_counts": {"D": 0},
             "activity_counts": {"open": 3, "check": 2, "review": 2, "merge": 2},
             "decision_counts": {"D": {"Passed": [1, 2], "Failed": [1, 2]}},
+            // The second pull request was merged without a check or a review, but the log does not
+            // show that these were done before its time
+            "skipped_counts": {
+                "open": {"case_count": 2, "without_count": 0, "late_count": 0, "unclear_count": 0},
+                "check": {"case_count": 2, "without_count": 0, "late_count": 0, "unclear_count": 1},
+                "review": {"case_count": 2, "without_count": 0, "late_count": 0, "unclear_count": 1},
+            },
             "unmatched_activities": ["Run the workflow Release", "Close the pull request without a merge"],
             "without": [],
             "notes": [

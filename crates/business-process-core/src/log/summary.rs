@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 
 use super::case::Case;
 use super::outcome::{Decision, Meaning};
+use super::skips::Skips;
 use super::{Event, EventLog, LogError, count};
 use crate::Records;
 use crate::records::Record;
@@ -77,6 +78,7 @@ pub struct Summary {
     /// How often each activity ran, by its `entity_id`.
     pub(super) activities: Vec<(String, usize)>,
     pub(super) decisions: Vec<Decided>,
+    pub(super) skips: Vec<Skips>,
     pub(super) version: Option<String>,
     /// Every `entity_id` that the records have.
     pub(super) used_ids: BTreeSet<String>,
@@ -108,7 +110,10 @@ impl Summary {
         let counted: Vec<&Event> = in_case.iter().copied().filter(|e| e.complete).collect();
         notes.extend(left_out(log, &in_case, &counted));
 
-        notes.extend(version_note(process, question.version.as_deref())?);
+        let older = older_version(process, question.version.as_deref())?;
+        notes.extend(older.map(|version| {
+            format!("the runs followed version {version}, but were counted against a newer one")
+        }));
 
         let names = tally(&counted);
         let activities = by_activity(&steps, &names, &mut notes);
@@ -166,6 +171,7 @@ impl Summary {
             version: question.version.clone(),
             used_ids: records.iter().map(|r| r.id().to_owned()).collect(),
             decisions,
+            skips: Skips::count(records, process, &parts, &log.events, older.is_some()),
             lacks,
             notes,
         })
@@ -195,6 +201,9 @@ impl Summary {
         let unclear: Map<String, Value> = (self.decisions.iter())
             .map(|decided| (decided.id.clone(), json!(decided.unclear)))
             .collect();
+        let skipped: Map<String, Value> = (self.skips.iter())
+            .map(|skips| (skips.id.clone(), skips.counts().collect()))
+            .collect();
         let lack = |l: &Lack| json!({"activity": l.activity, "missing": l.missing, "cases": l.cases, "of": l.of});
         json!({
             "cases": self.cases,
@@ -204,6 +213,7 @@ impl Summary {
             "activity_counts": counts(&self.activities),
             "decision_counts": decisions,
             "unclear_counts": unclear,
+            "skipped_counts": skipped,
             "unmatched_activities": self.unmatched,
             "without": self.lacks.iter().map(lack).collect::<Vec<_>>(),
             "log_digest": format!("sha256:{}", self.digest),
@@ -330,17 +340,18 @@ fn by_activity(
     steps.iter().filter(is_clear).map(ran).collect()
 }
 
-/// What to know about the version of the process that the runs followed.
-fn version_note(process: &Record, version: Option<&str>) -> Result<Option<String>, LogError> {
+/// The version of the process that the runs followed, if the records have a newer one.
+fn older_version<'a>(
+    process: &Record,
+    version: Option<&'a str>,
+) -> Result<Option<&'a str>, LogError> {
     let Some(version) = version else {
         return Ok(None);
     };
     let is_now = version_now(process, version).ok_or_else(|| LogError::Version {
         version: version.to_owned(),
     })?;
-    Ok((!is_now).then(|| {
-        format!("the runs followed version {version}, but were counted against a newer one")
-    }))
+    Ok((!is_now).then_some(version))
 }
 
 /// How often a decision came up, and how often each outcome was taken.

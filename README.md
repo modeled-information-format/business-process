@@ -157,6 +157,7 @@ It reads OCEL 2.0 in JSON, and XES. It does not read OCEL 2.0 as XML or SQLite, 
 | `activity_counts` | How often each activity of the process ran |
 | `decision_counts` | For each `--decision`: how often each outcome was taken, and how often the decision came up |
 | `unclear_counts` | How many of these times the log does not tell what was decided |
+| `skipped_counts` | For each activity that a later one needs: in how many cases it was left out or came too late, and in how many the log does not tell |
 | `unmatched_activities` | Names of events that belong to no activity of the process. Capitals count |
 | `without` | For each `--without`: the cases that have the first activity but not the second, in whatever order, and in `of` how many have the first |
 | `log_digest` | The digest of the log file |
