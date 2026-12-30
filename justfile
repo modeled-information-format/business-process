@@ -51,3 +51,19 @@ format:
 workflows:
     shellcheck --version >/dev/null
     actionlint
+
+# It prints the time and memory of each run. It needs mif-retrieval 0.22.0
+# Exact answers from about 4,100 invented records, and as many records and links in the graph and the index. Not in check
+scale folder=`mktemp -d`:
+    uv run --locked python scripts/scale_records.py make "{{folder}}/made"
+    uv run --locked python scripts/scale_records.py check "{{folder}}/made" --index
+
+# It fails too if the questions are not those that these records give
+# 300 search questions about the same records, held to the gates of mif-retrieval. Not in check
+search folder=`mktemp -d`:
+    uv run --locked python scripts/scale_records.py make "{{folder}}/made"
+    cp -R evals/process-search "{{folder}}/eval"
+    mif-retrieval eval generate --corpus "{{folder}}/made/records" --name process-scale --eval-dir "{{folder}}/eval"
+    cmp "{{folder}}/eval/gold/process-scale.jsonl" evals/process-search/gold/process-scale.jsonl
+    mif-retrieval eval run --corpus "{{folder}}/made/records" --name process-scale --eval-dir "{{folder}}/eval" \
+        --no-baseline --time 20 --gates full --report "{{folder}}/search.json"
