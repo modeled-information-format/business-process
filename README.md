@@ -164,7 +164,7 @@ It reads OCEL 2.0 in JSON, and XES. It does not read OCEL 2.0 as XML or SQLite, 
 | `log_digest` | The digest of the log file |
 | `notes` | What was left out of the counts, or looks wrong in the log |
 
-To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `process-run` record, with the address and digest of the log. It names no case, because a case may identify a person; the JSON on the screen does. Give the address with `--log-ref` if the path that you typed is not the right one. Add a `run_outcome` yourself if you want one. If you know which version of the process the runs followed, state it with `--definition-version`.
+To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `process-run` record, with the address and digest of the log. It names no case, because a case may identify a person; the JSON on the screen does. But it holds the names of events, so [do not use it for logs whose event names can hold personal data](docs/reference/import-log.md), such as desktop recordings. Give the address with `--log-ref` if the path that you typed is not the right one. Add a `run_outcome` yourself if you want one. If you know which version of the process the runs followed, state it with `--definition-version`.
 
 **What an activity is called in the log.** If the log has other names than the records, list them in `log_names` of the activity, exactly as the log writes them.
 
