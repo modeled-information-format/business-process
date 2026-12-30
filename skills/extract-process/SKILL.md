@@ -28,12 +28,14 @@ If the sources describe several processes, make one draft for each. If that is n
 
 ## 2. Write the draft
 
-Work through the sources from top to bottom, once for each group. Do not go on to the next group before the end of the text.
+Begin with the process itself: its name, its owner, and its purpose, with the quotes that show them. If no source says why the process exists, its purpose is `null`.
+
+Then work through the sources from top to bottom, once for each group. Do not go on to the next group before the end of the text.
 
 1. **Activities.** Go verb by verb. One activity for each piece of work with a result of its own, with its performer.
 2. **Start, ends and waits.**
 3. **Choices, splits and joins,** with the condition of every outcome in the words of the source.
-4. **Rules and exceptions.**
+4. **Rules and exceptions.** Go through your choices as well: the same passage can also state a limit, which is a rule, or work that fails or is done again, which is an exception.
 5. **Order.** Set each `next` from the words that give the order, such as "then", "after", "before", "once", and the numbers of steps. The order of the sentences counts only where the source says nothing else.
 
 Give each element the shortest quote of two words or more that shows it, copied from the source with every character and line break. Write the draft as a JSON file. The paths of its sources start at the folder of the draft.
@@ -46,7 +48,7 @@ python3 scripts/process_draft.py gaps draft.json
 ```
 
 - Correct every problem that `check` reports. It looks at the order, the splits and the joins only once every field is right, so the next check can show new problems. If a quote is not in the source, look at the source again. Do not only change the quote: the element may be wrong as well.
-- For each passage, and each part of a sentence, that `gaps` lists, decide whether it states an element that you missed. Background, reasons and examples stay out.
+- For each passage, and each part of a sentence, that `gaps` lists, decide whether it states an element that you missed. Background, reasons and examples stay out, but a passage that says why the process exists, or who owns it, belongs in `process`.
 - Then read the draft against [the last look](references/elements.md#the-last-look).
 
 Repeat until `check` reports 0 problems.
@@ -59,7 +61,7 @@ One draft is a sample. For a process that matters, make a second and a third dra
 python3 scripts/process_draft.py compare draft-1.json draft-2.json draft-3.json
 ```
 
-It shows elements that are not in every draft, and other performers, owners or order. It also gives every condition, rule and handling that is not worded the same, because only a reader can say whether the wordings mean the same. Each difference is a place to read again. Settle it with the source, not by a majority. If the source allows both readings, put the question in `open_questions`.
+It shows elements that are not in every draft, other performers, owners or order, and a purpose that not every draft has. It also gives every purpose, condition, rule and handling that is not worded the same, because only a reader can say whether the wordings mean the same. Each difference is a place to read again. Settle it with the source, not by a majority. If the source allows both readings, put the question in `open_questions`.
 
 `compare` ends with status 1 if there is any difference. That is a result, not a failure.
 
@@ -72,5 +74,5 @@ python3 scripts/process_draft.py records draft.json records/release-tidepool --m
 The folder has to be new or empty. The process and its elements start with the status `draft`, and rules with `proposed`. Their `evidence_level` is `quote-verified`, because the script found each quote at its place. That does not mean that a record is true, or that the quote supports it. Say so when you report, and give:
 
 1. the number of records, and where they are,
-2. what `gaps` still lists, above all who performs or owns something and is not named,
+2. what `gaps` still lists, above all who performs or owns something and is not named, and a purpose that no source gives,
 3. the open questions, for a person who does the work.

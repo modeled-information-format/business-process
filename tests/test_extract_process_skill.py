@@ -68,7 +68,7 @@ class TheSkill(Folder):
         (self.folder / "sources" / "bread.md").write_text("".join(line[4:] + "\n" for line in source.splitlines()))
         draft = self.folder / "draft.json"
         draft.write_text(re.search(r"```json\n(.*?)```", text, re.DOTALL)[1])
-        for command, words in (("check", "9 elements checked, 0 problems"), ("gaps", "Passages that no element quotes: 0 of 7")):
+        for command, words in (("check", "10 elements checked, 0 problems"), ("gaps", "Passages that no element quotes: 0 of 8")):
             done = subprocess.run([sys.executable, SKILL / "scripts" / "process_draft.py", command, draft],
                                   capture_output=True, text=True, check=False)
             self.assertEqual(done.returncode, 0, done.stdout)
@@ -81,7 +81,7 @@ class TheSkill(Folder):
             return {tuple(words[n:n + 6]) for n in range(len(words) - 5)}
         own = set().union(*(runs_of_words(page.read_text()) for page in PAGES))
         for case in cases.load_cases():
-            if case.set == "reported":
+            if case.set in cases.PROOFS:
                 self.assertFalse(own & set().union(*map(runs_of_words, case.texts.values())), case.id)
 
 
@@ -108,13 +108,20 @@ class TheRecordedRuns(Folder):
             self.assertNotEqual(scorer.digest_of(copy), before, name)
 
     def test_a_draft_of_the_unchanged_text_never_counts_as_a_kept_change(self):
-        """The planted fault: an assistant that writes down the usual process instead of the changed one."""
-        tried = 0
+        """The planted fault: an assistant that writes down the usual process instead of the changed one.
+
+        The marks of one text cannot see it. The fault was found after the runs, when the marks were frozen, so the owner
+        accepted it on 2026-12-30 for this text only. what-it-shows.md names it.
+        """
+        tried, not_seen = 0, set()
         for case in cases.load_cases():
-            for path, draft in self.readable(f"*/*/{case.id.split('--')[0]}.json") if case.kept else []:
+            for _, draft in self.readable(f"*/*/{case.id.split('--')[0]}.json") if case.kept else []:
                 tried += 1
-                self.assertEqual(scorer.score(case, draft).kept, 0, (case.id, path))
+                if scorer.score(case, draft).kept:
+                    not_seen.add(case.id)
         self.assertGreater(tried, 0)
+        self.assertEqual(not_seen, {"press-corrections--no-legal-reading"})
+        self.assertIn("**Known exception, `press-corrections--no-legal-reading`:**", scorer.RESULTS.read_text(encoding="utf-8"))
 
     def test_the_records_of_every_accepted_draft_of_the_first_run_pass_the_checks_as_drafts_with_evidence(self):
         texts = {case.id: case for case in cases.load_cases()}
@@ -183,7 +190,9 @@ class TheRuns(Folder):
         self.assertEqual(status, 0)
         self.assertIn("31 drafts are missing", out)
         self.assertEqual((to / "reported-with_skill" / "1" / "cold-room-defrost.json").read_text(), kept.read_text())
-        self.assertIsNone(json.loads((to / "reported-without_skill" / "run.json").read_text())["skill_digest"])
+        about = json.loads((to / "reported-without_skill" / "run.json").read_text())
+        self.assertIsNone(about["skill_digest"])
+        self.assertEqual(about["cases_digest"], cases.digest_of([case for case in cases.load_cases() if case.set == "reported"]))
         self.assertEqual(self.run_main("record", self.iteration, "--made-by", "a test", "--to", to)[0], 2)
 
     def test_a_skill_that_was_changed_after_the_start_proves_nothing(self):

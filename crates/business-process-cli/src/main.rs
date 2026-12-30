@@ -8,6 +8,7 @@ mod export;
 mod export_github;
 mod generate;
 mod graph;
+mod import_bpmn;
 mod import_desktop;
 mod import_log;
 mod read_back;
@@ -164,6 +165,14 @@ enum Command {
     ///
     /// Exit status: as for `export-bpmn`.
     ExportDmn(export::Export),
+    /// Takes the processes of a BPMN 2.0 file, from any tool, into draft records in a new folder. Prints
+    /// as JSON what was read, what was read in another way than the file has it, what was left out, and
+    /// every problem that `check` finds in the new records: a person still has to add what is missing.
+    /// A last line on the error output has their number.
+    ///
+    /// Exit status: 0 done, whatever is missing, 2 wrong use, 3 the folder is already there, 4 the file,
+    /// the ontologies or an option could not be used, 5 writing failed. If that was the output only, the records are there.
+    ImportBpmn(import_bpmn::ImportBpmn),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -215,15 +224,7 @@ fn main() -> ExitCode {
         },
         Command::ImportLog(import) => import.run(),
         Command::ImportDesktop(import) => import.run(),
-        Command::Compare(compare) => match compare.run() {
-            Ok((text, summary, code)) => {
-                let code = written(&mut std::io::stdout(), &text, code);
-                // Beside the result, so that a program can still read that
-                let _ = writeln!(std::io::stderr(), "{summary}");
-                return code;
-            },
-            Err(stopped) => Err(stopped),
-        },
+        Command::Compare(compare) => return with_summary(compare.run()),
         Command::ReadBack(read_back) => read_back.run(),
         Command::Assess(assess) => assess.run(),
         Command::Generate(generate) => generate.run(),
@@ -235,10 +236,23 @@ fn main() -> ExitCode {
         Command::Context(context) => context.run(),
         Command::ExportBpmn(export) => export.run(business_process_core::export_bpmn),
         Command::ExportDmn(export) => export.run(business_process_core::export_dmn),
+        Command::ImportBpmn(import) => return with_summary(import.run()),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {
         Ok((text, code)) => written(&mut std::io::stdout(), &text, code),
+        Err(stopped) => written(&mut std::io::stderr(), &stopped.text, stopped.code),
+    }
+}
+
+/// Writes a result, and a line about it on the error output, so that a program can still read the result.
+fn with_summary(result: Result<(String, String, u8), Stopped>) -> ExitCode {
+    match result {
+        Ok((text, summary, code)) => {
+            let code = written(&mut std::io::stdout(), &text, code);
+            let _ = writeln!(std::io::stderr(), "{summary}");
+            code
+        },
         Err(stopped) => written(&mut std::io::stderr(), &stopped.text, stopped.code),
     }
 }

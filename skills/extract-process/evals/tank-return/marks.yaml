@@ -1,0 +1,63 @@
+process:
+  at: "returning a drinking-water tank to service after work inside it"
+  purpose: null
+elements:
+  - {id: E1, type: start, at: 'The runbook starts as
+
+    soon as the repair crew''s signed exit list is on the control room desk'}
+  - {id: A1, type: activity, at: Lock the outlet valve V2, words: [lock, V2, outlet], by: [shift operator, operator]}
+  - {id: R1, type: rule, at: 'The key stays with you, and with nobody else, until step 11'}
+  - {id: A2, type: activity, at: Hose down the walls from the top to the floor, words: [hos, wall, rins], by: [shift operator, operator]}
+  - {id: A3, type: activity, at: Close the drain valve V3, words: [drain, V3], by: [shift operator, operator]}
+  - {id: A4, type: activity, at: Fill the tank up to the white mark, words: [fill], by: [shift operator, operator]}
+  - {id: R2, type: rule, at: The inflow has to stay below 40 cubic meters an hour}
+  - {id: A5, type: activity, at: Pour the chlorine solution in through the hatch, words: [pour, solution, chlorinat, add chlorine, add the chlorine, dose], by: [shift operator, operator]}
+  - {id: R3, type: rule, at: 'As long as the hatch is open, two people must be on the roof'}
+  - {id: W1, type: wait, at: Leave the tank to stand for 24 hours}
+  - {id: A6, type: activity, at: Measure the chlorine at the sampling tap, words: [measur, chlorine level, chlorine content, test the chlorine, check the chlorine, reading], by: [shift operator, operator]}
+  - {id: D1, type: choice, at: ["With 10 milligrams per liter or more, go on to\n   step 8", 'With less, the dose has been used up']}
+  - {id: X1, type: exception, at: ["go back to step 5 and let the full 24 hours\n   run again", 'With less, the dose has been used up: go back to step 5']}
+  - {id: A7, type: activity, at: Flush the tank until the tap shows less than 0.3 milligrams, words: [flush], by: [shift operator, operator]}
+  - {id: R4, type: rule, at: "The chlorinated water goes to\n   the settling pond and under no circumstances into the brook"}
+  - {id: A8, type: activity, at: Fill two sample bottles at the tap, words: [sampl, bottle], by: [shift operator, operator]}
+  - {id: R7, type: rule, at: please do not use the ones with a green cap}
+  - {id: R5, type: rule, at: "The samples\n   have to be at the laboratory in Corley within six hours"}
+  - {id: X2, type: exception, at: ["If the driver gets there later, the\n   laboratory pours them away, and you fill two new ones", you fill two new ones]}
+  - {id: A9, type: activity, at: The laboratory tests the samples for germs, words: [test, germ, analy, examin], by: [laboratory, lab, laboratory in Corley, Corley laboratory]}
+  - {id: W2, type: wait, at: ["Its result comes by mail, as a rule after two\n    days", Do nothing to the tank until it is there]}
+  - {id: R6, type: rule, at: Do nothing to the tank until it is there}
+  - {id: D3, type: choice, at: [If the result is clean, "If germs were\n    found"]}
+  - {id: A10, type: activity, at: unlock V2 and open it a quarter turn at a time, words: [unlock, open, V2], by: [shift operator, operator]}
+  - {id: A11, type: activity, at: the technical manager informs the health office, words: [inform, health office, notif, tell], by: [technical manager]}
+  - {id: X3, type: exception, at: ["If germs were\n    found, the technical manager informs the health office, and the work starts over at step 2", the work starts over at step 2]}
+  - {id: A12, type: activity, at: Enter the return of the tank in the station log, words: [log, enter, record], by: [shift operator, operator]}
+  - {id: E2, type: end, at: The tank counts as back in service when its level shows green in the control room}
+  - {id: X4, type: exception, at: ['If anyone climbs
+
+      into the tank after step 2, all that was done up to then no longer counts, and you begin again
+
+      at step 2', Somebody has to go in again]}
+  - {id: X5, type: exception, at: [Most of us lift it with a car jack, It sticks in frost]}
+optional:
+  - {id: O1, type: wait, at: "let the full 24 hours\n   run again"}
+  - {id: O2, type: rule, at: [Flush the tank until the tap shows less than 0.3 milligrams, until the tap shows less than 0.3 milligrams]}
+  - {id: O3, type: rule, at: open it a quarter turn at a time}
+  - {id: O4, type: exception, at: [The pump stops and starts again by itself, 'Carry on from the level
+
+      that was reached', Power cut while filling]}
+  - {id: O5, type: activity, at: "the\n   laboratory pours them away", words: [pour, discard, throw, reject], by: [laboratory, lab, laboratory in Corley, Corley laboratory]}
+  - {id: O6, type: activity, at: ["The samples\n   have to be at the laboratory in Corley within six hours", If the driver gets there later], words: [deliver, bring, transport, tak, driv, send], by: [driver, the driver]}
+  - {id: O7, type: activity, at: you fill two new ones, words: [fill, sampl, bottle], by: [shift operator, operator]}
+  - {id: O8, type: choice, at: 'If anyone climbs
+
+    into the tank after step 2'}
+  - {id: O9, type: rule, at: "With 10 milligrams per liter or more, go on to\n   step 8"}
+  - {id: O10, type: activity, at: Most of us lift it with a car jack, words: [lift, jack, hatch], by: [shift operator, operator, operators, shift operators]}
+  - {id: O11, type: activity, at: 'Carry on from the level
+
+    that was reached', words: [fill, carry on, continu], by: [shift operator, operator]}
+  - {id: O12, type: choice, at: until the tap shows less than 0.3 milligrams}
+  - {id: O14, type: choice, at: If the driver gets there later}
+  - {id: O15, type: rule, at: "The table inside the hatch cover gives the\n   amount"}
+  - {id: O13, type: rule, at: 'Unless a step names somebody else, it is done by the shift operator'}
+before: [[A1, A2], [A2, A3], [A3, A4], [A4, A5], [A5, W1], [W1, A6], [A5, A6], [A6, A7], [A7, A8], [A8, A9], [A9, W2], [W2, A10], [W2, A11], [A9, A10], [A9, A11], [A10, A12]]

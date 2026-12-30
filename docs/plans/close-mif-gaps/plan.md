@@ -7,7 +7,7 @@ title: "Capture business processes in MIF, and close the tool gaps that stand in
 
 # Capture business processes in MIF, and close the tool gaps that stand in the way
 
-**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. Phase 1 is finished, and was closed on 2026-12-30: all of its work in `ontologies` 155, `MIF` 424, `mif-rs` 325 and `business-process` 7 is merged. Phase 2 started before that and goes on. Of its process system, the extraction, the log import, the import of desktop samples, the comparison and the read-back are merged. The first real process is recorded, as drafts that nobody has confirmed. The next version of the extraction skill is left. Last changed 2026-12-30.
+**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. Phase 1 is finished, and was closed on 2026-12-30: all of its work in `ontologies` 155, `MIF` 424, `mif-rs` 325 and `business-process` 7 is merged. Phase 2 started before that and goes on. Of its process system, the extraction, the log import, the import of desktop samples, the comparison and the read-back are merged. The first real process is recorded, as drafts that nobody has confirmed. The next version of the extraction skill reached its target on new texts. Last changed 2026-12-30.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
@@ -185,8 +185,9 @@ Interviews and desktop samples are therefore tested on invented material only.
 - Import: broken files, unknown elements and unsupported gateways give the expected problem, never a silent gap.
 
 **Validations**
-- Every exported file passes the official schema, and every imported record passes the Phase 1 checks.
-- One independent BPMN tool opens the file through a script, so that this can be repeated. The tests use `bpmn-moddle` for it, the reader inside the BPMN tool bpmn-js.
+- Every exported file passes the official schema.
+- Every imported record is a valid MIF document and a draft. The import lists what is still missing before the records pass the Phase 1 checks: what BPMN does not say, or the import does not read, and a person has to add (Owner, 2026-12-30).
+- One independent BPMN tool opens the file through a script, so that this can be repeated. The tests open the files in bpmn-js, and save them there again.
 
 **Evaluation:** none needed, because every result is exact.
 

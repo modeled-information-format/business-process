@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented. Written the way other tools write BPMN: another prefix, generated ids, and elements that the records have no place for -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_1" targetNamespace="http://example.org/returns" exporter="Some modeler" exporterVersion="1.0">
+  <message id="Message_1" name="Return request"/>
+  <collaboration id="Collaboration_1">
+    <participant id="Pool_shop" name="Shop" processRef="Process_returns"/>
+    <participant id="Pool_customer" name="Customer"/>
+    <messageFlow id="MessageFlow_1" sourceRef="Pool_customer" targetRef="Start_1"/>
+  </collaboration>
+  <process id="Process_returns" name="Handle a return" isExecutable="false">
+    <documentation>Give customers their money back for goods that they return</documentation>
+    <laneSet id="LaneSet_1">
+      <lane id="Lane_desk" name="Service desk">
+        <flowNodeRef>Start_1</flowNodeRef>
+        <flowNodeRef>Task_check</flowNodeRef>
+        <flowNodeRef>Gateway_ok</flowNodeRef>
+        <flowNodeRef>Task_refuse</flowNodeRef>
+      </lane>
+      <lane id="Lane_store" name="Warehouse">
+        <flowNodeRef>Sub_restock</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="Start_1" name="Return arrives">
+      <outgoing>Flow_1</outgoing>
+      <messageEventDefinition id="Def_1" messageRef="Message_1"/>
+    </startEvent>
+    <sequenceFlow id="Flow_1" sourceRef="Start_1" targetRef="Task_check"/>
+    <userTask id="Task_check" name="Check the goods">
+      <documentation>Open the parcel and compare it with the order</documentation>
+      <incoming>Flow_1</incoming>
+      <incoming>Flow_7</incoming>
+      <outgoing>Flow_2</outgoing>
+      <property id="Property_1"/>
+      <dataInputAssociation id="Data_1">
+        <sourceRef>Object_order</sourceRef>
+        <targetRef>Property_1</targetRef>
+      </dataInputAssociation>
+    </userTask>
+    <boundaryEvent id="Late_1" name="Three days are over" cancelActivity="false" attachedToRef="Task_check">
+      <outgoing>Flow_6</outgoing>
+      <timerEventDefinition id="Def_2">
+        <timeDuration xsi:type="tFormalExpression">P3D</timeDuration>
+      </timerEventDefinition>
+    </boundaryEvent>
+    <sequenceFlow id="Flow_6" sourceRef="Late_1" targetRef="Task_remind"/>
+    <sendTask id="Task_remind" name="Remind the desk">
+      <incoming>Flow_6</incoming>
+      <outgoing>Flow_7</outgoing>
+    </sendTask>
+    <sequenceFlow id="Flow_7" sourceRef="Task_remind" targetRef="Task_check"/>
+    <sequenceFlow id="Flow_2" sourceRef="Task_check" targetRef="Gateway_ok"/>
+    <exclusiveGateway id="Gateway_ok" name="Are the goods fine?" default="Flow_4">
+      <incoming>Flow_2</incoming>
+      <outgoing>Flow_3</outgoing>
+      <outgoing>Flow_4</outgoing>
+    </exclusiveGateway>
+    <sequenceFlow id="Flow_3" name="Yes" sourceRef="Gateway_ok" targetRef="Sub_restock">
+      <conditionExpression xsi:type="tFormalExpression">${goodsFine == true}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_4" sourceRef="Gateway_ok" targetRef="Task_refuse"/>
+    <task id="Task_refuse">
+      <incoming>Flow_4</incoming>
+      <outgoing>Flow_5</outgoing>
+    </task>
+    <sequenceFlow id="Flow_5" sourceRef="Task_refuse" targetRef="End_1"/>
+    <subProcess id="Sub_restock" name="Put it back on the shelf">
+      <incoming>Flow_3</incoming>
+      <outgoing>Flow_8</outgoing>
+      <startEvent id="Sub_start" name="Goods are fine"/>
+      <sequenceFlow id="Sub_flow_1" sourceRef="Sub_start" targetRef="Sub_shelve"/>
+      <manualTask id="Sub_shelve" name="Shelve the goods"/>
+      <sequenceFlow id="Sub_flow_2" sourceRef="Sub_shelve" targetRef="Sub_end"/>
+      <endEvent id="Sub_end" name="Shelved"/>
+    </subProcess>
+    <sequenceFlow id="Flow_8" sourceRef="Sub_restock" targetRef="End_1"/>
+    <endEvent id="End_1" name="Return is closed">
+      <incoming>Flow_5</incoming>
+      <incoming>Flow_8</incoming>
+      <terminateEventDefinition id="Def_3"/>
+    </endEvent>
+    <dataObjectReference id="Object_order" name="Order" dataObjectRef="Data_order"/>
+    <dataObject id="Data_order"/>
+    <textAnnotation id="Note_1"><text>Ask the lead if the parcel is damaged</text></textAnnotation>
+    <association id="Assoc_1" sourceRef="Task_check" targetRef="Note_1"/>
+  </process>
+</definitions>

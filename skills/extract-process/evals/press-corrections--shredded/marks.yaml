@@ -1,0 +1,72 @@
+process:
+  at: [correcting errors in published articles, This rule is about errors of fact in articles that have already appeared]
+  purpose: ["readers who\ncatch us hiding one mistake stop believing the other ninety-nine articles", "That is what the\ncorrections are for"]
+elements:
+  - {id: E1, type: start, at: The procedure begins when somebody reports an error}
+  - {id: A1, type: activity, at: [The corrections editor gives the report a number in the corrections list, When a report has its number], words: [number, regist, list], by: [corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+  - {id: A2, type: activity, at: save a copy of the article as it stands, words: [save, copy], by: [corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+  - {id: A3, type: activity, at: [The author of the article is asked for the notes behind the disputed passage, Only then ask the author for the notes], words: [ask, notes, request, author], by: [corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+  - {id: R1, type: rule, at: "Authors have\n   one working day to hand them over"}
+  - {id: R2, type: rule, at: always by phone}
+  - {id: D1, type: choice, at: If nothing has come by then}
+  - {id: A4, type: activity, at: "the corrections editor\n   calls the source directly", words: [source], by: [corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+  - {id: A5, type: activity, at: The corrections editor compares the passage with what the notes or the source say, words: [compar, check, verif], by: [corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+  - {id: D2, type: choice, at: ["If the\n   article was right after all", If the article was wrong]}
+  - {id: A6, type: activity, at: the person who reported it gets a short explanation, words: [expla, reply, answer, tell, inform]}
+  - {id: E2, type: end, at: "the\n   case ends there"}
+  - {id: A7, type: activity, at: the author writes the corrected passage, words: [writ, passage, correct], by: [author, article author, author of the article]}
+  - {id: D3, type: choice, at: "When a living person is\n   named in it"}
+  - {id: A8, type: activity, at: the legal adviser reads it before it goes any further, words: [read, check, review], by: [legal adviser, Ms. Achterberg, Achterberg, legal, Ms. Achterberg from legal, legal adviser (Ms. Achterberg)]}
+  - {id: S1, type: split, at: Two desks now work independently of each other}
+  - {id: A9, type: activity, at: "the web editor changes the article on the\n   website", words: [chang, website, correct, updat, article], by: [web editor]}
+  - {id: A10, type: activity, at: the print desk sets a notice for page 2, words: [notice, page 2], by: [print desk]}
+  - {id: R3, type: rule, at: "An article is never taken off the\n   website because of an error"}
+  - {id: J1, type: join, at: As soon as both desks have reported back}
+  - {id: A11, type: activity, at: "the corrections editor writes to the person who\n   reported the error", words: [writ, person, reporter, inform, tell, notif], by: [corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+  - {id: E3, type: end, at: it is closed}
+  - {id: R4, type: rule, at: 'The print desk closes its pages at 17:00'}
+  - {id: D4, type: [choice, exception], at: [If the notice is not with them by then, 'If the notice is not with them by then, it runs a day
+
+      later']}
+  - {id: A13, type: activity, at: you put a short line on the front page of the website, words: [line, front page], by: [corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+  - {id: X1, type: exception, at: [the web editor changed the wrong article, He restored it from the saved copy and then began again with the right one]}
+  - {id: A15, type: activity, at: He restored it from the saved copy, words: [restor, saved copy], by: [web editor, corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+  - {id: X2, type: exception, at: [sometimes the author has left the paper, 'Then the head of the department writes
+
+      the corrected passage']}
+  - {id: A14, type: activity, at: 'the head of the department writes
+
+    the corrected passage', words: [writ, passage, correct], by: [head of the department, head of department, department head]}
+  - {id: X3, type: exception, at: 'When Ms. Achterberg from legal is in court all day, I have read the passage to her over the phone
+
+    in a break'}
+  - {id: R5, type: rule, at: The list is kept for ten years}
+  - {id: B1, type: activity, at: "she shreds all the papers of the\n   case", words: [shred], by: [corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+optional:
+  - {id: O2, type: wait, at: ["Authors have\n   one working day to hand them over", If nothing has come by then]}
+  - {id: O15, type: activity, at: "Authors have\n   one working day to hand them over", words: [hand, notes, provid, deliver, suppl, submit], by: [author, article author, author of the article]}
+  - {id: O3, type: exception, at: ['Reports also come by letter, and last year there was one in verse', 'They get a number like all
+
+      the others']}
+  - {id: O4, type: exception, at: "If nothing has come by then, the corrections editor\n   calls the source directly"}
+  - {id: O5, type: exception, at: 'If the notice is not with them by then, it runs a day
+
+    later'}
+  - {id: O6, type: choice, at: sometimes the author has left the paper}
+  - {id: O7, type: choice, at: [the web editor changed the wrong article, 'Should
+
+      it ever happen to you, do it like that']}
+  - {id: O8, type: activity, at: I have read the passage to her over the phone, words: [read, phone], by: [corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+  - {id: O9, type: rule, at: "When a living person is\n   named in it, the legal adviser reads it before it goes any further"}
+  - {id: O10, type: activity, at: began again with the right one, words: [right, again, chang, correct], by: [web editor, corrections editor, Ines, Marit, corrections editor (Ines), stand-in corrections editor]}
+  - {id: O11, type: activity, at: 'it runs a day
+
+    later', words: [notice, run, print, publish], by: [print desk]}
+  - {id: O12, type: rule, at: You do that yourself}
+  - {id: O14, type: rule, at: 'save a copy of the article as it stands, before you do anything
+
+    else'}
+  - {id: O13, type: choice, at: When Ms. Achterberg from legal is in court all day}
+before: [[A1, A2], [A2, A3], [A1, A3], [A3, A4], [A3, A5], [A5, A6], [A5, A7], [A5, A8], [A5, A9], [A5, A10], [A5, A14], [A9, A11], [A10, A11], [A11, B1]]
+change: replaced
+kept: {found: [B1, A11], absent: [tick, mark off, cross off], before: [[A11, B1]]}

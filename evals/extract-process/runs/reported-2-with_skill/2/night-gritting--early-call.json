@@ -1,0 +1,631 @@
+{
+  "process": {
+    "key": "GRITTING",
+    "process_key": "grit-the-roads-at-night",
+    "name": "Grit the roads at night",
+    "purpose": "The people in the first bus and in the ambulance get to the bottom of the hill in one piece",
+    "owner": null,
+    "quotes": [
+      {
+        "source": "S1",
+        "lines": "1",
+        "text": "Interview 7: a gritting night",
+        "said_by": null
+      },
+      {
+        "source": "S1",
+        "lines": "62-63",
+        "text": "The first bus comes down it at five, and the ambulance as well. What we're\nthere for is that those people get to the bottom in one piece.",
+        "said_by": "Duty officer"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "path": "sources/interview-7.md",
+      "kind": "interview"
+    }
+  ],
+  "elements": [
+    {
+      "id": "S",
+      "type": "start",
+      "name": "The road surface drops under two degrees",
+      "next": "A1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "9",
+          "text": "when the surface drops under two degrees",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A1",
+      "type": "activity",
+      "name": "Ring the duty officer",
+      "performer": "Sensor",
+      "done_by": "system",
+      "next": "A2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "9",
+          "text": "the thing rings me",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "type": "activity",
+      "name": "Measure the grip on the bridge",
+      "performer": "Duty officer",
+      "done_by": "person",
+      "next": "D1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "14-15",
+          "text": "These days I go up\nto the bridge first and measure the grip",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "D1",
+      "type": "choice",
+      "name": "Is the grip more than point four?",
+      "question": "Is the grip more than point four?",
+      "outcomes": [
+        {
+          "label": "Yes",
+          "condition": "The grip is more than point four",
+          "next": "A3"
+        },
+        {
+          "label": "No",
+          "condition": null,
+          "next": "A4"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "16-17",
+          "text": "If I get more than point four, the road is good\nenough and nobody has to get out of bed.",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "type": "activity",
+      "name": "Put \"no run\" in the night book",
+      "performer": "Duty officer",
+      "done_by": "person",
+      "next": "E1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "17",
+          "text": "I put \"no run\" in the night book",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "E1",
+      "type": "end",
+      "name": "Night finished without a run",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "17-18",
+          "text": "that's that,\nnight finished",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A4",
+      "type": "activity",
+      "name": "Ring the two on the list",
+      "performer": "Duty officer",
+      "done_by": "person",
+      "next": "D2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "22",
+          "text": "Then I ring the two who are on the list that week.",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "type": "choice",
+      "name": "Have both had eleven hours off since their last shift?",
+      "question": "Have both had eleven hours off since their last shift?",
+      "outcomes": [
+        {
+          "label": "Yes",
+          "condition": null,
+          "next": "D3"
+        },
+        {
+          "label": "No",
+          "condition": "One of them has not had eleven hours off since the last shift",
+          "next": "A5"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "23-24",
+          "text": "if one of them was out on a burst pipe until ten,\nsay, I can't have him",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A5",
+      "type": "activity",
+      "name": "Ring Olesen instead",
+      "performer": "Duty officer",
+      "done_by": "person",
+      "next": "D3",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "24",
+          "text": "I ring Olesen instead",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "D3",
+      "type": "choice",
+      "name": "Is it colder than minus eleven?",
+      "question": "Is it colder than minus eleven?",
+      "outcomes": [
+        {
+          "label": "Yes",
+          "condition": "It is colder than minus eleven",
+          "next": "A7"
+        },
+        {
+          "label": "No",
+          "condition": null,
+          "next": "A6"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "34",
+          "text": "When it's colder than minus eleven, salt is no use",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A6",
+      "type": "activity",
+      "name": "Load salt",
+      "performer": "Driver",
+      "done_by": "person",
+      "next": "P1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "29",
+          "text": "Load up. Salt, until the hopper is full.",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A7",
+      "type": "activity",
+      "name": "Load gravel",
+      "performer": "Driver",
+      "done_by": "person",
+      "next": "P1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "35",
+          "text": "On those nights they load gravel.",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "P1",
+      "type": "split",
+      "name": "Both rounds at the same time",
+      "outcomes": [
+        {
+          "label": "North round",
+          "next": "A8"
+        },
+        {
+          "label": "South round",
+          "next": "A9"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "29",
+          "text": "And then off, both at the same time",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A8",
+      "type": "activity",
+      "name": "Do the north round",
+      "performer": "Driver",
+      "done_by": "person",
+      "next": "J1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "29-30",
+          "text": "one does the\nnorth round",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A9",
+      "type": "activity",
+      "name": "Do the south round",
+      "performer": "Driver",
+      "done_by": "person",
+      "next": "J1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "30",
+          "text": "the other one does the south round",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "J1",
+      "type": "join",
+      "name": "Both drivers are in",
+      "next": "A10",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "48",
+          "text": "When they're both in",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A10",
+      "type": "activity",
+      "name": "Ring the bus company",
+      "performer": "Duty officer",
+      "done_by": "person",
+      "next": "W1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "48",
+          "text": "I ring the bus company and tell them the hill is clear",
+          "said_by": "Duty officer"
+        },
+        {
+          "source": "S1",
+          "lines": "69",
+          "text": "The bus company has long been told.",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "W1",
+      "type": "wait",
+      "name": "Wait a full hour",
+      "next": "A11",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "48-49",
+          "text": "After that call\nwe wait. A full hour",
+          "said_by": "Duty officer"
+        },
+        {
+          "source": "S1",
+          "lines": "51",
+          "text": "we sit down for another hour",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A11",
+      "type": "activity",
+      "name": "Measure a second time on the bridge",
+      "performer": "Duty officer",
+      "done_by": "person",
+      "next": "D4",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "49-50",
+          "text": "After\nthe hour I go up to the bridge again and measure a second time.",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "D4",
+      "type": "choice",
+      "name": "Is it still slippery?",
+      "question": "Is it still slippery?",
+      "outcomes": [
+        {
+          "label": "Yes",
+          "condition": "It is still slippery",
+          "next": "A12"
+        },
+        {
+          "label": "No",
+          "condition": null,
+          "next": "A13"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "50",
+          "text": "If it's still slippery",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A12",
+      "type": "activity",
+      "name": "Give the bridge another load",
+      "performer": null,
+      "done_by": null,
+      "next": "W1",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "50-51",
+          "text": "the\nbridge gets another load, only the bridge",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A13",
+      "type": "activity",
+      "name": "Tell the duty officer how many tonnes went out",
+      "performer": "Driver",
+      "done_by": "person",
+      "next": "A14",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "56",
+          "text": "the drivers tell me how many tonnes went out",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A14",
+      "type": "activity",
+      "name": "Enter the tonnes in the night book",
+      "performer": "Duty officer",
+      "done_by": "person",
+      "next": "A15",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "56-57",
+          "text": "I\nenter it in the night book",
+          "said_by": "Duty officer"
+        },
+        {
+          "source": "S1",
+          "lines": "57-58",
+          "text": "I do that after the second measuring, because the good\nreading goes on the same line",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "A15",
+      "type": "activity",
+      "name": "Give the phone to the day shift",
+      "performer": "Duty officer",
+      "done_by": "person",
+      "next": "E2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "70",
+          "text": "at six I give the phone to the day shift",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "type": "end",
+      "name": "The night is over",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "71",
+          "text": "that's my night over",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "R1",
+      "type": "rule",
+      "name": "Eleven hours off",
+      "statement": "A driver shall have had eleven hours off since the last shift.",
+      "applies_to": [
+        "A4",
+        "D2",
+        "A5"
+      ],
+      "rule_kind": "regulatory",
+      "strength": "hard",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "22-23",
+          "text": "they must have had eleven hours off\nsince their last shift, that's the law",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "type": "rule",
+      "name": "Not over forty with the spreader on",
+      "statement": "A driver shall not go over forty with the spreader on.",
+      "applies_to": [
+        "A8",
+        "A9"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "31",
+          "text": "they're not to go over forty with the spreader on",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "R3",
+      "type": "rule",
+      "name": "No five o'clock bus without the call",
+      "statement": "The bus company shall not send out the five o'clock bus without the call from the duty officer.",
+      "applies_to": [
+        "A10"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "69-70",
+          "text": "They never\nsend the five o'clock out without that call.",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "X1",
+      "type": "exception",
+      "name": "A truck drops out during its round",
+      "exception_kind": "exception",
+      "at": "A9",
+      "handled_by": null,
+      "handling": "The north truck finishes its own round and then does the rest of the south round",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "40-41",
+          "text": "Timo slid off the road at the sawmill, with half of the south\nround still to do",
+          "said_by": "Duty officer"
+        },
+        {
+          "source": "S1",
+          "lines": "41-43",
+          "text": "the north truck finished its own round and\nthen did the rest of the south one. It's not written down anywhere, but that's how we'd do it\nagain.",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "X2",
+      "type": "exception",
+      "name": "The sensor rings in June",
+      "exception_kind": "exception",
+      "at": "A1",
+      "handled_by": "A2",
+      "handling": "The duty officer goes up and measures all the same, like any other night",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "43-44",
+          "text": "once the sensor rang in June. June! I went up and measured all the same, like any\nother night.",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "X3",
+      "type": "exception",
+      "name": "The bridge is still slippery after the hour",
+      "exception_kind": "rework",
+      "at": "D4",
+      "handled_by": "A12",
+      "handling": "The bridge gets another load, only the bridge, and they wait for another hour",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "50-51",
+          "text": "If it's still slippery, the\nbridge gets another load, only the bridge, and we sit down for another hour.",
+          "said_by": "Duty officer"
+        }
+      ]
+    },
+    {
+      "id": "X4",
+      "type": "exception",
+      "name": "Boot instead of the meter",
+      "exception_kind": "workaround",
+      "at": "A2",
+      "handled_by": null,
+      "handling": "The duty officer leaves the meter in the car and rubs a boot on the road instead",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "75-76",
+          "text": "when it's pouring I sometimes leave the meter in the car and rub my boot on the road\ninstead",
+          "said_by": "Duty officer"
+        }
+      ]
+    }
+  ],
+  "open_questions": [
+    "The bus company is told that the hill is clear before the hour of waiting and the second measuring. What happens if the bridge is then still slippery: is the bus company told again?",
+    "Who owns the process?",
+    "Who gives the bridge another load, and with what: salt, or gravel when it is colder than minus eleven?",
+    "Is the rest time of the drivers checked before the two on the list are rung, or during the call? What happens if both lack the eleven hours, or Olesen cannot come?",
+    "When do the drivers tell how many tonnes went out? The source only says that the entry in the night book follows the second measuring.",
+    "What happens at a grip of exactly point four? The source names only more and less.",
+    "After a night with \"no run\", does the duty officer still keep the phone until six and give it to the day shift?",
+    "Is the wait of an hour also needed after gravel? The source gives only the salt as its reason.",
+    "Forty of which unit is the limit with the spreader on?",
+    "The duty officer asked that the use of a boot instead of the meter (X4) perhaps be left out. May it stay in the record? Is it also done at the second measuring?"
+  ]
+}

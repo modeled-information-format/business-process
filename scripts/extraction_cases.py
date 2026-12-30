@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -14,7 +16,8 @@ from pathlib import Path
 import yaml
 
 CASES = Path(__file__).resolve().parent.parent / "skills" / "extract-process" / "evals"
-SETS = ("tuning", "reported")
+SETS = ("tuning", "reported", "reported-2")
+PROOFS = SETS[1:]  # each set of texts can prove one version of the skill. The last one is for the version that is here
 KINDS = ("moved", "removed", "replaced")
 STEPS = ("activity", "choice", "split", "join", "start", "end", "wait")
 TYPES = (*STEPS, "rule", "exception")
@@ -59,6 +62,21 @@ class Case:
     graders: dict[str, str]
     change: str | None = None
     kept: Kept | None = None
+    whole: tuple[str, ...] = ()  # the passages that say which process this is
+    purpose: tuple[str, ...] | None = None  # those that say why it exists. None if no text says it
+
+
+def digest_of(chosen: list[Case]) -> str:
+    """Of the tasks, the texts and the marks, so that runs only count for what they were made for.
+
+    Each value has its fixed place in a list, so that another name of a field in this script does not change the digest.
+    """
+    def marked(m: Mark) -> list:
+        return [m.id, m.types, m.at, m.words, m.by]
+    values = [[c.id, c.set, c.prompt, sorted(c.texts.items()), [marked(m) for m in c.marks], [marked(m) for m in c.optional],
+               c.before, c.change, c.kept and [c.kept.found, c.kept.absent, c.kept.before], c.whole, c.purpose]
+              for c in sorted(chosen, key=lambda c: c.id)]
+    return "sha256:" + hashlib.sha256(json.dumps(values, ensure_ascii=False).encode()).hexdigest()
 
 
 def several(value: object) -> tuple[str, ...]:
@@ -102,6 +120,16 @@ def problems(case: Case) -> Iterator[str]:
                 yield f"{m.id}: the passage {passage!r} is not in the text"
         if m.types == ("activity",) and not m.words:
             yield f"{m.id}: is an activity without words for its name"
+    if case.set == PROOFS[-1] and not case.whole:
+        yield "process: has no passage that says which process this is"
+    if case.purpose and not case.whole:
+        yield "process: has a purpose, but no passage that says which process this is, so nothing would be counted"
+    if case.purpose == ():
+        yield "process: purpose is empty. Give null if no text says it"
+    for name, given in (("at", case.whole), ("purpose", case.purpose or ())):
+        for passage in given:
+            if not any(passage in text for text in case.texts.values()):
+                yield f"process: the passage {passage!r} of {name} is not in the text"
     named = {i for pair in case.before for i in pair}
     if case.change not in (None, *KINDS):
         yield f"{case.change} is no kind of change"
@@ -145,7 +173,9 @@ def read_case(folder: Path) -> Case:
     marks = yaml.safe_load((folder / "marks.yaml").read_text(encoding="utf-8"))
     if not isinstance(marks, dict):
         raise BadCase(f"{folder.name}: marks.yaml holds no marks")
-    only(marks, {"elements", "optional", "before", "change", "kept"}, folder.name)
+    only(marks, {"process", "elements", "optional", "before", "change", "kept"}, folder.name)
+    process = marks.get("process", {"at": None, "purpose": None})
+    only(process, {"at", "purpose"}, f"{folder.name}, process")
     kept = marks.get("kept")
     if kept is not None:
         only(kept, {"found", "absent", "before"}, folder.name)
@@ -153,7 +183,8 @@ def read_case(folder: Path) -> Case:
     texts = {path.name: path.read_text(encoding="utf-8") for path in sorted((folder / "files" / "sources").glob("[!.]*"))}
     graders = {path.stem: body(path)[1] for path in sorted((folder / "graders").glob("*.md"))}
     return Case(folder.name, sets[0], prompt, texts, tuple(map(mark, marks["elements"])),
-                tuple(map(mark, marks.get("optional", []))), pairs(marks.get("before")), graders, marks.get("change"), kept)
+                tuple(map(mark, marks.get("optional", []))), pairs(marks.get("before")), graders, marks.get("change"), kept,
+                several(process["at"]), None if process["purpose"] is None else several(process["purpose"]))
 
 
 def main() -> int:

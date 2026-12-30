@@ -1,3 +1,6 @@
+process:
+  at: "# Runbook: publish a schema version"
+  purpose: null
 elements:
   - {id: E1, type: start, at: somebody adds the label `publish` to a pull request}
   - {id: A1, type: activity, at: raises the version number, words: [rais, version number, increas, bump], by: [author]}
@@ -25,6 +28,7 @@ elements:
   - {id: R2, type: rule, at: The reviewer must not be the author}
   - {id: R3, type: rule, at: Every upload needs a signed commit}
   - {id: X1, type: exception, at: Sometimes the upload fails because the registry is overloaded}
+  - {id: X9, type: exception, at: [If it reports an error, the build server validates it again]}
 optional:
   - {id: O1, type: rule, at: You need write access to the registry}
   - {id: O2, type: end, at: the registry team investigates}
