@@ -1,0 +1,115 @@
+//! `business-process export-github` with a stand-in for `gh`. No test asks GitHub.
+
+#[cfg(unix)]
+#[cfg(test)]
+mod export_github {
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    use serde_json::Value;
+
+    /// Gives the answer that a file holds, or what gh says about something that is not there.
+    const GH: &str = r#"#!/bin/sh
+[ "$1 $2 $3" = "api --method GET" ] || { echo "gh: only reads are allowed" >&2; exit 1; }
+[ -z "$SAYS" ] || { echo "$SAYS" >&2; exit 1; }
+file="$ANSWERS/$(printf %s "$4" | tr '/?&=' '____')"
+[ -f "$file" ] || { printf 'hint: something for a person\ngh: Not Found (HTTP 404)\n' >&2; exit 1; }
+cat "$file"
+"#;
+
+    fn folder(name: &str) -> PathBuf {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("export-{name}"));
+        if folder.exists() {
+            std::fs::remove_dir_all(&folder).unwrap();
+        }
+        std::fs::create_dir_all(folder.join("answers")).unwrap();
+        let gh = folder.join("gh");
+        std::fs::write(&gh, GH).unwrap();
+        std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let records = include_str!("../../../fixtures/github-records/answers.json");
+        let answers: serde_json::Map<String, Value> = serde_json::from_str(records).unwrap();
+        for (path, answer) in answers {
+            let file = path.replace(['/', '?', '&', '='], "_");
+            std::fs::write(folder.join("answers").join(file), answer.to_string()).unwrap();
+        }
+        folder
+    }
+
+    fn run(folder: &Path, says: &str, repository: &str) -> (Option<i32>, String, String) {
+        let path = format!("{}:/usr/bin:/bin", folder.display());
+        let done = Command::new(env!("CARGO_BIN_EXE_business-process"))
+            .current_dir(folder)
+            .env("PATH", path)
+            .env("ANSWERS", folder.join("answers"))
+            .env("SAYS", says)
+            .args([
+                "export-github",
+                "--since",
+                "2026-03-01",
+                "--out",
+                "log.json",
+            ])
+            .args(["--repo", repository])
+            .output()
+            .unwrap();
+        let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
+        (done.status.code(), text(&done.stdout), text(&done.stderr))
+    }
+
+    const REPOSITORY: &str = "tidepool/tidepool";
+
+    #[test]
+    fn the_log_is_written_once_and_the_rest_is_said() {
+        let folder = folder("log");
+        let (code, out, err) = run(&folder, "", REPOSITORY);
+        assert_eq!((code, err.as_str()), (Some(1), ""));
+        assert!(
+            out.starts_with("14 events of 9 objects written to log.json\nleft out: 1 x draft"),
+            "{out}"
+        );
+        let log = std::fs::read_to_string(folder.join("log.json")).unwrap();
+        let log: Value = serde_json::from_str(&log).unwrap();
+        assert_eq!(log["events"].as_array().unwrap().len(), 14);
+        // Nothing is read if the result has no place to go
+        let (code, _, err) = run(&folder, "gh: not to be asked", REPOSITORY);
+        assert_eq!(code, Some(3));
+        assert!(err.contains("'log.json' is already there"), "{err}");
+    }
+
+    #[test]
+    fn a_refusal_stops_the_export_and_leaves_no_log() {
+        let folder = folder("refused");
+        for (says, repository, code, expected) in [
+            (
+                "",
+                "tidepool/none",
+                5,
+                "GitHub has no 'repos/tidepool/none/releases",
+            ),
+            (
+                "gh: API rate limit exceeded for user ID 1. (HTTP 403)",
+                REPOSITORY,
+                5,
+                "no more requests for now\n  Fix: wait",
+            ),
+            (
+                "gh: Bad credentials (HTTP 401)",
+                REPOSITORY,
+                5,
+                "gh: Bad credentials",
+            ),
+            ("", "tidepool", 2, "is not the name of a repository"),
+        ] {
+            let (found, out, err) = run(&folder, says, repository);
+            assert_eq!((found, out.as_str()), (Some(code), ""), "{err}");
+            assert!(err.contains(expected), "{err}");
+            assert!(!folder.join("log.json").exists());
+        }
+        std::fs::remove_file(folder.join("gh")).unwrap();
+        std::fs::create_dir(folder.join("gh")).unwrap();
+        let (code, _, err) = run(&folder, "", REPOSITORY);
+        assert_eq!(code, Some(4));
+        assert!(err.contains("gh could not be started"), "{err}");
+    }
+}

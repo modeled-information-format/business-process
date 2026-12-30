@@ -1,0 +1,272 @@
+//! The export of GitHub records, read from a stand-in. No test asks GitHub.
+
+#[cfg(test)]
+mod github {
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+
+    use business_process_core::{
+        EventLog, GitHub, GitHubError, GitHubLog, Repository, export_github,
+    };
+    use serde_json::{Value, json};
+
+    const RECORDS: &str = include_str!("../../../fixtures/github-records/answers.json");
+
+    /// Gives the answers that it holds, and says what it was asked for.
+    #[derive(Default)]
+    struct StandIn {
+        answers: BTreeMap<String, Value>,
+        asked: RefCell<Vec<String>>,
+        limit: Option<usize>,
+    }
+
+    impl GitHub for StandIn {
+        fn get(&self, path: &str) -> Result<Value, GitHubError> {
+            self.asked.borrow_mut().push(path.to_owned());
+            if self
+                .limit
+                .is_some_and(|limit| self.asked.borrow().len() > limit)
+            {
+                return Err(GitHubError::Limit);
+            }
+            let found = self.answers.get(path).cloned();
+            found.ok_or_else(|| GitHubError::NotFound {
+                path: path.to_owned(),
+            })
+        }
+    }
+
+    fn records() -> StandIn {
+        StandIn {
+            answers: serde_json::from_str(RECORDS).unwrap(),
+            ..StandIn::default()
+        }
+    }
+
+    fn export(github: &StandIn) -> Result<GitHubLog, GitHubError> {
+        let repository: Repository = "tidepool/tidepool".parse().unwrap();
+        let since = "2026-03-01T00:00:00Z".parse().unwrap();
+        export_github(github, &[repository.clone(), repository], since)
+    }
+
+    /// Each event as its time without the year, its id, and the objects besides its own.
+    fn events(log: &Value) -> Vec<String> {
+        let short = |text: &Value| {
+            let text = text.as_str().unwrap().to_owned();
+            text.replace("tidepool/tidepool", "")
+        };
+        let one = |event: &Value| {
+            let objects = event["relationships"].as_array().unwrap().iter();
+            let objects: Vec<String> = objects.map(|o| short(&o["objectId"])).collect();
+            let time = short(&event["time"]);
+            format!(
+                "{} {} {}",
+                &time[5..16],
+                short(&event["id"]),
+                objects.join(" ")
+            )
+        };
+        log["events"].as_array().unwrap().iter().map(one).collect()
+    }
+
+    fn attributes<'a>(log: &'a Value, id: &str) -> BTreeMap<&'a str, &'a str> {
+        let mut events = log["events"].as_array().unwrap().iter();
+        let event = events.find(|e| e["id"] == id).unwrap();
+        let all = event["attributes"].as_array().unwrap().iter();
+        all.map(|a| (a["name"].as_str().unwrap(), a["value"].as_str().unwrap()))
+            .collect()
+    }
+
+    #[test]
+    fn every_event_has_its_time_and_the_objects_that_it_belongs_to() {
+        let log = export(&records()).unwrap();
+        assert_eq!(
+            events(&log.to_ocel()),
+            [
+                // Made before the first day, but merged after it, so the whole pull request is there
+                "02-27T09:00 #2/opened #2 @v1.0.1",
+                "03-04T10:00 #2/merged #2 @v1.0.1",
+                "03-05T12:00 @v1.0.1/published @v1.0.1",
+                "03-08T09:00 #3/opened #3 @v1.1.0",
+                "03-08T10:10 /actions/runs/91/attempts/1 #3 /actions/runs/91 @v1.1.0",
+                "03-08T12:00 #3/review/31 #3 @v1.1.0",
+                "03-09T09:00 #3/review/32 #3 @v1.1.0",
+                "03-09T10:00 #3/merged #3 @v1.1.0",
+                "03-10T11:20 /actions/runs/90/attempts/1 #3 /actions/runs/90 @v1.1.0",
+                "03-10T11:50 /actions/runs/90/attempts/2 #3 /actions/runs/90 @v1.1.0",
+                "03-10T12:00 @v1.1.0/published @v1.1.0",
+                "03-11T09:00 #4/opened #4",
+                "03-12T09:00 #4/closed #4",
+                "03-12T11:10 /actions/runs/93/attempts/2 /actions/runs/93",
+            ]
+        );
+        assert_eq!(log.size(), "14 events of 9 objects");
+    }
+
+    #[test]
+    fn what_is_left_out_is_named() {
+        assert_eq!(
+            export(&records()).unwrap().notes(),
+            [
+                "left out: 1 x draft release",
+                "left out: 1 x earlier attempt that GitHub no longer has",
+                "left out: 1 x event without a time",
+                "left out: 1 x review that is not submitted",
+                "left out: 1 x workflow run that has not finished",
+            ]
+        );
+    }
+
+    #[test]
+    fn an_event_says_what_happened_and_where_it_is_shown_and_names_nobody() {
+        let log = export(&records()).unwrap().to_ocel();
+        let review = attributes(&log, "tidepool/tidepool#3/review/32");
+        let expected = [
+            ("by", "person"),
+            ("by_author", "false"),
+            ("repository", "tidepool/tidepool"),
+            ("result", "approved"),
+            (
+                "source",
+                "https://github.com/tidepool/tidepool/pull/3#pullrequestreview-32",
+            ),
+        ];
+        assert_eq!(review, expected.into());
+        let own = attributes(&log, "tidepool/tidepool#3/review/31");
+        assert_eq!((own["by_author"], own["result"]), ("true", "commented"));
+        let run = attributes(&log, "tidepool/tidepool/actions/runs/90/attempts/1");
+        let expected = [
+            ("attempt", "1"),
+            ("repository", "tidepool/tidepool"),
+            ("result", "failure"),
+            (
+                "source",
+                "https://github.com/tidepool/tidepool/actions/runs/90/attempts/1",
+            ),
+            ("started", "2026-03-10T11:00:00Z"),
+            ("trigger", "push"),
+        ];
+        assert_eq!(run, expected.into());
+        assert_eq!(
+            attributes(&log, "tidepool/tidepool#4/opened")["by"],
+            "unknown"
+        );
+        assert!(!log.to_string().to_lowercase().contains("invented"));
+    }
+
+    #[test]
+    fn the_log_is_the_same_each_time_and_the_import_reads_it() {
+        let log = export(&records()).unwrap().to_ocel().to_string();
+        assert_eq!(log, export(&records()).unwrap().to_ocel().to_string());
+        assert!(EventLog::parse(log.as_bytes(), Some("release")).is_ok());
+    }
+
+    #[test]
+    fn every_page_is_read_and_an_item_that_moves_to_the_next_one_counts_once() {
+        let mut github = StandIn::default();
+        let run = |id: usize| json!({"id": id, "name": "CI", "status": "completed", "conclusion": "success", "created_at": "2026-03-02T00:00:00Z", "updated_at": "2026-03-02T00:01:00Z"});
+        let mut answer = |path: &str, answer| {
+            let path = format!("repos/tidepool/tidepool/{path}");
+            github.answers.insert(path, answer);
+        };
+        answer("releases?per_page=100&page=1", json!([]));
+        let pulls = "pulls?state=all&sort=updated&direction=desc&per_page=100&page=1";
+        answer(pulls, json!([]));
+        let runs =
+            |ids: std::ops::Range<usize>| json!({"workflow_runs": ids.map(run).collect::<Value>()});
+        answer("actions/runs?per_page=100&page=1", runs(0..100));
+        answer("actions/runs?per_page=100&page=2", runs(99..199));
+        answer("actions/runs?per_page=100&page=3", runs(199..199));
+        let log = export(&github).unwrap();
+        assert_eq!(log.size(), "199 events of 199 objects");
+        assert_eq!(github.asked.borrow().len(), 5);
+    }
+
+    #[test]
+    fn a_release_that_cannot_be_compared_is_named() {
+        let mut github = records();
+        github
+            .answers
+            .retain(|path, _| !path.contains("v1.0.0...v1.0.1"));
+        let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
+        let mut notes = export(&github).unwrap().notes();
+        assert_eq!(
+            notes.pop().unwrap(),
+            "tidepool/tidepool@v1.0.1: GitHub cannot compare it with v1.0.0, so its pull requests are not known"
+        );
+        github
+            .answers
+            .get_mut(releases)
+            .unwrap()
+            .as_array_mut()
+            .unwrap()
+            .pop();
+        let mut notes = export(&github).unwrap().notes();
+        assert_eq!(
+            notes.pop().unwrap(),
+            "tidepool/tidepool@v1.0.1: the first release, so its pull requests are not known"
+        );
+    }
+
+    #[test]
+    fn a_tag_is_written_as_a_part_of_an_address() {
+        let mut github = records();
+        let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
+        github.answers.get_mut(releases).unwrap()[1]["tag_name"] = json!("a/ü?");
+        export(&github).unwrap();
+        let asked = github.asked.borrow().join(" ");
+        assert!(
+            asked.contains("/compare/v1.0.1...a%2F%C3%BC%3F?per_page"),
+            "{asked}"
+        );
+    }
+
+    #[test]
+    fn a_log_with_a_part_missing_is_never_given() {
+        let all = {
+            let github = records();
+            export(&github).unwrap();
+            github.asked.into_inner().len()
+        };
+        for limit in 0..all {
+            let github = StandIn {
+                limit: Some(limit),
+                ..records()
+            };
+            assert!(
+                matches!(export(&github), Err(GitHubError::Limit)),
+                "{limit}"
+            );
+        }
+        let mut github = records();
+        github.answers.retain(|path, _| !path.contains("/pulls/3/"));
+        assert!(matches!(export(&github), Err(GitHubError::NotFound { .. })));
+        let mut github = records();
+        for answer in github.answers.values_mut() {
+            *answer = json!({"message": "Something else"});
+        }
+        assert!(matches!(export(&github), Err(GitHubError::Form { .. })));
+    }
+
+    #[test]
+    fn only_the_name_of_a_repository_is_taken() {
+        for name in [
+            "",
+            "a",
+            "a/",
+            "/a",
+            "a/b/c",
+            "a/..",
+            "a/b?c",
+            "https://x/y",
+            "-a b/c",
+        ] {
+            let error = name.parse::<Repository>().unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("is not the name of a repository")
+            );
+        }
+    }
+}

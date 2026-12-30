@@ -1,8 +1,9 @@
 //! The `business-process` command.
 
+mod export_github;
 mod import_log;
 
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -56,6 +57,15 @@ enum Command {
     /// 2 wrong use, 3 the file for the record is already there, 4 the log or a record could not be
     /// used, 5 writing the result failed. If that was the output only, the record is there.
     ImportLog(Box<import_log::ImportLog>),
+    /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
+    /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
+    /// program and the account that it is signed in with. It names what it left out.
+    ///
+    /// Exit status: 0 done, 1 done, but something was left out, 2 wrong use, 3 the file for the log
+    /// is already there, 4 `gh` could not be started, 5 GitHub did not give everything, so there is
+    /// no log, or writing failed.
+    #[command(name = "export-github")]
+    ExportGitHub(export_github::ExportGitHub),
 }
 
 /// Why a command stopped, as the person sees it, and the exit status.
@@ -70,6 +80,12 @@ impl Stopped {
             text: format!("Error: {}\n  Fix: {fix}\n", one_field(problem)),
             code,
         }
+    }
+
+    /// The file for the result is there, and it is not replaced.
+    fn exists(path: &Path) -> Self {
+        let fix = "name a new file, or remove the old one first";
+        Self::new(&format!("'{}' is already there", path.display()), fix, 3)
     }
 }
 
@@ -91,6 +107,7 @@ fn main() -> ExitCode {
             records.map(|records| (format!("{}\n", records.to_json()), 0))
         },
         Command::ImportLog(import) => import.run(),
+        Command::ExportGitHub(export) => export.run(),
     };
     match result {
         Ok((text, code)) => written(&mut std::io::stdout(), &text, code),
@@ -145,6 +162,27 @@ fn fix(error: &CheckError) -> &'static str {
         CheckError::Read { .. } => "check that the folder is there and that you may read it",
         _ => "correct the front matter; `mif-cli validate <file>` says more",
     }
+}
+
+/// Writes a file that is not there yet.
+fn write_new(path: &Path, text: &str) -> Result<(), Stopped> {
+    let made = std::fs::File::create_new(path);
+    let write = |mut file: std::fs::File| {
+        let written = file.write_all(text.as_bytes());
+        if written.is_err() {
+            // Half a record would stop the next try and the checks
+            let _ = std::fs::remove_file(path);
+        }
+        written
+    };
+    made.and_then(write).map_err(|error| {
+        if error.kind() == ErrorKind::AlreadyExists {
+            return Stopped::exists(path);
+        }
+        let fix = "check that the folder is there and that you may write to it";
+        let problem = format!("cannot write '{}': {error}", path.display());
+        Stopped::new(&problem, fix, 5)
+    })
 }
 
 /// Writes the text. A stream that cannot be written to is a failure, whatever the check found.

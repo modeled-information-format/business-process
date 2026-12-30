@@ -101,7 +101,7 @@ impl EventLog {
     }
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
         // Writing to a text cannot fail
         let _ = write!(text, "{byte:02x}");
@@ -128,7 +128,7 @@ fn time(text: &str) -> Option<Time> {
 }
 
 /// A number and what it counts, such as "1 event" and "2 events".
-fn count(number: usize, one: &str) -> String {
+pub(crate) fn count(number: usize, one: &str) -> String {
     let more = if number == 1 { "" } else { "s" };
     format!("{number} {one}{more}")
 }
