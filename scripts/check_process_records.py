@@ -8,9 +8,9 @@ its ontology. This script loads the ontologies in DIR (default .mif/ontologies)
 and checks:
 
 - ontology, for each one that a document names and all that it extends: every trait, parent type, and relationship
-  end it names exists, each schema in it is valid (a pattern is tried only when a record needs it), a subtype
-  requires all that its parent requires, and nothing is in conflict: two traits of a type that define one attribute, or
-  two unrelated parents that state one relationship or type hint.
+  end it names exists, each schema in it is valid (a pattern or a reference is tried only when a record needs it),
+  a subtype requires all that its parent requires, and nothing is in conflict: two traits of a type that define one
+  attribute, or two unrelated parents that state one relationship or type hint.
 - document: known entity type, right base type, declared namespace, right ontology
   version (`latest` is always right), unique entity_id, no unknown attribute, and values that fit the type's schema
   and its traits.
@@ -57,13 +57,12 @@ SYMMETRIC_CORE = {"relates-to", "conflicts-with"}
 # What nobody can tell of a record while an ontology that its own one extends is not there
 UNKNOWN = {"unknown-type", "undeclared-attribute", "undeclared-namespace", "undeclared-relationship"}
 FORMATS = Draft202012Validator.FORMAT_CHECKER
-# A pattern can be right for JavaScript and unknown to Python, so it is tried only when a record needs it.
-ALL_BUT_PATTERNS = FormatChecker(formats=())
-ALL_BUT_PATTERNS.checkers = {name: one for name, one in FORMATS.checkers.items() if name != "regex"}
-# What jsonschema raises for a schema that it cannot use: one with a reference to nothing, to itself or to a number, or
-# with a pattern that Python does not know
-UNUSABLE = (SchemaError, Unresolvable, re.error, RecursionError, TypeError, AttributeError, ValueError, LookupError,
-            ArithmeticError)
+NO_FORMATS = FormatChecker(formats=())
+REFERENCE_ERRORS = (Unresolvable, RecursionError, TypeError, AttributeError, LookupError, ValueError)
+# What jsonschema raises for a schema that it cannot use, and what to say of it. Its own texts are for programmers.
+UNUSABLE = {SchemaError: "it is not valid", re.error: "it has a pattern that Python does not know",
+            ArithmeticError: "it has a limit that cannot be compared with the value",
+            REFERENCE_ERRORS: "it has a reference that does not lead to a schema"}
 # These namespace roots mean the same with and without the underscore.
 ROOTS = {"_semantic", "_episodic", "_procedural"}
 # What the checks read of an ontology and of .mif/config.yaml. A part that is empty is null in YAML.
@@ -499,8 +498,9 @@ def wrong_ends(onts, oid, name, rel, ends):
 
 
 def check_schema(schema):
-    """Raises SchemaError for one that is not valid. A pattern is not tried here."""
-    Draft202012Validator.check_schema(schema, format_checker=ALL_BUT_PATTERNS)
+    """Raises SchemaError for one that is not valid. As in MIF, the text of a pattern or an address is not judged here,
+    because one that is right for JavaScript can be unknown to Python."""
+    Draft202012Validator.check_schema(schema, format_checker=NO_FORMATS)
 
 
 def value_errors(schema, value):
@@ -509,9 +509,8 @@ def value_errors(schema, value):
     try:
         check_schema(schema)
         return list(Draft202012Validator(schema, registry=REGISTRY, format_checker=FORMATS).iter_errors(value)), None
-    except UNUSABLE as error:
-        reason = f"{type(error).__name__}: {error}"
-        return None, reason.split("\n")[0][:200]  # the text can hold a whole schema
+    except (SchemaError, re.error, ArithmeticError, *REFERENCE_ERRORS) as error:
+        return None, next(reason for kinds, reason in UNUSABLE.items() if isinstance(error, kinds))
 
 
 def check_values(entity, chain, kind):
@@ -528,7 +527,7 @@ def check_values(entity, chain, kind):
     for name, schema, value, start in schemas:
         errors, reason = value_errors(schema, value)
         if errors is None:
-            out.append((None, "", f"the schema of {name} cannot be used, so its values are not checked ({reason})"))
+            out.append((None, "", f"the schema of {name} cannot be used, so its values are not checked: {reason}"))
             continue
         for error in errors:
             path = [*start, *error.absolute_path]
