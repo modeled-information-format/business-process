@@ -555,7 +555,7 @@
   },
   {
    "name": "limit-same",
-   "why": "1 and 1.0 mean the same, so other words do not matter",
+   "why": "1 and 1.0 mean the same",
    "change": {
     "P-D": {
      "outcomes": [
@@ -570,7 +570,12 @@
     },
     "Q-D": {
      "outcomes": [
-      {"label": "Yes", "condition": "Fine", "test": {"input": "Amount", "operator": "greater", "value": 1.0}, "target_id": "Q-C"},
+      {
+       "label": "Yes",
+       "condition": "The order is approved",
+       "test": {"input": "Amount", "operator": "greater", "value": 1.0},
+       "target_id": "Q-C"
+      },
       {"label": "No", "condition": "The order is refused", "target_id": "Q-N"}
      ]
     }
@@ -579,6 +584,44 @@
    "status": 0,
    "disagreements": [],
    "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "limit-in-words",
+   "why": "A test can be coarser than the words: here only the words have the limit",
+   "change": {
+    "P-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The amounts differ by 2 percent or less",
+       "test": {"input": "Match result", "operator": "equal", "value": "agrees"},
+       "target_id": "P-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "P-N"}
+     ]
+    },
+    "Q-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The amounts differ by 5 percent or less",
+       "test": {"input": "Match result", "operator": "equal", "value": "agrees"},
+       "target_id": "Q-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "Q-N"}
+     ]
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-D", "Q-D"],
+     "why": "The condition of \"Yes\" in \"Is it approved?\" is in other words, although its test is the same: \"The amounts differ by 2 percent or less\" in Handle an order (P); \"The amounts differ by 5 percent or less\" in Handle an order (Q)"
+    }
+   ],
    "already_recorded": []
   },
   {
@@ -2255,6 +2298,845 @@
    ],
    "not_sure": [],
    "already_recorded": []
+  },
+  {
+   "name": "one-record-two-elements",
+   "why": "One record that a person made disputes two elements, and both are missing",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-D", "Q-C", "Q-E", "Q-N"]}},
+    "Q-B": null,
+    "Q-A": {"links": {"followed-by": ["Q-D"]}},
+    "P-R": {
+     "entity_type": "process-rule",
+     "name": "Two people",
+     "statements": ["Two people shall look at it"],
+     "applies_to_ids": ["P-B"],
+     "links": {"evidenced-by": ["EP-B"]}
+    },
+    "DIS-1": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "missing-element",
+     "resolution_state": "open",
+     "claims": [{"claim": "a", "evidence_id": "EP-B"}, {"claim": "a", "evidence_id": "EQ"}],
+     "links": {"disputes": ["P-B", "P-R"], "evidenced-by": ["EP-B", "EQ"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-B", "P-R"],
+     "why": "DIS-1 may hold only one of these: Is \"Approve the order\" part of the process? Is \"Two people\" part of the process?"
+    }
+   ],
+   "already_recorded": [
+    {"kind": "missing-element", "elements": ["P-B"], "record": "DIS-1", "state": "open", "new_evidence": [], "newer_runs": []},
+    {"kind": "missing-element", "elements": ["P-R"], "record": "DIS-1", "state": "open", "new_evidence": [], "newer_runs": []}
+   ]
+  },
+  {
+   "name": "retired-definition",
+   "why": "A retired definition is no other source",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-D", "Q-C", "Q-E", "Q-N"]}, "status": "retired"},
+    "Q-B": null,
+    "Q-A": {"links": {"followed-by": ["Q-D"]}}
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "same-event",
+   "why": "--same takes events",
+   "change": {"Q-N": {"name": "Turned down"}},
+   "options": ["--same", "P-N", "Q-N"],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "same-decision",
+   "why": "--same takes decisions",
+   "change": {"Q-D": {"name": "Go on?"}},
+   "options": ["--same", "P-D", "Q-D"],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "same-rule",
+   "why": "--same takes rules",
+   "change": {
+    "P-R": {
+     "entity_type": "process-rule",
+     "name": "Two people",
+     "statements": ["Two people shall look at it"],
+     "applies_to_ids": ["P-B"],
+     "links": {"evidenced-by": ["EP-B"]}
+    },
+    "Q-R": {
+     "entity_type": "process-rule",
+     "name": "Four eyes",
+     "statements": ["Two people shall look at it"],
+     "applies_to_ids": ["Q-B"],
+     "links": {"evidenced-by": ["EQ-B"]}
+    }
+   },
+   "options": ["--same", "P-R", "Q-R"],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "same-exception",
+   "why": "--same takes exceptions",
+   "change": {
+    "P-X": {
+     "entity_type": "process-exception",
+     "name": "No manager is there",
+     "links": {"exception-of": ["P-B"], "evidenced-by": ["EP-B"]}
+    },
+    "Q-X": {"entity_type": "process-exception", "name": "Manager away", "links": {"exception-of": ["Q-B"], "evidenced-by": ["EQ-B"]}}
+   },
+   "options": ["--same", "P-X", "Q-X"],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "exception-of-all",
+   "why": "An exception of the whole process belongs to it",
+   "change": {
+    "P-X": {
+     "entity_type": "process-exception",
+     "name": "No manager is there",
+     "links": {"exception-of": ["P"], "evidenced-by": ["EP-B"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "missing-element",
+     "name": "Is \"No manager is there\" part of the process?",
+     "elements": ["P-X"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"No manager is there\" is an exception: \"P on B\"", "evidence_id": "EP-B"},
+      {"claim": "Handle an order (Q) does not have \"No manager is there\"", "evidence_id": "EQ"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "rule-of-exception",
+   "why": "A rule about an exception belongs to the process",
+   "change": {
+    "P-X": {
+     "entity_type": "process-exception",
+     "name": "No manager is there",
+     "links": {"exception-of": ["P-B"], "evidenced-by": ["EP-B"]}
+    },
+    "Q-X": {
+     "entity_type": "process-exception",
+     "name": "No manager is there",
+     "links": {"exception-of": ["Q-B"], "evidenced-by": ["EQ-B"]}
+    },
+    "P-R": {
+     "entity_type": "process-rule",
+     "name": "Two people",
+     "statements": ["Two people shall look at it"],
+     "links": {"governs-work": ["P-X"], "evidenced-by": ["EP-B"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "missing-element",
+     "name": "Is \"Two people\" part of the process?",
+     "elements": ["P-R"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Two people\" is a rule: \"P on B\"", "evidence_id": "EP-B"},
+      {"claim": "Handle an order (Q) does not have \"Two people\"", "evidence_id": "EQ"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "inclusive",
+   "why": "An inclusive split counts only for the order",
+   "change": {
+    "P": {"links": {"has-element": ["P-S", "P-A", "P-B", "P-D", "P-C", "P-E", "P-N", "P-G"]}},
+    "P-G": {
+     "entity_type": "decision-point",
+     "name": "Some",
+     "gateway_kind": "inclusive",
+     "direction": "split",
+     "links": {"followed-by": ["P-E"]}
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "joins, and parallel and inclusive splits, count only for the order", "count": 1, "elements": ["P-G"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]}
+   ]
+  },
+  {
+   "name": "name-twice",
+   "why": "A name that one side has twice matches nothing",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-B", "Q-D", "Q-C", "Q-E", "Q-N", "Q-Y"]}},
+    "Q-Y": {
+     "entity_type": "process-activity",
+     "name": "Approve the order",
+     "links": {"followed-by": ["Q-D"], "activity-performed-by": ["CLERK"], "evidenced-by": ["EQ-B"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-B", "Q-B", "Q-Y"],
+     "why": "May be the same under other names: \"Approve the order\" in Handle an order (P); \"Approve the order\", \"Approve the order\" in Handle an order (Q)"
+    }
+   ],
+   "already_recorded": []
+  },
+  {
+   "name": "one-group",
+   "why": "A decision may be what the other source calls an activity",
+   "change": {
+    "P-B": {"entity_type": "process-activity"},
+    "Q-B": {"entity_type": "decision-point", "gateway_kind": "exclusive", "direction": "split", "name": "Sign?"}
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-B", "Q-B"],
+     "why": "May be the same under other names: \"Approve the order\" in Handle an order (P); \"Sign?\" in Handle an order (Q)"
+    }
+   ],
+   "already_recorded": []
+  },
+  {
+   "name": "other-group",
+   "why": "An event is never what the other source calls an activity",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-D", "Q-C", "Q-E", "Q-N", "Q-V"]}},
+    "Q-B": null,
+    "Q-A": {"links": {"followed-by": ["Q-D"]}},
+    "Q-V": {"entity_type": "process-event", "name": "Signed", "event_position": "intermediate", "links": {"evidenced-by": ["EQ-B"]}},
+    "EQ-B": {"entity_type": "evidence-item", "source_ref": "Q.md", "exact_quote": "Q on B"}
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "missing-element",
+     "name": "Is \"Approve the order\" part of the process?",
+     "elements": ["P-B"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Approve the order\" is an activity: \"P on B\"", "evidence_id": "EP-B"},
+      {"claim": "Handle an order (Q) does not have \"Approve the order\"", "evidence_id": "EQ"}
+     ]
+    },
+    {
+     "kind": "extra-element",
+     "name": "Is \"Signed\" part of the process?",
+     "elements": ["Q-V"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "Handle an order (P) does not have \"Signed\"", "evidence_id": "EP"},
+      {"claim": "\"Signed\" is an event: \"Q on B\"", "evidence_id": "EQ-B"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "limit-dates",
+   "why": "Dates are exact",
+   "change": {
+    "P-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The order is approved",
+       "test": {"input": "Date", "operator": "less", "value": "2026-01-01"},
+       "target_id": "P-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "P-N"}
+     ]
+    },
+    "Q-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The order is approved",
+       "test": {"input": "Date", "operator": "less", "value": "2026-02-01"},
+       "target_id": "Q-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "Q-N"}
+     ]
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "condition",
+     "name": "When does \"Is it approved?\" lead to \"Yes\"?",
+     "elements": ["P-D", "Q-D"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Yes\" of \"Is it approved?\" applies if Date is less than 2026-01-01: \"P on D\"", "evidence_id": "EP-D"},
+      {"claim": "\"Yes\" of \"Is it approved?\" applies if Date is less than 2026-02-01: \"Q on D\"", "evidence_id": "EQ-D"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "limit-yes-no",
+   "why": "True and false are exact",
+   "change": {
+    "P-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The order is approved",
+       "test": {"input": "Paid", "operator": "equal", "value": true},
+       "target_id": "P-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "P-N"}
+     ]
+    },
+    "Q-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The order is approved",
+       "test": {"input": "Paid", "operator": "equal", "value": false},
+       "target_id": "Q-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "Q-N"}
+     ]
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "condition",
+     "name": "When does \"Is it approved?\" lead to \"Yes\"?",
+     "elements": ["P-D", "Q-D"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Yes\" of \"Is it approved?\" applies if Paid is true: \"P on D\"", "evidence_id": "EP-D"},
+      {"claim": "\"Yes\" of \"Is it approved?\" applies if Paid is false: \"Q on D\"", "evidence_id": "EQ-D"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "owner-known",
+   "why": "A side knows the names of all its work, the owner too",
+   "change": {
+    "BOSS": {"entity_type": "role", "name": "Boss"},
+    "Q-B": {"links": {"activity-performed-by": ["BOSS"]}},
+    "Q-D": {},
+    "P": {"links": {"process-owned-by": ["BOSS"]}}
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "performer",
+     "name": "Who does \"Approve the order\"?",
+     "elements": ["P-B", "Q-B"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "Manager does \"Approve the order\": \"P on B\"", "evidence_id": "EP-B"},
+      {"claim": "Boss does \"Approve the order\": \"Q on B\"", "evidence_id": "EQ-B"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "exception-way",
+   "why": "The way of an exception is no order",
+   "change": {
+    "Q-X": {
+     "entity_type": "process-exception",
+     "name": "No manager is there",
+     "links": {"exception-of": ["Q-B"], "handled-by-activity": ["Q-A"], "evidenced-by": ["EQ-B"]}
+    },
+    "P-X": {
+     "entity_type": "process-exception",
+     "name": "No manager is there",
+     "links": {"exception-of": ["P-B"], "handled-by-activity": ["P-A"], "evidenced-by": ["EP-B"]}
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "loop-no-way",
+   "why": "A loop on one side and no way on the other is not sure",
+   "change": {
+    "P-B": {"links": {"followed-by": ["P-D", "P-A"]}},
+    "Q-A": {"links": {"followed-by": ["Q-D"]}},
+    "Q-S": {"links": {"followed-by": ["Q-A", "Q-B"]}}
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-A", "P-B", "Q-A", "Q-B"],
+     "why": "The order is not the same: \"Check the order\" and \"Approve the order\" are in a loop in Handle an order (P); no way leads from \"Check the order\" to \"Approve the order\" or back in Handle an order (Q)"
+    }
+   ],
+   "already_recorded": []
+  },
+  {
+   "name": "decision-in-log",
+   "why": "The log names a decision of the process",
+   "change": {
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 0, "late_count": 0, "unclear_count": 0}
+     ],
+     "unmatched_activities": ["Is it approved?"]
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "older-late",
+   "why": "Every difference of a run of an older version is not sure",
+   "change": {
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 0, "late_count": 1, "unclear_count": 0}
+     ],
+     "definition_version": "1"
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-B", "RUN"],
+     "why": "RUN followed version 1, not 2: in 1 of 8 cases that went on, the log has \"Approve the order\" only after a later step"
+    }
+   ],
+   "already_recorded": []
+  },
+  {
+   "name": "no-target",
+   "why": "An outcome without its next step",
+   "change": {
+    "Q-D": {
+     "outcomes": [
+      {"label": "Yes", "condition": "The order is approved"},
+      {"label": "No", "condition": "The order is refused", "target_id": "Q-N"}
+     ]
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "an outcome does not say where it leads", "count": 1, "elements": ["P-D", "Q-D"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]}
+   ]
+  },
+  {
+   "name": "other-type",
+   "why": "Something that is no element",
+   "change": {"P": {"links": {"has-element": ["P-S", "P-A", "P-B", "P-D", "P-C", "P-E", "P-N", "CLERK"]}}},
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "records of the type role are not compared", "count": 1, "elements": ["CLERK"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]}
+   ]
+  },
+  {
+   "name": "row-of-nothing",
+   "why": "The run counts an activity that is retired",
+   "change": {
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-O", "case_count": 8, "without_count": 3, "late_count": 0, "unclear_count": 0}
+     ]
+    },
+    "P": {"links": {"has-element": ["P-S", "P-A", "P-B", "P-D", "P-C", "P-E", "P-N", "P-O"]}},
+    "P-O": {
+     "entity_type": "process-activity",
+     "name": "Stamp it",
+     "links": {"followed-by": ["P-B"], "activity-performed-by": ["CLERK"]},
+     "status": "retired"
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "a row in `skipped_counts` names an activity that is not compared", "count": 1, "elements": ["RUN"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]},
+    {"why": "they no longer hold, or are only about what no longer holds", "count": 1, "elements": ["P-O"]}
+   ]
+  },
+  {
+   "name": "fields-of-records",
+   "why": "Fields about the record are never named",
+   "change": {
+    "P": {"model_state": "as-documented"},
+    "Q": {"model_state": "as-described", "definition_version": "7"},
+    "Q-A": {
+     "display_order": 3,
+     "evidence_level": "quote-verified",
+     "status": "draft",
+     "log_names": ["Look"],
+     "confirmations": [{"role_id": "CLERK", "confirmed_on": "2026-12-01"}]
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]}
+   ]
+  },
+  {
+   "name": "test-or-words",
+   "why": "Words on one side, a test on the other",
+   "change": {
+    "P-D": {
+     "outcomes": [
+      {
+       "label": "Yes",
+       "condition": "The order is approved",
+       "test": {"input": "Amount", "operator": "greater", "value": 5},
+       "target_id": "P-C"
+      },
+      {"label": "No", "condition": "The order is refused", "target_id": "P-N"}
+     ]
+    },
+    "Q-D": {}
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [],
+   "not_compared": [
+    {"why": "a log shows only whether and when an activity was done", "count": 4, "elements": ["P-D", "P-E", "P-N", "P-S"]},
+    {"why": "the summary of a run has no row in `skipped_counts` for them", "count": 1, "elements": ["P-C"]},
+    {"why": "the two sides do not say in the same way when an outcome applies", "count": 1, "elements": ["P-D", "Q-D"]}
+   ]
+  },
+  {
+   "name": "no-evidence-first",
+   "why": "The first definition needs evidence too",
+   "change": {
+    "Q-X": {
+     "entity_type": "process-activity",
+     "name": "Phone the customer",
+     "links": {"followed-by": ["Q-B"], "activity-performed-by": ["CLERK"], "evidenced-by": ["EQ-X"]}
+    },
+    "EQ-X": {"entity_type": "evidence-item", "source_ref": "Q.md", "exact_quote": "Q on X"},
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-X", "Q-B", "Q-D", "Q-C", "Q-E", "Q-N"]}},
+    "Q-A": {"links": {"followed-by": ["Q-X"]}},
+    "P": {"links": {"evidenced-by": []}}
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["Q-X"],
+     "why": "Is \"Phone the customer\" part of the process? Handle an order (P) has no evidence for its side, so no record is written"
+    }
+   ],
+   "already_recorded": []
+  },
+  {
+   "name": "three-sources",
+   "why": "Two sources that lack the same step are one disagreement, in the order of their names",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-D", "Q-C", "Q-E", "Q-N"]}},
+    "Q-B": null,
+    "Q-A": {"links": {"followed-by": ["Q-D"]}},
+    "R": {
+     "entity_type": "process-definition",
+     "name": "Handle an order",
+     "process_key": "order",
+     "definition_version": "2",
+     "links": {"has-element": ["P-S", "P-A", "P-D", "P-C", "P-E", "P-N"], "evidenced-by": ["ER"]}
+    },
+    "ER": {"entity_type": "evidence-item", "source_ref": "R.md", "exact_quote": "R on the process"}
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "missing-element",
+     "name": "Is \"Approve the order\" part of the process?",
+     "elements": ["P-B"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Approve the order\" is an activity: \"P on B\"", "evidence_id": "EP-B"},
+      {"claim": "Handle an order (Q) does not have \"Approve the order\"", "evidence_id": "EQ"},
+      {"claim": "Handle an order (R) does not have \"Approve the order\"", "evidence_id": "ER"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "no-quote",
+   "why": "Evidence without a quote gives a claim without one",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-D", "Q-C", "Q-E", "Q-N"]}},
+    "Q-B": null,
+    "Q-A": {"links": {"followed-by": ["Q-D"]}},
+    "EP-B": {"entity_type": "evidence-item", "source_ref": "P.md", "exact_quote": null}
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "missing-element",
+     "name": "Is \"Approve the order\" part of the process?",
+     "elements": ["P-B"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Approve the order\" is an activity", "evidence_id": "EP-B"},
+      {"claim": "Handle an order (Q) does not have \"Approve the order\"", "evidence_id": "EQ"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "variant-turned",
+   "why": "The link may lead from the first definition to the other",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-D", "Q-C", "Q-E", "Q-N"]}},
+    "Q-B": null,
+    "Q-A": {"links": {"followed-by": ["Q-D"]}},
+    "P": {"links": {"variant-of": ["Q"]}}
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "missing-element",
+     "name": "Is \"Approve the order\" part of the process?",
+     "elements": ["P-B"],
+     "suspected_cause": "variant",
+     "claims": [
+      {"claim": "\"Approve the order\" is an activity: \"P on B\"", "evidence_id": "EP-B"},
+      {"claim": "Handle an order (Q) does not have \"Approve the order\"", "evidence_id": "EQ"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "variant-and-run",
+   "why": "A run is no variant",
+   "change": {
+    "Q": {"links": {"has-element": ["Q-S", "Q-A", "Q-D", "Q-C", "Q-E", "Q-N"], "variant-of": ["P"]}},
+    "Q-B": null,
+    "Q-A": {"links": {"followed-by": ["Q-D"]}},
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 2, "late_count": 0, "unclear_count": 0}
+     ]
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "missing-element",
+     "name": "Is \"Approve the order\" always done?",
+     "elements": ["P-B"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Approve the order\" is an activity: \"P on B\"", "evidence_id": "EP-B"},
+      {"claim": "Handle an order (Q) does not have \"Approve the order\"", "evidence_id": "EQ"},
+      {"claim": "In 2 of 8 cases that went on, the log has no \"Approve the order\"", "evidence_id": "RUN"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "workaround-of",
+   "why": "A workaround of the step may be the cause",
+   "change": {
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 2, "late_count": 0, "unclear_count": 0}
+     ]
+    },
+    "P-X": {
+     "entity_type": "process-exception",
+     "name": "No manager is there",
+     "links": {"exception-of": ["P-B"], "evidenced-by": ["EP-B"]},
+     "exception_kind": "workaround"
+    },
+    "Q-X": {
+     "entity_type": "process-exception",
+     "name": "No manager is there",
+     "links": {"exception-of": ["Q-B"], "evidenced-by": ["EQ-B"]},
+     "exception_kind": "workaround"
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "missing-element",
+     "name": "Is \"Approve the order\" always done?",
+     "elements": ["P-B"],
+     "suspected_cause": "workaround",
+     "claims": [
+      {"claim": "\"Approve the order\" is an activity: \"P on B\"", "evidence_id": "EP-B"},
+      {"claim": "In 2 of 8 cases that went on, the log has no \"Approve the order\"", "evidence_id": "RUN"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "other-kind",
+   "why": "A record of another kind does not hold the difference",
+   "change": {
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 2, "late_count": 0, "unclear_count": 0}
+     ]
+    },
+    "DIS-1": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "order",
+     "resolution_state": "open",
+     "claims": [{"claim": "a", "evidence_id": "EP-B"}, {"claim": "a", "evidence_id": "RUN"}],
+     "links": {"disputes": ["P-B"], "evidenced-by": ["EP-B", "RUN"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [
+    {
+     "kind": "missing-element",
+     "name": "Is \"Approve the order\" always done?",
+     "elements": ["P-B"],
+     "suspected_cause": "unknown",
+     "claims": [
+      {"claim": "\"Approve the order\" is an activity: \"P on B\"", "evidence_id": "EP-B"},
+      {"claim": "In 2 of 8 cases that went on, the log has no \"Approve the order\"", "evidence_id": "RUN"}
+     ]
+    }
+   ],
+   "not_sure": [],
+   "already_recorded": []
+  },
+  {
+   "name": "settled-open",
+   "why": "An open record names no newer runs, even if it has a day",
+   "change": {
+    "RUN": {
+     "skipped_counts": [
+      {"activity_id": "P-A", "case_count": 9, "without_count": 0, "late_count": 0, "unclear_count": 0},
+      {"activity_id": "P-B", "case_count": 8, "without_count": 2, "late_count": 0, "unclear_count": 0}
+     ]
+    },
+    "DIS-1": {
+     "entity_type": "source-disagreement",
+     "name": "Known",
+     "disagreement_kind": "missing-element",
+     "resolution_state": "open",
+     "claims": [{"claim": "a", "evidence_id": "EP-B"}, {"claim": "a", "evidence_id": "RUN"}],
+     "links": {"disputes": ["P-B"], "evidenced-by": ["EP-B", "RUN"]},
+     "resolved_on": "2026-05-01"
+    }
+   },
+   "options": [],
+   "status": 0,
+   "disagreements": [],
+   "not_sure": [],
+   "already_recorded": [{"kind": "missing-element", "elements": ["P-B"], "record": "DIS-1", "state": "open", "new_evidence": [], "newer_runs": []}]
   }
  ]
 }

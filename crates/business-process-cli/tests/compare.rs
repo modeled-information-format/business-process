@@ -277,6 +277,40 @@ mod compare {
     }
 
     #[test]
+    fn if_only_the_output_fails_the_new_records_are_there() {
+        let folder = folder("missing", "closed-pipe");
+        let out = folder.join("new");
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let done = Command::new(env!("CARGO_BIN_EXE_business-process"))
+            .arg("compare")
+            .arg(&folder)
+            .args(["--process", "P", "--out"])
+            .arg(&out)
+            .stdout(writer)
+            .output()
+            .unwrap();
+        assert_eq!(done.status.code(), Some(5), "{done:?}");
+        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn with_another_first_definition_a_missing_element_is_a_new_extra_one() {
+        let folder = folder("missing", "other-first");
+        let out = folder.join("new");
+        let out = out.to_str().unwrap();
+        run(&folder, &["--process", "P", "--out", out]);
+        for (first, kind, list) in [
+            ("P", "missing-element", "already_recorded"),
+            ("Q", "extra-element", "disagreements"),
+        ] {
+            let (_, answer, err) = run(&folder, &["--process", first]);
+            let answer: Value = serde_json::from_str(&answer).unwrap();
+            assert_eq!(answer[list][0]["kind"], kind, "{answer}{err}");
+        }
+    }
+
+    #[test]
     fn a_folder_that_cannot_be_made_is_an_error() {
         let folder = folder("missing", "no-parent");
         let out = folder.join("not/there");

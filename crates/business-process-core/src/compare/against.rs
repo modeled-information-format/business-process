@@ -373,18 +373,24 @@ impl<'a> Pair<'a, '_> {
             let why = "the two sides do not say in the same way when an outcome applies";
             found.left.add(why, [both.ours, both.theirs]);
         }
-        let (Some(ours), Some(theirs)) = (meaning(our_test), meaning(their_test)) else {
+        let in_words = |found: &mut Found<'a>, more: &str| {
             let text = |outcome: &Value| {
                 let text = outcome["condition"].as_str().map(str::to_owned);
                 text.filter(|text| !text.trim().is_empty())
             };
             if let (Some(ours), Some(theirs)) = (text(one), text(other)) {
-                let what = format!("The condition of {label} in {decision} is in other words");
+                let what =
+                    format!("The condition of {label} in {decision} is in other words{more}");
                 self.in_other_words(found, both, &what, [ours, theirs]);
             }
+        };
+        let (Some(ours), Some(theirs)) = (meaning(our_test), meaning(their_test)) else {
+            in_words(found, "");
             return;
         };
         if ours == theirs {
+            // The words can say more than the test, such as a limit
+            in_words(found, ", although its test is the same");
             return;
         }
         if ours.0 == theirs.0 && is_exact(our_test) && is_exact(their_test) {

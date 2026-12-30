@@ -68,7 +68,7 @@ A record that both definitions name is the same on both sides. Two records are t
 
 - It is a disagreement if it leads to different steps, and each of the two steps has a match on the other side.
 - It is a disagreement if both have a `test` with the same `input`, the tests do not mean the same, and all their values are numbers, dates, or true and false.
-- Other tests that do not mean the same are not sure. So are conditions in different words, unless the two tests mean the same. Whether two wordings mean the same is for a person to say.
+- Other tests that do not mean the same are not sure. So are conditions in different words, also if the two tests mean the same: the words can say more than the test, such as a limit. Whether two wordings mean the same is for a person to say.
 - If only one side says when the outcome applies, there is no difference, but an entry in `not_compared`.
 
 **Rules** with different `statements` are not sure, for the same reason.

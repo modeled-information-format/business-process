@@ -21,8 +21,8 @@ pub(super) struct Known<'a> {
     /// Whether another definition shows it that the record does not name.
     has_new_source: bool,
     /// Where nothing but the kind, the elements and a source say that the record holds it: its
-    /// question, and the elements that it is about.
-    guess: Option<(String, Vec<&'a str>)>,
+    /// question.
+    guess: Option<String>,
 }
 
 /// The record that holds a difference. One that this command made has the `address` that it gives to
@@ -78,10 +78,6 @@ pub(super) fn find<'a>(
     let runs = claimed().filter(|one| is_run(one) && !is_open(record));
     let others = one.they_say.iter().filter(|(source, _)| !is_run(source));
     let mut others = others.flat_map(|(_, said)| &said.claims);
-    let guess = || {
-        let ours = one.ours.iter().map(|one| one.path.as_str());
-        (one.name.clone(), ours.collect())
-    };
     Some(Known {
         kind: one.kind,
         elements: one.elements(),
@@ -89,16 +85,16 @@ pub(super) fn find<'a>(
         new_evidence: by_name(claimed().filter(is_new)),
         newer_runs: by_name(runs.filter(is_newer)),
         has_new_source: others.any(|one| !known.contains(&source(one.evidence))),
-        guess: (!is_made(record)).then(guess),
+        guess: (!is_made(record)).then(|| one.name.clone()),
     })
 }
 
-/// The records that may hold only one of several differences about the same elements.
+/// The records that a person made and that fit several differences. Each may hold only one of them.
 pub(super) fn unclear<'a>(known: &[Known<'a>]) -> Vec<Open<'a>> {
     let mut groups: BTreeMap<_, Vec<(&Known<'a>, &str)>> = BTreeMap::new();
     for one in known {
-        if let Some((name, about)) = &one.guess {
-            let key = (one.record.name(), one.kind, about);
+        if let Some(name) = &one.guess {
+            let key = one.record.path.as_str();
             groups.entry(key).or_default().push((one, name));
         }
     }
