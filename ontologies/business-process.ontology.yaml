@@ -801,7 +801,7 @@ entity_types:
             properties:
               reason:
                 type: string
-                enum: [forbidden, not-permitted, stopped, case-ended, not-started, wrong-start, half-finished, out-of-order, missing-input, other-value, not-allowed-value, stop-rule, duplicate, approval-needed, unfinished]
+                enum: [forbidden, not-permitted, stopped, case-ended, not-started, wrong-start, half-finished, out-of-order, missing-input, other-value, unknown-input, not-allowed-value, stop-rule, duplicate, approval-needed, unfinished]
                 description: "Why the action should have been refused, in the words of check-action. Unfinished: the case was finished without this step"
               operation:
                 type: string

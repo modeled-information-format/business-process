@@ -260,4 +260,74 @@ mod generate {
         assert_eq!(done.status.code(), Some(3), "{}", told(&done));
         assert_eq!(std::fs::read_dir(&place).unwrap().count(), 0);
     }
+
+    #[test]
+    fn the_names_of_operations_are_written_as_a_program_needs_them() {
+        let place = folder("names");
+        let records = place.join("records");
+        let rule = |operation: &str, rule: &str| json!({"action": rule, "tool": "mail_box", "operation": operation, "rule": rule, "effect": "read"});
+        let sheet = json!({"status": "approved", "permitted_actions": ["permit"], "forbidden_actions": ["forbid"],
+            "tool_rules": [rule("read_invoice", "permit"), rule("a `b`", "forbid")],
+            "workflow_steps": [{"tool": "mail_box", "operation": "read_invoice", "inputs": ["Invoice number"]}]});
+        copy(&records, &[("auto-1", &fields(&sheet))]);
+        let done = generate(&records, "--out", &place.join("made"));
+        assert_eq!(done.status.code(), Some(0), "{}", told(&done));
+        let text = &read(&place.join("made"))[0];
+        assert!(
+            text.contains("- permit: `read_invoice` in `mail_box`\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("- `read_invoice` in `mail_box`; needs"),
+            "{text}"
+        );
+        assert!(
+            text.contains("- forbid: `` a `b` `` in `mail_box`\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn work_that_nothing_leads_to_gives_nothing() {
+        let place = folder("no-start");
+        let records = place.join("records");
+        let free = json!({"flow_style": "constrained"});
+        copy(
+            &records,
+            &[
+                ("auto-1", &fields(&json!({"status": "approved"}))),
+                ("pay", &fields(&free)),
+            ],
+        );
+        for file in std::fs::read_dir(&records).unwrap() {
+            let path = file.unwrap().path();
+            let text = std::fs::read_to_string(&path).unwrap();
+            let link =
+                "- type: followed-by\n  target: urn:mif:6b69b176-60ad-543c-998d-959389751014\n";
+            std::fs::write(&path, text.replace(link, "")).unwrap();
+        }
+        let done = generate(&records, "--out", &place.join("made"));
+        assert_eq!(done.status.code(), Some(4), "{}", told(&done));
+        assert!(
+            told(&done).contains("nothing in the process leads to its work"),
+            "{}",
+            told(&done)
+        );
+    }
+
+    #[test]
+    fn rules_that_get_in_the_way_of_each_other_are_named_and_not_tested_wrongly() {
+        let place = folder("overlap");
+        let records = place.join("records");
+        let rule = |at_least: u64, then: &str| json!({"label": format!("{at_least} failed"), "count_of": "failed", "at_least": at_least, "then": then});
+        let sheet =
+            json!({"status": "approved", "stop_rules": [rule(3, "hand-over"), rule(10, "stop")]});
+        copy(&records, &[("auto-1", &fields(&sheet))]);
+        let made = place.join("made");
+        let done = generate(&records, "--out", &made);
+        assert_eq!(done.status.code(), Some(0), "{}", told(&done));
+        let tests: Value = serde_json::from_str(&read(&made)[2]).unwrap();
+        let expected = json!(["Stop rule does not hold: 10 failed: other rules give stop-rule"]);
+        assert_eq!(tests["not_tested"], expected);
+    }
 }

@@ -239,6 +239,11 @@ def exact_actions(entity):
         of = {"permit": "permitted_actions", "forbid": "forbidden_actions"}.get(text_of(rule, "rule"))
         if of and rule.get("action") not in listed(entity, of):
             yield f"has a tool rule for {shown(rule.get('action'))}, which is not in {of}"
+    permits = [rule for rule in rules if rule.get("rule") == "permit"]
+    for number, rule in enumerate(permits):
+        if any((other.get("tool"), other.get("operation")) == (rule.get("tool"), rule.get("operation"))
+               and other.get("effect") != rule.get("effect") for other in permits[:number]):
+            yield f"has two rules for {shown(rule.get('operation'))} in {shown(rule.get('tool'))} with different effects"
     for step in rows(entity, "workflow_steps"):
         mine = [r for r in rules if (r.get("tool"), r.get("operation")) == (step.get("tool"), step.get("operation"))]
         name = f"{shown(step.get('operation'))} in {shown(step.get('tool'))}"
@@ -1110,6 +1115,10 @@ def check_processes(docs, entity_problems=(), roles=()):
                     bad(f"a test case passes through {shown(ref)}, which is not in the set")
             for line in exact_actions(entity):
                 bad(line)
+            of = next((p for p in docs if eid(p) == source), None)
+            for work in links[(path, "automates")] if of else []:
+                if work not in links[(of, "has-element")]:
+                    bad(f"automates {eid(work)}, which is no element of {source}")
         if k == "automation-specification" and entity.get("status") in ("approved", "running"):
             for need in ("based-on-assessment", "process-owned-by", "automates"):
                 if not links[(path, need)]:

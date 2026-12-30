@@ -2,6 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
+use super::controls::check_action;
 use super::sheet::{Sheet, is_operation};
 use crate::outcomes::meets;
 use crate::rules::shown;
@@ -132,7 +133,12 @@ impl<'a> Tests<'a> {
     fn before(&self, step: usize) -> Vec<Value> {
         let compared = self.compared().into_iter();
         let compared = compared.filter_map(|test| test["input"].as_str());
+        let steps = self.list("workflow_steps").iter();
+        let needed = steps.filter_map(|step| step["inputs"].as_array()).flatten();
+        let needed = needed.filter_map(Value::as_str);
+        let needed = needed.filter(|name| !self.sheet.is_result(name));
         let known: Map<String, Value> = compared
+            .chain(needed)
             .map(|name| (name.to_owned(), self.harmless(name)))
             .collect();
         let mut start = json!({"at": AT, "case": "TEST", "event": "started"});
@@ -159,6 +165,20 @@ impl<'a> Tests<'a> {
     }
 
     fn add(&mut self, name: &str, log: &[Value], action: &Value, why: Option<&str>) {
+        // Rules can get in the way of each other. A test that shows another rule than its own is none
+        let answer = match check_action(self.sheet, &[], log, action) {
+            Ok(answer) => answer.to_json(),
+            Err(error) => {
+                self.untested.push(format!("{name}: {error}"));
+                return;
+            },
+        };
+        if answer["allowed"] != json!(why.is_none()) || answer["why"].as_str() != why {
+            let instead = answer["why"].as_str().unwrap_or("allowed");
+            self.untested
+                .push(format!("{name}: other rules give {instead}"));
+            return;
+        }
         self.found.push(json!({
             "case": name,
             "log": log,
@@ -271,7 +291,16 @@ impl<'a> Tests<'a> {
         let limit = rule["at_least"].as_u64().unwrap_or_default();
         let log = |count: u64| {
             let mut log = self.before(0);
-            let event = |number| json!({"at": AT, "case": format!("OTHER-{number}"), "event": rule["count_of"]});
+            let event = |number| {
+                json!({
+                    "at": AT,
+                    "case": format!("OTHER-{number}"),
+                    "event": rule["count_of"],
+                    "tool": "Another tool",
+                    "operation": "Another operation",
+                    "inputs": {},
+                })
+            };
             log.extend((0..count).map(event));
             log
         };

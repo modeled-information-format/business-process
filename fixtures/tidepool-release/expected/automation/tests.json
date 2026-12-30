@@ -14,7 +14,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         },
         {
@@ -49,7 +51,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         },
         {
@@ -84,7 +88,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         },
         {
@@ -123,7 +129,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         },
         {
@@ -170,7 +178,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         }
       ],
@@ -195,7 +205,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         },
         {
@@ -242,7 +254,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         },
         {
@@ -289,7 +303,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         },
         {
@@ -336,7 +352,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         },
         {
@@ -387,7 +405,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         }
       ],
@@ -409,7 +429,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         }
       ],
@@ -431,7 +453,9 @@
           "case": "TEST",
           "event": "started",
           "after": "REL-A1",
-          "known": {},
+          "known": {
+            "Commit": "test value of Commit"
+          },
           "made_from": "sha256:e7382aab583456efdd121552c482057ab6f6b7591f75748ca675e4998b171102"
         }
       ],

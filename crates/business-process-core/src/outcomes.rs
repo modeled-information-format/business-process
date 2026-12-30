@@ -250,6 +250,25 @@ pub(crate) fn date(value: &Value) -> Option<&str> {
     (form && year > 0 && (1..=days).contains(&day)).then_some(text)
 }
 
+/// Whether two values are the same: numbers by their value, whether or not they are written with a
+/// point, and lists and objects by their parts.
+pub(crate) fn same(one: &Value, other: &Value) -> bool {
+    match (one, other) {
+        (Value::Number(a), Value::Number(b)) if a.is_f64() || b.is_f64() => {
+            let numbers = a.as_f64().zip(b.as_f64());
+            numbers.is_some_and(|(a, b)| a.partial_cmp(&b) == Some(Ordering::Equal))
+        },
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
+        },
+        (Value::Object(a), Value::Object(b)) => {
+            let has = |(name, a): (&String, &Value)| b.get(name).is_some_and(|b| same(a, b));
+            a.len() == b.len() && a.iter().all(has)
+        },
+        _ => one == other,
+    }
+}
+
 /// Whether a value meets a test. Nothing where the two cannot be compared.
 pub(crate) fn meets(test: &Value, value: &Value) -> Option<bool> {
     let limit = &test["value"];

@@ -109,6 +109,14 @@
   record: run-1
   set: {automation_id: AUTO-1, departures: [{reason: forbidden, operation: Push tag in Repository, case_count: 1}, {reason: forbidden, operation: Push tag in Repository, case_count: 2}]}
   expect: "has the departure forbidden: Push tag in Repository more than once"
+- fault: Two rules for one operation that differ on whether it changes something
+  record: auto-1
+  set: {tool_rules: [{action: Read the commit, tool: Repository, operation: Read commit, rule: permit, effect: read}, {action: Read the commit, tool: Repository, operation: Read commit, rule: permit, effect: commit}, {action: Write the check result, tool: Build system, operation: Write check result, rule: permit, effect: commit}, {action: Push a tag, tool: Repository, operation: Push tag, rule: forbid}, {action: Publish a package, tool: Package index, operation: Publish package, rule: forbid}]}
+  expect: "has two rules for Read commit in Repository with different effects"
+- fault: An automation of work that its process does not have
+  record: rel
+  drop_links: has-element
+  expect: "automates REL-A2, which is no element of REL"
 - fault: A run of a version that the process does not have yet
   record: run-1
   set: {definition_version: '2'}

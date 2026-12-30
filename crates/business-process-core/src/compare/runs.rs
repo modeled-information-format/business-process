@@ -60,6 +60,7 @@ fn departure(reason: &str) -> (&'static str, &'static str) {
         "half-finished" => (CONDITION, "after a change that gave no answer"),
         "missing-input" => (CONDITION, "without an input that it needs"),
         "other-value" => (CONDITION, "with another value than the case has"),
+        "unknown-input" => (CONDITION, "with a value that nothing in the case gave"),
         "not-allowed-value" => (CONDITION, "with a value that the process does not allow"),
         "stop-rule" => (CONDITION, "although a stop rule held"),
         "duplicate" => (CONDITION, "for work that was done before"),
@@ -229,7 +230,7 @@ impl<'a> Run<'a, '_> {
                 shown(&row["case_count"])
             );
             let name = format!("Why did this happen in {id}: {operation}, {words}?");
-            let topic = format!("of an automation: {reason}, {operation}");
+            let topic = format!("of the automation {id}: {reason}, {operation}");
             self.differ(found, &work, (kind, &topic), name, [String::new(), theirs]);
         }
     }

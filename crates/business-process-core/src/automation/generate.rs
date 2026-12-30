@@ -43,15 +43,27 @@ pub fn generate(
     sheet: &Sheet<'_>,
     problems: &[String],
 ) -> Result<Vec<(&'static str, String)>, GenerateError> {
-    let work = ready(sheet, problems).map_err(|reason| GenerateError {
+    let refused = |reason: String| GenerateError {
         id: sheet.record.name().to_owned(),
         reason,
-    })?;
+    };
+    // The status first, because a sheet that is not approved may well have problems
+    let status = sheet.record.text("status");
+    let is_approved = matches!(status, "approved" | "running");
+    let problem = problems.first().filter(|_| is_approved).cloned();
+    if let Some(reason) = problem.or_else(|| sheet.not_ready()) {
+        return Err(refused(reason));
+    }
     let made = Made {
         sheet,
         stamp: stamp(sheet),
-        work,
+        work: sheet.records.targets(sheet.record, "automates"),
     };
+    if made.begins_after().is_empty() {
+        return Err(refused(
+            "nothing in the process leads to its work".to_owned(),
+        ));
+    }
     let page = |value: &Value| format!("{value:#}\n");
     Ok(vec![
         (INSTRUCTIONS, made.instructions()),
@@ -73,30 +85,6 @@ fn stamp(sheet: &Sheet<'_>) -> Value {
     })
 }
 
-/// The work to automate, or why it cannot be automated yet.
-fn ready<'a>(sheet: &Sheet<'a>, problems: &[String]) -> Result<Vec<&'a Record>, String> {
-    let (records, record) = (sheet.records, sheet.record);
-    let status = record.text("status");
-    if !matches!(status, "approved" | "running") {
-        return Err(format!("its status is {status}, not approved"));
-    }
-    let work = records.targets(record, "automates");
-    let assessments = records.targets(record, "based-on-assessment");
-    if let Some(problem) = problems.first() {
-        return Err(problem.clone());
-    }
-    if let Some(one) = work.iter().find(|one| one.text("status") != "confirmed") {
-        let (id, status) = (one.name(), one.text("status"));
-        return Err(format!("{id} is {status}, not confirmed"));
-    }
-    let against = |one: &&&Record| !matches!(one.text("recommendation"), "automate" | "assist");
-    if let Some(one) = assessments.iter().find(against) {
-        let (id, advice) = (one.name(), one.text("recommendation"));
-        return Err(format!("its assessment {id} says {advice}"));
-    }
-    Ok(work)
-}
-
 struct Made<'a> {
     sheet: &'a Sheet<'a>,
     stamp: Value,
@@ -114,6 +102,17 @@ fn listed(title: &str, lines: &[String]) -> String {
 
 fn words(list: &[Value]) -> Vec<String> {
     list.iter().map(|one| plain(&shown(one))).collect()
+}
+
+/// A name exactly as a program needs it, as Markdown shows it.
+fn code(name: &str) -> String {
+    let name = name.replace(char::is_control, " ");
+    let mut fence = "`".to_owned();
+    while name.contains(&fence) {
+        fence.push('`');
+    }
+    let blank = if fence.len() > 1 { " " } else { "" };
+    format!("{fence}{blank}{name}{blank}{fence}")
 }
 
 /// The labels of a list, as a person reads them.
@@ -154,9 +153,8 @@ impl Made<'_> {
         let rules = self.list("tool_rules").iter();
         let rules = rules.filter(|one| one["rule"].as_str() == Some(rule));
         let line = |one: &Value| {
-            let [action, operation, tool] =
-                ["action", "operation", "tool"].map(|name| plain(&shown(&one[name])));
-            format!("{action}: `{operation}` in `{tool}`")
+            let [operation, tool] = ["operation", "tool"].map(|name| code(&shown(&one[name])));
+            format!("{}: {operation} in {tool}", plain(&shown(&one["action"])))
         };
         rules.map(line).collect()
     }
@@ -230,13 +228,13 @@ impl Made<'_> {
 
     fn steps(&self) -> Vec<String> {
         let line = |one: &Value| {
-            let [operation, tool] = ["operation", "tool"].map(|name| plain(&shown(&one[name])));
+            let [operation, tool] = ["operation", "tool"].map(|name| code(&shown(&one[name])));
             let part = |name: &str, title: &str| {
                 let labels = Some(labels(&one[name])).filter(|labels| !labels.is_empty());
                 labels.map_or_else(String::new, |labels| format!("; {title} {labels}"))
             };
             let (needs, gives) = (part("inputs", "needs"), part("gives", "gives"));
-            format!("`{operation}` in `{tool}`{needs}{gives}")
+            format!("{operation} in {tool}{needs}{gives}")
         };
         self.list("workflow_steps").iter().map(line).collect()
     }

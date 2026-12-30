@@ -314,6 +314,14 @@ fn automation(records: &Records, record: &Record) -> Vec<String> {
     let line = |step| format!("a test case passes through {step}, which is not in the set");
     found.extend(unknown(records, steps).into_iter().map(line));
     found.extend(exact_actions(record));
+    if let Some(definition) = records.by_id(source) {
+        let parts = records.targets(definition, "has-element");
+        let work = records.targets(record, "automates").into_iter();
+        let work = work.filter(|one| !parts.iter().any(|part| part.path == one.path));
+        found.extend(
+            work.map(|one| format!("automates {}, which is no element of {source}", one.name())),
+        );
+    }
     let status = record.text("status");
     if !matches!(status, "approved" | "running") {
         return found;
@@ -343,6 +351,26 @@ fn exact_actions(record: &Record) -> Vec<String> {
             let action = shown(&rule["action"]);
             found.push(format!(
                 "has a tool rule for {action}, which is not in {list}"
+            ));
+        }
+    }
+    for (number, one) in record.list("tool_rules").iter().enumerate() {
+        let is_same = |other: &&Value| {
+            other["rule"].as_str() == Some("permit")
+                && other["tool"] == one["tool"]
+                && other["operation"] == one["operation"]
+        };
+        let mut before = record
+            .list("tool_rules")
+            .iter()
+            .take(number)
+            .filter(is_same);
+        let differs = |other: &Value| other["effect"] != one["effect"];
+        if one["rule"].as_str() == Some("permit") && before.any(differs) {
+            found.push(format!(
+                "has two rules for {} in {} with different effects",
+                shown(&one["operation"]),
+                shown(&one["tool"])
             ));
         }
     }

@@ -37,10 +37,22 @@ mod check_action {
     /// The records of the example with the changes of a case.
     fn records(place: &Path, whole: &Value, case: &Value) -> PathBuf {
         let folder = place.join("records");
-        let definition = case["definition"].as_object().cloned().unwrap_or_default();
+        let of = |name: &str| case[name].as_object().cloned().unwrap_or_default();
+        // The example has work that is not confirmed, and only confirmed work can be automated
+        let file = case["automates"]
+            .as_str()
+            .unwrap_or("PAY-A1")
+            .to_lowercase();
+        let mut work = of("work");
+        work.entry("status").or_insert(json!("confirmed"));
         copy(
             &folder,
-            &[("auto-1", &sheet(whole, case)), ("pay", &definition)],
+            &[
+                ("auto-1", &sheet(whole, case)),
+                ("pay", &of("definition")),
+                ("asm-1", &of("assessment")),
+                (&file, &work),
+            ],
         );
         if let Some(work) = case["automates"].as_str() {
             automate(&root(), &folder.join("auto-1.md"), work);
@@ -88,9 +100,9 @@ mod check_action {
         };
         let mut events: Vec<Value> = case["log"].as_array().unwrap().iter().map(one).collect();
         if let Some([number, at]) = case["failures"].as_array().map(Vec::as_slice) {
-            let failed =
-                |number| json!({"at": at, "case": format!("F-{number}"), "event": "failed"});
-            events.extend((0..number.as_u64().unwrap()).map(failed));
+            let failed = |number| json!({"at": at, "case": format!("F-{number}"), "event": "failed", "tool": "Mailbox", "operation": "Read invoice", "inputs": {}});
+            // They were there before the case
+            events.splice(0..0, (0..number.as_u64().unwrap()).map(failed));
         }
         let lines: Vec<String> = events.iter().map(Value::to_string).collect();
         lines.join("\n")
@@ -150,6 +162,16 @@ mod check_action {
                 read.clone(),
                 "line 1 of the log: has no time",
             ),
+            (
+                r#"{"at": "2026-12-30T09:00:00Z", "case": "I-1", "event": "done", "tool": "Mailbox", "operation": "Read invoice"}"#,
+                read.clone(),
+                "line 1 of the log: has no inputs",
+            ),
+            (
+                r#"{"at": "2026-12-30T09:00:00Z", "case": "I-1", "event": "begun", "inputs": {}}"#,
+                read.clone(),
+                "line 1 of the log: has no tool",
+            ),
             ("", with("at", json!("today")), "the action: has no time"),
             ("", with("tool", json!("")), "has no tool"),
             ("", with("case", json!(null)), "has no case"),
@@ -160,6 +182,56 @@ mod check_action {
             assert!(done.stdout.is_empty());
             let told = String::from_utf8_lossy(&done.stderr).into_owned();
             assert!(told.contains(expected), "{told}");
+        }
+    }
+
+    #[test]
+    fn each_of_two_activities_after_one_decision_can_begin() {
+        let place = folder("two");
+        let from =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/tidepool-release/records");
+        let id = |name: &str| {
+            let text = std::fs::read_to_string(from.join(format!("{name}.md"))).unwrap();
+            let id = text.lines().find_map(|line| line.strip_prefix("id: "));
+            format!("urn:mif:{}", id.unwrap())
+        };
+        let split = std::fs::read_to_string(from.join("rel-d3.md")).unwrap();
+        let ways = split
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("target_id: "));
+        let ways: Vec<String> = ways.map(str::to_lowercase).collect();
+        assert_eq!(ways.len(), 2);
+        let records = place.join("records");
+        std::fs::create_dir_all(&records).unwrap();
+        for file in std::fs::read_dir(&from).unwrap() {
+            let file = file.unwrap();
+            let text = std::fs::read_to_string(file.path()).unwrap();
+            let both = format!(
+                "{}\n- type: automates\n  target: {}",
+                id(&ways[0]),
+                id(&ways[1])
+            );
+            let is_sheet = file.file_name() == "auto-1.md";
+            let text = if is_sheet {
+                text.replace(&id("rel-a2"), &both)
+            } else {
+                text
+            };
+            std::fs::write(records.join(file.file_name()), text).unwrap();
+        }
+        let action = json!({"at": "2026-12-30T10:00:00Z", "case": "1", "tool": "Repository", "operation": "Read commit", "inputs": {"Commit": "3f1c9a2"}});
+        let first = run(&place, &records, "", &action);
+        let first: Value = serde_json::from_slice(&first.stdout).unwrap();
+        for (label, why) in [
+            ("Package", Value::Null),
+            ("Downloads", Value::Null),
+            ("Neither", json!("wrong-start")),
+        ] {
+            let start = json!({"at": "2026-12-30T09:00:00Z", "case": "1", "event": "started", "after": "REL-D3", "outcome": label,
+                "known": {"Commit": "3f1c9a2"}, "made_from": first["made_from"]});
+            let done = run(&place, &records, &start.to_string(), &action);
+            let found: Value = serde_json::from_slice(&done.stdout).unwrap();
+            assert_eq!(found["why"], why, "{label}: {found:#}");
         }
     }
 }

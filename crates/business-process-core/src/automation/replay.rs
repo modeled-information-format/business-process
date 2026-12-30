@@ -10,6 +10,7 @@ use super::controls::{departure, open_step, title, usable_log, without_end};
 use super::sheet::{Sheet, SheetError, is_operation};
 use crate::log::record::{plain, uuid, yaml};
 use crate::log::{count, hex};
+use crate::outcomes::same;
 
 /// The events that end a case.
 const ENDS: [&str; 3] = ["finished", "handed-over", "denied"];
@@ -20,6 +21,7 @@ pub struct Replay<'a> {
     sheet: &'a Sheet<'a>,
     log: &'a [Value],
     is_one_case: bool,
+    cases: Vec<&'a str>,
     /// The number of cases, by how they ended.
     ends: BTreeMap<&'static str, usize>,
     /// The cases that began with other records than those of now.
@@ -45,8 +47,10 @@ pub fn replay<'a>(
         place: place.to_owned(),
         reason,
     };
-    let status = sheet.record.text("status");
-    if !matches!(status, "approved" | "running") || sheet.current_version().is_none() {
+    if let Some(reason) = sheet.not_ready() {
+        return Err(unusable("the automation", reason));
+    }
+    if sheet.current_version().is_none() {
         let reason = "is not approved for the version of the process now".to_owned();
         return Err(unusable("the automation", reason));
     }
@@ -63,6 +67,7 @@ pub fn replay<'a>(
         sheet,
         log,
         is_one_case: only.is_some(),
+        cases: cases.clone(),
         ends: BTreeMap::new(),
         others: 0,
         departures: BTreeMap::new(),
@@ -89,16 +94,26 @@ impl Replay<'_> {
         let mut departures = BTreeSet::new();
         for (number, event) in self.log.iter().enumerate().filter(|(_, one)| of_case(one)) {
             let before = self.log.get(..number).unwrap_or_default();
-            // A tool that failed or gave no answer was used too. What began was decided then
-            let began = without_end(before).map(|(_, one)| one);
-            let mut began = began.filter(|one| of_case(one) && is_operation(one, event));
+            // A tool that failed or gave no answer was used too. What began was decided then, but
+            // only for the inputs that it began with
+            let began =
+                without_end(before).filter(|(_, one)| of_case(one) && is_operation(one, event));
+            let began = began.last();
             let is_end = ["done", "failed", "timed-out"]
                 .iter()
                 .any(|name| is(event, name));
-            if is(event, "begun") || (is_end && began.next().is_none()) {
-                let why = departure(self.sheet, made_from, before, event)?;
-                departures.extend(why.map(|why| (why, title(event))));
-            }
+            let why = match began {
+                Some((_, one)) if is_end && same(&one["inputs"], &event["inputs"]) => None,
+                Some((place, _)) if is_end => {
+                    let before = self.log.get(..place).unwrap_or_default();
+                    departure(self.sheet, made_from, before, event)?.or(Some("other-value"))
+                },
+                _ if is_end || is(event, "begun") => {
+                    departure(self.sheet, made_from, before, event)?
+                },
+                _ => None,
+            };
+            departures.extend(why.map(|why| (why, title(event))));
         }
         if end == "finished" {
             let open = open_step(self.sheet, self.log, case);
@@ -188,9 +203,14 @@ impl Replay<'_> {
             "log_ref": run.log_ref,
             "log_digest": format!("sha256:{digest}"),
         });
+        let is_shown = |one: &&Value| {
+            let case = one["case"].as_str();
+            !self.is_one_case || case.is_some_and(|case| self.cases.contains(&case))
+        };
         let times = self
             .log
             .iter()
+            .filter(is_shown)
             .filter_map(|one| one["at"].as_str()?.parse().ok());
         let times: Vec<Timestamp> = times.collect();
         for (field, time) in [

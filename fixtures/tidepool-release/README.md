@@ -6,7 +6,7 @@ An invented release process to build and test against. Tidepool does not exist. 
 |---|---|
 | `sources/` | What a capture starts from: the procedure (SOP), two interviews, and an OCEL 2.0 event log of ten releases |
 | `records/` | The 49 MIF records those sources should give, under the draft `business-process` ontology |
-| `expected/` | Answers worked out by hand: counts from the log, the strength of the evidence, ten questions, 36 planted faults, and the disagreements that `compare` has to find, and the text of `read-back` |
+| `expected/` | Answers worked out by hand: counts from the log, the strength of the evidence, ten questions, 38 planted faults, and the disagreements that `compare` has to find, and the text of `read-back` |
 
 ## Where the sources disagree
 

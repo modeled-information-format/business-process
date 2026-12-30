@@ -71,6 +71,36 @@ impl<'a> Sheet<'a> {
         })
     }
 
+    /// Why nothing may be automated with this sheet, although it may say that it is approved.
+    pub(super) fn not_ready(&self) -> Option<String> {
+        let status = self.record.text("status");
+        if !matches!(status, "approved" | "running") {
+            return Some(format!("its status is {status}, not approved"));
+        }
+        let work = self.records.targets(self.record, "automates");
+        if work.is_empty() {
+            return Some("it automates nothing of these records".to_owned());
+        }
+        if let Some(one) = work.iter().find(|one| one.text("status") != "confirmed") {
+            let (id, status) = (one.name(), one.text("status"));
+            return Some(format!("{id} is {status}, not confirmed"));
+        }
+        let assessments = self.records.targets(self.record, "based-on-assessment");
+        let mut against = assessments
+            .iter()
+            .filter(|one| !matches!(one.text("recommendation"), "automate" | "assist"));
+        let one = against.next()?;
+        let (id, advice) = (one.name(), one.text("recommendation"));
+        Some(format!("its assessment {id} says {advice}"))
+    }
+
+    /// Whether the automated work gives this as a result, so that nobody knows it before.
+    pub(super) fn is_result(&self, label: &str) -> bool {
+        let work = self.records.targets(self.record, "automates");
+        let mut outputs = work.into_iter().flat_map(|one| one.list("work_outputs"));
+        outputs.any(|one| one["label"].as_str() == Some(label))
+    }
+
     /// The values that a result of the automated work can have, if the process names them.
     pub(super) fn allowed(&self, label: &str) -> Option<&'a Vec<Value>> {
         let work = self.records.targets(self.record, "automates");
@@ -87,11 +117,12 @@ impl<'a> Sheet<'a> {
     }
 
     /// The digest of the content of every record that the automation rests on: the sheet, its
-    /// assessment, and the definition with its elements, exceptions and rules. When and how a record was written does not
+    /// assessment, the work, and the definition with its elements, exceptions and rules. When and how a record was written does not
     /// count, nor does the order of the files.
     pub fn made_from(&self) -> String {
         let mut all = vec![self.record];
         all.extend(self.records.targets(self.record, "based-on-assessment"));
+        all.extend(self.records.targets(self.record, "automates"));
         if let Some(definition) = self.definition {
             let parts = Parts::new(self.records, definition);
             all.push(definition);

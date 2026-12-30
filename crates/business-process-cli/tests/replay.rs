@@ -209,7 +209,7 @@ mod replay {
             (
                 json!({"status": "draft"}),
                 "I-1",
-                "is not approved for the version",
+                "its status is draft, not approved",
             ),
             (json!({}), "I-9", "has no such case"),
             (json!({"workflow_steps": []}), "I-1", "auto-1.md"),
@@ -224,7 +224,7 @@ mod replay {
         let records = records(&place, &json!({}));
         for (line, expected) in [
             (
-                r#"{"at": "2026-12-30T09:00:00Z", "event": "done"}"#,
+                r#"{"at": "2026-12-30T09:00:00Z", "event": "done", "tool": "A", "operation": "B", "inputs": {}}"#,
                 "has no case",
             ),
             ("", "has no such case"),
@@ -247,5 +247,70 @@ mod replay {
         assert_eq!(approved, digest(json!({"status": "running"})));
         assert_ne!(approved, digest(json!({"status": "suspended"})));
         assert_ne!(approved, digest(json!({"limits": ["Another limit"]})));
+    }
+
+    #[test]
+    fn a_record_of_one_case_has_the_times_of_that_case() {
+        let whole: Value = serde_json::from_str(CASES).unwrap();
+        let place = folder("times");
+        let records = records(&place, &json!({}));
+        let log = log(
+            &place,
+            &records,
+            &whole,
+            &json!({"log": ["started", "handed-over", "started-3"]}),
+        );
+        let later = r#"{"at": "2026-12-31T09:00:00Z", "case": "I-3", "event": "handed-over"}"#;
+        let text = std::fs::read_to_string(&log).unwrap();
+        std::fs::write(&log, format!("{text}\n{later}")).unwrap();
+        for (more, ended) in [
+            (&["--case", "I-1"][..], "2026-12-30T09:09:00Z"),
+            (&[], "2026-12-31T09:00:00Z"),
+        ] {
+            let out = place.join("run.md");
+            let _ = std::fs::remove_file(&out);
+            let mut arguments = vec!["--id", "RUN-02", "--out", out.to_str().unwrap()];
+            arguments.extend(more);
+            let done = replay(&records, &log, &arguments);
+            assert_eq!(done.status.code(), Some(0), "{done:?}");
+            let record = std::fs::read_to_string(&out).unwrap();
+            assert!(record.contains(&format!("ended: \"{ended}\"")), "{record}");
+        }
+    }
+
+    #[test]
+    fn two_automations_that_do_the_same_give_two_disagreements() {
+        let whole: Value = serde_json::from_str(CASES).unwrap();
+        let place = folder("two");
+        let records = records(&place, &json!({}));
+        let log = log(
+            &place,
+            &records,
+            &whole,
+            &json!({"log": ["started", "pay", "handed-over"]}),
+        );
+        let out = records.join("run-02.md");
+        replay(
+            &records,
+            &log,
+            &["--id", "RUN-02", "--out", out.to_str().unwrap()],
+        );
+        for (from, to) in [("auto-1.md", "auto-2.md"), ("run-02.md", "run-03.md")] {
+            let text = std::fs::read_to_string(records.join(from)).unwrap();
+            let start = text.find("id: ").unwrap() + 4;
+            let id = text[start..].lines().next().unwrap().to_owned();
+            let new = "8b0c2a52-6f0e-4b7e-9d58-0c1f3e0a1b22";
+            let text = text.replacen(&id, &format!("\"{new}\""), 1);
+            let text = text.replace("AUTO-1", "AUTO-2").replace("RUN-02", "RUN-03");
+            std::fs::write(records.join(to), text).unwrap();
+        }
+        let found = json_of(&run(&["compare", records.to_str().unwrap()]));
+        let names = found["disagreements"].to_string();
+        for id in ["AUTO-1", "AUTO-2"] {
+            assert!(
+                names.contains(&format!("Why did this happen in {id}: Send payment")),
+                "{found:#}"
+            );
+        }
     }
 }

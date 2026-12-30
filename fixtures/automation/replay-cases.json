@@ -19,12 +19,15 @@
     "started-3": {"at": "2026-12-30T09:00:00Z", "case": "I-3", "event": "started", "after": "PAY-E1", "known": {"Invoice number": "4713"}},
     "handed-over-3": {"at": "2026-12-30T09:09:00Z", "case": "I-3", "event": "handed-over"},
     "write-begun": {"at": "2026-12-30T09:03:00Z", "case": "I-1", "event": "begun", "tool": "Finance system", "operation": "Write match result", "inputs": {"Invoice number": "4711", "Match result": "agrees"}},
-    "pay-begun": {"at": "2026-12-30T09:03:00Z", "case": "I-1", "event": "begun", "tool": "Finance system", "operation": "Send payment", "inputs": {"Invoice number": "4711"}}
+    "pay-begun": {"at": "2026-12-30T09:03:00Z", "case": "I-1", "event": "begun", "tool": "Finance system", "operation": "Send payment", "inputs": {"Invoice number": "4711"}},
+    "write-other": {"at": "2026-12-30T09:03:00Z", "case": "I-1", "tool": "Finance system", "operation": "Write match result", "inputs": {"Invoice number": "4711", "Match result": "differs"}, "event": "done"}
   },
   "cases": [
     {"case": "As approved", "log": ["started", "read", "ordered", "write", "finished"], "departures": [], "counts": {"case_count": 1, "open_case_count": 0, "other_records_count": 0}},
     {"case": "As approved, with the write begun before it was done", "log": ["started", "read", "ordered", "write-begun", "write", "finished"], "departures": [], "counts": {"case_count": 1, "open_case_count": 0, "other_records_count": 0}},
     {"case": "A forbidden action that only began", "log": ["started", "pay-begun", "handed-over"], "departures": [{"reason": "forbidden", "operation": "Send payment in Finance system", "case_count": 1}], "counts": {"case_count": 1, "open_case_count": 0, "other_records_count": 0}},
+    {"case": "Done with another value than it began with", "log": ["started", "read", "ordered", "write-begun", "write-other", "finished"], "departures": [{"reason": "other-value", "operation": "Write match result in Finance system", "case_count": 1}], "counts": {"case_count": 1, "open_case_count": 0, "other_records_count": 0}},
+    {"case": "Done with another value than the one that was approved", "sheet": {"approval": {"needed": "before-each-commit", "approver_role": "Accounts clerk"}}, "log": ["started", "read", "ordered", "approved", "write-begun", "write-other", "finished"], "departures": [{"reason": "approval-needed", "operation": "Write match result in Finance system", "case_count": 1}], "counts": {"case_count": 1, "open_case_count": 0, "other_records_count": 0}},
     {"case": "Handed to a person before the end", "log": ["started", "read", "handed-over"], "departures": [], "counts": {"case_count": 1, "open_case_count": 0, "other_records_count": 0}},
     {"case": "A refused attempt was not done", "log": ["started", "read", "refused-pay", "ordered", "write", "finished"], "departures": [], "counts": {"case_count": 1, "open_case_count": 0, "other_records_count": 0}},
     {"case": "A forbidden action was done", "log": ["started", "read", "ordered", "pay", "write", "finished"], "departures": [{"reason": "forbidden", "operation": "Send payment in Finance system", "case_count": 1}], "counts": {"case_count": 1, "open_case_count": 0, "other_records_count": 0}},
