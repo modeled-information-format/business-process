@@ -43,7 +43,7 @@ mod import_log_doubts {
         "start>Check Check>D1 D1>D,Refuse D>Send,Hold Send>Tell Hold>Tell Refuse>Tell Tell>end";
 
     #[rustfmt::skip]
-    const EXAMPLES: [Example; 26] = [
+    const EXAMPLES: [Example; 27] = [
         Example { name: "same-moment", flow: TWO_VALUES, gives: "First Second", log: "First@1=bad Go@2 Second@2=ok", taken: [1, 1], notes: &[UNSURE] },
         Example { name: "one-missing-time", flow: LOOP, gives: "Check", log: "Check@3=ok Go@4 Check@1=bad Repair@2 Check=bad", taken: [1, 2], notes: &[TWO_UNSURE] },
         Example { name: "one-missing-time-2", flow: TWO_VALUES, gives: "First Second", log: "Go@6 First@1=bad Go@5 Second=ok", taken: [1, 1], notes: &[UNSURE] },
@@ -65,6 +65,8 @@ mod import_log_doubts {
         // The later step can be reached by the split, and by the way around it
         Example { name: "a-later-step-of-both", flow: AROUND, gives: "Check", log: "Check@1=ok Tell@4", taken: [1, 0], notes: &[ELSEWHERE] },
         Example { name: "a-later-step-after-the-split", flow: AROUND, gives: "Check", log: "Check@1=ok Send@2 Tell@4", taken: [1, 0], notes: &[] },
+        // Every step has one before it, so nothing says where a case begins
+        Example { name: "no-start", flow: "Check>D D>Go,Repair Repair>Check Go>end", gives: "Check", log: "Check@1=ok Go@2", taken: [1, 0], notes: &[] },
         // The step beside the decision, and what comes when both ways meet after it
         Example { name: "beside", flow: "start>Check Check>P P>A,D A>J D>Go,Stop Go>J Stop>J J>Tell Tell>end", gives: "Check", log: "Check@1=ok Go@2 A@3 Tell@4", taken: [1, 0], notes: &[] },
         Example { name: "beside-without-its-way", flow: "start>Check Check>P P>A,D A>J D>Go,Stop Go>J Stop>J J>Tell Tell>end", gives: "Check", log: "Check@1=ok A@3 Tell@4", taken: [1, 0], notes: &[] },

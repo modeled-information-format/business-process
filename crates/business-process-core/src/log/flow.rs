@@ -91,7 +91,12 @@ impl<'a> Flow<'a> {
             of_name.extend(number(part));
         }
         let led_to: Steps = next.iter().flatten().copied().collect();
-        let starts: Vec<usize> = (0..all.len()).filter(|n| !led_to.contains(n)).collect();
+        // Not the records beside the flow, such as that of the process itself
+        let kinds = ["process-activity", "process-event", "decision-point"];
+        let steps_of_process = parts.iter().filter(|part| kinds.contains(&part.kind()));
+        let starts: Vec<usize> = (steps_of_process.filter_map(number))
+            .filter(|step| !led_to.contains(step))
+            .collect();
         Self {
             split: here,
             activities: (all.iter())

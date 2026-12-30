@@ -48,7 +48,7 @@ A value of an OCEL attribute that is no text is read first and then written in i
 - The time, or its minutes and seconds, can be missing: `2026-01-05` is midnight. A second can have up to nine decimals, after a point or a comma. Second 60 is read as 59.
 - The zone is `Z` or a difference from UTC, and it needs a time before it. Without a zone, the time is read as UTC. The name of a zone can follow the difference, but not stand alone, as in `2026-01-05T09:00:00[Europe/Berlin]`.
 
-No other form is read, such as the number of a week or of a day in the year, or hour 24. The last day of the year 9999, which some systems write for "no end", is not read either. The event then counts as one without a time.
+No other form is read, such as the number of a week or of a day in the year, or hour 24. A time after `9999-12-30T22:00:00Z` is not read either, such as `9999-12-31`, which some systems write for "no end". A year can also be written with a sign and six digits, as in `+002026-01-05`. The event then counts as one without a time.
 
 **The process** comes from the records, which the [ontology](../../ontologies/business-process.ontology.yaml) describes. Its activities are the `process-activity` records that it names with `has-element`, and the name of an activity is the `name` of its `entity`. The README says [how a link names its target](../../README.md#check-everything).
 
@@ -148,7 +148,7 @@ If the event of a value belongs to several cases, `notes` counts it only if one 
 To count the passes, go through the events of the case in their order. Names that are no activity of the process are left out. An event shows a new pass if the split leads to every activity with its name, and
 
 - if there are events since the last pass, that one included: take the last of them that does not run beside this event. Each activity with its name has to lead to the split, and to no activity with the name of this event. If all run beside it, there is no new pass. Two events run beside each other if they lie on two different ways of one parallel or inclusive split. What several of its ways lead to lies on none of them.
-- if there is none, so at the first event of the case: no activity with its name can be reached from the start of the process without passing the split. The start is each step that no other step leads to. If there is no such step, there is no new pass.
+- if there is none, so at the first event of the case: no activity with its name can be reached from the start of the process without passing the split. The start is each activity, event and decision point that the process names and that no step leads to. If there is none, there is no new pass.
 
 **The value says one way, and the case went another.** The way of an outcome begins at the step that its `target_id` names, and leads on without passing the split again. `notes` counts the cases where an event after a value shows the split, lies on the way of at least one outcome, and not on that of the outcome that the value stands for. If several activities share the name of the event, one of them on the way is enough.
 
