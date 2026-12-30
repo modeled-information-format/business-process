@@ -132,4 +132,127 @@ mod compare {
             assert!(wrong.is_empty(), "{}", wrong.join("\n"));
         }
     }
+
+    const RECORD: &str = include_str!("../../../fixtures/comparison/record.md");
+
+    /// The folder with the records of the case with this name.
+    fn folder(name: &str, test: &str) -> PathBuf {
+        let whole: Value = serde_json::from_str(CASES).unwrap();
+        let mut cases = whole["cases"].as_array().unwrap().iter();
+        let case = cases.find(|case| case["name"] == name).unwrap();
+        write(test, &records(&whole, case), |_| String::new())
+    }
+
+    /// A record without the time at which it was made and the version of the command.
+    fn without_time(record: &str) -> String {
+        let made = record.split("created: \"").nth(1).unwrap();
+        let made = made.split('"').next().unwrap();
+        let agent = concat!("business-process ", env!("CARGO_PKG_VERSION"));
+        record.replace(made, "TIME").replace(agent, "AGENT")
+    }
+
+    #[test]
+    fn a_new_disagreement_is_written_as_a_record_that_is_always_the_same() {
+        let folder = folder("one-question", "out");
+        let out = folder.join("new");
+        let to = out.to_str().unwrap();
+        let (status, first, err) = run(&folder, &["--process", "P", "--out", to]);
+        assert_eq!(status, Some(1), "{err}");
+        let files: Vec<PathBuf> = (std::fs::read_dir(&out).unwrap())
+            .map(|file| file.unwrap().path())
+            .collect();
+        assert_eq!(files.len(), 1, "{files:?}");
+        let file = files.first().unwrap();
+        let text = without_time(&std::fs::read_to_string(file).unwrap());
+        assert_eq!(text, RECORD);
+        // The folder is there now, and the record holds the difference
+        let (status, _, err) = run(&folder, &["--process", "P", "--out", to]);
+        assert_eq!(status, Some(3), "{err}");
+        let (status, second, err) = run(&folder, &["--process", "P"]);
+        assert_eq!(status, Some(0), "{second}{err}");
+        let found = |text: &str| serde_json::from_str::<Value>(text).unwrap();
+        assert_eq!(found(&second)["disagreements"], json!([]));
+        let id = found(&second)["already_recorded"][0]["record"].clone();
+        let name = format!("{}.md", id.as_str().unwrap().to_lowercase());
+        assert_eq!(file.file_name().unwrap().to_str(), Some(name.as_str()));
+        assert!(text.contains(&format!("entity_id: {id}\n")), "{text}");
+        assert_eq!(found(&first)["already_recorded"], json!([]));
+    }
+
+    #[test]
+    fn without_a_new_disagreement_no_folder_is_made() {
+        let folder = folder("agree", "no-out");
+        let out = folder.join("new");
+        let (status, _, err) = run(&folder, &["--process", "P", "--out", out.to_str().unwrap()]);
+        assert_eq!(status, Some(0), "{err}");
+        assert!(!out.exists());
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_made_is_an_error() {
+        let folder = folder("missing", "no-parent");
+        let out = folder.join("not/there");
+        let (status, _, err) = run(&folder, &["--process", "P", "--out", out.to_str().unwrap()]);
+        assert_eq!(status, Some(5), "{err}");
+        assert!(err.contains("cannot make"), "{err}");
+    }
+
+    #[test]
+    fn a_name_that_does_not_fit_is_refused_with_what_to_do() {
+        let folder = folder("agree", "refused");
+        for (options, reason) in [
+            (
+                &[][..],
+                "the first definition is not clear; the records hold: P, Q",
+            ),
+            (&["--process", "X"], "the first definition is not clear"),
+            (
+                &["--process", "P", "--with", "X"],
+                "'X' cannot be compared: no definition",
+            ),
+            (
+                &["--process", "P", "--with", "P"],
+                "it is the first definition",
+            ),
+            (
+                &["--process", "P", "--same", "P-A", "X"],
+                "no record has one of the two",
+            ),
+            (
+                &["--process", "P", "--same", "P-A", "Q-D"],
+                "they have different types",
+            ),
+            (
+                &["--process", "P", "--same", "P-A", "P-B"],
+                "they do not belong to two of the compared definitions",
+            ),
+            (
+                &[
+                    "--process",
+                    "P",
+                    "--same",
+                    "P-A",
+                    "Q-A",
+                    "--same",
+                    "Q-A",
+                    "P-B",
+                ],
+                "one of them is in another pair",
+            ),
+        ] {
+            let (status, out, err) = run(&folder, options);
+            assert_eq!(status, Some(4), "{options:?}: {err}");
+            assert!(out.is_empty(), "{out}");
+            assert!(err.contains(reason), "{options:?}: {err}");
+            assert!(err.contains("Fix: name "), "{err}");
+        }
+        std::fs::remove_file(folder.join("P.md")).unwrap();
+        std::fs::remove_file(folder.join("Q.md")).unwrap();
+        let (status, _, err) = run(&folder, &[]);
+        assert_eq!(status, Some(4), "{err}");
+        assert!(
+            err.contains("the records hold: no process definition"),
+            "{err}"
+        );
+    }
 }

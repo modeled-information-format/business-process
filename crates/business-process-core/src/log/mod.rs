@@ -2,10 +2,10 @@
 
 mod case;
 mod error;
-mod flow;
+pub(crate) mod flow;
 mod ocel;
 mod outcome;
-mod record;
+pub(crate) mod record;
 mod summary;
 mod xes;
 

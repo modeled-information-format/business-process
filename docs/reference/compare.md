@@ -7,8 +7,6 @@ title: "What compare finds, and how"
 
 # What compare finds, and how
 
-**Not built yet.** The cases in `fixtures/comparison` follow this page, and the command follows them.
-
 `business-process compare` holds the records of one process, as one source states it, against other definitions of the same process and against the summaries of its runs. Each difference that is sure becomes a `source-disagreement` record, for a person to settle. What is not sure is only listed. The command decides nothing: it does not say which source is right.
 
 ```text

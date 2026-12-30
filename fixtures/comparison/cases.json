@@ -1,6 +1,5 @@
 {
  "about": "Two sources of one process, P and Q, and a summary of its runs. `template` is one source: $ stands for P or Q. Each case changes records: a field replaces the field, null removes it, `links` replaces the links of each kind that it names, and null for a record removes the record. The answers were written by hand from docs/reference/compare.md, before there was any code.",
- "pending": "no command compares yet",
  "template": {
   "$": {
    "entity_type": "process-definition",
