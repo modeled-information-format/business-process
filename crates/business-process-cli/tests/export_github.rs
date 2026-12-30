@@ -11,10 +11,14 @@ mod export_github {
 
     /// Gives the answer that a file holds, or what gh says about something that is not there.
     const GH: &str = r#"#!/bin/sh
-[ "$1 $2 $3" = "api --method GET" ] || { echo "gh: only reads are allowed" >&2; exit 1; }
+[ "$1 $2 $3 $4" = "api --method GET --include" ] || { echo "gh: only reads are allowed" >&2; exit 1; }
 [ -z "$SAYS" ] || { echo "$SAYS" >&2; exit 1; }
-file="$ANSWERS/$(printf %s "$4" | tr '/?&=' '____')"
+file="$ANSWERS/$(printf %s "$5" | tr '/?&=' '____')"
 [ -f "$file" ] || { printf 'hint: something for a person\ngh: Not Found (HTTP 404)\n' >&2; exit 1; }
+[ "$CLICOLOR_FORCE$GH_FORCE_TTY" = 0 ] || { echo "gh: colors are on" >&2; exit 1; }
+printf 'HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n'
+[ ! -f "${file%1}2" ] || printf 'Link: <https://api.github.com/?page=2>; rel="next", <https://api.github.com/?page=2>; rel="last"\r\n'
+printf '\r\n'
 cat "$file"
 "#;
 
@@ -52,6 +56,8 @@ cat "$file"
             .env("PATH", path)
             .env("ANSWERS", folder.join("answers"))
             .env("SAYS", says)
+            .env("CLICOLOR_FORCE", "1")
+            .env("GH_FORCE_TTY", "1")
             .args([
                 "export-github",
                 "--since",
@@ -84,6 +90,20 @@ cat "$file"
         let (code, _, err) = run(&folder, "gh: not to be asked", REPOSITORY);
         assert_eq!(code, Some(3));
         assert!(err.contains("'log.json' is already there"), "{err}");
+    }
+
+    #[test]
+    fn a_page_that_is_not_full_can_have_another_one() {
+        let folder = folder("pages");
+        let page =
+            |number| format!("repos_tidepool_tidepool_pulls_3_reviews_per_page_100_page_{number}");
+        let first = std::fs::read_to_string(folder.join("answers").join(page(1))).unwrap();
+        let second = first
+            .replace("\"id\":31", "\"id\":33")
+            .replace("\"id\":32", "\"id\":34");
+        std::fs::write(folder.join("answers").join(page(2)), second).unwrap();
+        let (_, out, err) = run(&folder, "", REPOSITORY);
+        assert!(out.starts_with("16 events of 9 objects"), "{out}{err}");
     }
 
     #[test]
@@ -132,6 +152,7 @@ cat "$file"
     #[test]
     fn what_cannot_work_is_said_before_anything_is_read() {
         let folder = folder("early");
+        std::os::unix::fs::symlink("nowhere", folder.join("gone.json")).unwrap();
         for (since, out, code, expected) in [
             (
                 "2026-03-01",
@@ -139,7 +160,15 @@ cat "$file"
                 5,
                 "the folder of 'none/log.json' is not there",
             ),
-            ("9999-12-31", "log.json", 2, "is out of range"),
+            ("9999-12-31", "log.json", 2, "has not come yet"),
+            ("2999-01-01", "log.json", 2, "has not come yet"),
+            (
+                "2026-03-01T12:00",
+                "log.json",
+                2,
+                "write the day as 2026-12-01",
+            ),
+            ("2026-03-01", "gone.json", 3, "'gone.json' is already there"),
         ] {
             let done = command(&folder, "", since, out).unwrap();
             let err = String::from_utf8(done.stderr).unwrap();

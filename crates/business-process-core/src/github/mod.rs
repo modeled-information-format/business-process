@@ -15,6 +15,15 @@ use log::{Kind, NewEvent};
 /// The most items that GitHub gives on one page.
 const PAGE: usize = 100;
 
+/// What GitHub answers.
+#[derive(Clone, Debug)]
+pub struct Answer {
+    /// The answer itself.
+    pub body: Value,
+    /// Whether GitHub says that another page follows. A page that is not full can have one.
+    pub has_next: bool,
+}
+
 /// Where the records come from: GitHub, or a stand-in in a test.
 pub trait GitHub {
     /// The answer to a read request, for a path such as `repos/tidepool/tidepool/releases`.
@@ -22,7 +31,7 @@ pub trait GitHub {
     /// # Errors
     ///
     /// Fails if GitHub does not answer, or refuses.
-    fn get(&self, path: &str) -> Result<Value, GitHubError>;
+    fn get(&self, path: &str) -> Result<Answer, GitHubError>;
 }
 
 /// The name of a repository, as `owner/name`.
@@ -88,6 +97,19 @@ struct Releases {
     by_commit: BTreeMap<String, String>,
 }
 
+/// A release that was published before another one.
+struct Earlier<'a> {
+    tag: &'a str,
+    /// Why it is not known which commits it was the first to hold, if so.
+    gap: Option<String>,
+    /// Releases of which it holds every commit. Others may be missing here.
+    holds: BTreeSet<&'a str>,
+}
+
+/// The commits that one release has and another does not, and whether it holds all of the other.
+/// Or why that is not known.
+type Compared = Result<(BTreeSet<String>, bool), String>;
+
 /// What a workflow run belongs to by its commit: pull requests, and the releases that hold them.
 type Pulls = BTreeMap<String, BTreeSet<String>>;
 
@@ -100,6 +122,17 @@ impl Reader<'_> {
         part: Option<&str>,
         is_old: impl Fn(&Value) -> bool,
     ) -> Result<Vec<Value>, GitHubError> {
+        self.read(path, part, is_old, |_| ())
+    }
+
+    /// As `list`, and `look` gets each whole answer.
+    fn read(
+        &self,
+        path: &str,
+        part: Option<&str>,
+        is_old: impl Fn(&Value) -> bool,
+        mut look: impl FnMut(&Value),
+    ) -> Result<Vec<Value>, GitHubError> {
         let mut all = Vec::new();
         let mut seen = BTreeSet::new();
         for page in 1.. {
@@ -109,13 +142,14 @@ impl Reader<'_> {
                 self.repository
             );
             let answer = self.github.get(&path)?;
-            let items = part.map_or(&answer, |part| &answer[part]);
+            look(&answer.body);
+            let items = part.map_or(&answer.body, |part| &answer.body[part]);
             let items = items.as_array().ok_or(GitHubError::Form { path })?;
-            let new: Vec<&Value> = items.iter().take_while(|item| !is_old(item)).collect();
-            let is_last = new.len() < PAGE;
+            let new = items.iter().take_while(|item| !is_old(item));
+            let is_last = !answer.has_next || new.clone().count() < items.len();
             let mut is_first =
                 |item: &Value| seen.insert(["id", "sha"].map(|n| item[n].to_string()));
-            all.extend(new.into_iter().filter(|item| is_first(item)).cloned());
+            all.extend(new.filter(|item| is_first(item)).cloned());
             if is_last {
                 break;
             }
@@ -135,24 +169,26 @@ impl Reader<'_> {
             (all.iter()).partition(|r| r["draft"] == Value::Bool(true));
         log.left_out(drafts.len(), "draft release");
         published.sort_by_key(|r| time(&r["published_at"]));
-        let mut before = None;
+        let mut before = Vec::new();
         for release in published {
             let tag = text(release, "tag_name");
             let object = format!("{}@{tag}", self.repository);
             // Also for the releases that are too old, so that a later one does not claim their
             // commits when an older line gets a release in between
-            let (commits, gap) = self.new_commits(before.replace(tag), tag)?;
-            for commit in &commits {
-                let first = found.by_commit.entry(text(commit, "sha").to_owned());
+            let (commits, this) = self.new_commits(&before, tag)?;
+            for commit in commits {
+                let first = found.by_commit.entry(commit);
                 first.or_insert_with(|| object.clone());
             }
+            let gap = this.gap.clone();
+            before.push(this);
             if self.is_before(release, "published_at") {
                 continue;
             }
             log.object(&object, Kind::Release);
             if let Some(gap) = gap {
                 log.note(format!(
-                    "{object}: {gap}, so its pull requests are not known"
+                    "{object}: its pull requests are not known, because {gap}"
                 ));
             }
             log.event(NewEvent {
@@ -172,23 +208,67 @@ impl Reader<'_> {
         Ok(found)
     }
 
-    /// The commits of a release that the one before it does not have, or why they are not known.
-    fn new_commits(
+    /// The commits of a release that no earlier one has, or why they are not known.
+    ///
+    /// The release is compared with the one before it. What an earlier one holds is taken out by
+    /// its own commits. Where those are not known, another comparison takes them out, unless the
+    /// release before this one came after them on the same line.
+    fn new_commits<'a>(
         &self,
-        earlier: Option<&str>,
-        tag: &str,
-    ) -> Result<(Vec<Value>, Option<String>), GitHubError> {
-        let Some(earlier) = earlier else {
-            return Ok((Vec::new(), Some("the first release".to_owned())));
+        before: &[Earlier<'a>],
+        tag: &'a str,
+    ) -> Result<(BTreeSet<String>, Earlier<'a>), GitHubError> {
+        let mut this = Earlier {
+            tag,
+            gap: None,
+            holds: BTreeSet::new(),
         };
-        let path = format!("compare/{}...{}", encoded(earlier), encoded(tag));
-        match self.list(&path, Some("commits"), |_| false) {
-            Err(GitHubError::NotFound { .. } | GitHubError::Failed { .. }) => {
-                let gap = format!("GitHub cannot compare it with {earlier}");
-                Ok((Vec::new(), Some(gap)))
-            },
-            commits => Ok((commits?, None)),
+        let Some((last, older)) = before.split_last() else {
+            this.gap = Some("it is the first release".to_owned());
+            return Ok((BTreeSet::new(), this));
+        };
+        let unknown = (older.iter()).filter(|r| r.gap.is_some() && !last.holds.contains(r.tag));
+        let mut new: Option<BTreeSet<String>> = None;
+        for earlier in std::iter::once(last).chain(unknown) {
+            let (commits, is_after) = match self.compare(earlier.tag, tag)? {
+                Ok(compared) => compared,
+                Err(gap) => {
+                    this.gap = Some(gap);
+                    return Ok((BTreeSet::new(), this));
+                },
+            };
+            if is_after {
+                this.holds.insert(earlier.tag);
+                this.holds.extend(&earlier.holds);
+            }
+            new = Some(match new {
+                Some(new) => new.intersection(&commits).cloned().collect(),
+                None => commits,
+            });
         }
+        Ok((new.unwrap_or_default(), this))
+    }
+
+    /// The commits that a release has and an earlier one does not, and whether it holds all of the
+    /// earlier one. Or why GitHub does not say.
+    fn compare(&self, earlier: &str, tag: &str) -> Result<Compared, GitHubError> {
+        let path = format!("compare/{}...{}", encoded(earlier), encoded(tag));
+        let mut is_after = false;
+        let look =
+            |answer: &Value| is_after |= matches!(text(answer, "status"), "ahead" | "identical");
+        Ok(match self.read(&path, Some("commits"), |_| false, look) {
+            Ok(commits) => {
+                let commits = commits.iter().map(|commit| text(commit, "sha").to_owned());
+                Ok((commits.collect(), is_after))
+            },
+            Err(GitHubError::NotFound { .. }) => {
+                Err(format!("GitHub cannot compare it with {earlier}"))
+            },
+            Err(GitHubError::Failed { .. }) => Err(format!(
+                "GitHub failed to compare it with {earlier}, which may work another time"
+            )),
+            Err(error) => return Err(error),
+        })
     }
 
     fn pull_requests(
@@ -317,13 +397,18 @@ impl Reader<'_> {
             let of_tag = (releases.by_tag.get(text(&run, "head_branch")))
                 .filter(|_| matches!(text(&run, "event"), "push" | "release"));
             let mut objects = BTreeSet::from([object.clone()]);
-            objects.extend(of_commit.into_iter().flatten().chain(of_tag).cloned());
+            // Two releases can have one commit. Then the tag says which of them the run is for
+            let is_other = |object: &&String| {
+                of_tag.is_some() && releases.by_tag.values().any(|release| release == *object)
+            };
+            let of_commit = of_commit.into_iter().flatten();
+            objects.extend(of_commit.filter(|o| !is_other(o)).chain(of_tag).cloned());
             let last = run["run_attempt"].as_u64().unwrap_or(1);
             for number in 1..last {
                 let path = format!("repos/{object}/attempts/{number}");
                 let attempt = match self.github.get(&path) {
                     Err(GitHubError::NotFound { .. }) => Value::Null,
-                    answer => answer?,
+                    answer => answer?.body,
                 };
                 self.attempt(&activity, &run, (number, &attempt), &objects, log);
             }

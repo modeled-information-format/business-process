@@ -6,7 +6,7 @@ mod github {
     use std::collections::BTreeMap;
 
     use business_process_core::{
-        EventLog, GitHub, GitHubError, GitHubLog, Repository, export_github,
+        Answer, EventLog, GitHub, GitHubError, GitHubLog, Repository, export_github,
     };
     use serde_json::{Value, json};
 
@@ -23,7 +23,7 @@ mod github {
     }
 
     impl GitHub for StandIn {
-        fn get(&self, path: &str) -> Result<Value, GitHubError> {
+        fn get(&self, path: &str) -> Result<Answer, GitHubError> {
             self.asked.borrow_mut().push(path.to_owned());
             if self
                 .limit
@@ -35,9 +35,15 @@ mod github {
                 let (path, reason) = (path.to_owned(), "too large".to_owned());
                 return Err(GitHubError::Failed { path, reason });
             }
+            let (list, page) = path.rsplit_once("page=").unwrap_or((path, ""));
+            let next = page.parse().map_or(0, |page: usize| page + 1);
             let found = self.answers.get(path).cloned();
-            found.ok_or_else(|| GitHubError::NotFound {
+            let not_found = || GitHubError::NotFound {
                 path: path.to_owned(),
+            };
+            Ok(Answer {
+                body: found.ok_or_else(not_found)?,
+                has_next: self.answers.contains_key(&format!("{list}page={next}")),
             })
         }
     }
@@ -203,26 +209,30 @@ mod github {
     #[test]
     fn a_release_that_cannot_be_compared_is_named() {
         let mut github = records();
-        github
-            .answers
-            .retain(|path, _| !path.contains("v1.0.0...v1.0.1"));
-        let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
-        let mut notes = export(&github).unwrap().notes();
+        (github.answers).retain(|path, _| !path.contains("v1.0.0...v1.0.1"));
+        let not_known = "its pull requests are not known, because";
+        // What v1.0.1 was the first to hold is not known, so v1.1.0 may not have it either
+        let notes = export(&github).unwrap().notes();
         assert_eq!(
-            notes.pop().unwrap(),
-            "tidepool/tidepool@v1.0.1: GitHub cannot compare it with v1.0.0, so its pull requests are not known"
+            notes[5..],
+            [
+                format!(
+                    "tidepool/tidepool@v1.0.1: {not_known} GitHub cannot compare it with v1.0.0"
+                ),
+                format!(
+                    "tidepool/tidepool@v1.1.0: {not_known} GitHub cannot compare it with v1.0.0"
+                ),
+            ]
         );
-        github
-            .answers
-            .get_mut(releases)
-            .unwrap()
-            .as_array_mut()
-            .unwrap()
-            .pop();
-        let mut notes = export(&github).unwrap().notes();
+        let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
+        let all = github.answers.get_mut(releases).unwrap().as_array_mut();
+        all.unwrap().pop();
+        let notes = export(&github).unwrap().notes();
         assert_eq!(
-            notes.pop().unwrap(),
-            "tidepool/tidepool@v1.0.1: the first release, so its pull requests are not known"
+            notes[5..],
+            [format!(
+                "tidepool/tidepool@v1.0.1: {not_known} it is the first release"
+            )]
         );
     }
 
@@ -237,7 +247,7 @@ mod github {
         assert_eq!(
             log.notes()
                 .iter()
-                .filter(|n| n.contains("cannot compare"))
+                .filter(|n| n.contains("failed to compare"))
                 .count(),
             2
         );
@@ -266,6 +276,44 @@ mod github {
             .unwrap()
             .to_ocel();
         assert!(events(&log).contains(&"03-04T10:00 #2/merged #2".to_owned()));
+    }
+
+    #[test]
+    fn what_the_first_release_may_hold_is_not_given_to_a_later_one() {
+        let mut github = records();
+        let mut set = |path: &str, answer| {
+            let path = format!("repos/tidepool/tidepool/{path}?per_page=100&page=1");
+            github.answers.insert(path, answer);
+        };
+        // v1.0.1 is of an older line than v1.0.0, so v1.1.0 has the commits of v1.0.0 again
+        let commits = |all: &[&str]| {
+            let all: Value = all.iter().map(|sha| json!({"sha": sha})).collect();
+            json!({"status": "diverged", "commits": all})
+        };
+        set("compare/v1.0.0...v1.0.1", commits(&["b1"]));
+        set("compare/v1.0.1...v1.1.0", commits(&["c1", "c2", "c3"]));
+        set("compare/v1.0.0...v1.1.0", commits(&["b1", "c2", "c3"]));
+        let log = export(&github).unwrap().to_ocel();
+        let all = events(&log);
+        assert!(
+            all.contains(&"03-04T10:00 #2/merged #2".to_owned()),
+            "{all:?}"
+        );
+        assert!(
+            all.contains(&"03-09T10:00 #3/merged #3 @v1.1.0".to_owned()),
+            "{all:?}"
+        );
+    }
+
+    #[test]
+    fn a_run_belongs_to_the_release_of_its_tag_and_not_to_another_of_the_same_commit() {
+        let mut github = records();
+        let runs = "repos/tidepool/tidepool/actions/runs?per_page=100&page=1";
+        let run = &mut github.answers.get_mut(runs).unwrap()["workflow_runs"][2];
+        run["head_branch"] = json!("v1.0.1");
+        let log = export(&github).unwrap().to_ocel();
+        let expected = "03-10T11:50 /actions/runs/90/attempts/2 #3 /actions/runs/90 @v1.0.1";
+        assert!(events(&log).contains(&expected.to_owned()));
     }
 
     #[test]

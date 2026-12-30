@@ -16,7 +16,7 @@ mod splits;
 pub use error::CheckError;
 pub use evidence::{Strength, evidence_strength};
 pub use flow::{Flow, Gateway, Step};
-pub use github::{GitHub, GitHubError, GitHubLog, Repository, export_github};
+pub use github::{Answer, GitHub, GitHubError, GitHubLog, Repository, export_github};
 pub use log::{EventLog, LogError, Question, RunRecord, Summary};
 pub use records::Records;
 pub use rules::check_processes;
