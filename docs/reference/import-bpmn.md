@@ -37,7 +37,7 @@ The import then runs [the same check](../../README.md#check-everything) as `busi
 
 - **BPMN has no place for it:** who owns the process, or the responsibility of a system.
 - **The file does not say it:** a step in no lane, or a subprocess without steps.
-- **The import does not read it:** a performer that a step names itself, the data that a step gives, or the lane of a subprocess for the steps in it. The report names the first two in `left_out`.
+- **The import does not read it:** for example a performer that is an expression, or a result without a name. The report names it in `left_out`.
 - **The process itself has a gap:** a step that no start event leads to, or branches that meet without a join. Correct this together with those who do the work.
 
 After you have changed the records, run `business-process check` again.
@@ -48,6 +48,8 @@ After you have changed the records, run `business-process check` again.
 |---|---|
 | A process | A process definition. Its documentation is the `purpose`. If it has no name, the name of its pool counts |
 | A lane | A role. In a file of ours, `mif:type` can say that it is a system or an organization unit. The lane `Not stated` is nobody, unless somebody gave it another name |
+| A `performer`, `humanPerformer` or `potentialOwner` of a task | A role that does the activity, beside the lane. It has to be a `resource` or a lane of the file. A `resource` with the name of a lane is taken for the same role |
+| A data output of a task, or a data object that it writes | One of the `work_outputs` of the activity. The name of the data object counts first. In a file of ours, the `done_when` and the `allowed_values` return too |
 | User task, manual task, business rule task | An activity: `user`, `manual`, `rule` |
 | Service task, script task | An activity: `service` |
 | Any other task | An activity: `not-stated` |
@@ -62,6 +64,10 @@ After you have changed the records, run `business-process check` again.
 | The condition of such a flow | The `test`, if it is one comparison in FEEL as `export-bpmn` writes it, and the ontology allows it. Else its text is the `condition` |
 | Documentation | The `instructions` of an activity, the `question` of a decision, the `handling` of an exception |
 
+**A step in a subprocess** that has no lane and no performer of its own gets the lane of the subprocess. BPMN does not state this rule, so the report names each such step.
+
+**Not read:** what a task needs, a data store, the state of a data object, and a `resourceRole`, as it does not say which part somebody has.
+
 The `entity_id` of a record is the `id` of its element. If the element names its record, as in our own files, that record returns with its `id` and its `entity_id`. If somebody copied such a step in a BPMN tool, the copy names the same record. Then the step that still has the `id` from the export keeps the record, or else the first one. Each other one becomes a new record, and the report says so. An exception at the border of two activities stays one record, as the export draws it at both, unless somebody changed one of them.
 
 The file can come from a stranger. So the address of a record may only have letters, digits, `.`, `_`, `:` and `-`, and no text of the file is read as Markdown. No name and no other attribute may have more than 2000 bytes.
@@ -73,7 +79,7 @@ The drawing is not read. A new export makes a new one.
 | Name | What it holds |
 |---|---|
 | `processes` | The `entity_id` of each definition |
-| `read` | How many activities, decisions, events, exceptions, flows and lanes were read |
+| `read` | How many activities, decisions, events, exceptions, flows, lanes and results were read, and how many performers have no lane |
 | `read_otherwise` | What the records say in another way than the file, or what had to be assumed |
 | `left_out` | What is in the file and not in the records. Every element and every attribute that was not read is named |
 | `still_missing` | Every problem that `check` finds in the new records. The error output ends with their number |

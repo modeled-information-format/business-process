@@ -47,7 +47,7 @@ PERFORMED = {"process-activity": "activity-performed-by", "decision-point": "dec
 UNNAMED = "The definition does not name it with `has-element`"
 # These entries are about the drawing, and the way back is right in spite of them
 STAYS = ("The record of this step is retired", "The records do not say who is responsible", "The records state no condition",
-         "The text of a record", "In BPMN 2.0.2, an event-based decision", UNNAMED)
+         "The text of a record", "A result of the work", "The `allowed_values` of a result", "Several do it", "In BPMN 2.0.2, an event-based decision", UNNAMED)
 
 
 def allowed(report):
@@ -82,18 +82,16 @@ def contents(data):
     return found
 
 
-def unexplained(missing, losses, before):
+def unexplained(missing, losses):
     """The problems that do not follow from a loss that the export names: such a one is a fault of the import."""
     lost = {}
     for entry in losses["lost"]:
         lost.setdefault(entry["what"].split(" of a ")[0], set()).update(entry["elements"])
-    gives = {output["label"] for one in lost.get("`work_outputs`", ()) for output in before[one]["entity"]["work_outputs"]}
     stand_in = set().union(*(found for what, found in lost.items() if what.startswith("A link to a stand-in")))
     follows = {
         r"has no process-owned-by link": lambda one, _: one in lost.get("The links `process-owned-by`", ()),
         r"has no activity-performed-by link": lambda one, _: one in stand_in,
         r"missing-attribute at entity\.(\w+): .*": lambda one, field: one in lost.get(f"`{field}`", ()),
-        r"outcome .* tests (.*), which no earlier step of the process gives": lambda _, label: label in gives,
     }
     def is_explained(entry):
         for text, is_so in follows.items():
@@ -238,8 +236,6 @@ class ImportBpmn(unittest.TestCase):
     def test_the_import_lists_every_problem_that_the_check_finds(self):
         _, invoice, report = self.out_and_back(ROOT / "examples/supplier-invoice", "PAY", "invoice")
         self.assertEqual(report["still_missing"], [
-            {"what": "outcome Agree tests Match result, which no earlier step of the process gives", "elements": ["PAY-D1"]},
-            {"what": "outcome Differ tests Match result, which no earlier step of the process gives", "elements": ["PAY-D1"]},
             {"what": "has no process-owned-by link", "elements": ["PAY"]}])
         self.assertEqual(report["still_missing"], self.problems(invoice))
 
@@ -250,15 +246,13 @@ class ImportBpmn(unittest.TestCase):
                 # The roles of that account are in the folder of the first one
                 self.assertEqual(bool(already), name == "second-account")
                 losses, folder, report = self.out_and_back(ROOT / path, process, name)
-                before = {one["entity"]["entity_id"]: one for one in front(ROOT / path)}
                 self.assertEqual(report["still_missing"], self.problems(folder))
                 new = [one for one in report["still_missing"] if one not in already]
-                self.assertEqual(unexplained(new, losses, before), [])
+                self.assertEqual(unexplained(new, losses), [])
 
     def test_a_fault_of_the_import_is_not_taken_for_something_that_is_missing(self):
         records = ROOT / "examples/supplier-invoice"
         losses, folder, report = self.out_and_back(records, "PAY", "good")
-        before = {one["entity"]["entity_id"]: one for one in front(records)}
         step = next(one for one in front(folder) if one["entity"]["entity_id"] == "PAY-A3")
         faults = {
             "another version": lambda text: text.replace('version: "0.3.0"', 'version: "0.2.0"'),
@@ -275,7 +269,7 @@ class ImportBpmn(unittest.TestCase):
                     (damaged / file.name).write_text(damage(file.read_text()))
                 found = self.problems(damaged)
                 self.assertNotEqual(found, report["still_missing"], "the damage changed nothing")
-                self.assertNotEqual(unexplained(found, losses, before), [])
+                self.assertNotEqual(unexplained(found, losses), [])
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
   <bpmn:collaboration id="P_collaboration">
     <bpmn:participant id="P_pool" name="Take in a &quot;fragile&quot; &amp; heavy &lt;parcel&gt;" processRef="P"/>
   </bpmn:collaboration>
+  <bpmn:resource id="resource_DRIVER" name="Driver" mif:record="urn:mif:DRIVER" mif:entity="DRIVER" mif:type="role"/>
+  <bpmn:resource id="resource_CLERK" name="Clerk" mif:record="urn:mif:CLERK" mif:entity="CLERK" mif:type="role"/>
   <bpmn:process id="P" name="Take in a &quot;fragile&quot; &amp; heavy &lt;parcel&gt;" isExecutable="false" mif:record="urn:mif:P" mif:entity="P">
     <bpmn:documentation id="P_exception_X4">The door is locked
 Wait</bpmn:documentation>
@@ -34,6 +36,12 @@ and wait</bpmn:documentation>
       <bpmn:incoming>X2_to__1-A</bpmn:incoming>
       <bpmn:incoming>S_to__1-A</bpmn:incoming>
       <bpmn:outgoing>_1-A_to_G</bpmn:outgoing>
+      <bpmn:performer id="_1-A_performer_1">
+        <bpmn:resourceRef>resource_DRIVER</bpmn:resourceRef>
+      </bpmn:performer>
+      <bpmn:performer id="_1-A_performer_2">
+        <bpmn:resourceRef>resource_CLERK</bpmn:resourceRef>
+      </bpmn:performer>
     </bpmn:manualTask>
     <bpmn:parallelGateway id="G" name="Do both" gatewayDirection="Diverging" mif:record="urn:mif:G" mif:entity="G">
       <bpmn:incoming>_1-A_to_G</bpmn:incoming>
@@ -106,6 +114,23 @@ Use a lamp</bpmn:documentation>
       <bpmn:incoming>G_to_C</bpmn:incoming>
       <bpmn:incoming>X1_to_C</bpmn:incoming>
       <bpmn:outgoing>C_to_J</bpmn:outgoing>
+      <bpmn:ioSpecification id="C_results">
+        <bpmn:dataOutput id="C_result_1" name="Photo &quot;1&quot;">
+          <bpmn:documentation id="C_result_1_value_1">sharp</bpmn:documentation>
+          <bpmn:documentation id="C_result_1_value_2">dark</bpmn:documentation>
+        </bpmn:dataOutput>
+        <bpmn:dataOutput id="C_result_2" name="Photo &quot;1&quot;"/>
+        <bpmn:dataOutput id="C_result_3" name="Size">
+          <bpmn:documentation id="C_result_3_done_when">It is
+written down</bpmn:documentation>
+        </bpmn:dataOutput>
+        <bpmn:inputSet id="C_inputs"/>
+        <bpmn:outputSet id="C_outputs">
+          <bpmn:dataOutputRefs>C_result_1</bpmn:dataOutputRefs>
+          <bpmn:dataOutputRefs>C_result_2</bpmn:dataOutputRefs>
+          <bpmn:dataOutputRefs>C_result_3</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
     </bpmn:serviceTask>
     <bpmn:intermediateCatchEvent id="T1" name="The owner calls" mif:record="urn:mif:T1" mif:entity="T1">
       <bpmn:documentation id="T1_exception_X5">The line is dead</bpmn:documentation>
