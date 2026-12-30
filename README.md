@@ -184,7 +184,7 @@ cargo run --quiet -- import-desktop fixtures/desktop-samples/good.xes \
   --records examples/supplier-invoice --out new-evidence \
   --id EV-03 --source-ref urn:example:desktop-sample-1 \
   --informant-role "Accounts clerk" --legal-basis "Invented for a test" \
-  --participation-agreed yes --sensitivity Internal --delete-after 2026-06-30
+  --participation-agreed yes --sensitivity Internal --delete-after 2099-12-31
 ```
 
 It refuses a file that holds more than the names of steps, their times and the applications, or anything outside the marks. Step names that the process does not have never reach the record. The output says which links to add. Do an impact assessment before you record anyone. [What import-desktop reads, refuses and writes](docs/reference/import-desktop.md) has the form of the file, every reason to refuse, and what a person has to state.

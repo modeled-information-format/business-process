@@ -18,7 +18,7 @@ mod import_desktop {
         ("--legal-basis", "Invented for a test"),
         ("--participation-agreed", "yes"),
         ("--sensitivity", "Internal"),
-        ("--delete-after", "2026-06-30"),
+        ("--delete-after", "2099-12-31"),
     ];
 
     fn root() -> PathBuf {
@@ -183,6 +183,13 @@ mod import_desktop {
                 "a record has the entity_id 'EV-01' already",
             ),
             (
+                "--id",
+                "ev-01",
+                "a record has the entity_id 'EV-01' already",
+            ),
+            ("--id", " EV-03", "starts or ends with a blank"),
+            ("--delete-after", "2026-03-02", "--delete-after is over"),
+            (
                 "--delete-after",
                 "2026-03-01",
                 "--delete-after is before the recording",
@@ -221,8 +228,6 @@ mod import_desktop {
             assert_eq!(done.status.code(), Some(2), "{left_out}");
             assert!(String::from_utf8(done.stderr).unwrap().contains(left_out));
         }
-        let done = sample("good.xes", &out, &[("--delete-after", "2026-03-02")]);
-        assert_eq!(done.code, Some(1), "{}", done.err);
         let again = place("not-applicable").join("new");
         let done = sample(
             "good.xes",
@@ -256,9 +261,8 @@ mod import_desktop {
         assert_eq!(std::fs::read_dir(&out).unwrap().count(), 0);
     }
 
-    #[test]
-    fn names_are_those_of_the_records_and_not_those_of_the_recording() {
-        let folder = place("names");
+    /// A process with shared, listed and retired names, and a step that another process describes.
+    fn write_repair(folder: &Path) {
         std::fs::create_dir_all(folder.join("records/.mif")).unwrap();
         let config = folder.join("records/.mif/config.yaml");
         std::fs::write(config, "linked_bundles: []\n").unwrap();
@@ -271,11 +275,12 @@ mod import_desktop {
                 .extend(entity.as_object().unwrap().clone());
             json!({"id": id, "entity": whole, "relationships": links})
         };
-        let elements: Vec<Value> = ["a", "b", "c", "d", "b"].map(link).into();
+        let inside: Vec<Value> = ["f", "c"].map(link).into();
+        let elements: Vec<Value> = ["a", "b", "c", "d", "e", "g", "b"].map(link).into();
         for (file, front) in [
             (
                 "p",
-                json!({"id": "p", "entity": {"entity_type": "process-definition", "name": "Repair"}, "relationships": elements}),
+                json!({"id": "p", "entity": {"entity_type": "process-definition", "entity_id": "P", "name": "Repair"}, "relationships": elements}),
             ),
             (
                 "a",
@@ -291,9 +296,34 @@ mod import_desktop {
             ),
             (
                 "c",
-                step("c", json!({"entity_id": "C", "name": "Pack"}), json!([])),
+                step(
+                    "c",
+                    json!({"entity_id": "C", "name": "Pack"}),
+                    json!([{"type": "decomposed-as", "target": "urn:mif:q"}]),
+                ),
             ),
             ("d", step("d", json!({"name": "Send"}), json!([]))),
+            (
+                "e",
+                step(
+                    "e",
+                    json!({"entity_id": "E", "name": "Send", "status": "retired"}),
+                    json!([]),
+                ),
+            ),
+            (
+                "f",
+                step("f", json!({"entity_id": "F", "name": "Fold"}), json!([])),
+            ),
+            // No activity, so its name is no step
+            (
+                "g",
+                json!({"id": "g", "entity": {"entity_type": "process-event", "entity_id": "G", "name": "Weigh *it*"}}),
+            ),
+            (
+                "q",
+                json!({"id": "q", "entity": {"entity_type": "process-definition", "entity_id": "Q", "name": "Pack it"}, "relationships": inside}),
+            ),
             (
                 "s",
                 json!({"id": "s", "entity": {"entity_type": "system", "entity_id": "S", "name": "Scales"}}),
@@ -302,6 +332,12 @@ mod import_desktop {
             let text = format!("---\n{front}\n---\n");
             std::fs::write(folder.join(format!("records/{file}.md")), text).unwrap();
         }
+    }
+
+    #[test]
+    fn names_are_those_of_the_records_and_not_those_of_the_recording() {
+        let folder = place("names");
+        write_repair(&folder);
         let event = |(name, application): (&str, &str)| {
             let application = if application.is_empty() {
                 String::new()
@@ -318,6 +354,7 @@ mod import_desktop {
             ("Weigh *it*", ""),
             ("Pack", "scales"),
             ("Send", ""),
+            ("Fold", ""),
             ("Recording ended", ""),
         ];
         let events: String = events.map(event).concat();
@@ -329,7 +366,7 @@ mod import_desktop {
             &folder.join("sample.xes"),
             &folder.join("records"),
             &out,
-            &[],
+            &[("--process", "P")],
         );
         assert_eq!((done.code, done.err.as_str()), (Some(1), ""));
         let shown: Value = serde_json::from_str(&done.out).unwrap();
@@ -339,13 +376,16 @@ mod import_desktop {
             one["activities"][1],
             json!({"event": 5, "activity": "urn:mif:d"})
         );
+        // It belongs to the process that describes a step of this one
+        assert_eq!(one["activities"][2], json!({"event": 6, "activity": "F"}));
         assert_eq!(one["unknown_steps"], json!([3]));
         assert_eq!(one["unknown_applications"], json!([4]));
         assert_eq!(one["shared_names"], json!([4]));
         // A name of two activities does not say which of them the recording shows
-        assert_eq!(shown["links"].as_array().unwrap().len(), 2);
+        assert_eq!(shown["links"].as_array().unwrap().len(), 3);
         let text = record(&out.join("ev-03.md"));
-        let list = "1. Weigh \\*it\\* (A), in Scales\n2. Pack (B) or Pack (C)\n3. Send\n";
+        let list =
+            "1. Weigh \\*it\\* (A), in Scales\n2. Pack (B) or Pack (C)\n3. Send\n4. Fold (F)\n";
         assert!(text.contains(list), "{text}");
         assert!(
             !text.contains("scale\n") && !text.contains("Jane"),

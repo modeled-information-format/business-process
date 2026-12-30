@@ -18,7 +18,7 @@ import rust
 SAMPLES = ROOT / "fixtures" / "desktop-samples"
 STATED = {"--id": "EV-03", "--source-ref": "urn:example:desktop-sample-1", "--informant-role": "Accounts clerk",
           "--legal-basis": "Invented for a test", "--participation-agreed": "yes", "--sensitivity": "Internal",
-          "--delete-after": "2026-06-30"}
+          "--delete-after": "2099-12-31"}
 
 
 class DesktopImport(unittest.TestCase):

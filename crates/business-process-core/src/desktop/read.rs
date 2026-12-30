@@ -26,6 +26,21 @@ const EXTENSIONS: [[&str; 3]; 2] = [
     ["Time", "time", "http://www.xes-standard.org/time.xesext"],
 ];
 
+const XES: &str = "http://www.xes-standard.org/";
+const VERSIONS: [&str; 4] = ["1.0", "2.0", "1849-2016", "1849-2023"];
+
+/// Attributes of XES that a message may name. Any other key can be content itself.
+const USUAL: [&str; 8] = [
+    "concept:instance",
+    "identity:id",
+    "lifecycle:model",
+    "lifecycle:state",
+    "lifecycle:transition",
+    "org:group",
+    "org:resource",
+    "org:role",
+];
+
 /// One step between the marks.
 #[derive(Debug)]
 pub(super) struct Step {
@@ -38,8 +53,9 @@ pub(super) struct Step {
 /// One recording, from mark to mark.
 #[derive(Debug)]
 pub(super) struct Recording {
-    /// The day on which it started, where the worker was.
+    /// The day on which it started, as its time gives it: where the worker was, or in UTC.
     pub(super) day: Date,
+    pub(super) end: Timestamp,
     /// The number of its events, with the marks.
     pub(super) events: usize,
     pub(super) steps: Vec<Step>,
@@ -68,8 +84,21 @@ pub(super) fn read(text: &str) -> Result<Vec<Recording>, DesktopError> {
         });
     }
     let beside = || more("the file", "holds something beside its recordings");
+    // A prefix or an address of a namespace can hold anything
+    let declares_more = |node: Node<'_, '_>| {
+        (node.namespaces()).any(|one| {
+            one.uri() != roxmltree::NS_XML_URI && (one.name().is_some() || one.uri() != XES)
+        })
+    };
+    if document.descendants().any(declares_more) {
+        return Err(more(
+            "the file",
+            "declares an XML namespace other than that of XES",
+        ));
+    }
     let is_expected = log.attributes().all(|one| match one.name() {
-        "xes.version" => (one.value().bytes()).all(|b| b.is_ascii_digit() || b".-".contains(&b)),
+        _ if one.namespace().is_some() => false,
+        "xes.version" => VERSIONS.contains(&one.value()),
         "xes.features" => matches!(one.value(), "" | "nested-attributes"),
         _ => false,
     });
@@ -157,7 +186,7 @@ fn event(node: Node<'_, '_>, place: &str) -> Result<Event, DesktopError> {
         let expected = [NAME, TIME, APPLICATION].into_iter().zip(&mut found);
         let Some(((_, kind), slot)) = expected.into_iter().find(|((name, _), _)| *name == key)
         else {
-            return Err(unexpected(place, key));
+            return Err(unexpected(place, part, key));
         };
         if part.tag_name().name() != kind {
             let what = format!("holds the attribute '{key}' as another kind of value");
@@ -193,13 +222,14 @@ fn foreign(place: &str) -> DesktopError {
     more(place, "holds something that is no attribute of XES")
 }
 
-/// Names the attribute, unless its name looks like content.
-fn unexpected(place: &str, key: &str) -> DesktopError {
-    let is_usual = |b: u8| b.is_ascii_alphanumeric() || b":._-".contains(&b);
-    if key.len() <= 40 && key.bytes().all(is_usual) {
+/// Names the attribute if it is one of XES, and otherwise its line.
+fn unexpected(place: &str, part: Node<'_, '_>, key: &str) -> DesktopError {
+    if USUAL.contains(&key) {
         return more(place, &format!("holds the attribute '{key}'"));
     }
-    more(place, "holds an attribute with an unusual name")
+    let line = part.document().text_pos_at(part.range().start).row;
+    let what = format!("holds an attribute that is not allowed, at line {line}");
+    more(place, &what)
 }
 
 /// The steps of a recording that starts and ends with its marks.
@@ -243,7 +273,7 @@ fn recording(events: Vec<Event>, place: &str) -> Result<Recording, DesktopError>
     if to < 2 {
         return marks(place.to_owned(), "has no step between its marks");
     }
-    let (day, number) = (start.day, events.len());
+    let (day, moment, number) = (start.day, end.moment, events.len());
     let between = (1..).zip(events).skip(1).take(to - 1);
     let step = |(event, one): (usize, Event)| Step {
         event,
@@ -252,6 +282,7 @@ fn recording(events: Vec<Event>, place: &str) -> Result<Recording, DesktopError>
     };
     Ok(Recording {
         day,
+        end: moment,
         events: number,
         steps: between.map(step).collect(),
     })

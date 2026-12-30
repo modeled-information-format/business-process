@@ -6,11 +6,12 @@
 mod error;
 mod read;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write as _;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -65,6 +66,9 @@ impl Statement {
             return Err(DesktopError::Empty { option });
         }
         let id = &self.entity_id;
+        if id.trim() != id {
+            return Err(DesktopError::BlankId { id: id.clone() });
+        }
         if id.contains(|sign: char| matches!(sign, '/' | '\\') || sign.is_control()) {
             return Err(DesktopError::FileName { id: id.clone() });
         }
@@ -135,16 +139,19 @@ impl<'a> DesktopImport<'a> {
     /// # Errors
     ///
     /// Fails if [`Statement::check`] does, if the process is not clear, if a record has the
-    /// `entity_id` already, or if a recording shows no known activity.
+    /// `entity_id` already, if a recording ends after `now` or should be gone by then, or if it shows
+    /// no known activity.
     pub fn new(
         sample: &'a DesktopSample,
         records: &'a Records,
         process_id: Option<&str>,
         stated: &'a Statement,
+        now: Timestamp,
     ) -> Result<Self, DesktopError> {
         stated.check()?;
         let process = process(records, process_id).map_err(DesktopError::Process)?;
         let known = Known::of(records, process);
+        let is_over = stated.delete_after < TimeZone::UTC.to_datetime(now).date();
         let is_single = sample.recordings.len() == 1;
         let mut items = Vec::new();
         for (number, recording) in (1..).zip(&sample.recordings) {
@@ -153,11 +160,21 @@ impl<'a> DesktopImport<'a> {
             } else {
                 format!("{}-{number}", stated.entity_id)
             };
-            if records.by_id(&entity_id).is_some() {
-                return Err(DesktopError::UsedId { id: entity_id });
+            // The file is named after it, and some systems see no difference in capitals
+            let mut others = records.iter().map(Record::id);
+            if let Some(id) = others.find(|id| id.to_lowercase() == entity_id.to_lowercase()) {
+                return Err(DesktopError::UsedId { id: id.to_owned() });
             }
             if stated.delete_after < recording.day {
                 return Err(DesktopError::DeleteAfter);
+            }
+            if recording.end > now {
+                return Err(DesktopError::Future {
+                    place: format!("recording {number}"),
+                });
+            }
+            if is_over {
+                return Err(DesktopError::Kept);
             }
             let id = uuid(&json!([sample.digest, process.urn, entity_id]));
             let mut item = Item {
@@ -375,7 +392,8 @@ impl<'a> Seen<'a> {
 
 /// The names that a record may show: those that the records of the process have.
 struct Known<'a> {
-    /// The activities by the names that their events have in a log.
+    /// The activities by the names that their events have in a log. Those of a process that
+    /// describes a subprocess count too.
     activities: BTreeMap<&'a str, Vec<&'a Record>>,
     /// The systems and tools of the activities.
     applications: BTreeMap<&'a str, &'a str>,
@@ -387,11 +405,15 @@ impl<'a> Known<'a> {
             activities: BTreeMap::new(),
             applications: BTreeMap::new(),
         };
-        let mut parts = records.targets(process, "has-element");
-        // An element that the process names twice is still one
+        let mut todo: VecDeque<_> = records.targets(process, "has-element").into();
         let mut seen = BTreeSet::new();
-        parts.retain(|one| one.kind() == "process-activity" && seen.insert(one.path.as_str()));
-        for activity in parts {
+        while let Some(activity) = todo.pop_front() {
+            // An element that is named twice is still one
+            if activity.kind() != "process-activity" || !seen.insert(activity.path.as_str()) {
+                continue;
+            }
+            let inside = records.targets(activity, "decomposed-as").into_iter();
+            todo.extend(inside.flat_map(|process| records.targets(process, "has-element")));
             for name in activity.log_names() {
                 known.activities.entry(name).or_default().push(activity);
             }
@@ -401,6 +423,12 @@ impl<'a> Known<'a> {
             let systems = systems.into_iter().map(|system| system.text("name"));
             let names = tools.chain(systems).map(|name| (name, name));
             known.applications.extend(names);
+        }
+        // An activity that was replaced does not make the name of the new one unclear
+        for activities in known.activities.values_mut() {
+            if activities.iter().any(|one| one.is_current()) {
+                activities.retain(|one| one.is_current());
+            }
         }
         known
     }

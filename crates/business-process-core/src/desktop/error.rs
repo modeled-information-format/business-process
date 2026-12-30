@@ -22,7 +22,13 @@ pub enum DesktopError {
         /// The `entity_id`.
         id: String,
     },
-    /// Another record has the `entity_id`.
+    /// The `entity_id` starts or ends with a blank.
+    #[error("--id '{id}' starts or ends with a blank")]
+    BlankId {
+        /// The `entity_id`.
+        id: String,
+    },
+    /// Another record has the `entity_id`. Capitals do not count, because files are named after it.
     #[error("a record has the entity_id '{id}' already")]
     UsedId {
         /// The `entity_id`.
@@ -31,6 +37,15 @@ pub enum DesktopError {
     /// The recording would have to be deleted before it was made.
     #[error("--delete-after is before the recording")]
     DeleteAfter,
+    /// The day after which the recording has to be deleted is over.
+    #[error("--delete-after is over: the recording should be gone already")]
+    Kept,
+    /// The recording ends later than now.
+    #[error("{place} ends in the future")]
+    Future {
+        /// The recording.
+        place: String,
+    },
     /// The process that the recording shows is not clear.
     #[error(transparent)]
     Process(LogError),
@@ -100,11 +115,13 @@ impl DesktopError {
     /// What to do about it.
     pub const fn fix(&self) -> &'static str {
         match self {
-            Self::NotAgreed => "do not use the recording, and delete it",
+            Self::NotAgreed | Self::Kept => "do not use the recording, and delete it",
             Self::Empty { .. } => "state it; only a person can know it",
             Self::FileName { .. } => "leave out slashes, backslashes and control characters",
+            Self::BlankId { .. } => "leave out the blank",
             Self::UsedId { .. } => "choose an entity_id that no record has",
             Self::DeleteAfter => "give the day after which the recording has to be deleted",
+            Self::Future { .. } => "correct the clock of the recorder, and record again",
             Self::Process(error) => error.fix(),
             Self::NotText => "save the recording as XES in UTF-8, not compressed",
             Self::DocumentType => "remove the DOCTYPE line from the file",
@@ -114,14 +131,14 @@ impl DesktopError {
                 "let the recorder write only the step name, the time and the application; do not use this file"
             },
             Self::Incomplete { .. } => {
-                "give each event a step name, and a time with its zone, such as 2026-03-02T09:00:00Z"
+                "give each event a step name, and a time with its zone, such as 2026-03-02T09:00:00+01:00"
             },
             Self::Marks { .. } => {
                 "record again, from one 'Recording started' to one 'Recording ended'; do not cut or change this file"
             },
             Self::TooLong { .. } => "record a shorter part of the work",
             Self::NothingKnown { .. } => {
-                "look at these events in the recording, and add their names to log_names of the activities they show"
+                "look at these events in the recording. Add a name to log_names of its activity only if it holds nothing personal; else record again with other names"
             },
         }
     }

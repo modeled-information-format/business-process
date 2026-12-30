@@ -42,8 +42,8 @@ pub struct ImportDesktop {
     /// The classification of the recording under the scheme of the organization
     #[arg(long, value_name = "TEXT")]
     sensitivity: String,
-    /// The day after which the recording has to be deleted, such as 2026-06-30. The command does not
-    /// delete it
+    /// The day after which the recording has to be deleted, such as 2026-06-30. After that day the
+    /// command refuses the recording, but it never deletes one
     #[arg(long, value_name = "DAY")]
     delete_after: Date,
 }
@@ -71,11 +71,12 @@ impl ImportDesktop {
         })?;
         let sample = DesktopSample::parse(&content).map_err(stopped)?;
         let records = Records::read(&self.records)?;
-        let import = DesktopImport::new(&sample, &records, self.process.as_deref(), &stated);
+        let now = Timestamp::now();
+        let import = DesktopImport::new(&sample, &records, self.process.as_deref(), &stated, now);
         let import = import.map_err(stopped)?;
         // Without the fraction, and never in the future
-        let now = Timestamp::from_second(Timestamp::now().as_second()).unwrap_or_default();
-        write(&self.out, &import.to_records(now))?;
+        let created = Timestamp::from_second(now.as_second()).unwrap_or_default();
+        write(&self.out, &import.to_records(created))?;
         let code = u8::from(!import.is_clear());
         Ok((format!("{:#}\n", import.to_json()), code))
     }
