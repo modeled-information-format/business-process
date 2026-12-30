@@ -30,11 +30,11 @@ The answer is one of `keep-with-person`, `simplify-first`, `assist` and `automat
 
 ## Fill the control sheet
 
-A control sheet with the status `approved` or `running` needs an assessment, an owner, a link to the work, test cases, and the first three of these fields. The other two are optional. The [ontology](../../ontologies/business-process.ontology.yaml) says how to write each one.
+A control sheet with the status `approved` or `running` needs an assessment of the same work, an owner, a link to the work, test cases, and the first three of these fields. The other two are optional. The [ontology](../../ontologies/business-process.ontology.yaml) says how to write each one.
 
 | Field | What it says |
 |---|---|
-| `tool_rules` | For each entry of `permitted_actions` and `forbidden_actions`, the exact tool and operation. A permitted one says whether it only reads, or commits a change |
+| `tool_rules` | For each entry of `permitted_actions` and `forbidden_actions`, the exact tool and operation. A permitted one says in `effect` whether it changes nothing (`none`, `read`), makes a `draft`, or makes a change that counts (`commit`). Only `commit` needs an approval and the `duplicate_key`. Without `effect`, the operation counts as `commit` |
 | `workflow_steps` | The operations in their order, with what each needs and gives |
 | `approval` | Whether a role approves, which one, and above which limit |
 | `stop_rules` | When to stop, or to give the case to a person: a value of the case, or a number of failures in some minutes. **Without them, only a person stops the automation** |
@@ -71,7 +71,7 @@ The action is a JSON object with `at`, `case`, `tool`, `operation` and `inputs`.
 | `started` | A case begins. Also `after`, the `entity_id` of the step that it comes from; `outcome`, if that is a decision; `known`, what is known about the case; and `made_from`, from `workflow.json` |
 | `begun` | Before each action that is allowed. If the program dies then, the log still shows that a change may have been made |
 | `done`, `failed`, `timed-out` | After it. `done` has `outputs` |
-| `refused` | An action was not allowed, and was not done |
+| `refused` | An action was not allowed, and was not done. Also the `why` of the answer. A refusal without it counts for the stop rules about a value, even if the value was invented |
 | `approved`, `denied` | Somebody decided on this action, with exactly these `inputs`. Also `role` |
 | `stopped`, `resumed` | A person stopped the automation, or started it again: one case, or everything if there is no `case` |
 | `handed-over`, `finished` | The case is over |
@@ -80,7 +80,7 @@ A refusal says `why`, and in `then` what to do:
 
 | `why` | What is wrong | `then` |
 |---|---|---|
-| `not-approved`, `faulty-records` | The control sheet is not approved, its work is no longer confirmed, its assessment advises against it, or the records have a problem | `stop` |
+| `not-approved`, `faulty-records` | The control sheet is not approved, its work is no longer confirmed, its assessment advises against it or is of other work, or the records have a problem | `stop` |
 | `out-of-date` | The process has another version, or the records changed after the case began | `stop`, or `hand-over` for that case |
 | `forbidden`, `not-permitted` | A rule forbids the operation, or none permits it | `leave-out` |
 | `stopped` | A person stopped it | `stop` |
@@ -89,8 +89,8 @@ A refusal says `why`, and in `then` what to do:
 | `half-finished` | A change began, and nobody knows whether it was made | `hand-over` |
 | `out-of-order` | It is not the next step, or a change that is no step | `leave-out` |
 | `missing-input`, `not-allowed-value` | An input is missing, or the process does not allow its value | `hand-over` |
-| `unknown-input` | Nothing in the case gave this input, neither `known` nor the `outputs` of a step, and it is no result of the work. It may be invented | `hand-over` |
-| `other-value` | The case has another value for this input | `leave-out` |
+| `unknown-input` | Nothing in the case gave this input, neither `known` nor the `outputs` of a step, and it is no result of the work. It may be invented. A result is one of the `work_outputs`. The result of a decision has the name of the decision, and its values are the labels of the outcomes | `hand-over` |
+| `other-value` | The case has another value for this input. A result that a step used is a value of the case from then on | `leave-out` |
 | `stop-rule` | A stop rule holds. One that says `stop` holds for all cases until the log has `resumed` without a `case`. Before a change, also a rule that cannot be tested, because nobody knows the value | As the rule says. `hand-over` if it cannot be tested |
 | `duplicate` | The same work was done before | `hand-over` |
 | `approval-needed` | The role has not approved exactly this | `ask` |

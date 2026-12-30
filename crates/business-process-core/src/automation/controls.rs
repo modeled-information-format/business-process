@@ -1,12 +1,12 @@
 //! Whether an automation may do one action now.
 
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
 use super::sheet::{Sheet, SheetError, is_operation};
-use crate::outcomes::{meets, same};
+use crate::outcomes::{meets, same, whole};
 use crate::records::Record;
-use crate::rules::shown;
+use crate::rules::{changes, commits, shown};
 
 /// What an event in the log of an automation can be.
 const EVENTS: [&str; 12] = [
@@ -230,6 +230,14 @@ struct Check<'a> {
     made_from: &'a str,
 }
 
+/// What an operation does to the things that it is used on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Effect {
+    Nothing,
+    Draft,
+    Commit,
+}
+
 impl<'a> Check<'a> {
     /// The first reason against the action.
     fn all(&self) -> Result<(), Refusal> {
@@ -241,7 +249,7 @@ impl<'a> Check<'a> {
         self.order(effect)?;
         self.values()?;
         self.stop_rules(effect)?;
-        if effect == "commit" {
+        if effect == Effect::Commit {
             self.not_twice()?;
             self.approval()?;
         }
@@ -283,7 +291,7 @@ impl<'a> Check<'a> {
     }
 
     /// What the operation changes, if a rule permits it and none forbids it.
-    fn permission(&self) -> Result<&'a str, Refusal> {
+    fn permission(&self) -> Result<Effect, Refusal> {
         let mine = self.rules("tool_rules").iter();
         let mine: Vec<&Value> = mine.filter(|one| is_operation(one, self.action)).collect();
         let find = |rule: &str| mine.iter().find(|one| one["rule"].as_str() == Some(rule));
@@ -296,11 +304,14 @@ impl<'a> Check<'a> {
             let says = format!("no rule permits {what}");
             return Err(("not-permitted", says, Then::LeaveOut));
         }
-        // Of several rules the strictest holds, and one that does not say it counts as strict
-        let only_reads = mine
-            .iter()
-            .all(|one| one["effect"].as_str() == Some("read"));
-        Ok(if only_reads { "read" } else { "commit" })
+        // Of several rules the strictest holds
+        Ok(if mine.iter().any(|one| commits(one)) {
+            Effect::Commit
+        } else if mine.iter().any(|one| changes(one)) {
+            Effect::Draft
+        } else {
+            Effect::Nothing
+        })
     }
 
     fn not_stopped(&self) -> Result<(), Refusal> {
@@ -366,17 +377,17 @@ impl<'a> Check<'a> {
     }
 
     fn not_half_finished(&self) -> Result<(), Refusal> {
-        let is_commit = |one: &&Value| {
+        let is_change = |one: &&Value| {
             let rules = self.rules("tool_rules").iter();
             let mut rules = rules.filter(|rule| is_operation(rule, one));
-            rules.any(|rule| rule["effect"].as_str() == Some("commit"))
+            rules.any(changes)
         };
         let mut open = without_end(self.log).map(|(_, one)| one);
         let mut open = open
             .by_ref()
             .filter(|one| one["case"] == self.action["case"]);
         let mut late = self.of_case().filter(|one| is(one, &["timed-out"]));
-        if let Some(one) = late.find(is_commit).or_else(|| open.find(is_commit)) {
+        if let Some(one) = late.find(is_change).or_else(|| open.find(is_change)) {
             let says = format!(
                 "{} began and gave no answer, so nobody knows whether it was done",
                 title(one)
@@ -386,11 +397,11 @@ impl<'a> Check<'a> {
         Ok(())
     }
 
-    /// A step only if it is the next one. What is no step may only read.
-    fn order(&self, effect: &str) -> Result<(), Refusal> {
+    /// A step only if it is the next one. What is no step may change nothing.
+    fn order(&self, effect: Effect) -> Result<(), Refusal> {
         let steps = self.rules("workflow_steps");
         if !steps.iter().any(|step| is_operation(step, self.action)) {
-            if effect == "read" {
+            if effect == Effect::Nothing {
                 return Ok(());
             }
             let says = format!("{} is no step of the workflow", title(self.action));
@@ -411,10 +422,15 @@ impl<'a> Check<'a> {
         missing.map_or(Ok(()), |name| Err(missing_input(name)))
     }
 
-    /// What is known about the case: what it began with and what its steps gave. The last one counts.
+    /// What is known about the case: what it began with, what its steps gave, and each result of the
+    /// work that a step used. The last one counts.
     fn known(&self) -> Map<String, Value> {
         let mut known = Map::new();
         for event in self.of_case() {
+            let used = parts(&event["inputs"]).filter(|(name, value)| {
+                is(event, &["done"]) && !is_empty(value) && self.sheet.is_result(name)
+            });
+            known.extend(used.map(|(name, value)| (name.clone(), value.clone())));
             let given = match event["event"].as_str() {
                 Some("started") => &event["known"],
                 Some("done") => &event["outputs"],
@@ -459,7 +475,7 @@ impl<'a> Check<'a> {
     /// A value of the action, or else of the case.
     fn value(&self, name: &str) -> Option<Value> {
         let own = &self.action["inputs"][name];
-        let value = if own.is_null() {
+        let value = if is_empty(own) {
             self.known().remove(name)?
         } else {
             own.clone()
@@ -467,14 +483,14 @@ impl<'a> Check<'a> {
         (!is_empty(&value)).then_some(value)
     }
 
-    fn stop_rules(&self, effect: &str) -> Result<(), Refusal> {
+    fn stop_rules(&self, effect: Effect) -> Result<(), Refusal> {
         for rule in self.rules("stop_rules") {
             let label = shown(&rule["label"]);
             let hands_over = rule["then"].as_str() == Some("hand-over");
             let then = [Then::Stop, Then::HandOver][usize::from(hands_over)];
             let holds = self.holds(rule);
             // A step that reads may still find the value out
-            if holds.is_none() && effect != "read" {
+            if holds.is_none() && effect != Effect::Nothing {
                 let name = shown(&rule["test"]["input"]);
                 let says = format!("nobody knows {name}, so a stop rule cannot be tested: {label}");
                 return Err(("stop-rule", says, Then::HandOver));
@@ -501,7 +517,10 @@ impl<'a> Check<'a> {
             return Some(meets(test, &value).unwrap_or(true));
         }
         let limit = rule["at_least"].as_u64().unwrap_or_default();
-        Some(self.count(rule, self.now, None) >= limit)
+        let counted = self
+            .counted(rule)
+            .filter(|at| is_within(rule, *at, self.now));
+        Some(counted.fold(0, |count, _| count + 1) >= limit)
     }
 
     /// The events since a person last started the whole automation again.
@@ -516,33 +535,32 @@ impl<'a> Check<'a> {
         let test = &rule["test"];
         if test.is_object() {
             let name = test["input"].as_str().unwrap_or_default();
+            // What was refused for another reason may have had an invented value
+            let is_true = |one: &&Value| {
+                !is(one, &["refused"]) || matches!(one["why"].as_str(), None | Some("stop-rule"))
+            };
             let values = self
                 .since_restart()
+                .filter(is_true)
                 .flat_map(|one| ["known", "inputs", "outputs"].map(|place| &one[place][name]));
             let mut values = values.filter(|value| !is_empty(value));
             return values.any(|value| meets(test, value).unwrap_or(true));
         }
         let limit = rule["at_least"].as_u64().unwrap_or_default();
-        let counted = self
-            .since_restart()
-            .filter(|one| one["event"] == rule["count_of"]);
-        let mut times = counted.filter_map(time);
-        times.any(|at| self.count(rule, at, Some(at)) >= limit)
+        let limit = usize::try_from(limit).unwrap_or(usize::MAX).max(1);
+        let mut times: Vec<Timestamp> = self.counted(rule).collect();
+        times.sort_unstable();
+        times.windows(limit).any(|some| {
+            let ends = some.first().zip(some.last());
+            ends.is_some_and(|(first, last)| is_within(rule, *first, *last))
+        })
     }
 
-    /// How often it happened in the time of the rule before `now`, since a person last started the
-    /// automation again. Nothing after `until` counts.
-    fn count(&self, rule: &Value, now: Timestamp, until: Option<Timestamp>) -> u64 {
-        let minutes = rule["within_minutes"].as_i64();
-        let since = minutes.map(|minutes| now - SignedDuration::from_mins(minutes));
-        let is_in = |one: &&Value| {
-            time(one).is_none_or(|at| {
-                since.is_none_or(|since| at >= since) && until.is_none_or(|until| at <= until)
-            })
-        };
+    /// When it happened that the rule counts, since a person last started the automation again.
+    fn counted(&self, rule: &'a Value) -> impl Iterator<Item = Timestamp> {
         let events = self.since_restart();
-        let events = events.filter(|one| one["event"] == rule["count_of"]);
-        events.filter(is_in).fold(0, |count, _| count + 1)
+        let events = events.filter(move |one| one["event"] == rule["count_of"]);
+        events.filter_map(time)
     }
 
     /// Whether the same work was done before, in any case.
@@ -560,7 +578,8 @@ impl<'a> Check<'a> {
         let has = |one: &Value| {
             names.iter().all(|name| {
                 let (own, other) = (&own[*name], &one["inputs"][*name]);
-                same(own, other) || shown(own).trim() == shown(other).trim()
+                let text = |one: &Value| whole(one).unwrap_or_else(|| shown(one).trim().to_owned());
+                same(own, other) || text(own) == text(other)
             })
         };
         let open = without_end(self.log).map(|(_, one)| one);
@@ -607,6 +626,13 @@ impl<'a> Check<'a> {
         );
         Err(("approval-needed", says, Then::Ask))
     }
+}
+
+/// Whether the first time is not longer before the last one than the rule says.
+fn is_within(rule: &Value, first: Timestamp, last: Timestamp) -> bool {
+    let minutes = rule["within_minutes"].as_i64();
+    let limit = minutes.map(|minutes| i128::from(minutes) * 60_000_000_000);
+    limit.is_none_or(|limit| last.duration_since(first).as_nanos() <= limit)
 }
 
 fn time(event: &Value) -> Option<Timestamp> {

@@ -117,6 +117,22 @@
   record: rel
   drop_links: has-element
   expect: "automates REL-A2, which is no element of REL"
+- fault: An approval above a range that holds nothing
+  record: auto-1
+  set: {approval: {needed: above-threshold, approver_role: Release manager, threshold: 5 to 1, threshold_test: {input: Commit, operator: between, value: [5, 1]}}}
+  expect: "the threshold_test tests between 5 and 1, which holds nothing"
+- fault: A stop rule on a range that holds nothing
+  record: auto-1
+  set: {stop_rules: [{label: Odd size, test: {input: Commit, operator: between, value: [5, 1]}, then: stop}]}
+  expect: "the stop rule Odd size tests between 5 and 1, which holds nothing"
+- fault: An assessment behind an automation that is of no work
+  record: asm-1
+  drop_links: assesses
+  expect: "is approved but no assessment that it is based on is of REL-A2"
+- fault: A result with two lists of allowed values
+  record: rel-a2
+  set: {work_outputs: [{label: Check result, allowed_values: [passed, failed]}, {label: Check result, allowed_values: [passed]}]}
+  expect: "automates work that gives Check result with different allowed values"
 - fault: A run of a version that the process does not have yet
   record: run-1
   set: {definition_version: '2'}

@@ -7,7 +7,7 @@ use crate::Records;
 use crate::log::hex;
 use crate::parts::Parts;
 use crate::records::Record;
-use crate::rules::shown;
+use crate::rules::{not_assessed, results, shown};
 
 /// Why a control sheet, a log or an action cannot be used.
 #[derive(Debug, thiserror::Error)]
@@ -85,6 +85,9 @@ impl<'a> Sheet<'a> {
             let (id, status) = (one.name(), one.text("status"));
             return Some(format!("{id} is {status}, not confirmed"));
         }
+        if let Some(one) = not_assessed(self.records, self.record).first() {
+            return Some(format!("no assessment that it is based on is of {one}"));
+        }
         let assessments = self.records.targets(self.record, "based-on-assessment");
         let mut against = assessments
             .iter()
@@ -96,17 +99,15 @@ impl<'a> Sheet<'a> {
 
     /// Whether the automated work gives this as a result, so that nobody knows it before.
     pub(super) fn is_result(&self, label: &str) -> bool {
-        let work = self.records.targets(self.record, "automates");
-        let mut outputs = work.into_iter().flat_map(|one| one.list("work_outputs"));
-        outputs.any(|one| one["label"].as_str() == Some(label))
+        results(self.records, self.record)
+            .iter()
+            .any(|one| one.0 == label)
     }
 
     /// The values that a result of the automated work can have, if the process names them.
-    pub(super) fn allowed(&self, label: &str) -> Option<&'a Vec<Value>> {
-        let work = self.records.targets(self.record, "automates");
-        let mut outputs = work.into_iter().flat_map(|one| one.list("work_outputs"));
-        let output = outputs.find(|one| one["label"].as_str() == Some(label))?;
-        output["allowed_values"].as_array()
+    pub(super) fn allowed(&self, label: &str) -> Option<Vec<Value>> {
+        let mut results = results(self.records, self.record).into_iter();
+        results.find(|one| one.0 == label)?.1
     }
 
     /// The version of the definition now, if it is the one that the sheet was made from.

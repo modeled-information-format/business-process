@@ -1060,7 +1060,7 @@ entity_types:
               effect:
                 type: string
                 enum: [none, read, draft, commit]
-                description: "What the operation changes, as side_effect of an activity. State it with permit"
+                description: "What the operation changes, as side_effect of an activity. State it with permit: without it, the operation counts as one that commits. Only what commits needs an approval and the duplicate_key"
           description: "The permitted and the forbidden actions in a form that a program checks before each action. A program refuses every operation that no rule permits, and a rule that forbids wins. An approved specification needs a rule for each entry of the two lists"
         workflow_steps:
           type: array
@@ -1082,7 +1082,7 @@ entity_types:
                 items:
                   type: string
                   minLength: 1
-                description: "Labels of what the step needs. If one is missing, the step is refused, and the case goes to a person"
+                description: "Labels of what the step needs. The result of an automated decision has the name of the decision. If one is missing, the step is refused, and the case goes to a person"
               gives:
                 type: array
                 uniqueItems: true
@@ -1090,7 +1090,7 @@ entity_types:
                   type: string
                   minLength: 1
                 description: "Labels of what the step finds out or makes"
-          description: "The operations of one case, in their order. A program refuses a step out of its order, whatever a model says. An operation that is permitted but is not in this list may come at any time"
+          description: "The operations of one case, in their order. A program refuses a step out of its order, whatever a model says. An operation that is permitted but is not in this list may come at any time if it changes nothing. One that changes something is refused"
         stop_rules:
           type: array
           minItems: 1

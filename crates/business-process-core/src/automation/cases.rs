@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 use super::controls::check_action;
 use super::sheet::{Sheet, is_operation};
 use crate::outcomes::meets;
-use crate::rules::shown;
+use crate::rules::{commits, shown};
 
 /// The time of every event in a test.
 const AT: &str = "2026-01-01T00:00:00Z";
@@ -116,7 +116,7 @@ impl<'a> Tests<'a> {
 
     /// The values that the process allows: of these, and else those that it names.
     fn usable(&self, name: &str, values: Vec<Value>) -> impl Iterator<Item = Value> {
-        let allowed = self.sheet.allowed(name).cloned();
+        let allowed = self.sheet.allowed(name);
         allowed.unwrap_or(values).into_iter()
     }
 
@@ -312,8 +312,7 @@ impl<'a> Tests<'a> {
         let needed = self.approval_of()["needed"].as_str().unwrap_or_default();
         for (number, step) in self.list("workflow_steps").iter().enumerate() {
             let mut rules = self.list("tool_rules").iter();
-            let commits = rules
-                .any(|rule| is_operation(rule, step) && rule["effect"].as_str() == Some("commit"));
+            let commits = rules.any(|rule| is_operation(rule, step) && commits(rule));
             if commits && matches!(needed, "before-each-commit" | "above-threshold") {
                 self.approval_for(step, number, needed == "above-threshold");
             }
@@ -327,8 +326,7 @@ impl<'a> Tests<'a> {
         }
         for (number, step) in self.list("workflow_steps").iter().enumerate() {
             let mut rules = self.list("tool_rules").iter();
-            let commits = rules
-                .any(|rule| is_operation(rule, step) && rule["effect"].as_str() == Some("commit"));
+            let commits = rules.any(|rule| is_operation(rule, step) && commits(rule));
             if commits {
                 let action = self.action(step);
                 let mut log = self.before(number);

@@ -87,7 +87,7 @@ pub(crate) fn meaning(test: &Value) -> Option<(String, String, bool, Vec<String>
 
 /// A number such as 1.0 or 1e16 with the digits of the whole number that it is. Whole numbers stay
 /// as they are written, because a decimal number cannot tell two neighbours above 2^53 apart.
-fn whole(value: &Value) -> Option<String> {
+pub(crate) fn whole(value: &Value) -> Option<String> {
     let number = value.as_f64().filter(|_| value.is_f64())?;
     (number.fract() == 0.0).then(|| format!("{:.0}", number + 0.0)) // 0.0 makes -0.0 the same as 0
 }
@@ -305,7 +305,8 @@ pub(crate) fn meets(test: &Value, value: &Value) -> Option<bool> {
     }
 }
 
-fn empty_range(test: &Value) -> Option<String> {
+/// A range whose ends are the wrong way round.
+pub(crate) fn empty_range(test: &Value) -> Option<String> {
     let [low, high] = test["value"].as_array()?.as_slice() else {
         return None;
     };

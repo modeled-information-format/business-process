@@ -8,6 +8,7 @@ The ontology is a draft and is not published. The skill in `skills/extract-proce
 
 - `confirmed_by_role` and `last_confirmed` of a process definition are removed. `confirmations` takes their place. The Python checker reports a record that still has one of the old fields. No record in this repository had one.
 - The levels `confirmed-by-one-person` and `confirmed-by-two-roles` need entries in `confirmations`: one for the first, and two with different roles for the second. A record with such a level and without them no longer passes either checker. No record in this repository had such a level.
+- Both checkers now refuse an approved automation specification whose assessments are not of the work that it automates. No record in this repository was like that.
 
 ### Added
 

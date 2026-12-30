@@ -232,8 +232,31 @@ def listed(entity, name):
     return value if isinstance(value, list) else []
 
 
+def results(work):
+    """What an automated element gives, with the values that the process allows. The result of a decision has its name."""
+    found = [(shown(one.get("label")), one.get("allowed_values")) for one in rows(work, "work_outputs")]
+    if text_of(work, "direction") == "split":
+        found.append((text_of(work, "name"), [one.get("label") for one in rows(work, "outcomes")]))
+    return found
+
+
+def unclear_results(work):
+    """The results that two automated elements give with other values, so that nobody can tell which ones a step may use."""
+    values, found = {}, set()
+    for label, allowed in [one for entity in work for one in results(entity)]:
+        allowed = {shown(one) for one in allowed} if isinstance(allowed, list) else None
+        if values.setdefault(label, allowed) != allowed:
+            found.add(f"automates work that gives {label} with different allowed values")
+    return sorted(found)
+
+
 def exact_actions(entity):
     """Where the exact form of the actions of an automation contradicts itself or the text for people."""
+    limits = [("the threshold_test", (entity.get("approval") if isinstance(entity.get("approval"), dict) else {}).get("threshold_test"))]
+    limits += [(f"the stop rule {shown(rule.get('label'))}", rule.get("test")) for rule in rows(entity, "stop_rules")]
+    for name, test in limits:
+        for line in empty_range(test) if isinstance(test, dict) else []:
+            yield f"{name} tests {line}"
     rules = rows(entity, "tool_rules")
     for rule in rules:
         of = {"permit": "permitted_actions", "forbid": "forbidden_actions"}.get(text_of(rule, "rule"))
@@ -250,7 +273,9 @@ def exact_actions(entity):
         said = {text_of(rule, "rule") for rule in mine}
         if "forbid" in said or "permit" not in said:
             yield f"has the step {name}, which its tool rules do not permit"
-        if any(rule.get("effect") == "commit" for rule in mine):
+        # A rule that does not say what the operation changes counts as one that commits
+        if any(rule.get("rule") == "permit" and text_of(rule, "effect") not in ("none", "read", "draft")
+               for rule in mine):
             for key in listed(entity, "duplicate_key"):
                 if key not in listed(step, "inputs"):
                     yield f"the step {name} commits, but {shown(key)} of the duplicate_key is none of its inputs"
@@ -1119,10 +1144,17 @@ def check_processes(docs, entity_problems=(), roles=()):
             for work in links[(path, "automates")] if of else []:
                 if work not in links[(of, "has-element")]:
                     bad(f"automates {eid(work)}, which is no element of {source}")
+            for line in unclear_results([docs[work]["entity"] for work in links[(path, "automates")]]):
+                bad(line)
         if k == "automation-specification" and entity.get("status") in ("approved", "running"):
             for need in ("based-on-assessment", "process-owned-by", "automates"):
                 if not links[(path, need)]:
                     bad(f"is {entity['status']} but has no {need} link")
+            assessments = links[(path, "based-on-assessment")]
+            assessed = {work for one in assessments for work in links[(one, "assesses")]}
+            for work in links[(path, "automates")] if assessments else []:
+                if work not in assessed:
+                    bad(f"is {entity['status']} but no assessment that it is based on is of {eid(work)}")
             if not rows(entity, "test_cases"):
                 bad(f"is {entity['status']} but has no test cases")
             for lack in unfinished(entity):

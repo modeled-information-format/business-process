@@ -56,11 +56,14 @@ mod check_action {
         );
         if let Some(work) = case["automates"].as_str() {
             automate(&root(), &folder.join("auto-1.md"), work);
+            if case["assessed"] != false {
+                automate(&root(), &folder.join("asm-1.md"), work);
+            }
         }
         folder
     }
 
-    /// Lets the control sheet automate another activity.
+    /// Lets the control sheet automate another element, or its assessment assess it.
     fn automate(root: &Path, sheet: &Path, work: &str) {
         let id = |file: &str| {
             let text = std::fs::read_to_string(root.join(file)).unwrap();
@@ -206,16 +209,20 @@ mod check_action {
         for file in std::fs::read_dir(&from).unwrap() {
             let file = file.unwrap();
             let text = std::fs::read_to_string(file.path()).unwrap();
+            let link = match file.file_name().to_str() {
+                Some("auto-1.md") => "automates",
+                Some("asm-1.md") => "assesses",
+                _ => "",
+            };
             let both = format!(
-                "{}\n- type: automates\n  target: {}",
+                "{}\n- type: {link}\n  target: {}",
                 id(&ways[0]),
                 id(&ways[1])
             );
-            let is_sheet = file.file_name() == "auto-1.md";
-            let text = if is_sheet {
-                text.replace(&id("rel-a2"), &both)
-            } else {
+            let text = if link.is_empty() {
                 text
+            } else {
+                text.replace(&id("rel-a2"), &both)
             };
             std::fs::write(records.join(file.file_name()), text).unwrap();
         }

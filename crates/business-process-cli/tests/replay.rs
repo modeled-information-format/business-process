@@ -313,4 +313,46 @@ mod replay {
             );
         }
     }
+    #[test]
+    fn an_older_dispute_about_the_work_does_not_hide_a_departure() {
+        let whole: Value = serde_json::from_str(CASES).unwrap();
+        let place = folder("older");
+        let approval = json!({"needed": "before-each-commit", "approver_role": "Accounts clerk"});
+        let records = records(&place, &json!({"approval": approval}));
+        let log = log(
+            &place,
+            &records,
+            &whole,
+            &json!({"log": ["started", "read", "ordered", "write", "finished"]}),
+        );
+        let out = records.join("run-02.md");
+        replay(
+            &records,
+            &log,
+            &["--id", "RUN-02", "--out", out.to_str().unwrap()],
+        );
+        let id = |name: &str| {
+            let text = std::fs::read_to_string(records.join(name)).unwrap();
+            let id = text.lines().find_map(|line| line.strip_prefix("id: "));
+            id.unwrap().trim_matches('"').to_owned()
+        };
+        // People disagree on who does the same step, on the ground of one of its sources
+        let dispute = std::fs::read_to_string(records.join("dis-1.md")).unwrap();
+        let dispute = dispute
+            .replace(&id("dis-1.md"), "4f1c7f0e-3a52-4c1b-8a8e-5b7d8e2f9c10")
+            .replace("DIS-1", "DIS-2")
+            .replace("kind: missing-element", "kind: performer")
+            .replace("2c221e30-486d-5e33-9f0b-95b6f9d99058", &id("pay-a1.md"));
+        let new = |dispute: &str| {
+            std::fs::write(records.join("dis-2.md"), dispute).unwrap();
+            let found = json_of(&run(&["compare", records.to_str().unwrap()]));
+            let new = found["disagreements"].to_string();
+            new.contains("Why did this happen in AUTO-1: Write match result")
+        };
+        assert!(new(&dispute));
+        // A person's own record of what this automation did holds it
+        assert!(!new(&dispute
+            .replace("RUN-01", "RUN-02")
+            .replace(&id("run-01.md"), &id("run-02.md"))));
+    }
 }
