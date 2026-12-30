@@ -1,0 +1,31 @@
+elements:
+  - {id: E1, type: start, at: a customer hands over a bicycle at the counter}
+  - {id: A1, type: activity, at: ties a numbered tag to the frame, words: [tag, tie], by: [clerk]}
+  - {id: A2, type: activity, at: writes the customer's complaint on the job card, words: [writ, record, note, complaint], by: [clerk]}
+  - {id: A3, type: activity, at: inspects the bicycle on the stand, words: [inspect, examin], by: [mechanic]}
+  - {id: D1, type: choice, at: If the frame is cracked}
+  - {id: A4, type: activity, at: [the clerk gives the bicycle back, the clerk gives the bicycle back unrepaired], words: [give, return, back, hand], by: [clerk]}
+  - {id: E2, type: end, at: the job ends there}
+  - {id: A5, type: activity, at: works out the price, words: [price, cost], by: [mechanic]}
+  - {id: D2, type: choice, at: When the price is above 80 crowns}
+  - {id: A6, type: activity, at: phones the customer and asks for consent, words: [phone, call, ask, consent], by: [clerk]}
+  - {id: D3, type: choice, at: If the customer refuses}
+  - {id: A7, type: activity, at: The mechanic repairs the bicycle, words: [repair], by: [mechanic, first mechanic]}
+  - {id: R1, type: rule, at: No mechanic may work on a bicycle that has no tag}
+  - {id: A8, type: activity, at: takes it for a test ride, words: [test, ride], by: [second mechanic]}
+  - {id: D4, type: choice, at: If the brakes or the gears slip}
+  - {id: A9, type: activity, at: takes the payment, words: [payment], by: [clerk]}
+  - {id: A10, type: activity, at: returns the bicycle, words: [return, hand, give], by: [clerk]}
+  - {id: E3, type: end, at: The job is finished when the customer has signed the job card}
+  - {id: X1, type: exception, at: Now and then a part is not in the workshop}
+optional:
+  - {id: O1, type: activity, at: the clerk gives the bicycle back unrepaired, words: [give, return, back, hand], by: [clerk]}
+  - {id: O2, type: end, at: the clerk gives the bicycle back unrepaired}
+  - {id: O3, type: activity, at: the customer has signed the job card, words: [sign], by: [customer]}
+  - {id: O4, type: activity, at: borrows one from the shop across the road, words: [borrow], by: [mechanic]}
+  - {id: O5, type: activity, at: replaces it later, words: [replac], by: [mechanic]}
+  - {id: O6, type: activity, at: who repairs it again, words: [repair], by: [mechanic, first mechanic]}
+  - {id: O7, type: activity, at: asks for consent, words: [ask, consent], by: [clerk]}
+  - {id: O8, type: activity, at: goes back to the first mechanic, words: [back, return]}
+  - {id: O9, type: rule, at: [Cheaper repairs go ahead without a call, When the price is above 80 crowns]}
+before: [[A1, A3], [A3, A5], [A5, A7], [A7, A8], [A8, A9]]

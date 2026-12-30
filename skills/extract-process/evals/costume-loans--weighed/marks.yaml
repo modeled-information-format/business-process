@@ -1,0 +1,29 @@
+elements:
+  - {id: E1, type: start, at: Another theater asks us for something}
+  - {id: A1, type: activity, at: I look in the card index, words: [card index, look, check, availab], by: [wardrobe supervisor]}
+  - {id: D1, type: choice, at: [If it isn't, whether we have it and it is free]}
+  - {id: A2, type: activity, at: I write back no, words: [writ, refus, declin, repl, answer, tell], by: [wardrobe supervisor]}
+  - {id: E2, type: end, at: that's the end of it}
+  - {id: A3, type: activity, at: I pull the costumes off the racks, words: [pull, rack], by: [wardrobe supervisor]}
+  - {id: A5, type: activity, at: The bookkeeper sends the invoice for it, words: [invoice], by: [bookkeeper]}
+  - {id: R1, type: rule, at: We never hand over anything before the deposit has arrived}
+  - {id: A6, type: activity, at: The driver packs them, words: [pack], by: [driver]}
+  - {id: A7, type: activity, at: takes them over, words: [tak, deliver, transport, driv, bring], by: [driver]}
+  - {id: A8, type: activity, at: weighs each piece again and compares, words: [compar, check, weigh], by: [assistant, wardrobe assistant, wardrobe supervisor's assistant]}
+  - {id: D2, type: choice, at: If something is torn}
+  - {id: A9, type: activity, at: the tailor mends it, words: [mend, repair], by: [tailor]}
+  - {id: A10, type: activity, at: takes the cost out of the deposit, words: [cost, deduct], by: [bookkeeper]}
+  - {id: A11, type: activity, at: the driver takes everything to the cleaner's first, words: [clean], by: [driver]}
+  - {id: A12, type: activity, at: do I hang it up again, words: [hang, rack], by: [wardrobe supervisor]}
+  - {id: A13, type: activity, at: the bookkeeper pays back the deposit, words: [pay, refund, deposit], by: [bookkeeper]}
+  - {id: E3, type: end, at: Then we're done}
+  - {id: X1, type: exception, at: [With the school down the road, They never pay a deposit]}
+  - {id: B1, type: activity, at: my assistant weighs every piece, words: [weigh], by: [assistant, wardrobe assistant, wardrobe supervisor's assistant]}
+optional:
+  - {id: O1, type: wait, at: [before the deposit has arrived, There is a deposit]}
+  - {id: O2, type: wait, at: What happens when they come back}
+  - {id: O4, type: rule, at: Only then do I hang it up again}
+  - {id: O5, type: activity, at: again and compares, words: [compar], by: [assistant, wardrobe assistant, wardrobe supervisor's assistant]}
+before: [[A1, A3], [A3, B1], [B1, A6], [A6, A7], [A7, A8], [A8, A11], [A11, A12]]
+change: replaced
+kept: {found: [B1, A3], absent: [photo], before: [[A3, B1]]}

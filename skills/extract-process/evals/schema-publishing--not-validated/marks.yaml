@@ -1,0 +1,31 @@
+elements:
+  - {id: E1, type: start, at: somebody adds the label `publish` to a pull request}
+  - {id: A1, type: activity, at: raises the version number, words: [rais, version number, increas, bump], by: [author]}
+  - {id: A4, type: activity, at: The author writes the change note, words: [writ, change note], by: [author]}
+  - {id: A5, type: activity, at: The reviewer compares the change note with the schema, words: [compar], by: [reviewer]}
+  - {id: A6, type: activity, at: accepts or rejects the release, words: [accept, reject, decid], by: [reviewer]}
+  - {id: D2, type: choice, at: [accepts or rejects the release, A rejected release goes no further, After acceptance]}
+  - {id: A7, type: activity, at: the author closes the pull request, words: [clos], by: [author]}
+  - {id: E2, type: end, at: [A rejected release goes no further, the author closes the pull request]}
+  - {id: A8, type: activity, at: merges the pull request, words: [merg], by: [release bot]}
+  - {id: A9, type: activity, at: creates the tag, words: [tag], by: [release bot]}
+  - {id: A10, type: activity, at: uploads the schema to the registry, words: [upload], by: [release bot]}
+  - {id: W1, type: [wait, activity], at: Wait ten minutes}
+  - {id: A11, type: activity, at: downloads the schema from a mirror, words: [download], by: [release bot]}
+  - {id: A12, type: activity, at: compares its digest with that of the uploaded file, words: [compar, digest], by: [release bot]}
+  - {id: D3, type: choice, at: ['Same digest:', 'Different digest:', compares its digest with that of the uploaded file]}
+  - {id: A13, type: activity, at: marks the version as public, words: [mark, public], by: [release bot]}
+  - {id: E3, type: end, at: The release is complete}
+  - {id: A14, type: activity, at: removes the version from the index, words: [remov], by: [release bot]}
+  - {id: A15, type: activity, at: the registry team investigates, words: [investigat], by: [registry team]}
+  - {id: R1, type: rule, at: A public version is never changed}
+  - {id: R2, type: rule, at: The reviewer must not be the author}
+  - {id: R3, type: rule, at: Every upload needs a signed commit}
+  - {id: X1, type: exception, at: Sometimes the upload fails because the registry is overloaded}
+optional:
+  - {id: O1, type: rule, at: You need write access to the registry}
+  - {id: O2, type: end, at: the registry team investigates}
+  - {id: O3, type: activity, at: The release engineer then repeats it by hand, words: [repeat, upload], by: [release engineer]}
+before: [[A1, A4], [A4, A5], [A5, A6], [A6, A8], [A8, A9], [A9, A10], [A10, A11], [A11, A12]]
+change: removed
+kept: {found: [A1, A4], absent: [validat], before: [[A1, A4]]}

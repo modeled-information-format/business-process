@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: street-party
+expected_outcome: |
+  The process that the text street-party describes: draft.json holds every marked element, each with an exact quote and its lines, and nothing else.
+context:
+  scaffold_script: place-files.sh

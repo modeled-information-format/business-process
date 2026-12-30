@@ -1,0 +1,30 @@
+elements:
+  - {id: E1, type: start, at: 'the gate opens at 21:00'}
+  - {id: A1, type: activity, at: Finds the booking by the number plate, words: [booking, number plate], by: [gate officer]}
+  - {id: D1, type: choice, at: a vehicle without a booking}
+  - {id: A2, type: activity, at: sends a vehicle without a booking to the ticket office, words: [send, ticket], by: [gate officer]}
+  - {id: A3, type: activity, at: Weighs the vehicle on the bridge scale, words: [weigh], by: [gate officer]}
+  - {id: D2, type: choice, at: a vehicle of more than 26 tonnes is refused}
+  - {id: A4, type: activity, at: The gate officer turns it away, words: [turn, refus], by: [gate officer]}
+  - {id: D3, type: choice, at: If the booking shows dangerous goods}
+  - {id: S1, type: split, at: two things happen at the same time}
+  - {id: A5, type: activity, at: the safety officer inspects the load, words: [inspect], by: [safety officer]}
+  - {id: A6, type: activity, at: the gate officer informs the coast guard, words: [inform, coast guard, tell, notif], by: [gate officer]}
+  - {id: J1, type: join, at: When both are finished}
+  - {id: A7, type: activity, at: Assigns a place on the deck, words: [assign, place], by: [loading master]}
+  - {id: A8, type: activity, at: Drives the vehicle on board, words: [driv], by: [deckhand]}
+  - {id: A9, type: activity, at: Lashes the vehicle to the deck, words: [lash], by: [deckhand]}
+  - {id: A10, type: activity, at: Checks every lashing, words: [check], by: [first mate]}
+  - {id: D4, type: choice, at: [When the first mate finds a loose lashing, Once every lashing holds]}
+  - {id: A11, type: activity, at: reports the deck ready to the captain, words: [report], by: [first mate]}
+  - {id: A12, type: activity, at: The captain orders the bow door closed, words: [order, clos, door], by: [captain]}
+  - {id: E2, type: end, at: loading is over}
+  - {id: R1, type: rule, at: Drivers must not stay on the car deck during the crossing}
+  - {id: R2, type: rule, at: No engine may run while a vehicle is being lashed}
+  - {id: X1, type: exception, at: In a storm the crew sometimes uses double chains}
+optional:
+  - {id: O1, type: end, at: [The gate officer turns it away, a vehicle of more than 26 tonnes is refused]}
+  - {id: O2, type: activity, at: the deckhand lashes that vehicle again, words: [lash], by: [deckhand]}
+  - {id: O3, type: rule, at: a vehicle of more than 26 tonnes is refused}
+  - {id: O4, type: wait, at: It starts again at step 2.1 once it has one}
+before: [[A1, A3], [A3, A7], [A7, A8], [A8, A9], [A9, A10], [A10, A11], [A11, A12]]

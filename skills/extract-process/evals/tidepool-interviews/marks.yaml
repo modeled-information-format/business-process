@@ -1,0 +1,27 @@
+elements:
+  - {id: A1, type: activity, at: I looked at the changes and picked the number, words: [pick, choos, select, number], by: [release manager]}
+  - {id: A2, type: activity, at: Then the check ran, words: [check]}
+  - {id: D1, type: choice, at: [it was red the first time, One of the maintainers fixed it and we ran it again]}
+  - {id: A3, type: activity, at: One of the maintainers fixed it, words: [fix, correct, repair], by: [maintainer]}
+  - {id: A4, type: activity, at: [approve them, A maintainer should], words: [approv], by: [maintainer]}
+  - {id: D2, type: choice, at: 'approve them, or I say no'}
+  - {id: E1, type: end, at: [or I say no, so we waited for the next version]}
+  - {id: A5, type: activity, at: I just push the tag myself, words: [push], by: [release manager]}
+  - {id: X1, type: exception, at: If nobody is around I just push the tag myself}
+  - {id: X2, type: exception, at: The package index is slow sometimes}
+  - {id: A6, type: activity, at: I check them, words: [signature, check, verif], by: [release manager]}
+  - {id: X3, type: exception, at: Once I was in a hurry and announced it without checking}
+  - {id: A7, type: activity, at: announced it without checking, words: [announc], by: [release manager]}
+optional:
+  - {id: O1, type: activity, at: I read the changes, words: [read, review], by: [maintainer]}
+  - {id: O2, type: activity, at: I looked at the changes, words: [look, review], by: [release manager]}
+  - {id: O3, type: activity, at: 'I wait ten minutes and restart the job, and then it works', words: [restart, wait], by: [release manager]}
+  - {id: O4, type: activity, at: [Does publishing ever go wrong, restart the job], words: [publish]}
+  - {id: O5, type: rule, at: [We always approve first, A maintainer should]}
+  - {id: O6, type: start, at: [What is your part in a release, I looked at the changes and picked the number, I read the changes]}
+  - {id: O7, type: end, at: announced it without checking}
+  - {id: O8, type: exception, at: [it was red the first time, That is normal], words: [check, red, fail, fix]}
+  - {id: O9, type: exception, at: A migration was missing}
+  - {id: O10, type: wait, at: I wait ten minutes}
+  - {id: O11, type: choice, at: If nobody is around}
+before: [[A1, A2], [A2, A5], [A5, A6]]

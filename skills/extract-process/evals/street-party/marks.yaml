@@ -1,0 +1,66 @@
+elements:
+  - {id: E1, type: start, at: a completed form SO-14a arrives}
+  - {id: A1, type: activity, at: clerk stamps the form with the date, words: [stamp, date], by: [clerk, counter clerk, clerk on counter duty, clerk on duty, office clerk, duty clerk]}
+  - {id: A2, type: activity, at: enters the request in the street register, words: [enter, regist, record, log, add], by: [clerk, counter clerk, clerk on counter duty, clerk on duty, office clerk, duty clerk]}
+  - {id: D1, type: choice, at: 'If fewer than half have
+
+    signed the form'}
+  - {id: A3, type: activity, at: the clerk sends it back to the applicant, words: [send, sent, return, back, reject], by: [clerk, counter clerk, clerk on counter duty, clerk on duty, office clerk, duty clerk]}
+  - {id: R4, type: rule, at: At least half of the households on the street have to agree}
+  - {id: E2, type: end, at: the procedure ends there}
+  - {id: A4, type: activity, at: The street inspector visits the street, words: [visit, inspect, go to], by: [Halvard Pym, Mr. Halvard Pym, Mr. Pym, Mr Pym, Pym, street inspector, inspector, street inspector (Halvard Pym), Halvard Pym (street inspector), 'Halvard Pym, street inspector', 'Halvard Pym, the street inspector', street inspector Halvard Pym, inspector (Halvard Pym), Halvard Pym (inspector), 'Halvard Pym, inspector', 'Halvard Pym, the inspector', inspector Halvard Pym, street inspector (Mr. Halvard Pym), Mr. Halvard Pym (street inspector), 'Mr. Halvard Pym, street inspector', 'Mr. Halvard Pym, the street inspector', street inspector Mr. Halvard Pym, inspector (Mr. Halvard Pym), Mr. Halvard Pym (inspector), 'Mr. Halvard Pym, inspector', 'Mr. Halvard Pym, the inspector', inspector Mr. Halvard Pym, street inspector (Mr. Pym), Mr. Pym (street inspector), 'Mr. Pym, street inspector', 'Mr. Pym, the street inspector', street inspector Mr. Pym, inspector (Mr. Pym), Mr. Pym (inspector), 'Mr. Pym, inspector', 'Mr. Pym, the inspector', inspector Mr. Pym, street inspector (Mr Pym), Mr Pym (street inspector), 'Mr Pym, street inspector', 'Mr Pym, the street inspector', street inspector Mr Pym, inspector (Mr Pym), Mr Pym (inspector), 'Mr Pym, inspector', 'Mr Pym, the inspector', inspector Mr Pym, street inspector (Pym), Pym (street inspector), 'Pym, street inspector', 'Pym, the street inspector', street inspector Pym, inspector (Pym), Pym (inspector), 'Pym, inspector', 'Pym, the inspector', inspector Pym]}
+  - {id: A5, type: activity, at: draws the closure on a map, words: [draw, map, sketch, mark], by: [Halvard Pym, Mr. Halvard Pym, Mr. Pym, Mr Pym, Pym, street inspector, inspector, street inspector (Halvard Pym), Halvard Pym (street inspector), 'Halvard Pym, street inspector', 'Halvard Pym, the street inspector', street inspector Halvard Pym, inspector (Halvard Pym), Halvard Pym (inspector), 'Halvard Pym, inspector', 'Halvard Pym, the inspector', inspector Halvard Pym, street inspector (Mr. Halvard Pym), Mr. Halvard Pym (street inspector), 'Mr. Halvard Pym, street inspector', 'Mr. Halvard Pym, the street inspector', street inspector Mr. Halvard Pym, inspector (Mr. Halvard Pym), Mr. Halvard Pym (inspector), 'Mr. Halvard Pym, inspector', 'Mr. Halvard Pym, the inspector', inspector Mr. Halvard Pym, street inspector (Mr. Pym), Mr. Pym (street inspector), 'Mr. Pym, street inspector', 'Mr. Pym, the street inspector', street inspector Mr. Pym, inspector (Mr. Pym), Mr. Pym (inspector), 'Mr. Pym, inspector', 'Mr. Pym, the inspector', inspector Mr. Pym, street inspector (Mr Pym), Mr Pym (street inspector), 'Mr Pym, street inspector', 'Mr Pym, the street inspector', street inspector Mr Pym, inspector (Mr Pym), Mr Pym (inspector), 'Mr Pym, inspector', 'Mr Pym, the inspector', inspector Mr Pym, street inspector (Pym), Pym (street inspector), 'Pym, street inspector', 'Pym, the street inspector', street inspector Pym, inspector (Pym), Pym (inspector), 'Pym, inspector', 'Pym, the inspector', inspector Pym]}
+  - {id: R1, type: rule, at: 'only these may be used for
+
+    the drawing'}
+  - {id: X1, type: exception, at: 'the visit is sometimes skipped and last year''s map is
+
+    used again'}
+  - {id: A6, type: activity, at: Copies of the map are sent to the fire service and to Tarn Valley Buses, words: [send, sent, cop, forward, distribut, request, ask]}
+  - {id: S1, type: split, at: 'The two work on
+
+    it at the same time'}
+  - {id: A7, type: activity, at: the fire service checks whether its engines can still get through, words: [check, verif, confirm, assess, test, engine, access], by: [fire service, fire brigade, fire department]}
+  - {id: A8, type: activity, at: the bus company plans a diversion, words: [plan, diver, detour, rerout], by: [Tarn Valley Buses, Tarn Omnibus, bus company, bus operator, bus company (Tarn Valley Buses), Tarn Valley Buses (bus company), 'Tarn Valley Buses, bus company', 'Tarn Valley Buses, the bus company', bus company Tarn Valley Buses, bus operator (Tarn Valley Buses), Tarn Valley Buses (bus operator), 'Tarn Valley Buses, bus operator', 'Tarn Valley Buses, the bus operator', bus operator Tarn Valley Buses, bus company (Tarn Omnibus), Tarn Omnibus (bus company), 'Tarn Omnibus, bus company', 'Tarn Omnibus, the bus company', bus company Tarn Omnibus, bus operator (Tarn Omnibus), Tarn Omnibus (bus operator), 'Tarn Omnibus, bus operator', 'Tarn Omnibus, the bus operator', bus operator Tarn Omnibus]}
+  - {id: J1, type: join, at: Once both answers are back}
+  - {id: A9, type: activity, at: the head of office decides on the request, words: [decid, decision, approv, assess, review], by: [head of office, head of the office, office head]}
+  - {id: D2, type: choice, at: [If she refuses it, If she agrees, the head of office decides on the request]}
+  - {id: A10, type: activity, at: a letter with the reasons is written to the applicant, words: [letter, write, refus, inform, notif, reject, reason, send]}
+  - {id: A11, type: activity, at: the permit is printed, words: [print, prepar, produc, issu, creat]}
+  - {id: A12, type: activity, at: The head of office signs it, words: [sign], by: [head of office, head of the office, office head]}
+  - {id: A13, type: activity, at: 'applicant then
+
+    pays a deposit of 80 crowns at the cash desk', words: [pay, deposit], by: [applicant]}
+  - {id: A14, type: activity, at: the clerk hands over the permit together with the key to the barriers, words: [hand, give, issue, deliver, permit, key], by: [clerk, counter clerk, clerk on counter duty, clerk on duty, office clerk, duty clerk]}
+  - {id: R2, type: rule, at: 'may
+
+    only be collected by an adult'}
+  - {id: R3, type: rule, at: A closure lasts ten hours at most}
+  - {id: W1, type: wait, at: Nothing happens until the day after the party}
+  - {id: A15, type: activity, at: 'the street inspector looks over the
+
+    street for damage', words: [look, inspect, check, damage, examin, survey, assess], by: [Halvard Pym, Mr. Halvard Pym, Mr. Pym, Mr Pym, Pym, street inspector, inspector, street inspector (Halvard Pym), Halvard Pym (street inspector), 'Halvard Pym, street inspector', 'Halvard Pym, the street inspector', street inspector Halvard Pym, inspector (Halvard Pym), Halvard Pym (inspector), 'Halvard Pym, inspector', 'Halvard Pym, the inspector', inspector Halvard Pym, street inspector (Mr. Halvard Pym), Mr. Halvard Pym (street inspector), 'Mr. Halvard Pym, street inspector', 'Mr. Halvard Pym, the street inspector', street inspector Mr. Halvard Pym, inspector (Mr. Halvard Pym), Mr. Halvard Pym (inspector), 'Mr. Halvard Pym, inspector', 'Mr. Halvard Pym, the inspector', inspector Mr. Halvard Pym, street inspector (Mr. Pym), Mr. Pym (street inspector), 'Mr. Pym, street inspector', 'Mr. Pym, the street inspector', street inspector Mr. Pym, inspector (Mr. Pym), Mr. Pym (inspector), 'Mr. Pym, inspector', 'Mr. Pym, the inspector', inspector Mr. Pym, street inspector (Mr Pym), Mr Pym (street inspector), 'Mr Pym, street inspector', 'Mr Pym, the street inspector', street inspector Mr Pym, inspector (Mr Pym), Mr Pym (inspector), 'Mr Pym, inspector', 'Mr Pym, the inspector', inspector Mr Pym, street inspector (Pym), Pym (street inspector), 'Pym, street inspector', 'Pym, the street inspector', street inspector Pym, inspector (Pym), Pym (inspector), 'Pym, inspector', 'Pym, the inspector', inspector Pym]}
+  - {id: D3, type: choice, at: [If he finds any, If he finds none]}
+  - {id: A16, type: activity, at: the cost of the repair is charged to the applicant, words: [charg, cost, bill, invoic, recover, deduct, claim]}
+  - {id: A17, type: activity, at: the cash desk pays back the deposit, words: [pay, back, refund, return, repay, reimburs, money], by: [cash desk, cashier, cash desk clerk, cash office]}
+  - {id: A18, type: activity, at: the clerk closes the entry in the street register, words: [clos, entry, regist], by: [clerk, counter clerk, clerk on counter duty, clerk on duty, office clerk, duty clerk]}
+  - {id: E3, type: end, at: 'with that the case is
+
+    finished'}
+optional:
+  - {id: O2, type: wait, at: Once both answers are back}
+  - {id: O3, type: end, at: nothing further is done}
+  - {id: O4, type: exception, at: ['If fewer than half have
+
+      signed the form', the clerk sends it back to the applicant, The applicant is free to try again with a new form]}
+  - {id: O5, type: exception, at: [If she refuses it, nothing further is done]}
+  - {id: O6, type: rule, at: They can be used up}
+  - {id: O7, type: rule, at: Chalk drawings are not damage}
+  - {id: O8, type: rule, at: which is open in the mornings only}
+  - {id: O9, type: activity, at: 'may
+
+    only be collected by an adult', words: [collect, barrier, fetch, pick], by: [adult, applicant, an adult]}
+  - {id: O10, type: rule, at: 'Markets, fun runs and film shoots are not covered here'}
+  - {id: O11, type: activity, at: At least half of the households on the street have to agree, words: [sign, agree, check, count, consent], by: [household, households, residents, applicant, clerk]}
+  - {id: O12, type: activity, at: [a completed form SO-14a arrives, The applicant is free to try again with a new form], words: [submit, send, form, apply, appl, receive, try], by: [applicant, clerk]}
+before: [[E1, A1], [E1, A2], [A1, A4], [A2, A4], [A4, A5], [A5, A6], [A6, A7], [A6, A8], [A7, A9], [A8, A9], [A9, A10], [A9, A11], [A11, A12], [A12, A13], [A13, A14], [A14, A15], [A15, A16], [A15, A17], [A16, A18], [A17, A18]]
