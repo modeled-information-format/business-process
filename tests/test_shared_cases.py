@@ -22,7 +22,7 @@ MISSING = re.compile(r"(.+): (\S+): target (\S+) is not in the set")
 
 
 def answer(case):
-    """What the checker finds, as (code, id of the record or ontology, place)."""
+    """What the checker finds, as (code, id of the record or ontology, place). Two messages about one value count once."""
     try:
         onts = check.Ontologies(case / "ontologies")
         docs = check.read_set(case / "records")[1]
@@ -32,7 +32,7 @@ def answer(case):
                 return [(f"no-{folder}", None, folder)]
         raise
     found = [(code, docs[where]["id"] if where in docs else where.removeprefix("ontology "), place)
-             for where, code, place, _ in check.against_ontologies(onts, docs)]
+             for where, code, place in dict.fromkeys(p[:3] for p in check.against_ontologies(onts, docs))]
     # The rules for a process demand every target, in both checkers. The other process rules are not about the ontology.
     for path, kind, target in (match.groups() for match in map(MISSING.fullmatch, dict.fromkeys(check.check_processes(docs))) if match):
         links = docs[path]["relationships"]

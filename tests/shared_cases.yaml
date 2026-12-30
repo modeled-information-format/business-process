@@ -1,6 +1,7 @@
 # tests/shared-cases is a copy of the cases in test/ontology-check of
-# https://github.com/modeled-information-format/MIF, without its own pending list. To take a newer copy, replace the
-# folder, then correct the commit and the checksum here. test_shared_cases.py says how the checksum is made.
+# https://github.com/modeled-information-format/MIF: the folder cases and codes.yaml. Its README.md, which explains them,
+# and its own pending list stay there. To take a newer copy, replace both, then correct the commit and the checksum here.
+# test_shared_cases.py says how the checksum is made.
 commit: 719bb87e6b88f886c971730f0ddef8488604d905
 sha256: c555f77e84783147f7c1dcc4f1b2ee490d3b9869e8955d4c49e4eeb9e4d26274
 
