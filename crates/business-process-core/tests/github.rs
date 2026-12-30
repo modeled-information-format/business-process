@@ -155,6 +155,13 @@ mod github {
     }
 
     #[test]
+    fn the_whole_log_is_as_expected() {
+        let expected = include_str!("../../../fixtures/github-records/expected.ocel.json");
+        let log = format!("{:#}\n", export(&records()).unwrap().to_ocel());
+        assert_eq!(log, expected);
+    }
+
+    #[test]
     fn the_log_is_the_same_each_time_and_the_import_reads_it() {
         let log = export(&records()).unwrap().to_ocel().to_string();
         assert_eq!(log, export(&records()).unwrap().to_ocel().to_string());
