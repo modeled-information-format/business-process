@@ -372,7 +372,14 @@ mod import_log {
         case.write("log", twice.replace("2026-01-01T00:00:00Z", "in January"));
         let (_, out, _) = case.run(&["--decision", "D", "w"]);
         assert!(out.contains(UNSURE), "{out}");
-        // The order of the log is all there is
+        // The order of the log is all there is. In it the second day comes before the first
+        let three = in_one_case(&[("Weigh", "1"), ("Weigh", "2"), ("Weigh", "9")]);
+        case.write("log", three.replace("2026-01-03T00:00:00Z", ""));
+        let (_, all, _) = case.run(&["--decision", "D", "w"]);
+        assert!(
+            all.contains(&format!("2 events where the log {UNSURE}")),
+            "{all}"
+        );
         let out: String = out.split_whitespace().collect();
         assert!(out.contains("\"Low\":[0,1],\"High\":[1,1]"), "{out}");
     }
@@ -403,7 +410,7 @@ mod import_log {
         let (is_last, out) = run("other-time", &|_, log| {
             log.replace("2026-01-02T00:00:00Z", "")
         });
-        assert!(is_last && out.contains(UNSURE), "{out}");
+        assert!(is_last && !out.contains(UNSURE), "{out}");
         let (_, out) = run("same-time", &|_, log| {
             log.replace("2026-01-03", "2026-01-01")
         });
@@ -509,6 +516,12 @@ mod import_log {
         let (has_both, out) = run(&case);
         assert!(has_both && !out.contains(UNSURE), "{out}");
 
+        // An event without a time may come after the split, where the log is not in order
+        let case = round("no-order", "a d", &steps);
+        case.change("log", "2026-01-02T00:00:00Z", "");
+        let (_, out) = run(&case);
+        assert!(out.contains(UNSURE), "{out}");
+
         // An event without a time counts where the log is in order
         let case = round("in-order", "a d", &steps);
         let log = std::fs::read_to_string(case.0.join("log")).unwrap();
@@ -531,6 +544,37 @@ mod import_log {
         case.write("log", in_one_case(&[("Weigh", "1"), ("Repair it", "")]));
         let (code, out, err) = case.run(&["--decision", "D", "w"]);
         assert_eq!((code, err.as_str()), (Some(0), ""), "{out}");
+
+        // At an event-based split only one way is taken, so the other one leads elsewhere
+        let another = "1 event after which the case went on another way";
+        case.change("records/j.md", "parallel", "event-based");
+        let (_, out, _) = case.run(&["--decision", "D", "w"]);
+        assert!(out.contains(another), "{out}");
+
+        // A fork whose ways joined again before the value says nothing about what comes after it
+        let case = two_weights(
+            "joined",
+            "name: Repair",
+            &format!("{}, {}", to("b"), to("d")),
+            "",
+        );
+        case.change("records/b.md", "label: Weight", "label: Other");
+        let both = format!("}}\nrelationships: [{}, {}]\n---\n", to("a"), to("e"));
+        case.write("records/j.md", fork.replace("}\n---\n", &both));
+        let side = REPAIR
+            .replace("id: b", "id: e")
+            .replace(" B, name: Repair it", " E, name: Tell");
+        let back = format!("}}\nrelationships: [{}]\n---\n", to("a"));
+        case.write("records/e.md", side.replace("}\n---\n", &back));
+        case.write("log", in_one_case(&[("Weigh", "1"), ("Repair it", "")]));
+        let (_, out, _) = case.run(&["--decision", "D", "w"]);
+        assert!(out.contains(another), "{out}");
+
+        // The place of an event without a time is not known at the end of the log
+        let log = in_one_case(&[("Repair it", ""), ("Weigh", "1")]);
+        case.write("log", log.replace("2026-01-01T00:00:00Z", ""));
+        let (_, out, _) = case.run(&["--decision", "D", "w"]);
+        assert!(!out.contains(another), "{out}");
     }
 
     #[test]

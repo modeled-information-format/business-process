@@ -25,8 +25,11 @@ struct Place<'a> {
     before: BTreeSet<&'a str>,
     /// Whether the split leads here.
     after_split: bool,
-    /// Whether this leads to the split, or runs beside the way to it.
-    is_with_split: bool,
+    /// Whether this leads to the split.
+    before_split: bool,
+    /// The steps that lead to a place where this parts from the way to the split, and both ways
+    /// are taken.
+    beside_after: BTreeSet<&'a str>,
     /// The file of the activity itself.
     path: &'a str,
 }
@@ -111,19 +114,18 @@ impl<'a> Decision<'a> {
             ));
         }
         let to_split = before(records, split, |_| false);
-        // Ways that part at such a split can all be taken
-        let forks: BTreeSet<&str> = (parts.iter())
-            .filter(|p| p.kind() == "decision-point" && p.text("direction") == "split")
-            .filter(|p| p.text("gateway_kind") != "exclusive" && to_split.contains(p.path.as_str()))
-            .map(|p| p.path.as_str())
-            .collect();
+        let forks = forks(records, parts, split, &to_split);
         let mut places: BTreeMap<&str, Vec<Place<'_>>> = BTreeMap::new();
         let steps = parts.iter().filter(|p| p.kind() == "process-activity");
         for step in steps.filter(|_| is_ordered) {
             let before = before(records, step, |path| path == split.path);
             let place = Place {
                 after_split: before.contains(split.path.as_str()),
-                is_with_split: to_split.contains(step.path.as_str()) || !before.is_disjoint(&forks),
+                before_split: to_split.contains(step.path.as_str()),
+                beside_after: (forks.iter())
+                    .filter(|fork| fork.has_beside(step, &before))
+                    .flat_map(|fork| fork.before.iter().copied())
+                    .collect(),
                 before,
                 path: step.path.as_str(),
             };
@@ -173,7 +175,8 @@ impl<'a> Decision<'a> {
             let (is_replaced, is_sure) = self.replaces(before, event, is_passed);
             shown.replaced.extend(is_replaced.then_some(earlier));
             let moments = [before, event].map(|e| e.time.map(|time| time.moment));
-            let has_order = !moments.contains(&None) && moments[0] != moments[1];
+            // In a case that is not in the order of time, the later value can stand first
+            let has_order = matches!(moments, [Some(one), Some(next)] if one < next);
             let is_unsure = !is_sure || (is_replaced && (is_unclear || !has_order));
             shown.unsure.extend(is_unsure.then_some(earlier));
             let is_left = is_elsewhere && !is_passed && !is_replaced;
@@ -214,8 +217,16 @@ impl<'a> Decision<'a> {
 
     /// Whether the case went on where neither the split leads, nor a way to the split.
     fn goes_elsewhere(&self, from: &Event, to: &Event) -> bool {
-        let mut places = self.places(to).iter();
-        self.leads(from, to) == Some(true) && places.all(|to| !to.after_split && !to.is_with_split)
+        let is_beside = |to: &Place<'_>| {
+            (self.places(from).iter()).any(|from| to.beside_after.contains(from.path))
+        };
+        let is_elsewhere = |to: &Place<'_>| !(to.after_split || to.before_split || is_beside(to));
+        self.leads(from, to) == Some(true) && self.places(to).iter().all(is_elsewhere)
+    }
+
+    /// Whether an event may show that the split was passed.
+    pub(super) fn may_pass(&self, event: &Event) -> bool {
+        self.places(event).iter().any(|place| place.after_split)
     }
 
     /// Whether `next` gives the value again before the split, and whether that is sure.
@@ -276,6 +287,51 @@ impl<'a> Decision<'a> {
 fn all_or_none(mut all: impl Iterator<Item = bool>) -> Option<bool> {
     let first = all.next().unwrap_or(false);
     all.all(|one| one == first).then_some(first)
+}
+
+/// A split where several ways are taken at once, and one of them leads to the decision.
+struct Fork<'a> {
+    /// The steps that lead here without passing the decision.
+    before: BTreeSet<&'a str>,
+    /// The first steps of its ways, and whether they lead to the decision.
+    ways: Vec<(&'a str, bool)>,
+}
+
+impl Fork<'_> {
+    /// Whether a step is on one of the ways, while another one leads to the decision.
+    fn has_beside(&self, step: &Record, before: &BTreeSet<&str>) -> bool {
+        let is_on = |way: &str| way == step.path || before.contains(way);
+        (self.ways.iter().enumerate()).any(|(n, (way, _))| {
+            let mut others = self.ways.iter().enumerate();
+            is_on(way) && others.any(|(other, (_, leads))| other != n && *leads)
+        })
+    }
+}
+
+/// The forks on the way to a decision. `to_split` holds the steps that lead to it.
+fn forks<'a>(
+    records: &'a Records,
+    parts: &[&'a Record],
+    split: &Record,
+    to_split: &BTreeSet<&str>,
+) -> Vec<Fork<'a>> {
+    let is_fork = |p: &&&'a Record| {
+        p.kind() == "decision-point"
+            && p.text("direction") == "split"
+            && matches!(p.text("gateway_kind"), "parallel" | "inclusive")
+            && to_split.contains(p.path.as_str())
+    };
+    let fork = |p: &&'a Record| {
+        let way = |to: &'a Record| {
+            let path = to.path.as_str();
+            (path, path == split.path || to_split.contains(path))
+        };
+        Fork {
+            before: before(records, p, |path| path == split.path),
+            ways: (records.targets(p, "followed-by").into_iter().map(way)).collect(),
+        }
+    };
+    parts.iter().filter(is_fork).map(fork).collect()
 }
 
 /// Whether two outcomes have one label. A logged value is compared with the label of an outcome

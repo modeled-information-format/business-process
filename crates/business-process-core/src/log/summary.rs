@@ -323,6 +323,32 @@ struct Standing<'a> {
     elsewhere: usize,
 }
 
+/// Puts the events of a case in the order of their times. What comes back are the events without
+/// a time that have no known place among the others, which are taken out.
+fn put_in_order<'a>(
+    case: &mut Vec<(usize, &'a Event)>,
+    is_shown: impl Fn(&Event) -> bool,
+) -> Vec<&'a Event> {
+    let has_time = |(_, event): &(usize, &Event)| event.time.is_some();
+    if (case.iter()).any(|one| !has_time(one) && is_shown(one.1)) {
+        // Without the time of a value the order of the log is all there is
+        return Vec::new();
+    }
+    let moments = (case.iter()).filter_map(|(_, event)| event.time.map(|time| time.moment));
+    let is_in_order = moments.is_sorted();
+    let first = case.iter().position(has_time);
+    let last = case.iter().rposition(has_time);
+    // In a log that is in order, an event between two others has its place even without a time
+    let is_between = |n: usize| is_in_order && Some(n) > first && Some(n) < last;
+    let (kept, out): (Vec<_>, Vec<_>) = (std::mem::take(case).into_iter().enumerate())
+        .partition(|(n, one)| has_time(one) || is_between(*n));
+    *case = kept.into_iter().map(|(_, one)| one).collect();
+    if !is_in_order {
+        case.sort_by_key(|(_, event)| event.time.map(|time| time.moment));
+    }
+    out.into_iter().map(|(_, (_, event))| event).collect()
+}
+
 /// Which events show a decision. An event of several cases does if it does in one of them.
 fn standing<'a>(
     decision: &Decision<'_>,
@@ -338,20 +364,10 @@ fn standing<'a>(
     }
     let [mut stands, mut unsure, mut elsewhere, mut on_the_way] = [(); 4].map(|()| BTreeSet::new());
     for case in cases.values_mut() {
-        let all = case.len();
-        let is_in_order = (case.iter())
-            .filter_map(|(_, event)| event.time.map(|time| time.moment))
-            .is_sorted();
-        // Without the time of a value the order of the log is all there is. In a log in another
-        // order, an event without a time has no place between the values
-        let has_times = (case.iter()).all(|(_, event)| event.time.is_some() || !is_shown(event));
-        if has_times && !is_in_order {
-            case.retain(|(_, event)| event.time.is_some());
-            case.sort_by_key(|(_, event)| event.time.map(|time| time.moment));
-        }
+        let passed_over = put_in_order(case, is_shown);
         let mut shown = decision.shown(case, &has_value);
-        if case.len() < all {
-            // What was passed over may have shown that the split came in between
+        if passed_over.iter().any(|event| decision.may_pass(event)) {
+            // It may have shown that the split came in between
             shown.unsure.extend(&shown.replaced);
         }
         let of_decision = case.iter().filter(|(_, event)| is_shown(event));
