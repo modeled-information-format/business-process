@@ -29,7 +29,7 @@ A part without content is left out. A sign in a record that Markdown would read 
 | The start | What kind of source the records follow (`model_state`), the purpose, what shows that it went well, what starts the process, what has to be true before, what comes out, how it can end, and who answers for it |
 | The steps | Each activity, decision and event, with a number |
 | What else can happen | Exceptions that belong to no step: those of the whole process, and of ends |
-| The rules | Each rule that names the process or a part of it, in `governs-work` or `applies_to_ids`, but not one that is superseded or retired |
+| The rules | Each rule that names the process or a part of it, in `governs-work` or `applies_to_ids`, or that the process names with `has-element`. Not one that is superseded or retired, or that is only about a retired exception |
 | What we need to know | One question for each thing that the records leave open |
 | Who said that it is right | Each record with `confirmations`: the role and the day. If there is none, that is said |
 
