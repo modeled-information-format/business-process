@@ -609,7 +609,7 @@ entity_types:
         definition_version:
           type: string
           minLength: 1
-          description: "definition_version of the process definition that the runs followed. A log cannot show it, so a person states it. The check compares it with the record: the same version, written in the same way, or an older one is right. An older one can be told only if both are numbers divided by dots or hyphens, perhaps after a v, such as 1.9 and 1.10. The record of an older version is no longer there, so its activities and outcomes are not checked. Without a version, the counts are held to the record as it is now"
+          description: "definition_version of the process definition that the runs followed. A log cannot show it, so a person states it. The check compares it with the record: the same version, written in the same way, or an older one is right. An older one can be told only if both are numbers divided by dots or hyphens, perhaps after a v, such as 1.9 and 1.10. The record of an older version is no longer there, so its activities and outcomes are not compared with it, but the numbers still have to fit together. Without a version, the counts are held to the record as it is now. A run with a version or counts needs a run-of link to a process, or to an activity of one"
         activity_counts:
           type: array
           items:
@@ -642,7 +642,7 @@ entity_types:
               unclear_count:
                 type: integer
                 minimum: 0
-                description: "How many of these times the logged value does not say what was decided, for example because it is not an allowed value. Several outcomes at once are clear where the split allows them. If it is missing, it is 0"
+                description: "Not higher than count. How many of these times the logged value does not say what was decided, for example because it is not an allowed value. Several outcomes at once are clear where the split allows them. If it is missing, it is 0"
               outcome_counts:
                 type: array
                 items:
@@ -656,7 +656,7 @@ entity_types:
                       type: integer
                       minimum: 0
                 description: "How often each outcome was taken. Name every outcome of the split, also one that was never taken"
-          description: "How often each decision came up, and how often each outcome was taken, in this run or summary. For a split that takes one outcome, the outcomes and the unclear times add up to the count. The share of an outcome is calculated from these numbers, so it is not written here"
+          description: "How often each decision came up, and how often each outcome was taken, in this run or summary. The clear times are the count without the unclear ones. For an exclusive or event-based split, the outcomes add up to the clear times. For a parallel split, each outcome has exactly the clear times. For an inclusive one, the outcomes add up to at least the clear times, and none is higher. The share of an outcome is calculated from these numbers, so it is not written here"
         unmatched_activities:
           type: array
           items:
