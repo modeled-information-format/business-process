@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::evidence::evidence;
-use crate::outcomes::{empty_range, wrong_tests};
+use crate::outcomes::{Around, empty_range, wrong_tests};
 use crate::records::Record;
 use crate::runs::{run, shared_log_names};
 use crate::{Flow, Gateway, Records, Step, check_splits};
@@ -16,10 +16,11 @@ const FLOW: [&str; 3] = ["process-activity", "decision-point", "process-event"];
 pub fn check_processes(records: &Records) -> Vec<String> {
     let mut found = records.entity_problems().to_vec();
     found.extend(identifiers(records));
+    let around = Around::new(records);
     for record in records.iter() {
         let lines = match record.kind() {
-            "process-definition" => definition(records, record),
-            "decision-point" => split(records, record),
+            "process-definition" => definition(records, record, &around.handlers),
+            "decision-point" => split(records, record, &around),
             "process-activity" => activity(records, record),
             "source-disagreement" => disagreement(records, record),
             "process-rule" => rule(records, record),
@@ -78,7 +79,7 @@ pub(crate) fn shown(value: &Value) -> String {
     }
 }
 
-fn definition(records: &Records, record: &Record) -> Vec<String> {
+fn definition<'a>(records: &'a Records, record: &Record, handlers: &Handlers<'a>) -> Vec<String> {
     let mut found = shared_log_names(records, record);
     if !has(records, record, "process-owned-by") {
         found.push("has no process-owned-by link".to_owned());
@@ -105,8 +106,7 @@ fn definition(records: &Records, record: &Record) -> Vec<String> {
     if ends.is_empty() {
         found.push("has no end event".to_owned());
     }
-    let handlers = handlers(records);
-    let reached = reachable(records, &starts, &handlers);
+    let reached = reachable(records, &starts, handlers);
     let seen: BTreeSet<&str> = reached.iter().map(|p| p.path.as_str()).collect();
     for part in &flow {
         if ends.contains(part.path.as_str()) && has(records, part, "followed-by") {
@@ -129,7 +129,7 @@ fn definition(records: &Records, record: &Record) -> Vec<String> {
         .iter()
         .filter(|p| !members.contains(p.path.as_str()));
     found.extend(outside.map(|p| format!("{} is in the flow but is not an element", p.name())));
-    found.extend(check_splits(&flow_of(records, &reached, &handlers)));
+    found.extend(check_splits(&flow_of(records, &reached, handlers)));
     found
 }
 
@@ -218,7 +218,7 @@ fn written(names: impl Iterator<Item = String>) -> BTreeMap<String, String> {
     found
 }
 
-fn split(records: &Records, record: &Record) -> Vec<String> {
+fn split(records: &Records, record: &Record, around: &Around<'_>) -> Vec<String> {
     if record.text("direction") != "split" {
         return Vec::new();
     }
@@ -243,7 +243,7 @@ fn split(records: &Records, record: &Record) -> Vec<String> {
     found.extend(missing.map(|(_, m)| format!("outcome target {m} has no followed-by link")));
     let extra = linked.iter().filter(|(key, _)| !named.contains_key(*key));
     found.extend(extra.map(|(_, e)| format!("followed-by link to {e} has no outcome")));
-    found.extend(wrong_tests(records, record));
+    found.extend(wrong_tests(records, record, around));
     found
 }
 

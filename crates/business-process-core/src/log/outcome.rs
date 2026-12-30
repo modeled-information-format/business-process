@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::flow::Flow;
 use super::{Event, LogError};
 use crate::Records;
-use crate::outcomes::{before, date};
+use crate::outcomes::{Around, date};
 use crate::records::Record;
 
 /// A split whose outcomes are counted, and the steps whose events show them.
@@ -73,7 +73,7 @@ impl<'a> Decision<'a> {
             };
             let sources: Vec<&Record> = steps.filter(gives).collect();
             if is_ordered {
-                let leads = before(records, split, |_| false);
+                let leads = Around::new(records).before(split);
                 (sources.into_iter())
                     .filter(|g| leads.contains(g.path.as_str()))
                     .collect()
