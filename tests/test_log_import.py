@@ -31,6 +31,40 @@ INVOICE_QUESTIONS = {
 }
 
 
+def example_records(folder, example):
+    """The process of one example in doubts.json, as the Rust test import_log_doubts writes it."""
+    def write(name, entity, links=()):
+        front = {"id": name, "type": "procedural", "entity": {"entity_id": name, "name": name, **entity},
+                 "ontology": {"@type": "OntologyReference", "id": "business-process", "version": "0.2.0"},
+                 "relationships": [{"type": kind, "target": f"urn:mif:{to}"} for kind, to in links]}
+        (folder / f"{name}.md").write_text(f"---\n{json.dumps(front)}\n---\n")
+    steps = {name: to.split(",") for name, to in (step.split(">") for step in example["flow"].split())}
+    gateways = {"D": ("exclusive", "split"), "P": ("parallel", "split"), "J": ("parallel", "join")}
+    for name, following in {**steps, "end": []}.items():
+        entity = {"entity_type": "process-event" if name[0].islower() else "process-activity"}
+        if name[0] in gateways and (len(name) == 1 or name[-1].isdigit()):
+            kind, direction = gateways[name[0]]
+            entity = {"entity_type": "decision-point", "gateway_kind": kind, "direction": direction}
+        if name == "D":
+            entity["outcomes"] = [{"label": label, "target_id": to, "test": {"input": "Result", "operator": "equal", "value": value}}
+                                  for label, value, to in zip(("Yes", "No"), ("ok", "bad"), following, strict=True)]
+        elif name in example["gives"].split():
+            entity["work_outputs"] = [{"label": "Result"}]
+        write(name, entity, [("followed-by", to) for to in following])
+    write("Whole", {"entity_type": "process-definition"}, [("has-element", name) for name in [*steps, "end"]])
+
+
+def example_log(example):
+    """The log of one example, with one case."""
+    events = []
+    for place, text in enumerate(example["log"].split()):
+        event, _, value = text.partition("=")
+        name, _, hour = event.partition("@")
+        events.append({"id": f"e{place}", "type": name, "time": f"2026-03-01T{hour:0>2}:00:00Z" if hour else "",
+                       "attributes": [{"name": "w", "value": value}], "relationships": [{"objectId": "c"}]})
+    return json.dumps({"objects": [{"id": "c", "type": "case"}], "events": events})
+
+
 def import_log(log, records, *options):
     """The exit status and the counts."""
     done = subprocess.run([check.command(), "import-log", str(log), "--records", str(records), *options],
@@ -76,7 +110,7 @@ class LogImport(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             record = Path(tmp) / "run.md"
             import_log(TIDEPOOL / "sources" / "release-log.ocel.json", TIDEPOOL / "records", *TIDEPOOL_QUESTION,
-                       "--out", str(record), "--id", "RUN-2", "--log-ref", "sources/release-log.ocel.json")
+                       "--out", str(record), "--id", "RUN-2", "--log-ref", "sources/release-log.ocel.json", "--definition-version", "1")
             self.assert_record_is_right(TIDEPOOL / "records", record)
             made, hand = rust.front(record), rust.front(TIDEPOOL / "records" / "run-1.md")
         # Only a person says these three in their own words
@@ -97,6 +131,24 @@ class LogImport(unittest.TestCase):
                 settings = rust.front(record)["entity"]["discovery_settings"]
                 for note in found["notes"]:
                     self.assertIn(note, settings)
+
+    def test_the_record_of_each_doubtful_case_passes_both_checkers(self):
+        for example in json.loads((LOGS / "doubts.json").read_text()):
+            with self.subTest(example["name"]), tempfile.TemporaryDirectory() as tmp:
+                records, log, record = Path(tmp) / "records", Path(tmp) / "log", Path(tmp) / "run.md"
+                records.mkdir()
+                example_records(records, example)
+                log.write_text(example_log(example))
+                _, found = import_log(log, records, "--decision", "D", "w", "--out", str(record), "--id", "RUN")
+                self.assertEqual([note for note in found["notes"] if note.startswith("D: ")], example["notes"])
+                self.assertEqual([counts[0] for counts in found["decision_counts"]["D"].values()], example["taken"])
+                valid = subprocess.run(["mif-cli", "validate", str(record), "--level", "3"], capture_output=True, text=True, check=False)
+                self.assertEqual(valid.returncode, 0, valid.stderr)
+                shutil.copy(record, records / "run.md")
+                # The process is only sketched, so what the checkers say about its other records does not matter
+                for problems in (check.run(ONTOLOGIES, records)[0], rust.process_problems(records)):
+                    self.assertTrue(problems, "the checkers read the folder")
+                    self.assertEqual([line for line in problems if "run.md" in line], [])
 
 
 if __name__ == "__main__":

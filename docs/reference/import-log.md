@@ -21,6 +21,7 @@ business-process import-log <LOG> --records <FOLDER> [options]
 | `--decision <ID> <ATTRIBUTE>` | Count the outcomes of the split with this `entity_id`. The attribute of the events holds the value that shows the outcome. Repeat it for more decisions |
 | `--without <ACTIVITY> <MISSING>` | List the cases that have the first activity but not the second. Repeat it for more pairs |
 | `--out <FILE> --id <ID>` | Also write the counts to this new file, as a `process-run` record with this `entity_id` |
+| `--definition-version <VERSION>` | Also write into the record which version of the process the runs followed. Only a person can know this, so without the option the record does not say it. See [the record](#the-record) |
 | `--log-ref <ADDRESS>` | The address of the log in the new record. Without it, the path of the log as you typed it |
 
 ## What is read
@@ -50,7 +51,9 @@ A value of an OCEL attribute that is no text is read first and then written in i
 
 No other form is read, such as the number of a week or of a day in the year, or hour 24. A time after `9999-12-30T22:00:00Z` is not read either, such as `9999-12-31`, which some systems write for "no end". A year can also be written with a sign and six digits, as in `+002026-01-05`. The event then counts as one without a time.
 
-**The process** comes from the records, which the [ontology](../../ontologies/business-process.ontology.yaml) describes. Its activities are the `process-activity` records that it names with `has-element`, and the name of an activity is the `name` of its `entity`. The README says [how a link names its target](../../README.md#check-everything).
+**The process** comes from the records, which the [ontology](../../ontologies/business-process.ontology.yaml) describes. Its activities are the `process-activity` records that it names with `has-element`. The README says [how a link names its target](../../README.md#check-everything).
+
+**The names of an activity** in the log are those in its `log_names`. If it has no such list, its own `name` is its only one. If it has a list, its own `name` counts only if the list has it. In this page, an event is an event *of* an activity if its name is one of these, and "the name of an activity" means each of them.
 
 An OCEL log is refused if an event or object has no `id` or `type`, or if two events or two objects have the same `id`. A log in which no event belongs to a case is refused too.
 
@@ -65,18 +68,27 @@ Two sets of events are used below:
 |---|---|
 | `cases` | The number of different cases that have an event, complete or not |
 | `started`, `ended` | The earliest and the latest time among the events of a case, complete or not, in UTC. `null` if none has a time |
-| `events_by_activity` | For each activity name, the number of counted events. An event of several cases counts once. The names come in the order of their first counted event in the log |
+| `events_by_activity` | For each name of an event, the number of counted events. An event of several cases counts once. The names come in the order of their first counted event in the log |
+| `activity_counts` | For each activity, by its `entity_id`, the number of counted events with one of its names. They come in the order in which the process names them. 0 means that no event has such a name, not that the activity did not run. If two activities have a name in common, both are left out, and `notes` says so. So is an activity without an `entity_id` |
 | `unmatched_activities` | The names among the events of a case, complete or not, that are the name of no activity of the process, in the order of their first event in the log |
 | `without` | One entry for each `--without`, from the counted events. `of` is the number of cases that have the activity, and `cases` lists those of them that have no event of the missing one, before or after. They come in the order of their first event of the named activity in the log. The cases of one event are sorted by their id. An event of several cases counts for each of them |
-| `outcome_shares` | See [the outcomes of a decision](#the-outcomes-of-a-decision) |
+| `decision_counts`, `unclear_counts` | See [the outcomes of a decision](#the-outcomes-of-a-decision) |
 | `log_digest` | `sha256:` and the SHA-256 digest of the file, byte for byte |
 | `notes` | See [the notes](#the-notes) |
 
-A name after `--without` has to be the name of an activity of the process or of any event in the log. Otherwise the command stops.
+A name after `--without` can be the `name` of an activity in the records. Then it stands for all names that the activity has in the log. Otherwise it stands for the events with exactly this name. If neither the records nor the log have it, the command stops.
 
 ## The outcomes of a decision
 
-For each `--decision`, `outcome_shares` has every outcome of the split with two numbers, such as `"Approved": [7, 8]`: how often it was taken, and how often the decision was made. The second number is the sum of the first ones over all outcomes. If it is 0, the decision is not in `outcome_shares`, and `notes` says so.
+For each `--decision`, `decision_counts` has every outcome of the split with two numbers, such as `"Approved": [7, 8]`: how often it was taken, and how often the decision came up. `unclear_counts` says how many of these times the value does not tell what was decided. So the first numbers of all outcomes and the unclear times add up to the second number. To get the share of an outcome, divide its first number by the second one without the unclear times.
+
+**How a value leads to an outcome.** Say an event `Run the release check` has the attribute `result` with the value `pass`, and the record of the split `REL-D1` has an outcome `Pass` with the test `Check result`, `equal`, `pass`. Three things bring them together. All names are compared exactly, like those of events:
+
+1. `--decision REL-D1 result` says that the attribute `result` holds the value that the tests of `REL-D1` compare. The log and the records can have different names for it, as here, because you name both.
+2. `Check result` is the `label` of a work output of the activity `Run the release check`. So the events of this activity show the decision, and `result` of any other activity is not read for it.
+3. The value `pass` meets the test, so the outcome `Pass` was taken.
+
+One decision can be read from one attribute only.
 
 The numbers are found in four steps, always from the counted events.
 
@@ -85,7 +97,7 @@ The numbers are found in four steps, always from the counted events.
 - **If an outcome has a `test`**, the events of the activities that have the tested `input` as the `label` of one of their `work_outputs`. In an ordered process, only the activities from which the flow leads to the split, also by way of a loop.
 - **If none has a test**, the events of the activities with a `followed-by` link straight to the split.
 
-The value of an event is its attribute that `--decision` names. Only these events have a value: the same attribute of another activity, for example, is not read. An event of these activities without a value is left out of the shares, and `notes` counts it. It never takes the place of a value.
+The value of an event is its attribute that `--decision` names. Only these events have a value: the same attribute of another activity, for example, is not read. An event of these activities without a value is left out of these counts, and `notes` counts it. It never takes the place of a value.
 
 **The flow** is made of the `followed-by` links of all records in the folder, also of those that the process does not name. A step also leads to each activity that handles one of its exceptions (`exception-of` and `handled-by-activity`). A process is ordered if its `flow_style` is `ordered` or missing.
 
@@ -129,7 +141,7 @@ If no event between the two shows the split, the first value is not sure if
 
 ### 3. What else looks wrong in a case
 
-The shares never change by this step. Each of these is only a line in `notes`, for a process that is ordered.
+The counts never change by this step. Each of these is only a line in `notes`, for a process that is ordered.
 
 **The case went on another way.** This is a value that counts, where no event before the next value, or before the end of the case, shows the split, and at least one shows another way. That is an event of an activity
 
@@ -143,7 +155,7 @@ If several activities share the name of the event, this has to be so for each of
 
 If the event of a value belongs to several cases, `notes` counts it only if one of these two is so in every case where the value counts. If the first one is so in at least one of them, it is counted there, and otherwise as the second.
 
-**The case passed the split more often than it has values.** The count is of logged values, not of decisions: `check, repair, check, go on` with a value at the first check only is one decision in `outcome_shares`, though the case decided twice. `notes` counts the cases where the events show more passes than there are values that count. A case without any value can be one of them.
+**The case passed the split more often than it has values.** The count is of logged values, not of decisions: `check, repair, check, go on` with a value at the first check only is one decision in `decision_counts`, though the case decided twice. `notes` counts the cases where the events show more passes than there are values that count. A case without any value can be one of them.
 
 To count the passes, go through the events of the case in their order. Names that are no activity of the process are left out. An event shows a new pass if the split leads to every activity with its name, and
 
@@ -165,7 +177,7 @@ Then each outcome of the split is held against the value. The default outcome is
 - An outcome with a `test` is met if the test holds.
 - An outcome without a `test`, also the default one, is met if the value is its label. Blanks at the ends and capitals do not count.
 
-If exactly one outcome is met, it was taken. If none is met, the default outcome was taken, but only if every other outcome has a test, and the value can be compared in every test. In all other cases the value stands for no single outcome. The same is true if the event has the attribute more than once with a value. An event with a value that is not allowed, or that stands for no single outcome, is left out of the shares, and `notes` counts it. In step 2 it is a value like any other, so it can replace an earlier one.
+If exactly one outcome is met, it was taken. If none is met, the default outcome was taken, but only if every other outcome has a test, and the value can be compared in every test. In all other cases the value stands for no single outcome. The same is true if the event has the attribute more than once with a value. An event with a value that is not allowed, or that stands for no single outcome, is counted in `unclear_counts`, and `notes` says which of the two it is. In step 2 it is a value like any other, so it can replace an earlier one.
 
 | Operator | When the test holds |
 |---|---|
@@ -195,7 +207,7 @@ The command stops with status 4 if:
 - two outcomes have the same label. Capitals and blanks at the ends make them different only if both outcomes have a `test`;
 - its tests compare more than one input;
 - no activity shows the decision, or, in a process that is not ordered, several give the tested value;
-- an activity that does not show the decision has the same name as one that does.
+- an activity that does not show the decision has a name in common with one that does.
 
 ## The notes
 
@@ -214,9 +226,9 @@ The command stops with status 4 if:
 | `event without a time that can be read, so not seen in started and ended` | Events of a case, complete or not |
 | `event with a time without its zone, read as UTC` | Events of a case, complete or not |
 | `event of several cases, counted once` | Counted events of more than one case |
-| `event where … has no value, left out of its shares` | Counted events of step 1 without a value |
-| `event where … has a value that stands for no single outcome, left out of its shares` | Values that count by step 2, but stand for no single outcome by step 4 |
-| `event where … has a value that the records do not allow, left out of its shares: …` | Values that count by step 2, but are not allowed by step 4. Each value is named, with how often it came |
+| `event where … has no value, left out of its counts` | Counted events of step 1 without a value |
+| `event where … has a value that stands for no single outcome, counted as unclear` | Values that count by step 2, but stand for no single outcome by step 4 |
+| `event where … has a value that the records do not allow, counted as unclear: …` | Values that count by step 2, but are not allowed by step 4. Each value is named, with how often it came |
 | `case where only the default outcome is left, because no test names the value: …` | Cases where a value led to the default outcome only because no test was met. Each value is named, with how often it came. If the records name the allowed values, there is no such line |
 | `event whose value was given again before the decision, so only the last one counts` | Replaced values |
 | `event where the log does not show whether the decision was made before the value was given again` | Values that are not sure, replaced or not |
@@ -224,14 +236,17 @@ The command stops with status 4 if:
 | `event after which the log does not show that the case came to the decision, so perhaps none was made` | Values of step 3 |
 | `case that went on the way of another outcome than the value stands for` | Cases of step 3 |
 | `case that passed the decision more often than it has values, and only the values are counted` | Cases of step 3 |
-| `no event shows an outcome, so it has no shares` | Without a number: the decision was never made |
+| `no event shows an outcome` | Without a number: the decision never came up, or was unclear each time |
+| `the name '…' belongs to several activities, so these are not counted: …` | Without a number: the activities are left out of `activity_counts` |
+| `the runs followed version …, but were counted against a newer one` | Without a number: `--definition-version` names an older version than the records have. Its activities and its flow may have been others |
 
 ## The record
 
-With `--out`, the command writes a new `process-run` record. It holds the figures that the ontology has fields for: `case_count`, `started`, `ended`, `log_format`, `log_ref`, `log_digest`, `outcome_shares`, and `unmatched_activities`.
+With `--out`, the command writes a new `process-run` record. It holds the figures that the ontology has fields for: `case_count`, `started`, `ended`, `log_format`, `log_ref`, `log_digest`, `definition_version`, `activity_counts`, `decision_counts`, and `unmatched_activities`.
 
-- A `share` is the first of the two numbers of an outcome divided by the second, rounded to four decimals, a half upwards: 10 of 14 is 0.7143.
-- The other counts are in the text of the record, as tables: events by activity, the two numbers of each outcome, and the cases without an activity. `discovery_settings` says how the counts were made, and holds the notes.
+- `decision_counts` has the times that a decision came up as `count`, the unclear ones as `unclear_count`, which is left out if there are none, and the times that each outcome was taken as `count` in `outcome_counts`. A decision that you did not ask for is not in it.
+- `definition_version` is there only if you give `--definition-version`. It has to be the version that the record of the process has, written in the same way, or an older one. An older one can be told only if both are numbers divided by dots or hyphens, perhaps after a `v`. Otherwise the command stops, because the checks would refuse the record.
+- The text of the record has tables: the events by name, how often each outcome was taken, and the cases without an activity. `discovery_settings` says how the counts were made, and holds the notes.
 - The record names no case, because a case may identify a person. The output on the screen does.
 - The `id` is made from the digest of the log, the process and the `entity_id`, so the same three always give the same `id`.
 - It has no `run_outcome`. Add one yourself if you want it.

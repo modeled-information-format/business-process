@@ -94,9 +94,13 @@ impl<'a> Decision<'a> {
             return Err(stopped("no activity of the process shows its outcome"));
         }
         let is_shown = |path: &str| shows.iter().any(|s| s.path == path);
-        let activities: Vec<&str> = shows.iter().map(|p| p.text("name")).collect();
+        let activities: Vec<&str> = shows.iter().flat_map(|p| p.log_names()).collect();
         let is_another = |p: &&Record| p.kind() == "process-activity" && !is_shown(&p.path);
-        if (parts.iter().filter(|p| is_another(p))).any(|p| activities.contains(&p.text("name"))) {
+        let mut others = parts
+            .iter()
+            .filter(|p| is_another(p))
+            .flat_map(|p| p.log_names());
+        if others.any(|name| activities.contains(&name)) {
             return Err(stopped(
                 "another activity of the process has the same name as one that shows it",
             ));
@@ -174,14 +178,20 @@ fn allowed<'a>(shows: &[&'a Record], input: &str) -> BTreeMap<&'a str, Vec<&'a V
     let (mut allowed, mut free) = (BTreeMap::<&str, Vec<&Value>>::new(), BTreeSet::new());
     for step in shows {
         let outputs = step.list("work_outputs").iter();
-        for output in outputs.filter(|o| o["label"].as_str() == Some(input)) {
-            let name = step.text("name");
-            let values = output["allowed_values"].as_array();
-            if let Some(values) = values.filter(|all| !all.is_empty()) {
-                allowed.entry(name).or_default().extend(values);
-            } else {
-                free.insert(name);
-            }
+        let outputs = outputs.filter(|o| o["label"].as_str() == Some(input));
+        let lists: Vec<&[Value]> = outputs
+            .map(|o| {
+                o["allowed_values"]
+                    .as_array()
+                    .map_or(&[][..], Vec::as_slice)
+            })
+            .collect();
+        for name in step.log_names() {
+            allowed
+                .entry(name)
+                .or_default()
+                .extend(lists.iter().copied().flatten());
+            free.extend(lists.iter().any(|list| list.is_empty()).then_some(name));
         }
     }
     allowed.retain(|name, _| !free.contains(name));

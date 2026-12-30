@@ -82,6 +82,14 @@ pub enum LogError {
         /// The process definitions of the records.
         known: String,
     },
+    /// The records do not hold the version that the runs are said to have followed, nor a newer one.
+    #[error(
+        "the runs cannot have followed version '{version}': the process in the records has another version that is not newer, or none"
+    )]
+    Version {
+        /// The version that was given.
+        version: String,
+    },
     /// The outcomes of a decision cannot be counted.
     #[error("the outcomes of '{id}' cannot be counted: {reason}")]
     Decision {
@@ -122,6 +130,9 @@ impl LogError {
             Self::Process { .. } => "name the entity_id of one process with --process",
             Self::Decision { .. } => {
                 "name an exclusive split of the process once, correct its records, or leave it out"
+            },
+            Self::Version { .. } => {
+                "write it as definition_version has it in the record of the process, or leave the option out"
             },
             Self::Activity { .. } => "write the name as it is in the log or in the records",
         }

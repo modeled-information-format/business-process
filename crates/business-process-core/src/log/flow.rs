@@ -13,8 +13,8 @@ type Steps = BTreeSet<usize>;
 /// The flow of a process, seen from one split.
 pub(super) struct Flow<'a> {
     split: usize,
-    /// The name of each step that is an activity.
-    activities: Vec<Option<&'a str>>,
+    /// The names of each step that is an activity.
+    activities: Vec<Option<Vec<&'a str>>>,
     /// The steps that come straight after each step.
     next: Vec<Vec<usize>>,
     /// The steps that each step leads to without passing the split on the way.
@@ -87,8 +87,9 @@ impl<'a> Flow<'a> {
         }
         let mut places: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
         for part in parts.iter().filter(|p| is_ordered && is_activity(p)) {
-            let of_name = places.entry(part.text("name")).or_default();
-            of_name.extend(number(part));
+            for name in part.log_names() {
+                places.entry(name).or_default().extend(number(part));
+            }
         }
         let led_to: Steps = next.iter().flatten().copied().collect();
         // Not the records beside the flow, such as that of the process itself
@@ -100,7 +101,7 @@ impl<'a> Flow<'a> {
         Self {
             split: here,
             activities: (all.iter())
-                .map(|record| is_activity(record).then(|| record.text("name")))
+                .map(|record| is_activity(record).then(|| record.log_names()))
                 .collect(),
             leads: next.iter().map(|to| reach(&next, to, here)).collect(),
             waiting: (steps().filter(|(_, r)| is_gateway(r, "join", &["parallel"])))
@@ -241,10 +242,9 @@ impl<'a> Flow<'a> {
             .collect();
         loop {
             let has = |step: usize| {
-                let is_done = |name: &&str| done.contains(name);
-                self.activities
-                    .get(step)
-                    .is_some_and(|name| name.as_ref().is_none_or(is_done))
+                let is_done = |names: &Vec<&str>| names.iter().any(|name| done.contains(name));
+                let names = self.activities.get(step);
+                names.is_some_and(|names| names.as_ref().is_none_or(is_done))
                     && (!self.waiting.contains(&step)
                         || self.has_every_way(step, &on_the_way, &reached))
             };

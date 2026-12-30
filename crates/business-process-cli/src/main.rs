@@ -55,7 +55,7 @@ enum Command {
     /// Exit status: 0 done, 1 done, but `notes` names something that was left out or looks wrong,
     /// 2 wrong use, 3 the file for the record is already there, 4 the log or a record could not be
     /// used, 5 writing the result failed. If that was the output only, the record is there.
-    ImportLog(import_log::ImportLog),
+    ImportLog(Box<import_log::ImportLog>),
 }
 
 /// Why a command stopped, as the person sees it, and the exit status.

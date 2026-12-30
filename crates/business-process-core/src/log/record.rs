@@ -6,6 +6,7 @@ use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+use super::summary::Decided;
 use super::{LogError, Summary, count, hex};
 
 /// What a record of a run says that the log does not.
@@ -47,7 +48,7 @@ impl Summary {
         let about = format!(
             "A summary of {} and {}, counted from the event log.",
             count(self.cases, "case"),
-            count(self.activities.iter().map(|a| a.1).sum(), "event")
+            count(self.names.iter().map(|a| a.1).sum(), "event")
         );
         let mut front = json!({
             "id": self.id(&run.entity_id),
@@ -121,12 +122,15 @@ impl Summary {
         let mut settings = vec![self.settings.clone()];
         settings.extend(self.notes.iter().cloned());
         add("discovery_settings", json!(settings.join(". ")));
-        if !self.shares.is_empty() {
-            let share = |s: &super::summary::Share| json!({"decision_id": s.decision, "outcome_label": s.outcome, "share": s.value()});
-            add(
-                "outcome_shares",
-                self.shares.iter().map(share).collect::<Value>(),
-            );
+        if let Some(version) = &self.version {
+            add("definition_version", json!(version));
+        }
+        let ran = |(id, count): &(String, usize)| json!({"activity_id": id, "count": count});
+        let ran: Value = self.activities.iter().map(ran).collect();
+        add("activity_counts", ran);
+        if !self.decisions.is_empty() {
+            let decisions = self.decisions.iter().map(decision_counts);
+            add("decision_counts", decisions.collect::<Value>());
         }
         add("unmatched_activities", json!(self.unmatched));
         Value::Object(entity)
@@ -141,7 +145,7 @@ impl Summary {
                 let _ = write!(body, "\n## {heading}\n\n{head}\n{line}|\n{}", rows.concat());
             }
         };
-        let activities = self.activities.iter();
+        let activities = self.names.iter();
         table(
             "Events by activity",
             "| Activity | Events |",
@@ -149,14 +153,20 @@ impl Summary {
                 .map(|(name, number)| format!("| {} | {number} |\n", plain(name)))
                 .collect(),
         );
-        let share = |s: &super::summary::Share| {
-            let (id, label) = (plain(&s.decision), plain(&s.outcome));
-            format!("| {id} | {label} | {} | {} |\n", s.taken, s.decided)
+        let decided = |decided: &Decided| {
+            let (id, count) = (plain(&decided.id), decided.count());
+            let row = |label: &str, taken| format!("| {id} | {label} | {taken} | {count} |\n");
+            let outcomes = decided.outcomes.iter();
+            let mut rows: Vec<String> = outcomes
+                .map(|(label, taken)| row(&plain(label), *taken))
+                .collect();
+            rows.extend((decided.unclear > 0).then(|| row("*not clear*", decided.unclear)));
+            rows
         };
         table(
             "Outcomes of decisions",
-            "| Decision | Outcome | Times taken | Times decided |",
-            self.shares.iter().map(share).collect(),
+            "| Decision | Outcome | Times taken | Times it came up |",
+            self.decisions.iter().flat_map(decided).collect(),
         );
         let lack = |l: &super::summary::Lack| {
             let (activity, missing) = (plain(&l.activity), plain(&l.missing));
@@ -183,6 +193,21 @@ impl Summary {
         body.push_str(&link);
         body
     }
+}
+
+/// The counts of one decision, as the ontology has them.
+fn decision_counts(decided: &Decided) -> Value {
+    let outcome =
+        |(label, count): &(String, usize)| json!({"outcome_label": label, "count": count});
+    let mut counts = json!({
+        "decision_id": decided.id,
+        "count": decided.count(),
+        "outcome_counts": decided.outcomes.iter().map(outcome).collect::<Value>(),
+    });
+    if decided.unclear > 0 {
+        counts["unclear_count"] = json!(decided.unclear);
+    }
+    counts
 }
 
 /// Text from a log or a record as Markdown shows it: on one line, with no character that has a

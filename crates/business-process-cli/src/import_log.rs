@@ -36,6 +36,10 @@ pub struct ImportLog {
     /// The `entity_id` of the new record
     #[arg(long, requires = "out")]
     id: Option<String>,
+    /// The version of the process that the runs followed, as `definition_version` has it. The log
+    /// cannot show it, so without this option the record does not say it
+    #[arg(long, value_name = "VERSION", requires = "out")]
+    definition_version: Option<String>,
     /// The address of the log in the new record [default: the path as given]
     #[arg(long, value_name = "ADDRESS", requires = "out")]
     log_ref: Option<String>,
@@ -57,6 +61,7 @@ impl ImportLog {
             process: self.process,
             decisions: pairs(&self.decision),
             without: pairs(&self.without),
+            version: self.definition_version,
         };
         let summary = Summary::count(&log, &records, &question).map_err(|e| stopped(&e))?;
         if let (Some(out), Some(entity_id)) = (self.out, self.id) {

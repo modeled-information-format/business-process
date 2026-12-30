@@ -139,14 +139,18 @@ It reads OCEL 2.0 in JSON, and XES. It does not read OCEL 2.0 as XML or SQLite, 
 |---|---|
 | `cases` | How many cases have an event |
 | `started`, `ended` | The first and last time of an event in a case |
-| `events_by_activity` | How often each activity happened |
-| `outcome_shares` | For each `--decision`: how often each outcome was taken, and how often the decision was made |
-| `unmatched_activities` | Names in the log that are the name of no activity of the process. Capitals count |
+| `events_by_activity` | How many events have each name |
+| `activity_counts` | How often each activity of the process ran |
+| `decision_counts` | For each `--decision`: how often each outcome was taken, and how often the decision came up |
+| `unclear_counts` | How many of these times the log does not tell what was decided |
+| `unmatched_activities` | Names of events that belong to no activity of the process. Capitals count |
 | `without` | For each `--without`: the cases that have the first activity but not the second, in whatever order, and in `of` how many have the first |
 | `log_digest` | The digest of the log file |
 | `notes` | What was left out of the counts, or looks wrong in the log |
 
-To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `process-run` record, with the address and digest of the log. It names no case, because a case may identify a person; the JSON on the screen does. Give the address with `--log-ref` if the path that you typed is not the right one. Add a `run_outcome` yourself if you want one.
+To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `process-run` record, with the address and digest of the log. It names no case, because a case may identify a person; the JSON on the screen does. Give the address with `--log-ref` if the path that you typed is not the right one. Add a `run_outcome` yourself if you want one. If you know which version of the process the runs followed, state it with `--definition-version`.
+
+**What an activity is called in the log.** If the log has other names than the records, list them in `log_names` of the activity, exactly as the log writes them.
 
 **What a case is.** In XES, a trace. In OCEL, an object of one type: name it with `--case-type` if the events refer to several types.
 

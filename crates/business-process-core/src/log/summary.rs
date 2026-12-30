@@ -10,6 +10,7 @@ use super::outcome::{Decision, Meaning};
 use super::{Event, EventLog, LogError, count};
 use crate::Records;
 use crate::records::Record;
+use crate::runs::version_now;
 
 /// What to count in a log besides the cases and the events.
 #[derive(Debug, Default)]
@@ -21,22 +22,25 @@ pub struct Question {
     pub decisions: Vec<(String, String)>,
     /// Pairs of activities: the cases that have the first and not the second are listed.
     pub without: Vec<(String, String)>,
+    /// The version of the process that the runs followed, if a person states it.
+    pub version: Option<String>,
 }
 
-/// How often one outcome was taken.
+/// How often a decision came up, and what was decided.
 #[derive(Debug)]
-pub(super) struct Share {
-    pub(super) decision: String,
-    pub(super) outcome: String,
-    pub(super) taken: usize,
-    pub(super) decided: usize,
+pub(super) struct Decided {
+    pub(super) id: String,
+    /// Each outcome of the split, and how often it was taken.
+    pub(super) outcomes: Vec<(String, usize)>,
+    /// How often the value does not say what was decided.
+    pub(super) unclear: usize,
 }
 
-impl Share {
-    /// The share with four decimals, a half rounded up.
-    pub(super) fn value(&self) -> f64 {
-        let parts = (self.taken * 20_000 + self.decided) / (2 * self.decided);
-        u32::try_from(parts).map_or(1.0, |parts| f64::from(parts) / 10_000.0)
+impl Decided {
+    /// How often the decision came up.
+    pub(super) fn count(&self) -> usize {
+        let taken: usize = self.outcomes.iter().map(|outcome| outcome.1).sum();
+        taken + self.unclear
     }
 }
 
@@ -68,8 +72,12 @@ pub struct Summary {
     pub(super) cases: usize,
     pub(super) started: Option<Timestamp>,
     pub(super) ended: Option<Timestamp>,
+    /// How many events have each name.
+    pub(super) names: Vec<(String, usize)>,
+    /// How often each activity ran, by its `entity_id`.
     pub(super) activities: Vec<(String, usize)>,
-    pub(super) shares: Vec<Share>,
+    pub(super) decisions: Vec<Decided>,
+    pub(super) version: Option<String>,
     /// Every `entity_id` that the records have.
     pub(super) used_ids: BTreeSet<String>,
     pub(super) unmatched: Vec<String>,
@@ -92,17 +100,19 @@ impl Summary {
         let mut parts = records.targets(process, "has-element");
         let mut seen = BTreeSet::new();
         parts.retain(|p| seen.insert(p.path.as_str()));
-        let known: BTreeSet<&str> = (parts.iter())
-            .filter(|p| p.kind() == "process-activity")
-            .map(|p| p.text("name"))
-            .collect();
+        let steps = parts.iter().copied();
+        let steps: Vec<&Record> = steps.filter(|p| p.kind() == "process-activity").collect();
+        let known: BTreeSet<&str> = steps.iter().flat_map(|step| step.log_names()).collect();
         let mut notes = log.notes.clone();
         let in_case: Vec<&Event> = log.events.iter().filter(|e| !e.cases.is_empty()).collect();
         let counted: Vec<&Event> = in_case.iter().copied().filter(|e| e.complete).collect();
         notes.extend(left_out(log, &in_case, &counted));
 
-        let activities = tally(&counted);
-        let mut shares = Vec::new();
+        notes.extend(version_note(process, question.version.as_deref())?);
+
+        let names = tally(&counted);
+        let activities = by_activity(&steps, &names, &mut notes);
+        let mut decisions = Vec::new();
         for (place, (id, attribute)) in question.decisions.iter().enumerate() {
             if question.decisions.iter().take(place).any(|d| d.0 == *id) {
                 return Err(LogError::Decision {
@@ -111,16 +121,27 @@ impl Summary {
                 });
             }
             let decision = Decision::find(records, process, &parts, id)?;
-            shares.extend(share(&decision, attribute, &counted, &mut notes));
+            decisions.push(decided(&decision, attribute, &counted, &mut notes));
         }
-        let is_known =
-            |name: &str| known.contains(name) || log.events.iter().any(|e| e.activity == name);
+        let names_of = |name: &str| -> BTreeSet<String> {
+            let own = steps.iter().filter(|step| step.text("name") == name);
+            let own: Vec<&&Record> = own.collect();
+            let listed = own.iter().flat_map(|step| step.log_names());
+            let itself = own.is_empty().then_some(name);
+            listed.chain(itself).map(str::to_owned).collect()
+        };
+        let is_known = |name: &str| {
+            known.contains(name)
+                || steps.iter().any(|step| step.text("name") == name)
+                || log.events.iter().any(|e| e.activity == name)
+        };
         let mut lacks = Vec::new();
         for (activity, missing) in &question.without {
             if let Some(name) = [activity, missing].into_iter().find(|n| !is_known(n)) {
                 return Err(LogError::Activity { name: name.clone() });
             }
-            lacks.push(lack(activity, missing, &counted));
+            let names = [activity, missing].map(|name| names_of(name));
+            lacks.push(lack(activity, missing, &names, &counted));
         }
         let times = || in_case.iter().filter_map(|e| Some(e.time?.moment));
         let cases: BTreeSet<&String> = in_case.iter().flat_map(|e| &e.cases).collect();
@@ -140,9 +161,11 @@ impl Summary {
             unmatched: unmatched
                 .filter(|name| !known.contains(name.as_str()))
                 .collect(),
+            names,
             activities,
+            version: question.version.clone(),
             used_ids: records.iter().map(|r| r.id().to_owned()).collect(),
-            shares,
+            decisions,
             lacks,
             notes,
         })
@@ -154,23 +177,33 @@ impl Summary {
     }
 
     /// The numbers as JSON. An outcome has two of them: how often it was taken, and how often the
-    /// decision was made.
+    /// decision came up. The second one includes the times that are not clear.
     pub fn to_json(&self) -> Value {
-        let mut outcomes = Map::new();
-        for share in &self.shares {
-            let decision = outcomes.entry(&share.decision).or_insert_with(|| json!({}));
-            decision[&share.outcome] = json!([share.taken, share.decided]);
-        }
-        let activities: Map<String, Value> = (self.activities.iter())
-            .map(|(name, number)| (name.clone(), json!(number)))
+        let counts = |all: &[(String, usize)]| -> Map<String, Value> {
+            let all = all.iter();
+            all.map(|(name, number)| (name.clone(), json!(number)))
+                .collect()
+        };
+        let outcomes = |decided: &Decided| -> Map<String, Value> {
+            let all = decided.outcomes.iter();
+            all.map(|(label, taken)| (label.clone(), json!([taken, decided.count()])))
+                .collect()
+        };
+        let decisions: Map<String, Value> = (self.decisions.iter())
+            .map(|decided| (decided.id.clone(), Value::Object(outcomes(decided))))
+            .collect();
+        let unclear: Map<String, Value> = (self.decisions.iter())
+            .map(|decided| (decided.id.clone(), json!(decided.unclear)))
             .collect();
         let lack = |l: &Lack| json!({"activity": l.activity, "missing": l.missing, "cases": l.cases, "of": l.of});
         json!({
             "cases": self.cases,
             "started": self.started.map(|t| t.to_string()),
             "ended": self.ended.map(|t| t.to_string()),
-            "events_by_activity": activities,
-            "outcome_shares": outcomes,
+            "events_by_activity": counts(&self.names),
+            "activity_counts": counts(&self.activities),
+            "decision_counts": decisions,
+            "unclear_counts": unclear,
             "unmatched_activities": self.unmatched,
             "without": self.lacks.iter().map(lack).collect::<Vec<_>>(),
             "log_digest": format!("sha256:{}", self.digest),
@@ -242,13 +275,63 @@ fn tally(events: &[&Event]) -> Vec<(String, usize)> {
     found
 }
 
-/// How often each outcome of a decision was taken. An event without a clear outcome is no decision.
-fn share(
+/// How often each activity ran, in the order of the process. Activities that share a name are left
+/// out, because its events do not say which one they show.
+fn by_activity(
+    steps: &[&Record],
+    names: &[(String, usize)],
+    notes: &mut Vec<String>,
+) -> Vec<(String, usize)> {
+    let mut owners: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for step in steps {
+        for name in step.log_names() {
+            owners.entry(name).or_default().push(step.id());
+        }
+    }
+    owners.retain(|_, ids| ids.len() > 1);
+    for (name, ids) in &owners {
+        let ids = ids.join(", ");
+        notes.push(format!(
+            "the name '{name}' belongs to several activities, so these are not counted: {ids}"
+        ));
+    }
+    let is_clear = |step: &&&Record| {
+        let mut names = step.log_names().into_iter();
+        !step.id().is_empty() && !names.any(|name| owners.contains_key(name))
+    };
+    let ran = |step: &&Record| {
+        let own = step.log_names();
+        let of_step = names
+            .iter()
+            .filter(|(name, _)| own.contains(&name.as_str()));
+        (
+            step.id().to_owned(),
+            of_step.map(|(_, number)| number).sum(),
+        )
+    };
+    steps.iter().filter(is_clear).map(ran).collect()
+}
+
+/// What to know about the version of the process that the runs followed.
+fn version_note(process: &Record, version: Option<&str>) -> Result<Option<String>, LogError> {
+    let Some(version) = version else {
+        return Ok(None);
+    };
+    let is_now = version_now(process, version).ok_or_else(|| LogError::Version {
+        version: version.to_owned(),
+    })?;
+    Ok((!is_now).then(|| {
+        format!("the runs followed version {version}, but were counted against a newer one")
+    }))
+}
+
+/// How often a decision came up, and how often each outcome was taken.
+fn decided(
     decision: &Decision<'_>,
     attribute: &str,
     events: &[&Event],
     notes: &mut Vec<String>,
-) -> Vec<Share> {
+) -> Decided {
     let id = decision.split.id();
     let mut taken: BTreeMap<&str, usize> = BTreeMap::new();
     let mut unclear = 0;
@@ -276,14 +359,18 @@ fn share(
             notes.push(format!("{id}: {} {how}", count(number, one)));
         }
     };
-    let without = |how: &str| format!("where {attribute} {how}, left out of its shares");
-    note(absent, "event", &without("has no value"));
+    note(
+        absent,
+        "event",
+        &format!("where {attribute} has no value, left out of its counts"),
+    );
+    let unknown = |how: &str| format!("where {attribute} {how}, counted as unclear");
     note(
         unclear,
         "event",
-        &without("has a value that stands for no single outcome"),
+        &unknown("has a value that stands for no single outcome"),
     );
-    let how = without("has a value that the records do not allow");
+    let how = unknown("has a value that the records do not allow");
     note(
         not_allowed.len(),
         "event",
@@ -331,20 +418,18 @@ fn share(
     ] {
         note(number, one, how);
     }
-    let decided = taken.values().sum();
-    if decided == 0 {
-        notes.push(format!(
-            "{id}: no event shows an outcome, so it has no shares"
-        ));
-        return Vec::new();
+    if taken.is_empty() {
+        notes.push(format!("{id}: no event shows an outcome"));
     }
-    let one = |label: &str| Share {
-        decision: id.to_owned(),
-        outcome: label.to_owned(),
-        taken: taken.get(label).copied().unwrap_or_default(),
-        decided,
+    let of_label = |label: &str| {
+        let number = taken.get(label).copied();
+        (label.to_owned(), number.unwrap_or_default())
     };
-    decision.labels().map(one).collect()
+    Decided {
+        id: id.to_owned(),
+        outcomes: decision.labels().map(of_label).collect(),
+        unclear: unclear + not_allowed.len(),
+    }
 }
 
 /// The values of an attribute of an event, without blank ones.
@@ -449,15 +534,21 @@ fn standing<'a>(decision: &Decision<'_>, attribute: &str, events: &[&'a Event]) 
     }
 }
 
-/// The cases that have `activity` and not `missing`, in the order of the log.
-fn lack(activity: &str, missing: &str, events: &[&Event]) -> Lack {
-    let with = |name: &str| {
-        let events = events.iter().filter(|e| e.activity == name);
+/// The cases that have `activity` and not `missing`, in the order of the log. The names are those that
+/// the two have in the log.
+fn lack(
+    activity: &str,
+    missing: &str,
+    [names, missing_names]: &[BTreeSet<String>; 2],
+    events: &[&Event],
+) -> Lack {
+    let with = |names: &BTreeSet<String>| {
+        let events = events.iter().filter(|e| names.contains(&e.activity));
         events.flat_map(|e| &e.cases).collect::<Vec<&String>>()
     };
-    let other: BTreeSet<&String> = with(missing).into_iter().collect();
+    let other: BTreeSet<&String> = with(missing_names).into_iter().collect();
     let mut seen = BTreeSet::new();
-    let mut cases = with(activity);
+    let mut cases = with(names);
     cases.retain(|case| seen.insert(*case));
     Lack {
         activity: activity.to_owned(),

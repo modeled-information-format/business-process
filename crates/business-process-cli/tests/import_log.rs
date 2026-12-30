@@ -95,8 +95,8 @@ mod import_log {
         case.write("log", weighed(values));
         let (_, out, err) = case.run(&["--decision", "D", "w"]);
         assert_eq!(err, "");
-        let start = out.find("\"outcome_shares\"").unwrap();
-        let end = out.find("\"unmatched_activities\"").unwrap();
+        let start = out.find("\"decision_counts\"").unwrap();
+        let end = out.find("\"unclear_counts\"").unwrap();
         out[start..end].split_whitespace().collect()
     }
 
@@ -602,7 +602,7 @@ mod import_log {
         let found = shares("text-or-date", &outcomes, &["\"unknown\"", "\"n/a\""]);
         assert_eq!(
             found,
-            r#""outcome_shares":{"D":{"Open":[1,1],"Fixed":[0,1]}},"#
+            r#""decision_counts":{"D":{"Open":[1,2],"Fixed":[0,2]}},"#
         );
     }
 
@@ -654,7 +654,7 @@ mod import_log {
         );
         assert_eq!(
             found,
-            r#""outcome_shares":{"D":{"Then":[0,1],"Rest":[1,1]}},"#
+            r#""decision_counts":{"D":{"Then":[0,3],"Rest":[1,3]}},"#
         );
     }
 
@@ -712,7 +712,10 @@ mod import_log {
             TWO,
             &["\"YES\"", "\" no \"", "\"no\"", "\"maybe\""],
         );
-        assert_eq!(found, r#""outcome_shares":{"D":{"Yes":[1,3],"No":[2,3]}},"#);
+        assert_eq!(
+            found,
+            r#""decision_counts":{"D":{"Yes":[1,4],"No":[2,4]}},"#
+        );
     }
 
     #[test]
@@ -731,7 +734,7 @@ mod import_log {
                 .join(", "),
                 // 5 meets neither, and a text cannot be compared
                 &["4.9", "\"4\"", "5.1", "5", "\"heavy\""][..],
-                r#"{"Low":[2,3],"High":[1,3]}"#,
+                r#"{"Low":[2,5],"High":[1,5]}"#,
             ),
             (
                 "between",
@@ -741,7 +744,7 @@ mod import_log {
                 ]
                 .join(", "),
                 &["2", "4", "4.1", "\"heavy\""],
-                r#"{"In":[2,3],"Rest":[1,3]}"#,
+                r#"{"In":[2,4],"Rest":[1,4]}"#,
             ),
             (
                 "dates",
@@ -760,7 +763,7 @@ mod import_log {
                     "\"2026-02-01T00:00:00\"",
                     "\"2026-02-01 at noon\"",
                 ],
-                r#"{"Old":[2,4],"New":[2,4]}"#,
+                r#"{"Old":[2,7],"New":[2,7]}"#,
             ),
             (
                 "day",
@@ -781,7 +784,7 @@ mod import_log {
                 .join(", "),
                 // b meets both, so it shows no single outcome
                 &["\"a\"", "\"b\"", "\"c\""],
-                r#"{"Some":[1,2],"C":[1,2]}"#,
+                r#"{"Some":[1,3],"C":[1,3]}"#,
             ),
             (
                 "kinds",
@@ -791,7 +794,7 @@ mod import_log {
                 ]
                 .join(", "),
                 &["true", "\" False\"", "1"],
-                r#"{"Is":[1,2],"One":[1,2]}"#,
+                r#"{"Is":[1,3],"One":[1,3]}"#,
             ),
             (
                 "numbers",
@@ -807,7 +810,7 @@ mod import_log {
             let found = shares(name, &outcomes, values);
             assert_eq!(
                 found,
-                format!("\"outcome_shares\":{{\"D\":{expected}}},"),
+                format!("\"decision_counts\":{{\"D\":{expected}}},"),
                 "{name}"
             );
         }
@@ -823,17 +826,20 @@ mod import_log {
         let found = shares("neighbours", &outcomes, &["9007199254740993"]);
         assert_eq!(
             found,
-            r#""outcome_shares":{"D":{"One":[0,1],"Two":[1,1]}},"#
+            r#""decision_counts":{"D":{"One":[0,1],"Two":[1,1]}},"#
         );
     }
 
     #[test]
-    fn a_decision_that_no_event_shows_has_no_shares() {
+    fn a_decision_whose_outcome_no_event_shows_is_counted_as_unclear() {
         let case = Case::new("no-shares", TWO);
         case.write("log", weighed(&["\"maybe\""]));
         let (code, out, _) = case.run(&["--decision", "D", "w"]);
         assert_eq!(code, Some(1));
-        assert!(out.contains("\"outcome_shares\": {}"), "{out}");
+        let found: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let expected = serde_json::json!({"D": {"Yes": [0, 1], "No": [0, 1]}});
+        assert_eq!(found["decision_counts"], expected);
+        assert_eq!(found["unclear_counts"], serde_json::json!({"D": 1}));
         assert!(out.contains("D: no event shows an outcome"), "{out}");
     }
 

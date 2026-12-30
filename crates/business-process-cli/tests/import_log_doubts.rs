@@ -10,78 +10,20 @@ mod import_log_doubts {
 
     use serde_json::{Value, json};
 
-    /// One case in one process, and what the counts of its split D have to say.
-    struct Example {
-        name: &'static str,
-        /// Each step and those after it. A step that starts with a small letter is an event, `D` and
-        /// `D…` are exclusive splits, `P…` parallel ones, and `J…` parallel joins.
-        flow: &'static str,
-        /// The step that gives the value, or several.
-        gives: &'static str,
-        /// Each event as `Activity@hour=value`, in the order of the log. Both ends can be left out.
-        log: &'static str,
-        /// How often the first and the second way were taken: `ok` leads to the first.
-        taken: [usize; 2],
-        /// A part of each note about the split.
-        notes: &'static [&'static str],
-    }
-
     const UNSURE: &str = "1 event where the log does not show whether the decision was made";
-    const TWO_UNSURE: &str = "2 events where the log does not show whether the decision was made";
     const AGAIN: &str = "1 event whose value was given again before the decision";
-    const ELSEWHERE: &str = "1 event after which the case went on another way";
-    const STOPPED: &str =
-        "1 event after which the log does not show that the case came to the decision";
-    const AGAINST: &str =
-        "1 case that went on the way of another outcome than the value stands for";
-    const MORE: &str = "1 case that passed the decision more often than it has values";
 
-    const TWO_VALUES: &str = "start>First First>Second Second>D D>Go,Stop Go>end Stop>end";
     const LOOP: &str = "start>Check Check>D D>Go,Repair Repair>Check Go>end";
-    const PACK: &str = "start>Weigh Weigh>Pack Pack>D D>Go,Repack Repack>Pack Go>end";
-    const AROUND: &str =
-        "start>Check Check>D1 D1>D,Refuse D>Send,Hold Send>Tell Hold>Tell Refuse>Tell Tell>end";
 
-    #[rustfmt::skip]
-    const EXAMPLES: [Example; 27] = [
-        Example { name: "same-moment", flow: TWO_VALUES, gives: "First Second", log: "First@1=bad Go@2 Second@2=ok", taken: [1, 1], notes: &[UNSURE] },
-        Example { name: "one-missing-time", flow: LOOP, gives: "Check", log: "Check@3=ok Go@4 Check@1=bad Repair@2 Check=bad", taken: [1, 2], notes: &[TWO_UNSURE] },
-        Example { name: "one-missing-time-2", flow: TWO_VALUES, gives: "First Second", log: "Go@6 First@1=bad Go@5 Second=ok", taken: [1, 1], notes: &[UNSURE] },
-        Example { name: "way-after-a-join", flow: "start>Check Check>P P>A,B A>J B>J J>D1 D1>D,Refuse D>Send,Hold Refuse>end Send>end Hold>end", gives: "Check", log: "Check@1=ok A@2 B@3 Refuse@4", taken: [1, 0], notes: &[ELSEWHERE] },
-        Example { name: "way-without-a-join", flow: AROUND, gives: "Check", log: "Check@1=ok Refuse@4", taken: [1, 0], notes: &[ELSEWHERE] },
-        Example { name: "value-against-way", flow: LOOP, gives: "Check", log: "Check@1=ok Repair@2 Check@3=ok Go@4", taken: [2, 0], notes: &[AGAINST] },
-        Example { name: "decided-again-with-one-value", flow: PACK, gives: "Weigh", log: "Weigh@1=bad Pack@2 Repack@3 Pack@4 Repack@5 Pack@6 Go@7", taken: [0, 1], notes: &[MORE] },
-        Example { name: "stopped-before-the-split", flow: PACK, gives: "Weigh", log: "Weigh@1=bad", taken: [0, 1], notes: &[STOPPED] },
-        // The next value alone shows that the case went back, though the first one says it went on
-        Example { name: "back-without-a-step", flow: LOOP, gives: "Check", log: "Check@1=ok Check@2=ok", taken: [2, 0], notes: &[AGAINST] },
-        // Without a time, nobody knows whether the next value came later
-        Example { name: "back-at-no-time", flow: LOOP, gives: "Check", log: "Check@1=ok Check=ok", taken: [2, 0], notes: &[UNSURE] },
-        Example { name: "back-as-the-value-says", flow: LOOP, gives: "Check", log: "Check@1=bad Check@2=ok", taken: [1, 1], notes: &[] },
-        // What these say has to stay quiet where nothing is wrong
-        Example { name: "all-in-order", flow: LOOP, gives: "Check", log: "Check@1=bad Repair@2 Check@3=ok Go@4", taken: [1, 1], notes: &[] },
-        Example { name: "packed", flow: PACK, gives: "Weigh", log: "Weigh@1=bad Pack@2 Repack@3 Pack@4 Go@5", taken: [0, 1], notes: &[MORE] },
-        Example { name: "packed-again-and-again", flow: "start>Weigh Weigh>Pack Pack>D D>Go,Pack Go>end", gives: "Weigh", log: "Weigh@1=bad Pack@2 Pack@3 Pack@4", taken: [0, 1], notes: &[MORE] },
-        Example { name: "came-to-the-split", flow: PACK, gives: "Weigh", log: "Weigh@1=bad Pack@2", taken: [0, 1], notes: &[] },
-        // The later step can be reached by the split, and by the way around it
-        Example { name: "a-later-step-of-both", flow: AROUND, gives: "Check", log: "Check@1=ok Tell@4", taken: [1, 0], notes: &[ELSEWHERE] },
-        Example { name: "a-later-step-after-the-split", flow: AROUND, gives: "Check", log: "Check@1=ok Send@2 Tell@4", taken: [1, 0], notes: &[] },
-        // Every step has one before it, so nothing says where a case begins
-        Example { name: "no-start", flow: "Check>D D>Go,Repair Repair>Check Go>end", gives: "Check", log: "Check@1=ok Go@2", taken: [1, 0], notes: &[] },
-        // The step beside the decision, and what comes when both ways meet after it
-        Example { name: "beside", flow: "start>Check Check>P P>A,D A>J D>Go,Stop Go>J Stop>J J>Tell Tell>end", gives: "Check", log: "Check@1=ok Go@2 A@3 Tell@4", taken: [1, 0], notes: &[] },
-        Example { name: "beside-without-its-way", flow: "start>Check Check>P P>A,D A>J D>Go,Stop Go>J Stop>J J>Tell Tell>end", gives: "Check", log: "Check@1=ok A@3 Tell@4", taken: [1, 0], notes: &[] },
-        // Two steps after the split that run at the same time are one pass
-        Example { name: "both-after", flow: "start>Check Check>D D>P,Repair P>Go,Tell Go>J Tell>J J>end Repair>Check", gives: "Check", log: "Check@1=ok Go@2 Tell@3", taken: [1, 0], notes: &[] },
-        // A join waits for each way
-        Example { name: "one-way-is-missing", flow: "start>Check Check>P P>A,B A>J B>J J>D D>Go,Stop Go>end Stop>end", gives: "Check", log: "Check@1=ok A@2", taken: [1, 0], notes: &[STOPPED] },
-        Example { name: "no-way-is-missing", flow: "start>Check Check>P P>A,B A>J B>J J>D D>Go,Stop Go>end Stop>end", gives: "Check", log: "Check@1=ok A@2 B@3", taken: [1, 0], notes: &[] },
-        // The case passed the split, but nobody wrote down how
-        Example { name: "no-value", flow: LOOP, gives: "Check", log: "Check@1 Repair@2 Check@3=ok Go@4", taken: [1, 0], notes: &["where w has no value", MORE] },
-        // An event at the moment of the second value may lie before it
-        Example { name: "same-moment-after", flow: TWO_VALUES, gives: "First Second", log: "First@1=bad Second@2=ok Go@2", taken: [1, 0], notes: &[AGAIN, UNSURE] },
-        Example { name: "another-moment-after", flow: TWO_VALUES, gives: "First Second", log: "First@1=bad Second@2=ok Go@3", taken: [1, 0], notes: &[AGAIN] },
-        Example { name: "two-values-at-once", flow: LOOP, gives: "Check", log: "Check@1=bad Check@1=ok", taken: [1, 1], notes: &[UNSURE] },
-    ];
+    /// The examples, which the Python tests read as well. In each, one case went through one process:
+    ///
+    /// - `flow`: each step and those after it. A step that starts with a small letter is an event, `D`
+    ///   and `D…` are exclusive splits, `P…` parallel ones, and `J…` parallel joins.
+    /// - `gives`: the step that gives the value, or several.
+    /// - `log`: each event as `Activity@hour=value`, in the order of the log. Both ends can be left out.
+    /// - `taken`: how often the two ways of the split D were taken. The value `ok` leads to the first.
+    /// - `notes`: all that has to be said about the split.
+    const EXAMPLES: &str = include_str!("../../../fixtures/event-logs/doubts.json");
 
     fn record(id: &str, entity: &Value, next: &[&str], link: &str) -> String {
         let to = |target: &&str| json!({"type": link, "target": format!("urn:mif:{target}")});
@@ -145,8 +87,13 @@ mod import_log_doubts {
         std::fs::write(file, text.replace(from, to)).unwrap();
     }
 
-    /// The counts of the split D: how often each outcome was taken, and the notes about it.
-    fn count(name: &str, write: impl Fn(&Path), log: &str) -> (BTreeMap<String, u64>, Vec<String>) {
+    /// Writes the records and the log, and runs the import. With an answer, it also gives the record.
+    fn import(
+        name: &str,
+        write: impl Fn(&Path),
+        log: &str,
+        options: &[&str],
+    ) -> Result<(Value, String), String> {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("doubts-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join("records")).unwrap();
@@ -167,26 +114,46 @@ mod import_log_doubts {
         let objects = r#"{"id":"c","type":"case"},{"id":"d","type":"case"}"#;
         let log = format!(r#"{{"objects":[{objects}],"events":[{events}]}}"#);
         std::fs::write(folder.join("log"), log).unwrap();
-        let done = Command::new(env!("CARGO_BIN_EXE_business-process"))
-            .current_dir(&folder)
-            .args([
-                "import-log",
-                "log",
-                "--records",
-                "records",
-                "--decision",
-                "D",
-                "w",
-            ])
-            .output()
-            .unwrap();
-        let said = String::from_utf8(done.stderr).unwrap();
-        assert_eq!(said, "", "{name}");
-        let found: Value = serde_json::from_slice(&done.stdout).unwrap();
-        let shares = found["outcome_shares"]["D"].as_object().cloned();
-        let taken = (shares.unwrap_or_default().into_iter())
-            .map(|(label, share)| (label, share[0].as_u64().unwrap()))
-            .collect();
+        let run = |arguments: &[&str]| {
+            let done = Command::new(env!("CARGO_BIN_EXE_business-process"))
+                .current_dir(&folder)
+                .args(arguments)
+                .output()
+                .unwrap();
+            let text = |bytes| String::from_utf8(bytes).unwrap();
+            (text(done.stdout), text(done.stderr))
+        };
+        let all = "import-log log --records records --decision D w --out run.md --id RUN";
+        let all: Vec<&str> = all.split(' ').chain(options.iter().copied()).collect();
+        let (out, err) = run(&all);
+        if !err.is_empty() {
+            assert!(!folder.join("run.md").exists());
+            return Err(err);
+        }
+        // Its counts fit together, and fit the process
+        let record = std::fs::read_to_string(folder.join("run.md")).unwrap();
+        std::fs::rename(folder.join("run.md"), folder.join("records/run.md")).unwrap();
+        let (checked, _) = run(&["check", "records"]);
+        assert!(
+            checked.contains("records") && !checked.contains("run.md"),
+            "{checked}"
+        );
+        Ok((serde_json::from_str(&out).unwrap(), record))
+    }
+
+    /// The counts of the split D: how often each outcome was taken, and the notes about it.
+    fn count(name: &str, write: impl Fn(&Path), log: &str) -> (BTreeMap<String, u64>, Vec<String>) {
+        let (found, _) = import(name, write, log, &[]).unwrap();
+        let outcomes = found["decision_counts"]["D"].as_object().unwrap();
+        let taken = (outcomes.iter())
+            .map(|(label, counts)| (label.clone(), counts[0].as_u64().unwrap()))
+            .collect::<BTreeMap<String, u64>>();
+        // What was decided and what is unclear add up
+        let sum = taken.values().sum::<u64>() + found["unclear_counts"]["D"].as_u64().unwrap();
+        assert!(
+            outcomes.values().all(|counts| counts[1] == sum),
+            "{found:#}"
+        );
         let notes = found["notes"].as_array().unwrap().iter();
         let notes = notes.map(|note| note.as_str().unwrap());
         let of_split = notes.filter_map(|note| note.strip_prefix("D: "));
@@ -201,20 +168,16 @@ mod import_log_doubts {
     fn what_the_log_leaves_in_doubt_is_said() {
         let output = json!({"label": "Result"});
         let outcomes = [outcome("Yes", "ok"), outcome("No", "bad")];
-        for example in EXAMPLES {
-            let write = |folder: &Path| {
-                write_process(folder, example.flow, example.gives, &output, &outcomes);
-            };
-            let name = example.name;
-            let (taken, notes) = count(name, write, example.log);
-            let [yes, no] = example.taken.map(|number| number as u64);
-            let expected = [("Yes".to_owned(), yes), ("No".to_owned(), no)];
-            assert_eq!(taken, BTreeMap::from(expected), "{name}: {notes:?}");
-            assert_eq!(notes.len(), example.notes.len(), "{name}: {notes:?}");
-            for note in example.notes {
-                let is_said = notes.iter().any(|found| found.contains(note));
-                assert!(is_said, "{name} lacks '{note}': {notes:?}");
-            }
+        let examples: Vec<Value> = serde_json::from_str(EXAMPLES).unwrap();
+        for example in &examples {
+            let [name, flow, gives, log] =
+                ["name", "flow", "gives", "log"].map(|part| example[part].as_str().unwrap());
+            let write = |folder: &Path| write_process(folder, flow, gives, &output, &outcomes);
+            let (taken, notes) = count(name, write, log);
+            let notes: Vec<String> = notes.iter().map(|note| format!("D: {note}")).collect();
+            assert_eq!(json!(notes), example["notes"], "{name}");
+            let expected = json!({"Yes": example["taken"][0], "No": example["taken"][1]});
+            assert_eq!(json!(taken), expected, "{name}");
         }
     }
 
@@ -256,7 +219,7 @@ mod import_log_doubts {
             taken,
             BTreeMap::from([("Yes".to_owned(), 1), ("No".to_owned(), 1)])
         );
-        let expected = "3 events where w has a value that the records do not allow, left out of its shares: 'OK' (2), 'ok ' (1)";
+        let expected = "3 events where w has a value that the records do not allow, counted as unclear: 'OK' (2), 'ok ' (1)";
         assert_eq!(notes, [expected]);
 
         // Where any value is allowed, the default outcome takes what is left, and that is said
@@ -330,7 +293,7 @@ mod import_log_doubts {
         for value in ["inf", "-Infinity", "nan"] {
             let (taken, notes) = count("range", write, &format!("Check@1={value}"));
             assert!(
-                taken.is_empty() && notes[0].contains("no single outcome"),
+                taken.values().sum::<u64>() == 0 && notes[0].contains("no single outcome"),
                 "{notes:?}"
             );
         }
@@ -374,5 +337,84 @@ mod import_log_doubts {
         };
         let (_, notes) = count("unnamed-fork", write, "Check@1=ok A@2");
         assert_eq!(notes, Vec::<String>::new());
+    }
+
+    fn write_loop(folder: &Path) {
+        let outcomes = [outcome("Yes", "ok"), outcome("No", "bad")];
+        write_process(
+            folder,
+            LOOP,
+            "Check",
+            &json!({"label": "Result"}),
+            &outcomes,
+        );
+    }
+
+    #[test]
+    fn an_activity_has_the_names_of_its_list_in_the_log() {
+        let write = |folder: &Path| {
+            write_loop(folder);
+            let named = r#""log_names":["lint","test"],"name":"Check""#;
+            change(folder, "Check", r#""name":"Check""#, named);
+        };
+        // With a list, the own name of the activity is no name in the log
+        let log = "lint/c@1=bad Repair/c@2 test/c@3=ok Go/c@4 Check/d@5=ok test/d@6=ok";
+        let without = ["--without", "Check", "Go", "--without", "lint", "test"];
+        let (found, _) = import("names", write, log, &without).unwrap();
+        let counts = json!({"Check": 3, "Go": 1, "Repair": 1});
+        assert_eq!(found["activity_counts"], counts);
+        assert_eq!(found["events_by_activity"]["test"], 2);
+        assert_eq!(found["unmatched_activities"], json!(["Check"]));
+        assert_eq!(
+            found["decision_counts"]["D"],
+            json!({"Yes": [2, 3], "No": [1, 3]})
+        );
+        // After --without, the name in the record stands for all names of its list
+        let lacks = json!([
+            {"activity": "Check", "missing": "Go", "cases": ["d"], "of": 2},
+            {"activity": "lint", "missing": "test", "cases": [], "of": 1},
+        ]);
+        assert_eq!(found["without"], lacks);
+        assert_eq!(found["notes"], json!([]));
+    }
+
+    #[test]
+    fn activities_with_one_name_are_not_counted() {
+        let write = |folder: &Path| {
+            write_loop(folder);
+            change(folder, "Repair", r#""name":"Repair""#, r#""name":"Go""#);
+        };
+        let (found, _) = import("one-name", write, "Check@1=ok Go@2 Check/d@3=ok", &[]).unwrap();
+        assert_eq!(found["activity_counts"], json!({"Check": 2}));
+        let note =
+            "the name 'Go' belongs to several activities, so these are not counted: Repair, Go";
+        assert_eq!(found["notes"], json!([note]));
+    }
+
+    #[test]
+    fn a_person_states_the_version_that_the_runs_followed() {
+        let write = |version: &'static str| {
+            move |folder: &Path| {
+                write_loop(folder);
+                let named = format!(r#""definition_version":{version},"name":"All of it""#);
+                change(folder, "whole", r#""name":"All of it""#, &named);
+            }
+        };
+        let log = "Check@1=ok Go@2 Check/d@3=ok";
+        let (_, record) = import("no-version", write("\"1.10\""), log, &[]).unwrap();
+        assert!(!record.contains("definition_version"), "{record}");
+        for (version, is_older) in [("1.10", false), ("1.9", true)] {
+            let option = ["--definition-version", version];
+            let (found, record) = import("version", write("\"1.10\""), log, &option).unwrap();
+            let line = format!("\n  definition_version: \"{version}\"\n");
+            assert!(record.contains(&line), "{record}");
+            let notes = found["notes"].as_array().unwrap();
+            assert_eq!(notes.len(), usize::from(is_older), "{notes:?}");
+        }
+        for (held, version) in [("\"1.10\"", "1.11"), ("null", "1"), ("\"1.10\"", "")] {
+            let option = ["--definition-version", version];
+            let error = import("wrong-version", write(held), log, &option).unwrap_err();
+            assert!(error.contains("cannot have followed version"), "{error}");
+        }
     }
 }

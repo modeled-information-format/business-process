@@ -74,6 +74,18 @@ impl Record {
         self.urn.to_lowercase()
     }
 
+    /// The names that events of an activity have in a log: those of its list, or else its own.
+    pub(crate) fn log_names(&self) -> Vec<&str> {
+        if self.entity()["log_names"].is_array() {
+            let listed = self.list("log_names").iter();
+            return listed.filter_map(Value::as_str).collect();
+        }
+        Some(self.text("name"))
+            .filter(|name| !name.is_empty())
+            .into_iter()
+            .collect()
+    }
+
     pub(crate) fn kind(&self) -> &str {
         self.text("entity_type")
     }
