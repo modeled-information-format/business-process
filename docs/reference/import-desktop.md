@@ -74,7 +74,7 @@ One fault makes the whole file unusable, and no record is written:
 
 - **It holds more than allowed:** any other attribute, such as typed text, the title of a window, the name of a user or a screenshot. The same is true for a name of the log or of a recording, default values, comments and other text.
 - **The marks are not right:** a mark is missing or there twice, or an event is before the start or after the end. Such a file recorded more than was agreed.
-- **An event is not whole:** it has no step name, or no time with a zone, or an attribute twice.
+- **An event is not right:** it has no step name, or no time with a zone, or an attribute twice.
 - **The events are not in the order of their times.**
 - **The recording is longer than 30 minutes.** This number is our proposal, and has no source.
 - **It shows nothing for the process:** it has no step between its marks, or no step that the process has.

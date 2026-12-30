@@ -68,16 +68,10 @@ pub(super) fn read(text: &str) -> Result<Vec<Recording>, DesktopError> {
         });
     }
     let beside = || more("the file", "holds something beside its recordings");
-    let is_expected = log.attributes().all(|attribute| {
-        let value = attribute.value();
-        attribute.namespace().is_none()
-            && match attribute.name() {
-                "xes.version" => value
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || b".-".contains(&b)),
-                "xes.features" => matches!(value, "" | "nested-attributes"),
-                _ => false,
-            }
+    let is_expected = log.attributes().all(|one| match one.name() {
+        "xes.version" => (one.value().bytes()).all(|b| b.is_ascii_digit() || b".-".contains(&b)),
+        "xes.features" => matches!(one.value(), "" | "nested-attributes"),
+        _ => false,
     });
     if !is_expected || parts(document.root()).any(|node| node != log) {
         return Err(beside());

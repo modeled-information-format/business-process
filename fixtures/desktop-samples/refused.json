@@ -40,5 +40,10 @@
   "not-a-log.xes": "the file is not a XES log",
   "unusual-version.xes": "the file holds something beside its recordings",
   "unusual-features.xes": "the file holds something beside its recordings",
-  "value-in-the-log.xes": "the file holds something beside its recordings"
+  "value-in-the-log.xes": "the file holds something beside its recordings",
+  "extension-with-more.xes": "the file declares an extension other than Concept and Time",
+  "extension-with-content.xes": "the file declares an extension other than Concept and Time",
+  "prefixed-attribute.xes": "recording 1, event 2 holds something that is no attribute of XES",
+  "value-in-the-recording.xes": "recording 1 holds something beside its events",
+  "value-in-the-event.xes": "recording 1, event 1 holds something that is no attribute of XES"
 }
