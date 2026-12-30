@@ -102,7 +102,8 @@ mod import_log {
         let ocel_xml = "<log><object-types/><events/></log>";
         let good = weighed(&["1"]);
         for (log, expected) in [
-            ("", "not valid JSON"),
+            ("", "neither JSON nor XML"),
+            ("case,activity\n1,Weigh\n", "neither JSON nor XML"),
             (&good[..40], "not valid JSON"),
             ("[]", "no event log"),
             ("{\"events\": []}", "no event log"),
@@ -284,6 +285,80 @@ mod import_log {
     }
 
     #[test]
+    fn a_value_that_may_be_given_again_before_the_split_is_named() {
+        let to = |target| format!("{{type: followed-by, target: urn:mif:{target}}}");
+        let split = to("d");
+        let both = format!("{split}, {}", to("b"));
+        for (name, from_check, from_split, expected) in [
+            ("again", &both, String::new(), true),
+            ("loop", &split, to("b"), false),
+        ] {
+            let case = two_weights(name, "name: Repair", from_check, &split);
+            let record = std::fs::read_to_string(case.0.join("records/d.md")).unwrap();
+            let links = format!("}}\nrelationships: [{from_split}]\n---\n");
+            case.write("records/d.md", record.replace("}\n---\n", &links));
+            let (code, out, err) = case.run(&["--decision", "D", "w"]);
+            assert_eq!(
+                (code, err.as_str()),
+                (Some(i32::from(expected)), ""),
+                "{name}"
+            );
+            assert_eq!(
+                out.contains("D: 1 case with several events"),
+                expected,
+                "{out}"
+            );
+        }
+    }
+
+    #[test]
+    fn records_that_make_a_decision_unclear_are_refused() {
+        let case = Case::new("unclear", "{label: Yes}, {label: No}, {label: Yes}");
+        let log = weighed(&["\"yes\""]);
+        let err = case.refused(&log, &["--decision", "D", "w"]);
+        assert!(err.contains("the same label"), "{err}");
+        case.write("records/d.md", split(TWO));
+        case.write("records/b.md", REPAIR.replace("Repair it", "Weigh"));
+        let err = case.refused(&log, &["--decision", "D", "w"]);
+        assert!(err.contains("has the same name"), "{err}");
+    }
+
+    #[test]
+    fn an_activity_that_a_process_names_twice_is_one() {
+        let outcomes = "{label: Low, test: {input: Weight, operator: less, value: 5}}, {label: High, test: {input: Weight, operator: greater, value: 5}}";
+        let case = Case::new("double", outcomes);
+        let again = "relationships:\n- {type: has-element, target: a.md}";
+        let process = PROCESS.replace("relationships:", again);
+        case.write(
+            "records/p.md",
+            process.replace("name: Repair", "name: Repair, flow_style: mixed"),
+        );
+        case.write("log", weighed(&["1"]));
+        let (code, _, err) = case.run(&["--decision", "D", "w"]);
+        assert_eq!((code, err.as_str()), (Some(0), ""));
+    }
+
+    #[test]
+    fn a_blank_or_unreadable_value_is_no_decision() {
+        let test = "{label: Then, test: {input: Weight, operator: equal, value: '2026-02-01'}}, {label: Rest, is_default: true}";
+        let found = shares(
+            "blank",
+            test,
+            &[
+                "\"\"",
+                "\" \"",
+                "\"n/a\"",
+                "\"2026-02-30\"",
+                "\"2026-02-02\"",
+            ],
+        );
+        assert_eq!(
+            found,
+            r#""outcome_shares":{"D":{"Then":[0,1],"Rest":[1,1]}},"#
+        );
+    }
+
+    #[test]
     fn a_xes_log_is_counted_by_what_can_be_used() {
         let test = |label: &str, value: &str| {
             format!("{{label: {label}, test: {{input: Weight, operator: equal, value: {value}}}}}")
@@ -308,6 +383,7 @@ mod import_log {
         );
         let (_, out, err) = case.run(&["--decision", "D", "w", "--without", "Phone", "Weigh"]);
         assert_eq!(err, "");
+        assert!(out.contains("\"Phone\"\n  ],\n  \"without\""), "{out}");
         let out: String = out.split_whitespace().collect::<Vec<_>>().join(" ");
         for expected in [
             "\"cases\": 1,",
@@ -512,6 +588,10 @@ mod import_log {
         assert_eq!((code, out.as_str()), (Some(3), ""));
         assert!(err.contains("'one.md' is already there"), "{err}");
         assert_eq!(std::fs::read_to_string(case.0.join("one.md")).unwrap(), one);
+
+        let (code, _, err) = case.run(&[&to("two.md")[..], &["--log-ref", ""]].concat());
+        assert_eq!(code, Some(4));
+        assert!(err.contains("the address of the log is empty"), "{err}");
 
         let (code, _, err) = case.run(&to("absent/one.md"));
         assert_eq!(code, Some(5));

@@ -39,6 +39,9 @@ pub enum LogError {
         /// Why not.
         reason: &'static str,
     },
+    /// The address of the log is empty.
+    #[error("the address of the log is empty")]
+    NoAddress,
     /// The content is neither an OCEL 2.0 nor a XES log.
     #[error("this is no event log: {reason}")]
     NotALog {
@@ -108,6 +111,7 @@ impl LogError {
             },
             Self::DocumentType => "remove the DOCTYPE line from the log",
             Self::EntityId { .. } => "choose an entity_id that no record has",
+            Self::NoAddress => "give the address with --log-ref, or leave the option out",
             Self::NotALog { .. } => "name an OCEL 2.0 log in JSON or a XES log",
             Self::Incomplete { .. } | Self::Repeated { .. } => {
                 "correct the export: the counts would be wrong"
@@ -117,7 +121,7 @@ impl LogError {
             Self::NoCases => "check that the export holds the links from events to their cases",
             Self::Process { .. } => "name the entity_id of one process with --process",
             Self::Decision { .. } => {
-                "name the entity_id of an exclusive split of the process once, or leave it out"
+                "name an exclusive split of the process once, correct its records, or leave it out"
             },
             Self::Activity { .. } => "write the name as it is in the log or in the records",
         }

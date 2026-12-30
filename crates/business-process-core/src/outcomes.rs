@@ -131,7 +131,8 @@ fn inputs<'a>(records: &'a Records, split: &Record) -> Vec<Inputs<'a>> {
 }
 
 /// The files of the steps from which the flow leads to `step`, also by way of a loop. The steps
-/// that `ends` names are found too, but not those that lead there only by way of one of them.
+/// that `ends` names are found too, but only where what normally follows them leads there, and not
+/// if an exception does. Steps that lead there only by way of one of them are not found.
 pub(crate) fn before<'a>(
     records: &'a Records,
     step: &Record,
@@ -141,6 +142,7 @@ pub(crate) fn before<'a>(
     let mut ways: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for from in records.iter() {
         let handled = handlers.get(from.path.as_str()).into_iter().flatten();
+        let handled = handled.filter(|_| !ends(&from.path));
         let next = records.targets(from, "followed-by").into_iter();
         for to in next.chain(handled.copied()) {
             ways.entry(&to.path).or_default().push(&from.path);

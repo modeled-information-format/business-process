@@ -80,6 +80,10 @@ impl EventLog {
         let digest = hex(&Sha256::digest(content));
         let log = if text.trim_start().starts_with('<') {
             xes::read(text, case_type, digest)?
+        } else if !text.trim_start().starts_with(['{', '[']) {
+            return Err(LogError::NotALog {
+                reason: "it is neither JSON nor XML",
+            });
         } else {
             ocel::read(text, case_type, digest)?
         };

@@ -18,7 +18,7 @@ invoices.ocel.json:                      # a case is an object of type invoice
   - 1 link from an event to an object that the log does not hold          # i9 in e11
   - 1 object of type invoice without an event                             # i5
   - 2 events of no case, left out                                        # e08, e09
-  - 1 event without a time, counted all the same                          # e03
+  - 1 event without a time that can be read, counted all the same         # e03
   - 1 event with a time without its zone, read as UTC                     # e10
   - 1 event of several cases, counted once                                # e05
   - 'PAY-D1: 1 event where match has no value, left out of its shares'    # e10
@@ -43,4 +43,4 @@ invoices.xes:                            # a case is a trace
   - 1 trace without an event that has a name                             # inv-4
   - 1 event of no case, left out                                         # Archive the month
   - 1 event of a step on the way, such as a start, left out of the counts
-  - 1 event without a time, counted all the same
+  - 1 event without a time that can be read, counted all the same

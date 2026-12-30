@@ -27,12 +27,15 @@ impl Summary {
     ///
     /// # Errors
     ///
-    /// Fails if the `entity_id` is empty, or if one of the records has it already.
+    /// Fails if the address or the `entity_id` is empty, or if one of the records has it already.
     pub fn to_record(&self, run: &RunRecord) -> Result<String, LogError> {
         let unusable = |reason| LogError::EntityId {
             id: run.entity_id.clone(),
             reason,
         };
+        if run.log_ref.trim().is_empty() {
+            return Err(LogError::NoAddress);
+        }
         if run.entity_id.trim().is_empty() {
             return Err(unusable("it is empty"));
         }

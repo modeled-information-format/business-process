@@ -87,7 +87,10 @@ impl Summary {
     /// Fails if the question names a process, decision or activity that is not there.
     pub fn count(log: &EventLog, records: &Records, question: &Question) -> Result<Self, LogError> {
         let process = process(records, question.process.as_deref())?;
-        let parts = records.targets(process, "has-element");
+        // An element that the process names twice is still one
+        let mut parts = records.targets(process, "has-element");
+        let mut seen = BTreeSet::new();
+        parts.retain(|p| seen.insert(p.path.as_str()));
         let known: BTreeSet<&str> = (parts.iter())
             .filter(|p| p.kind() == "process-activity")
             .map(|p| p.text("name"))
@@ -120,7 +123,7 @@ impl Summary {
         }
         let times = || in_case.iter().filter_map(|e| Some(e.time?.moment));
         let cases: BTreeSet<&String> = in_case.iter().flat_map(|e| &e.cases).collect();
-        let unmatched = activities.iter().filter(|a| !known.contains(a.0.as_str()));
+        let unmatched = tally(&in_case).into_iter().map(|a| a.0);
         Ok(Self {
             process: Process {
                 urn: process.urn.clone(),
@@ -133,7 +136,9 @@ impl Summary {
             cases: cases.len(),
             started: times().min(),
             ended: times().max(),
-            unmatched: unmatched.map(|a| a.0.clone()).collect(),
+            unmatched: unmatched
+                .filter(|name| !known.contains(name.as_str()))
+                .collect(),
             activities,
             used_ids: records.iter().map(|r| r.id().to_owned()).collect(),
             shares,
@@ -201,8 +206,8 @@ fn left_out(log: &EventLog, in_case: &[&Event], counted: &[&Event]) -> Vec<Strin
             "of a step on the way, such as a start, left out of the counts",
         ),
         (
-            in_case.iter().filter(|e| e.time.is_none()).count(),
-            "without a time, counted all the same",
+            counted.iter().filter(|e| e.time.is_none()).count(),
+            "without a time that can be read, counted all the same",
         ),
         (
             (in_case.iter())
@@ -244,17 +249,23 @@ fn share(
     notes: &mut Vec<String>,
 ) -> Vec<Share> {
     let mut taken: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut in_case: BTreeMap<&str, usize> = BTreeMap::new();
     let (mut absent, mut unclear) = (0, 0);
     let shows = |e: &&&Event| decision.activities.contains(&e.activity.as_str());
     for event in events.iter().filter(shows) {
         let mut values = event
             .attributes
             .iter()
-            .filter(|(name, _)| name == attribute);
+            .filter(|(name, value)| name == attribute && !value.trim().is_empty());
         match (values.next(), values.next()) {
             (None, _) => absent += 1,
             (Some((_, value)), None) => match decision.outcome(value) {
-                Some(label) => *taken.entry(label).or_default() += 1,
+                Some(label) => {
+                    *taken.entry(label).or_default() += 1;
+                    for case in &event.cases {
+                        *in_case.entry(case).or_default() += 1;
+                    }
+                },
                 None => unclear += 1,
             },
             _ => unclear += 1,
@@ -271,6 +282,13 @@ fn share(
                 "{id}: {events} where {attribute} {how}, left out of its shares"
             ));
         }
+    }
+    let again = in_case.values().filter(|number| **number > 1).count();
+    if decision.can_repeat && again > 0 {
+        let cases = count(again, "case");
+        notes.push(format!(
+            "{id}: {cases} with several events that show its outcome, each counted, though some may belong to one decision"
+        ));
     }
     let decided = taken.values().sum();
     if decided == 0 {

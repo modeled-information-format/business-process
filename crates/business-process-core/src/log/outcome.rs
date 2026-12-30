@@ -12,6 +12,8 @@ pub(super) struct Decision<'a> {
     pub(super) split: &'a Record,
     /// The names of the activities whose events hold the value.
     pub(super) activities: Vec<&'a str>,
+    /// Whether one of these can happen again before the split is reached.
+    pub(super) can_repeat: bool,
 }
 
 impl<'a> Decision<'a> {
@@ -35,6 +37,10 @@ impl<'a> Decision<'a> {
             .ok_or_else(|| stopped("the process has no such decision point"))?;
         if split.text("gateway_kind") != "exclusive" || split.text("direction") != "split" {
             return Err(stopped("it is not an exclusive split"));
+        }
+        let labels: Vec<&Value> = split.list("outcomes").iter().map(|o| &o["label"]).collect();
+        if (1..labels.len()).any(|n| labels[..n].contains(&labels[n])) {
+            return Err(stopped("two of its outcomes have the same label"));
         }
         let mut inputs: Vec<&str> = (split.list("outcomes").iter())
             .filter_map(|o| o["test"]["input"].as_str())
@@ -73,8 +79,24 @@ impl<'a> Decision<'a> {
         if shows.is_empty() {
             return Err(stopped("no activity of the process shows its outcome"));
         }
-        let activities = shows.iter().map(|p| p.text("name")).collect();
-        Ok(Self { split, activities })
+        let is_shown = |path: &str| shows.iter().any(|s| s.path == path);
+        // If one of them leads to another, or back to itself, without the split in between, two
+        // events of a case may belong to one decision
+        let ends = |path: &str| path == split.path || is_shown(path);
+        let earlier = |step: &&Record| before(records, step, ends);
+        let can_repeat = is_ordered && shows.iter().flat_map(earlier).any(is_shown);
+        let activities: Vec<&str> = shows.iter().map(|p| p.text("name")).collect();
+        let is_another = |p: &&Record| p.kind() == "process-activity" && !is_shown(&p.path);
+        if (parts.iter().filter(|p| is_another(p))).any(|p| activities.contains(&p.text("name"))) {
+            return Err(stopped(
+                "another activity of the process has the same name as one that shows it",
+            ));
+        }
+        Ok(Self {
+            split,
+            activities,
+            can_repeat,
+        })
     }
 
     /// The labels of the outcomes, in the order of the record.
@@ -136,7 +158,11 @@ fn holds(test: &Value, logged: &str) -> Option<bool> {
 fn same(value: &Value, logged: &str) -> Option<bool> {
     match value {
         Value::String(text) => {
-            let logged = date(value).and_then(|_| day(logged)).unwrap_or(logged);
+            let logged = if date(value).is_some() {
+                day(logged)?
+            } else {
+                logged
+            };
             Some(text == logged)
         },
         Value::Bool(value) => {
