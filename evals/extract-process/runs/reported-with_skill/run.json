@@ -3,5 +3,6 @@
   "date": "2026-12-30",
   "set": "reported",
   "runs": 5,
+  "cases_digest": "sha256:edf8f534ca793a35ccbe5f9c81e799f7dfd10b67ce35ce4fb105e2f71ae40d78",
   "skill_digest": "sha256:33a716d54973120180ee7a84e4c7ded48b193de11cfc1b169d28acca77e08f36"
 }

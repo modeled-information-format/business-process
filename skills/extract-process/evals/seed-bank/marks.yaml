@@ -1,3 +1,6 @@
+process:
+  at: "# Taking in seed at the Harrow Seed Bank"
+  purpose: null
 elements:
   - {id: E1, type: start, at: a collector's parcel reaches the bank}
   - {id: A1, type: activity, at: 'puts the

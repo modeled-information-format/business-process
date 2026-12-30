@@ -1,3 +1,6 @@
+process:
+  at: "You lend costumes to other theaters"
+  purpose: null
 elements:
   - {id: E1, type: start, at: Another theater asks us for something}
   - {id: A1, type: activity, at: I look in the card index, words: [card index, look, check, availab], by: [wardrobe supervisor]}

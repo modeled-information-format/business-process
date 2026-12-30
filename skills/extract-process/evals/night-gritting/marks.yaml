@@ -1,0 +1,81 @@
+process:
+  at: [a gritting night, Can you tell me how a gritting night goes]
+  purpose: ["What we're\nthere for is that those people get to the bottom in one piece", "Because of that hill. The first bus comes down it at five, and the ambulance as well", "In '09, when nobody was on at\nnight, eleven cars ended up against the churchyard wall in a single morning"]
+elements:
+  - {id: E1, type: start, at: ['when the surface drops under two degrees, the thing rings me', It starts with the phone]}
+  - {id: A1, type: activity, at: 'I go up
+
+    to the bridge first and measure the grip', words: [measur, grip], by: [duty officer, Dorrit Haas, Dorrit, DH, Haas, duty officer on nights, night duty officer, duty officer (nights), duty officer (Dorrit Haas), 'Dorrit Haas, duty officer', Dorrit Haas (duty officer), night duty, officer on duty, I]}
+  - {id: D1, type: choice, at: ['If I get more than point four, the road is good
+
+      enough', 'And if you get less?']}
+  - {id: A2, type: activity, at: I put "no run" in the night book, words: [no run, night book, no-run], by: [duty officer, Dorrit Haas, Dorrit, DH, Haas, duty officer on nights, night duty officer, duty officer (nights), duty officer (Dorrit Haas), 'Dorrit Haas, duty officer', Dorrit Haas (duty officer), night duty, officer on duty, I]}
+  - {id: E2, type: end, at: 'that''s that,
+
+    night finished'}
+  - {id: A3, type: activity, at: I ring the two who are on the list that week, words: [ring, call, phone, driver], by: [duty officer, Dorrit Haas, Dorrit, DH, Haas, duty officer on nights, night duty officer, duty officer (nights), duty officer (Dorrit Haas), 'Dorrit Haas, duty officer', Dorrit Haas (duty officer), night duty, officer on duty, I]}
+  - {id: R1, type: rule, at: 'they must have had eleven hours off
+
+    since their last shift'}
+  - {id: D2, type: choice, at: ['if one of them was out on a burst pipe until ten,
+
+      say, I can''t have him', 'I can''t have him, and I ring Olesen instead']}
+  - {id: A4, type: activity, at: I ring Olesen instead, words: [Olesen], by: [duty officer, Dorrit Haas, Dorrit, DH, Haas, duty officer on nights, night duty officer, duty officer (nights), duty officer (Dorrit Haas), 'Dorrit Haas, duty officer', Dorrit Haas (duty officer), night duty, officer on duty, I]}
+  - {id: A5, type: activity, at: 'Load up. Salt, until the hopper is full', words: [salt, load, fill, hopper], by: [driver, drivers, the drivers, two drivers, the two drivers, gritting driver, gritting drivers, truck driver, truck drivers, drivers on the list, one of the drivers, one of the two drivers]}
+  - {id: S1, type: split, at: both at the same time}
+  - {id: A6, type: activity, at: 'one does the
+
+    north round', words: [north], by: [driver, drivers, the drivers, two drivers, the two drivers, gritting driver, gritting drivers, truck driver, truck drivers, drivers on the list, one of the drivers, one of the two drivers, one driver, first driver, second driver, other driver, the other driver, north driver, north round driver]}
+  - {id: A7, type: activity, at: the other one does the south round, words: [south], by: [driver, drivers, the drivers, two drivers, the two drivers, gritting driver, gritting drivers, truck driver, truck drivers, drivers on the list, one of the drivers, one of the two drivers, one driver, first driver, second driver, other driver, the other driver, south driver, south round driver]}
+  - {id: R2, type: rule, at: they're not to go over forty with the spreader on}
+  - {id: D3, type: choice, at: ['When it''s colder than minus eleven, salt is no use', On those nights they load gravel]}
+  - {id: A8, type: activity, at: On those nights they load gravel, words: [gravel], by: [driver, drivers, the drivers, two drivers, the two drivers, gritting driver, gritting drivers, truck driver, truck drivers, drivers on the list, one of the drivers, one of the two drivers]}
+  - {id: X1, type: exception, at: ['Timo slid off the road at the sawmill, with half of the south
+
+      round still to do', 'the north truck finished its own round and
+
+      then did the rest of the south one']}
+  - {id: A9, type: activity, at: 'the north truck finished its own round and
+
+    then did the rest of the south one', words: [south, rest, remain], by: [driver, drivers, the drivers, gritting driver, gritting drivers, truck driver, truck drivers, drivers on the list, one of the drivers, one of the two drivers, one driver, first driver, second driver, other driver, the other driver, north driver, north round driver, north truck, the north truck, driver of the north truck, north truck driver]}
+  - {id: J1, type: join, at: When they're both in}
+  - {id: W1, type: wait, at: ['A full hour, the salt needs that to bite', 'When they''re both in, we wait']}
+  - {id: A10, type: activity, at: I go up to the bridge again and measure a second time, words: [measur, grip], by: [duty officer, Dorrit Haas, Dorrit, DH, Haas, duty officer on nights, night duty officer, duty officer (nights), duty officer (Dorrit Haas), 'Dorrit Haas, duty officer', Dorrit Haas (duty officer), night duty, officer on duty, I]}
+  - {id: D4, type: choice, at: If it's still slippery}
+  - {id: X2, type: exception, at: ['If it''s still slippery, the
+
+      bridge gets another load, only the bridge', 'the
+
+      bridge gets another load, only the bridge, and we sit down for another hour']}
+  - {id: A11, type: activity, at: 'I
+
+    enter it in the night book', words: [night book, enter, tonne, record, write], by: [duty officer, Dorrit Haas, Dorrit, DH, Haas, duty officer on nights, night duty officer, duty officer (nights), duty officer (Dorrit Haas), 'Dorrit Haas, duty officer', Dorrit Haas (duty officer), night duty, officer on duty, I]}
+  - {id: A12, type: activity, at: I ring the bus company and tell them the hill is clear, words: [bus], by: [duty officer, Dorrit Haas, Dorrit, DH, Haas, duty officer on nights, night duty officer, duty officer (nights), duty officer (Dorrit Haas), 'Dorrit Haas, duty officer', Dorrit Haas (duty officer), night duty, officer on duty, I]}
+  - {id: A13, type: activity, at: I give the phone to the day shift, words: [phone, day shift, hand], by: [duty officer, Dorrit Haas, Dorrit, DH, Haas, duty officer on nights, night duty officer, duty officer (nights), duty officer (Dorrit Haas), 'Dorrit Haas, duty officer', Dorrit Haas (duty officer), night duty, officer on duty, I]}
+  - {id: E3, type: end, at: that's my night over}
+  - {id: X3, type: exception, at: 'I sometimes leave the meter in the car and rub my boot on the road
+
+    instead'}
+optional:
+  - {id: O1, type: activity, at: the drivers tell me how many tonnes went out, words: [tonne, tell, report], by: [driver, drivers, the drivers, two drivers, the two drivers, gritting driver, gritting drivers, truck driver, truck drivers, drivers on the list, one of the drivers, one of the two drivers]}
+  - {id: O2, type: rule, at: I do that after the second measuring}
+  - {id: O3, type: exception, at: [once the sensor rang in June, 'I went up and measured all the same, like any
+
+      other night']}
+  - {id: O4, type: exception, at: ['if one of them was out on a burst pipe until ten,
+
+      say, I can''t have him', I ring Olesen instead]}
+  - {id: O5, type: exception, at: ['When it''s colder than minus eleven, salt is no use', On those nights they load gravel]}
+  - {id: O6, type: choice, at: Timo slid off the road at the sawmill}
+  - {id: O7, type: activity, at: 'the
+
+    bridge gets another load', words: [bridge]}
+  - {id: O8, type: activity, at: rub my boot on the road, words: [boot], by: [duty officer, Dorrit Haas, Dorrit, DH, Haas, duty officer on nights, night duty officer, duty officer (nights), duty officer (Dorrit Haas), 'Dorrit Haas, duty officer', Dorrit Haas (duty officer), night duty, officer on duty, I]}
+  - {id: O9, type: rule, at: 'When it''s colder than minus eleven, salt is no use'}
+  - {id: O10, type: wait, at: we sit down for another hour}
+  - {id: O11, type: choice, at: when it's pouring I sometimes leave the meter in the car}
+  - {id: O12, type: rule, at: 'They never
+
+    send the five o''clock out without that call'}
+  - {id: O13, type: wait, at: at six I give the phone to the day shift}
+before: [[A1, A2], [A1, A3], [A1, A4], [A3, A5], [A3, A8], [A3, A6], [A3, A7], [A6, W1], [A7, W1], [W1, A10], [A6, A10], [A7, A10], [A10, A11], [A11, A12], [A12, A13]]

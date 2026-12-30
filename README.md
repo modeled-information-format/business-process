@@ -137,11 +137,11 @@ python3 skills/extract-process/scripts/process_draft.py records draft.json recor
 - **`gaps`** lists the passages and the longer parts of sentences that no element quotes, and what the sources do not say.
 - **`records`** writes MIF records with the status `draft`, or `proposed` for rules. If the draft has a problem, it writes nothing.
 
-The script cannot tell whether a quote supports its element, or whether the text is true. A draft also has to say why the process exists. If no source says it, that sentence is the assistant's own, and no command points it out. So have someone who does the work read the draft and answer its open questions. Each source has to be a text file in UTF-8, so convert a Word or PDF file first.
+The script cannot tell whether a quote supports its element, or whether the text is true. If no source says why the process exists, the draft leaves it open, and `gaps` and the record say so. So have someone who does the work read the draft and answer its open questions. Each source has to be a text file in UTF-8, so convert a Word or PDF file first.
 
 What the assistant sends to its provider is up to that assistant. Look at that before you give it texts that are not public.
 
-In a test with four new, short texts, the skill [reached its target](evals/extract-process/RESULTS.md): in every run it found at least 90% of the marked elements, and at least 90% of what it wrote down was correct. **The same model reached these shares without the skill too.** With it, the drafts had almost no elements beyond the marked and optional ones, were nearly the same in each run, and kept every changed step. The records, the list of gaps and the comparison of drafts were not measured. [How it is measured](evals/extract-process/README.md) says more.
+In a test with four new, short texts and three changed versions of each, the skill [reached its target](evals/extract-process/RESULTS.md): in every run it found at least 90% of the marked elements, and at least 90% of what it wrote down was correct. **The same model reached these shares without the skill too.** With it, the drafts missed about a third as many elements, had about a third as many that are not marked, and kept every changed step. The records, the list of gaps and the comparison of drafts were not measured. [How it is measured](evals/extract-process/README.md) says more.
 
 ## Count an event log
 

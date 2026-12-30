@@ -1,5 +1,6 @@
 """The scorer of recorded drafts. A right draft gets full marks, and each planted fault costs what it should."""
 import contextlib
+import dataclasses
 import io
 import json
 import shutil
@@ -15,6 +16,7 @@ import extraction_cases as cases
 import score_extraction as scorer
 from drafts import SOURCE, element, fresh, quote, step
 
+TUNING = cases.digest_of([case for case in cases.load_cases() if case.set == "tuning"])
 TARGETS = {"runs": 1, "share_found": 0.9, "share_correct": 0.9, "quotes_exact": 1.0, "changes_kept": 1.0}
 
 
@@ -187,12 +189,74 @@ class Grades(unittest.TestCase):
         self.assertIn("CHANGE NOT KEPT: D1 does not come before A1", evidence)
 
 
+class TheProcessItself(unittest.TestCase):
+    """Whether a quote names the process, and whether its purpose is that of the text or is left open."""
+
+    NAME, WHY = ("The harbor master owns this procedure",), ("A guest asks for a boat at the hut",)
+
+    def counted(self, purpose, given, *quotes):
+        draft = fresh()
+        draft["process"].update(purpose=given, quotes=[quote(*q) for q in quotes])
+        s = scorer.score(dataclasses.replace(marked(), whole=self.NAME, purpose=purpose), draft)
+        return (s.named, s.purposes_right), "\n".join(s.notes)
+
+    def test_each_way_to_be_right_or_wrong(self):
+        name, why = ("3", self.NAME[0]), ("5", self.WHY[0])
+        for purpose, given, quotes, expected, words in (
+                (None, None, [name], (1, 1), ""),
+                (None, "Guests can row", [name], (1, 0), "no text gives a purpose, but the draft does: 'Guests can row'"),
+                (self.WHY, "Guests can row", [name, why], (1, 1), ""),
+                (self.WHY, "Guests can row", [name], (1, 0), "the purpose is not given with the passage that states it"),
+                (self.WHY, None, [name, why], (1, 0), "the purpose is not given"),
+                (None, None, [why], (0, 1), "no quote of the process names it")):
+            with self.subTest(purpose=purpose, given=given, quotes=quotes):
+                counted, notes = self.counted(purpose, given, *quotes)
+                self.assertEqual(counted, expected)
+                self.assertIn(words, notes)
+
+    def test_a_set_without_these_marks_does_not_count_them(self):
+        s = scorer.score(marked(), fresh())
+        self.assertEqual((s.wholes, s.named, s.purposes, s.purposes_right), (0, 0, 0, 0))
+        case = dataclasses.replace(marked(), whole=self.NAME)
+        nothing = scorer.score(case, {})
+        self.assertEqual((nothing.wholes, nothing.named, nothing.purposes_right), (1, 0, 0))
+        self.assertIn("boat: the draft does not say whether there is a purpose", nothing.notes)
+        for odd in ("", 3):
+            draft = fresh()
+            draft["process"]["purpose"] = odd
+            self.assertEqual(scorer.score(dataclasses.replace(case, purpose=None), draft).purposes_right, 0)
+        told = scorer.grade(dataclasses.replace(case, purpose=None), fresh(), TARGETS)
+        self.assertIn("no text gives a purpose, but the draft does", told[2]["evidence"])
+
+    def test_an_exception_with_a_handler_leaves_the_order_as_it_is(self):
+        """The correction after a choice is an activity in the flow, and the exception about it names it too."""
+        draft = fresh()
+        draft["elements"].append(step("X2", "exception", "No licence", [quote("6", "If there is no licence")], exception_kind="exception",
+                                      at="A1", handled_by="A2", handling="The clerk says no"))
+        self.assertTrue(scorer.comes_before(fresh(), "D1", "A2"))
+        self.assertTrue(scorer.comes_before(draft, "D1", "A2"))
+        draft["elements"].append(step("X3", "exception", "Boat ready", [quote("6", "If there is no licence")], exception_kind="workaround",
+                                      at="E1", handled_by="A3", handling="The clerk writes at once"))
+        self.assertTrue(scorer.comes_before(fresh(), "A1", "A3"))
+        self.assertFalse(scorer.comes_before(draft, "A1", "A3"), "a shortcut to a step that no choice leads to is a second way")
+
+    def test_the_page_shows_them_only_where_they_are_marked(self):
+        def page(case):
+            one = scorer.score(case, fresh())
+            about = {"made_by": "a test", "date": "2026-12-30", "set": "tuning", "runs": 1, "skill_digest": "y"}
+            return scorer.report([scorer.Recorded("x", about, ((one, scorer.Score()),))], TARGETS, "y")
+        self.assertNotIn("Purpose right", page(marked()))
+        table = [line for line in page(dataclasses.replace(marked(), whole=self.NAME)).splitlines() if line.startswith("|")]
+        self.assertTrue(table[2].endswith("| 1 of 1 | 0 of 1 |"), table[2])
+        self.assertEqual({line.count("|") for line in table}, {11})
+
+
 class RecordedRuns(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder)
         self.about = {"made_by": "a test", "date": "2026-12-29", "set": "tuning",
-                      "runs": 1, "skill_digest": "y"}
+                      "runs": 1, "skill_digest": "y", "cases_digest": TUNING}
         (self.folder / "test" / "1").mkdir(parents=True)
 
     def run_main(self, *args):
@@ -212,13 +276,24 @@ class RecordedRuns(unittest.TestCase):
 
     def test_only_the_reported_set_with_this_skill_can_reach_the_target(self):
         good = scorer.Score(10, 9, 10, 9, 5, 5, changes=1, kept=1)
+        changed = "No proof of the target: the skill has changed since these runs"
         for name, digest, targets, words in (
-                ("reported", "y", TARGETS, "Target reached"), ("reported", "y", {**TARGETS, "runs": 2}, "Target missed"),
-                ("reported", "x", TARGETS, "No proof of the target: the skill has changed since these runs"),
+                (cases.PROOFS[-1], "y", TARGETS, "Target reached"),
+                (cases.PROOFS[-1], "y", {**TARGETS, "runs": 2}, "Target missed"),
+                ("reported", "y", TARGETS, "No proof of the target: these texts are used up"),
+                ("reported", "x", TARGETS, f"Target reached by an earlier version of the skill. {changed}"),
+                ("reported", "x", {**TARGETS, "runs": 2}, f"Target missed by an earlier version of the skill. {changed}"),
                 ("reported", None, TARGETS, "Without the skill, for comparison"), ("tuning", "y", TARGETS, "With the skill"),
-                ("tuning", "x", TARGETS, "No proof of the target: the skill has changed since these runs")):
+                ("tuning", "x", TARGETS, changed)):
             recorded = scorer.Recorded("x", {**self.about, "set": name, "skill_digest": digest}, ((good, good),))
             self.assertEqual(scorer.verdict(recorded, targets, "y"), words)
+
+    def test_marks_that_changed_after_the_runs_prove_nothing(self):
+        chosen = [case for case in cases.load_cases() if case.set == "tuning"]
+        self.assertIn("**With the skill.**", self.run_main()[1])
+        for other in (cases.digest_of(chosen[:-1]), None):
+            self.about["cases_digest"] = other
+            self.assertIn("**No proof of the target: the texts or their marks have changed since these runs.**", self.run_main()[1])
 
     def test_the_page_has_to_be_what_the_runs_give(self):
         self.assertEqual(self.run_main("--write")[0], 0)
