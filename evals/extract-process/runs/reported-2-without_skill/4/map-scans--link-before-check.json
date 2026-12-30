@@ -1,0 +1,616 @@
+{
+  "process": {
+    "key": "map-scans",
+    "process_key": "map-scans",
+    "name": "Scans of oversized maps",
+    "purpose": "Handle requests for image files of maps and plans larger than A2.",
+    "owner": null,
+    "quotes": [
+      {
+        "source": "S1",
+        "lines": "1",
+        "text": "Scans of oversized maps"
+      },
+      {
+        "source": "S1",
+        "lines": "6",
+        "text": "This sheet covers requests for image files of maps and plans larger than A2."
+      }
+    ]
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "path": "sources/sheet-14.md",
+      "kind": "document"
+    }
+  ],
+  "elements": [
+    {
+      "id": "request-arrives",
+      "type": "start",
+      "name": "Request arrives",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "19",
+          "text": "Work begins when a request arrives, either on the yellow form or by mail."
+        }
+      ],
+      "next": "look-up-shelf-marks"
+    },
+    {
+      "id": "look-up-shelf-marks",
+      "type": "activity",
+      "name": "Look up the shelf mark of every sheet in the map register",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "19-20",
+          "text": "The reading room\nclerk first looks up the shelf mark of every sheet in the map register."
+        }
+      ],
+      "performer": "reading room clerk",
+      "done_by": "person",
+      "next": "choice-list-length"
+    },
+    {
+      "id": "choice-list-length",
+      "type": "choice",
+      "name": "Number of sheets in the request",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "22-23",
+          "text": "The studio takes ten sheets per request and no more. For a longer list, the clerk passes\nthe whole request on to Lumbeck Repro in Ostrand"
+        },
+        {
+          "source": "S1",
+          "lines": "26",
+          "text": "In all other cases an order slip is written out."
+        }
+      ],
+      "question": "Does the request list more than ten sheets?",
+      "outcomes": [
+        {
+          "label": "More than ten sheets",
+          "condition": "The request lists more than ten sheets",
+          "next": "pass-request-on"
+        },
+        {
+          "label": "Ten sheets or fewer",
+          "condition": "The request lists ten sheets or fewer",
+          "next": "write-order-slip"
+        }
+      ]
+    },
+    {
+      "id": "pass-request-on",
+      "type": "activity",
+      "name": "Pass the whole request on to Lumbeck Repro",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "22-23",
+          "text": "For a longer list, the clerk passes\nthe whole request on to Lumbeck Repro in Ostrand"
+        }
+      ],
+      "performer": "reading room clerk",
+      "done_by": "person",
+      "next": "end-passed-on"
+    },
+    {
+      "id": "end-passed-on",
+      "type": "end",
+      "name": "Request passed on to Lumbeck Repro",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "23-24",
+          "text": "with that it is over for us. Lumbeck\nsettles everything else with the customer."
+        }
+      ]
+    },
+    {
+      "id": "write-order-slip",
+      "type": "activity",
+      "name": "Write out an order slip",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "26",
+          "text": "In all other cases an order slip is written out."
+        }
+      ],
+      "performer": null,
+      "done_by": null,
+      "next": "bring-sheets"
+    },
+    {
+      "id": "bring-sheets",
+      "type": "activity",
+      "name": "Bring the sheets from the depot to the studio",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "26-27",
+          "text": "With the slip in hand, the depot assistant\nbrings the sheets over from Varnow Street on the flat trolley."
+        }
+      ],
+      "performer": "depot assistant",
+      "done_by": "person",
+      "next": "wait-next-morning"
+    },
+    {
+      "id": "wait-next-morning",
+      "type": "wait",
+      "name": "Leave the sheets in their folders until the next morning",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "28-29",
+          "text": "In the studio they stay in their folders\nuntil the next morning, as paper from the depot curls when it is unpacked too soon."
+        }
+      ],
+      "next": "examine-sheet"
+    },
+    {
+      "id": "examine-sheet",
+      "type": "activity",
+      "name": "Examine each sheet for damage on the light table",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "33-34",
+          "text": "Each sheet is then examined for damage on the light table. This is a job for the paper\nconservator, who is in on Tuesdays and Thursdays."
+        }
+      ],
+      "performer": "paper conservator",
+      "done_by": "person",
+      "next": "merge-make-image"
+    },
+    {
+      "id": "merge-make-image",
+      "type": "merge",
+      "name": "Make the image, for the first time or again",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "47",
+          "text": "the image is made once more, in the same way as the first time."
+        }
+      ],
+      "next": "choice-tear"
+    },
+    {
+      "id": "choice-tear",
+      "type": "choice",
+      "name": "Size of the tear",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "34-36",
+          "text": "A sheet with a tear of more than four\ncentimeters must not go through the scanner. The studio technician photographs it from\nabove on the copy stand instead. Every other sheet is run through the scanner"
+        }
+      ],
+      "question": "Does the sheet have a tear of more than four centimeters?",
+      "outcomes": [
+        {
+          "label": "Tear of more than four centimeters",
+          "condition": "The sheet has a tear of more than four centimeters",
+          "next": "photograph-sheet"
+        },
+        {
+          "label": "Every other sheet",
+          "condition": "The sheet has no tear of more than four centimeters",
+          "next": "scan-sheet"
+        }
+      ]
+    },
+    {
+      "id": "photograph-sheet",
+      "type": "activity",
+      "name": "Photograph the sheet from above on the copy stand",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "35-36",
+          "text": "The studio technician photographs it from\nabove on the copy stand instead."
+        }
+      ],
+      "performer": "studio technician",
+      "done_by": "person",
+      "next": "merge-image-made"
+    },
+    {
+      "id": "scan-sheet",
+      "type": "activity",
+      "name": "Run the sheet through the scanner",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "36-37",
+          "text": "Every other sheet is run through the scanner, also by the\ntechnician"
+        }
+      ],
+      "performer": "studio technician",
+      "done_by": "person",
+      "next": "merge-image-made"
+    },
+    {
+      "id": "merge-image-made",
+      "type": "merge",
+      "name": "Image finished by either method",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "44",
+          "text": "The finished image is saved under the shelf mark"
+        }
+      ],
+      "next": "save-image"
+    },
+    {
+      "id": "save-image",
+      "type": "activity",
+      "name": "Save the finished image under the shelf mark",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "44",
+          "text": "The finished image is saved under the shelf mark"
+        }
+      ],
+      "performer": null,
+      "done_by": null,
+      "next": "send-link"
+    },
+    {
+      "id": "send-link",
+      "type": "activity",
+      "name": "Send the customer the download link",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "44-45",
+          "text": "at once the clerk sends the customer the\ndownload link."
+        }
+      ],
+      "performer": "reading room clerk",
+      "done_by": "person",
+      "next": "compare-image"
+    },
+    {
+      "id": "compare-image",
+      "type": "activity",
+      "name": "Compare the image with the original along all four edges",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "45-46",
+          "text": "After that the conservator compares it\nwith the original along all four edges"
+        }
+      ],
+      "performer": "paper conservator",
+      "done_by": "person",
+      "next": "choice-lettering"
+    },
+    {
+      "id": "choice-lettering",
+      "type": "choice",
+      "name": "Result of the comparison",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "46-47",
+          "text": "Where\nlettering is cut off, the image is made once more, in the same way as the first time."
+        },
+        {
+          "source": "S1",
+          "lines": "54",
+          "text": "When the image has passed, two things are done side by side."
+        }
+      ],
+      "question": "Is lettering cut off in the image?",
+      "outcomes": [
+        {
+          "label": "Lettering is cut off",
+          "condition": "Lettering is cut off in the image",
+          "next": "merge-make-image"
+        },
+        {
+          "label": "Image has passed",
+          "condition": "No lettering is cut off in the image",
+          "next": "split-handover"
+        }
+      ]
+    },
+    {
+      "id": "split-handover",
+      "type": "split",
+      "name": "Hand over side by side",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "54",
+          "text": "When the image has passed, two things are done side by side."
+        }
+      ],
+      "outcomes": [
+        {
+          "label": "Sheet",
+          "next": "return-sheet"
+        },
+        {
+          "label": "Source line",
+          "next": "draft-source-line"
+        }
+      ]
+    },
+    {
+      "id": "return-sheet",
+      "type": "activity",
+      "name": "Put the sheet back in its drawer",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "54-55",
+          "text": "The depot assistant puts the\nsheet back in its drawer"
+        }
+      ],
+      "performer": "depot assistant",
+      "done_by": "person",
+      "next": "join-handover"
+    },
+    {
+      "id": "draft-source-line",
+      "type": "activity",
+      "name": "Draft the source line to be printed with the map",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "55-56",
+          "text": "the clerk drafts the source line that has to be printed with\nthe map."
+        }
+      ],
+      "performer": "reading room clerk",
+      "done_by": "person",
+      "next": "join-handover"
+    },
+    {
+      "id": "join-handover",
+      "type": "join",
+      "name": "Both handover tasks are done",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "56",
+          "text": "Only after both is the request closed."
+        }
+      ],
+      "next": "end-closed"
+    },
+    {
+      "id": "end-closed",
+      "type": "end",
+      "name": "Request closed",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "56",
+          "text": "Only after both is the request closed."
+        }
+      ]
+    },
+    {
+      "id": "rule-ten-sheets",
+      "type": "rule",
+      "name": "At most ten sheets per request",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "22",
+          "text": "The studio takes ten sheets per request and no more."
+        }
+      ],
+      "statement": "The studio shall take no more than ten sheets per request.",
+      "applies_to": [
+        "choice-list-length"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-trolley",
+      "type": "rule",
+      "name": "At most three sheets on the trolley",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "27-28",
+          "text": "However light they look, no\nmore than three sheets may lie on it at a time."
+        }
+      ],
+      "statement": "The flat trolley shall carry no more than three sheets at a time.",
+      "applies_to": [
+        "bring-sheets"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-torn-sheet",
+      "type": "rule",
+      "name": "No badly torn sheet in the scanner",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "34-35",
+          "text": "A sheet with a tear of more than four\ncentimeters must not go through the scanner."
+        }
+      ],
+      "statement": "A sheet with a tear of more than four centimeters shall not go through the scanner.",
+      "applies_to": [
+        "choice-tear",
+        "scan-sheet"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-no-gloves",
+      "type": "rule",
+      "name": "No gloves at the scanner",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "36-38",
+          "text": "by the\ntechnician, for whom gloves are forbidden at the machine, since bare fingers feel a crease\nsooner."
+        }
+      ],
+      "statement": "The studio technician shall not wear gloves at the scanner.",
+      "applies_to": [
+        "scan-sheet"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-separate-check",
+      "type": "rule",
+      "name": "The maker of an image does not check it",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "46",
+          "text": "whoever made an image never checks it."
+        }
+      ],
+      "statement": "The person who made an image shall not check that image.",
+      "applies_to": [
+        "compare-image"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-resolution",
+      "type": "rule",
+      "name": "At least 400 dpi",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "60",
+          "text": "Nothing is recorded at less than 400 dpi."
+        }
+      ],
+      "statement": "Every image shall be recorded at 400 dpi or more.",
+      "applies_to": [
+        "scan-sheet",
+        "photograph-sheet"
+      ],
+      "rule_kind": "data",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-no-ink",
+      "type": "rule",
+      "name": "No ink in the studio",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "61",
+          "text": "No ink in the studio."
+        }
+      ],
+      "statement": "Nobody shall use ink in the studio.",
+      "applies_to": [
+        "examine-sheet",
+        "photograph-sheet",
+        "scan-sheet",
+        "compare-image"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "rule-lamp",
+      "type": "rule",
+      "name": "Light table lamp off when unattended",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "62",
+          "text": "The lamp of the light table is off whenever nobody is standing at it."
+        }
+      ],
+      "statement": "The lamp of the light table shall be off whenever nobody is standing at the table.",
+      "applies_to": [
+        "examine-sheet"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "run-calibration",
+      "type": "activity",
+      "name": "Run the calibration strip",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "41-42",
+          "text": "the technician runs the calibration strip, and\nthe sheet is scanned again from the top edge."
+        }
+      ],
+      "performer": "studio technician",
+      "done_by": "person",
+      "next": "scan-sheet"
+    },
+    {
+      "id": "exc-scanner-setting",
+      "type": "exception",
+      "name": "Scanner loses its setting halfway through a sheet",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "40-42",
+          "text": "Twice in nine years the scanner has lost its setting halfway through a sheet and drawn\nstraight roads as waves. When that happens, the technician runs the calibration strip, and\nthe sheet is scanned again from the top edge."
+        }
+      ],
+      "exception_kind": "exception",
+      "at": "scan-sheet",
+      "handled_by": "run-calibration",
+      "handling": "The studio technician runs the calibration strip, and the sheet is scanned again from the top edge."
+    },
+    {
+      "id": "exc-conservator-away",
+      "type": "exception",
+      "name": "Technician looks the sheets over while the conservator is on holiday",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "64-65",
+          "text": "The conservator has no deputy. In her holidays the technician has been known to look the\nsheets over himself, and to sign with \"seen by T.\" on the slip."
+        }
+      ],
+      "exception_kind": "workaround",
+      "at": "examine-sheet",
+      "handled_by": null,
+      "handling": "The studio technician looks the sheets over himself and signs with \"seen by T.\" on the order slip."
+    }
+  ],
+  "open_questions": [
+    "The customer gets the download link before the conservator compares the image with the original. Is this order intended? The draft keeps the order of the sheet.",
+    "When lettering is cut off, the customer already has the link. Is the customer told, and is the link sent again for the new image? The sheet does not say; the draft repeats all steps after the new image is made.",
+    "Who writes out the order slip? The sheet names nobody.",
+    "Who saves the finished image under the shelf mark? The sheet names nobody.",
+    "Who closes the request? The sheet names nobody.",
+    "Who owns this process? The sheet names no owner.",
+    "Is the technician allowed to look the sheets over during the conservator's holidays, or is this only a habit? The sheet names no deputy.",
+    "Who compares the images with the originals during the conservator's holidays? The technician made them, and whoever made an image never checks it.",
+    "The conservator is in only on Tuesdays and Thursdays. Do sheets that are ready on another day wait until she is next in?",
+    "In a request with several sheets, does each sheet go on alone from the examination to the link, or do the sheets wait for each other? The sheet does not say.",
+    "When a sheet has a second drawing on its back that the register does not mention, is the back recorded too? The sheet says only that it is treated like any other sheet.",
+    "Does the clerk send the drafted source line to the customer, and when? The sheet mentions only the draft."
+  ]
+}

@@ -1,0 +1,682 @@
+{
+  "process": {
+    "key": "tank-return",
+    "process_key": "WT-07",
+    "name": "Returning a drinking-water tank to service after work inside it",
+    "purpose": "Return a drinking-water tank (tanks 1 to 4) to service after work inside it.",
+    "owner": null,
+    "quotes": [
+      {
+        "source": "S1",
+        "lines": "1",
+        "text": "Runbook WT-07: returning a drinking-water tank to service after work inside it"
+      },
+      {
+        "source": "S1",
+        "lines": "3",
+        "text": "Valid for tanks 1 to 4. Tank 5 is steel and has runbook WT-09."
+      }
+    ]
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "path": "sources/wt-07.md",
+      "kind": "document"
+    }
+  ],
+  "elements": [
+    {
+      "id": "start",
+      "type": "start",
+      "name": "Signed exit list of the repair crew is on the control room desk",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "12-13",
+          "text": "The runbook starts as\nsoon as the repair crew's signed exit list is on the control room desk."
+        }
+      ],
+      "next": "lock-outlet"
+    },
+    {
+      "id": "lock-outlet",
+      "type": "activity",
+      "name": "Lock the outlet valve V2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "17",
+          "text": "Lock the outlet valve V2."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "performer": "shift operator",
+      "done_by": "person",
+      "next": "merge-clean"
+    },
+    {
+      "id": "merge-clean",
+      "type": "merge",
+      "name": "Start or restart of the cleaning",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "37",
+          "text": "the work starts over at step 2."
+        }
+      ],
+      "next": "hose-walls"
+    },
+    {
+      "id": "hose-walls",
+      "type": "activity",
+      "name": "Hose down the walls from the top to the floor",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "18",
+          "text": "Hose down the walls from the top to the floor."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "performer": "shift operator",
+      "done_by": "person",
+      "next": "close-drain"
+    },
+    {
+      "id": "close-drain",
+      "type": "activity",
+      "name": "Close the drain valve V3",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "19",
+          "text": "Close the drain valve V3."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "performer": "shift operator",
+      "done_by": "person",
+      "next": "fill-tank"
+    },
+    {
+      "id": "fill-tank",
+      "type": "activity",
+      "name": "Fill the tank up to the white mark",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "20",
+          "text": "Fill the tank up to the white mark."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "performer": "shift operator",
+      "done_by": "person",
+      "next": "merge-dose"
+    },
+    {
+      "id": "merge-dose",
+      "type": "merge",
+      "name": "First or repeated chlorine dose",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "26-27",
+          "text": "go back to step 5 and let the full 24 hours\n   run again."
+        }
+      ],
+      "next": "pour-chlorine"
+    },
+    {
+      "id": "pour-chlorine",
+      "type": "activity",
+      "name": "Pour the chlorine solution in through the hatch",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "22",
+          "text": "Pour the chlorine solution in through the hatch."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "performer": "shift operator",
+      "done_by": "person",
+      "next": "stand-24h"
+    },
+    {
+      "id": "stand-24h",
+      "type": "wait",
+      "name": "Leave the tank to stand for 24 hours",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "24",
+          "text": "Leave the tank to stand for 24 hours."
+        }
+      ],
+      "next": "measure-chlorine"
+    },
+    {
+      "id": "measure-chlorine",
+      "type": "activity",
+      "name": "Measure the chlorine at the sampling tap",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "25",
+          "text": "Measure the chlorine at the sampling tap."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "performer": "shift operator",
+      "done_by": "person",
+      "next": "chlorine-level"
+    },
+    {
+      "id": "chlorine-level",
+      "type": "choice",
+      "name": "Chlorine level after standing",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "25-27",
+          "text": "With 10 milligrams per liter or more, go on to\n   step 8. With less, the dose has been used up: go back to step 5 and let the full 24 hours\n   run again."
+        }
+      ],
+      "question": "Is the chlorine at the sampling tap 10 milligrams per liter or more?",
+      "outcomes": [
+        {
+          "label": "Enough chlorine",
+          "condition": "The chlorine is 10 milligrams per liter or more",
+          "next": "flush-tank"
+        },
+        {
+          "label": "Dose used up",
+          "condition": "The chlorine is less than 10 milligrams per liter",
+          "next": "merge-dose"
+        }
+      ]
+    },
+    {
+      "id": "flush-tank",
+      "type": "activity",
+      "name": "Flush the tank until the tap shows less than 0.3 milligrams of chlorine",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "28",
+          "text": "Flush the tank until the tap shows less than 0.3 milligrams."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "performer": "shift operator",
+      "done_by": "person",
+      "next": "merge-sample"
+    },
+    {
+      "id": "merge-sample",
+      "type": "merge",
+      "name": "First or repeated sampling",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "33",
+          "text": "you fill two new ones."
+        }
+      ],
+      "next": "fill-bottles"
+    },
+    {
+      "id": "fill-bottles",
+      "type": "activity",
+      "name": "Fill two sample bottles at the tap",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "30",
+          "text": "Fill two sample bottles at the tap."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "performer": "shift operator",
+      "done_by": "person",
+      "next": "take-samples"
+    },
+    {
+      "id": "take-samples",
+      "type": "activity",
+      "name": "Take the samples to the laboratory in Corley",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "31-32",
+          "text": "The samples\n   have to be at the laboratory in Corley within six hours. If the driver gets there later"
+        }
+      ],
+      "performer": "driver",
+      "done_by": "person",
+      "next": "samples-in-time"
+    },
+    {
+      "id": "samples-in-time",
+      "type": "choice",
+      "name": "Arrival of the samples at the laboratory",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "31-33",
+          "text": "The samples\n   have to be at the laboratory in Corley within six hours. If the driver gets there later, the\n   laboratory pours them away, and you fill two new ones."
+        }
+      ],
+      "question": "Did the samples reach the laboratory within six hours?",
+      "outcomes": [
+        {
+          "label": "In time",
+          "condition": "The samples arrive within six hours",
+          "next": "test-samples"
+        },
+        {
+          "label": "Too late",
+          "condition": "The driver arrives after more than six hours",
+          "next": "discard-samples"
+        }
+      ]
+    },
+    {
+      "id": "discard-samples",
+      "type": "activity",
+      "name": "Pour the late samples away",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "32-33",
+          "text": "If the driver gets there later, the\n   laboratory pours them away"
+        }
+      ],
+      "performer": "laboratory",
+      "done_by": "person",
+      "next": "merge-sample"
+    },
+    {
+      "id": "test-samples",
+      "type": "activity",
+      "name": "Test the samples for germs",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "34",
+          "text": "The laboratory tests the samples for germs."
+        }
+      ],
+      "performer": "laboratory",
+      "done_by": "person",
+      "next": "wait-result"
+    },
+    {
+      "id": "wait-result",
+      "type": "wait",
+      "name": "Wait for the laboratory result, which comes by mail, as a rule after two days",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "34-35",
+          "text": "Its result comes by mail, as a rule after two\n    days. Do nothing to the tank until it is there."
+        }
+      ],
+      "next": "germ-result"
+    },
+    {
+      "id": "germ-result",
+      "type": "choice",
+      "name": "Result of the germ test",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "36-37",
+          "text": "If the result is clean, unlock V2 and open it a quarter turn at a time. If germs were\n    found, the technical manager informs the health office, and the work starts over at step 2."
+        }
+      ],
+      "question": "Is the laboratory result clean?",
+      "outcomes": [
+        {
+          "label": "Clean",
+          "condition": "The result is clean",
+          "next": "open-outlet"
+        },
+        {
+          "label": "Germs found",
+          "condition": "Germs were found",
+          "next": "inform-health-office"
+        }
+      ]
+    },
+    {
+      "id": "inform-health-office",
+      "type": "activity",
+      "name": "Inform the health office",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "36-37",
+          "text": "If germs were\n    found, the technical manager informs the health office"
+        }
+      ],
+      "performer": "technical manager",
+      "done_by": "person",
+      "next": "merge-clean"
+    },
+    {
+      "id": "open-outlet",
+      "type": "activity",
+      "name": "Unlock the outlet valve V2 and open it",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "36",
+          "text": "If the result is clean, unlock V2 and open it a quarter turn at a time."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "performer": "shift operator",
+      "done_by": "person",
+      "next": "ring-bell"
+    },
+    {
+      "id": "ring-bell",
+      "type": "activity",
+      "name": "Ring the brass bell at the gate three times",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "38",
+          "text": "Ring the brass bell at the gate three times."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "performer": "shift operator",
+      "done_by": "person",
+      "next": "end"
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "name": "Tank is back in service: its level shows green in the control room",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "40",
+          "text": "The tank counts as back in service when its level shows green in the control room."
+        }
+      ]
+    },
+    {
+      "id": "r-key",
+      "type": "rule",
+      "name": "Key of V2 stays with the shift operator",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "17",
+          "text": "The key stays with you, and with nobody else, until step 11."
+        },
+        {
+          "source": "S1",
+          "lines": "12",
+          "text": "Unless a step names somebody else, it is done by the shift operator."
+        }
+      ],
+      "statement": "The key of the outlet valve V2 shall stay with the shift operator, and with nobody else, until step 11.",
+      "applies_to": [
+        "lock-outlet",
+        "open-outlet"
+      ],
+      "rule_kind": "security",
+      "strength": "hard"
+    },
+    {
+      "id": "r-inflow",
+      "type": "rule",
+      "name": "Limit on the inflow",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "20-21",
+          "text": "The inflow has to stay below 40 cubic meters an hour,\n   because the old inlet pipe rattles loose above that."
+        }
+      ],
+      "statement": "The inflow shall stay below 40 cubic meters an hour, because the old inlet pipe rattles loose above that.",
+      "applies_to": [
+        "fill-tank"
+      ],
+      "rule_kind": "technical-platform",
+      "strength": "hard"
+    },
+    {
+      "id": "r-dose",
+      "type": "rule",
+      "name": "Amount of chlorine solution",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "22-23",
+          "text": "The table inside the hatch cover gives the\n   amount."
+        }
+      ],
+      "statement": "The amount of chlorine solution shall be the one given in the table inside the hatch cover.",
+      "applies_to": [
+        "pour-chlorine"
+      ],
+      "rule_kind": "data",
+      "strength": "firm"
+    },
+    {
+      "id": "r-two-people",
+      "type": "rule",
+      "name": "Two people on the roof while the hatch is open",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "23",
+          "text": "As long as the hatch is open, two people must be on the roof."
+        }
+      ],
+      "statement": "Two people shall be on the roof as long as the hatch is open.",
+      "applies_to": [
+        "pour-chlorine"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "r-pond",
+      "type": "rule",
+      "name": "Where the chlorinated water goes",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "28-29",
+          "text": "The chlorinated water goes to\n   the settling pond and under no circumstances into the brook."
+        }
+      ],
+      "statement": "The chlorinated water shall go to the settling pond and under no circumstances into the brook.",
+      "applies_to": [
+        "flush-tank"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "r-green-cap",
+      "type": "rule",
+      "name": "Bottles with a green cap are not used",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "31",
+          "text": "please do not use the ones with a green cap, they belong to the school project."
+        }
+      ],
+      "statement": "The bottles with a green cap shall not be used for the samples, because they belong to the school project.",
+      "applies_to": [
+        "fill-bottles"
+      ],
+      "rule_kind": "organizational",
+      "strength": "soft"
+    },
+    {
+      "id": "r-six-hours",
+      "type": "rule",
+      "name": "Six hours to the laboratory",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "31-32",
+          "text": "The samples\n   have to be at the laboratory in Corley within six hours."
+        }
+      ],
+      "statement": "The samples shall be at the laboratory in Corley within six hours.",
+      "applies_to": [
+        "take-samples",
+        "samples-in-time"
+      ],
+      "rule_kind": "temporal",
+      "strength": "hard"
+    },
+    {
+      "id": "r-hands-off",
+      "type": "rule",
+      "name": "Tank is left alone until the result is there",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "35",
+          "text": "Do nothing to the tank until it is there."
+        }
+      ],
+      "statement": "Nothing shall be done to the tank until the laboratory result is there.",
+      "applies_to": [
+        "wait-result"
+      ],
+      "rule_kind": "organizational",
+      "strength": "hard"
+    },
+    {
+      "id": "r-quarter-turn",
+      "type": "rule",
+      "name": "Open V2 slowly",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "36",
+          "text": "open it a quarter turn at a time."
+        }
+      ],
+      "statement": "The outlet valve V2 shall be opened a quarter turn at a time.",
+      "applies_to": [
+        "open-outlet"
+      ],
+      "rule_kind": "technical-platform",
+      "strength": "firm"
+    },
+    {
+      "id": "x-reentry",
+      "type": "exception",
+      "name": "Somebody climbs into the tank after step 2",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "44-46",
+          "text": "If anyone climbs\ninto the tank after step 2, all that was done up to then no longer counts, and you begin again\nat step 2."
+        }
+      ],
+      "exception_kind": "rework",
+      "at": "hose-walls",
+      "handled_by": "hose-walls",
+      "handling": "At any point after step 2, all that was done up to then no longer counts, and the shift operator begins again at step 2."
+    },
+    {
+      "id": "x-power-cut",
+      "type": "exception",
+      "name": "Power cut while filling",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "48-49",
+          "text": "**Power cut while filling.** The pump stops and starts again by itself. Carry on from the level\nthat was reached. There is nothing to repeat."
+        }
+      ],
+      "exception_kind": "exception",
+      "at": "fill-tank",
+      "handled_by": "fill-tank",
+      "handling": "The pump stops and starts again by itself; filling carries on from the level that was reached, and nothing is repeated."
+    },
+    {
+      "id": "x-hatch",
+      "type": "exception",
+      "name": "Hatch of tank 3 sticks in frost",
+      "quotes": [
+        {
+          "source": "S1",
+          "lines": "51-52",
+          "text": "**Hatch of tank 3.** It sticks in frost. Most of us lift it with a car jack, which the\nmanufacturer would not like to see."
+        }
+      ],
+      "exception_kind": "workaround",
+      "at": "pour-chlorine",
+      "handled_by": null,
+      "handling": "Most operators lift the hatch with a car jack, which the manufacturer would not like to see."
+    }
+  ],
+  "open_questions": [
+    "Who owns this process? The runbook names no owner.",
+    "When does the six-hour limit for the samples begin: when the bottles are filled or when the driver leaves?",
+    "Who is the second person on the roof while the hatch is open?",
+    "When the work starts over at step 2 after filling, how and when is the tank drained? No step opens the drain valve V3.",
+    "Is lifting the hatch of tank 3 with a car jack allowed? The runbook says only that most people do it and that the manufacturer would not like it.",
+    "What happens if the level does not show green in the control room after V2 is opened and the bell is rung?",
+    "Who receives the laboratory result, and who tells the technical manager that germs were found?",
+    "What is the bell at the gate for, and who has to hear it?"
+  ]
+}

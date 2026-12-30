@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import hashlib
 import json
 import shutil
 import sys
@@ -42,11 +41,6 @@ def write(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def digest_of(chosen: list[cases.Case]) -> str:
-    """Of the tasks, the texts and the marks, so that runs are only graded by what they were made for."""
-    return hashlib.sha256(repr(chosen).encode()).hexdigest()
-
-
 def prepare(folder: Path, name: str, runs: int) -> str:
     chosen = [case for case in cases.load_cases() if case.set == name]
     if not chosen:
@@ -70,7 +64,7 @@ def prepare(folder: Path, name: str, runs: int) -> str:
                 for source, text in case.texts.items():
                     (sources / source).write_text(text, encoding="utf-8")
     write(folder / "prepared.json", {"set": name, "runs": runs, "skill_digest": scorer.digest_of(folder / "skill"),
-                                     "cases_digest": digest_of(chosen)})
+                                     "cases_digest": cases.digest_of(chosen)})
     return f"{len(chosen)} cases, {runs} runs each with and without the skill, are ready in {folder}"
 
 
@@ -79,7 +73,7 @@ def prepared(folder: Path) -> tuple[dict, list[cases.Case]]:
     if scorer.digest_of(folder / "skill") != about["skill_digest"]:
         raise cases.BadCase(f"{folder / 'skill'} was changed after it was prepared, so its runs prove nothing")
     chosen = [case for case in cases.load_cases() if case.set == about["set"]]
-    if digest_of(chosen) != about.get("cases_digest"):
+    if cases.digest_of(chosen) != about.get("cases_digest"):
         raise cases.BadCase(f"the cases of the {about['set']} set have changed since the runs were prepared, or an older version of this script prepared them")
     return about, chosen
 
@@ -121,6 +115,7 @@ def record(folder: Path, made_by: str, date: str, to: Path) -> str:
                 else:
                     missing += 1
         write(place / "run.json", {"made_by": made_by, "date": date, "set": about["set"], "runs": about["runs"],
+                                   "cases_digest": about["cases_digest"],
                                    "skill_digest": about["skill_digest"] if configuration == "with_skill" else None})
     return f"Recorded in {to}. {missing} drafts are missing, and count as nothing found"
 

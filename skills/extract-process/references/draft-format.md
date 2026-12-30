@@ -3,7 +3,7 @@
 A draft is one JSON file. This source is `sources/bread.md`:
 
 ```text
- 1  The shop manager is responsible for the bread.
+ 1  We bake so that nobody in the street has to go without bread. The shop manager is responsible.
  2  
  3  Baking starts at four. The baker weighs the flour and the
  4  machine kneads the dough. If the dough is too dry, the baker
@@ -22,9 +22,10 @@ This is its draft:
     "key": "BREAD",
     "process_key": "bake-bread",
     "name": "Bake the bread",
-    "purpose": "The shop has bread to sell",
+    "purpose": "Nobody in the street has to go without bread",
     "owner": "Shop manager",
-    "quotes": [{"source": "S1", "lines": "1", "text": "The shop manager is responsible for the bread."}]
+    "quotes": [{"source": "S1", "lines": "1", "text": "We bake so that nobody in the street has to go without bread."},
+               {"source": "S1", "lines": "1", "text": "The shop manager is responsible."}]
   },
   "sources": [{"id": "S1", "path": "sources/bread.md", "kind": "document"}],
   "elements": [
@@ -49,7 +50,10 @@ This is its draft:
      "quotes": [{"source": "S1", "lines": "8", "text": "Nobody may leave a lit oven alone."}]},
     {"id": "X1", "type": "exception", "name": "Rolls bought in", "exception_kind": "workaround", "at": "A4",
      "handled_by": null, "handling": "The baker buys in rolls",
-     "quotes": [{"source": "S1", "lines": "9", "text": "On market days the baker sometimes buys in rolls."}]}
+     "quotes": [{"source": "S1", "lines": "9", "text": "On market days the baker sometimes buys in rolls."}]},
+    {"id": "X2", "type": "exception", "name": "Dough too dry", "exception_kind": "rework", "at": "D1",
+     "handled_by": "A3", "handling": "The baker adds water, and the machine kneads the dough again",
+     "quotes": [{"source": "S1", "lines": "4-5", "text": "If the dough is too dry, the baker\nadds water and the machine kneads it again."}]}
   ],
   "open_questions": ["Who may decide to buy in rolls?"]
 }
@@ -69,8 +73,10 @@ This is its draft:
 |---|---|
 | `key` | A short name in letters, digits, `-` and `_`. It starts the name of every record. If you make separate accounts of one process (see "Several sources" in `references/elements.md`), each needs its own key: `BREAD-DOC` and `BREAD-INT` |
 | `process_key` | The name that all accounts of this process share, in the same signs: `bake-bread`. If there are records of the process already, take theirs |
-| `purpose` | Why the process exists |
+| `name` | A verb and an object: `Bake the bread` |
+| `purpose` | Why the process exists, or `null` if no source says it. Never your own guess |
 | `owner` | The role that is responsible for the process, or `null` if no source names it. Never a person's name |
+| `quotes` | One or more, as for an element: from each source what names the process, and what gives its purpose and its owner |
 | `path` of a source | Starts at the folder of the draft, so it is never a full path of your computer. Two sources cannot have the same path |
 | `kind` of a source | `document`, `interview`, `workshop` or `in-person-observation` |
 
@@ -86,4 +92,4 @@ Every element has an `id` of letters, digits, `-` and `_`, a `type`, a `name` an
 | `split` | `outcomes`: two or more, each with `label` and `next` |
 | `end` | None |
 | `rule` | `statement`: a sentence with "shall". `applies_to`: ids of steps, or `[]` for the whole process. `rule_kind`: `organizational`, `security`, `financial`, `temporal`, `data`, `regulatory`, `contractual`, `technical-platform`, `architectural`, `accessibility` or `interoperability`. `strength`: `hard` for "must" and "never", `firm` if exceptions need a yes, `soft` for "should" |
-| `exception` | `exception_kind`: `exception`, `workaround` or `rework`. `at`: the id of the step it departs from. `handled_by`: the id of an activity, or `null`. `handling`: what is done about it, or `null` |
+| `exception` | `exception_kind`: `exception`, `workaround` or `rework`. `at`: the id of the step it departs from, or of the choice that sends the work to its handling. `handled_by`: the id of an activity, or `null`. `handling`: what is done about it, or `null` |

@@ -44,10 +44,9 @@ pub(super) fn write(model: &mut Model<'_>) -> String {
     xml.finish()
 }
 
-/// Which record an element comes from. The `entity_id` is named if the identifier is not the same.
-pub(super) fn origin<'a>(record: &'a Record, id: &str) -> Vec<(&'static str, &'a str)> {
-    let entity = Some(record.id()).filter(|own| !own.is_empty() && *own != id);
-    let entity = entity.map(|own| ("mif:entity", own));
+/// Which record an element comes from. Its `entity_id` is named too, if it has one.
+pub(super) fn origin(record: &Record) -> Vec<(&'static str, &str)> {
+    let entity = Some(("mif:entity", record.id())).filter(|(_, own)| !own.is_empty());
     std::iter::once(("mif:record", record.urn.as_str()))
         .chain(entity)
         .collect()
@@ -79,7 +78,7 @@ fn process(xml: &mut Xml, model: &mut Model<'_>) {
         ("name", definition.text("name")),
         ("isExecutable", "false"),
     ];
-    attributes.extend(origin(definition, &id));
+    attributes.extend(origin(definition));
     xml.open("bpmn:process", &attributes);
     tell(xml, model, &id, "purpose", definition.text("purpose"));
     tell_exceptions(xml, model, &id, None);
@@ -101,7 +100,7 @@ fn lanes(xml: &mut Xml, model: &mut Model<'_>) {
     xml.open("bpmn:laneSet", &[("id", &id)]);
     for (place, lane) in model.lanes.iter().enumerate() {
         let mut attributes = vec![("id", lane.id.as_str()), ("name", lane.name.as_str())];
-        let origin = lane.record.map(|record| origin(record, &lane.id));
+        let origin = lane.record.map(|record| origin(record));
         attributes.extend(origin.unwrap_or_default());
         attributes.push(("mif:type", lane.record.map_or("nobody", Record::kind)));
         xml.open("bpmn:lane", &attributes);
@@ -170,7 +169,7 @@ fn node(xml: &mut Xml, model: &mut Model<'_>, place: usize) {
         attributes.extend([("calledElement", name.as_str()), ("mif:called", *urn)]);
     }
     attributes.extend(default.as_deref().map(|flow| ("default", flow)));
-    attributes.extend(origin(record, &id));
+    attributes.extend(origin(record));
     xml.open(name, &attributes);
     if !record.is_current() {
         tell(
@@ -211,11 +210,13 @@ fn event_kind(xml: &mut Xml, model: &mut Model<'_>, of: &str, kind: &str, record
         _ => {
             // BPMN asks for a condition. If the record says none, its name has to do
             let when = Some(record.text("detected_when")).filter(|when| !when.trim().is_empty());
+            let name = record.text("name");
+            let stands_for = when.is_none().then_some(("mif:stands-for", name));
             xml.open("bpmn:conditionalEventDefinition", &id);
             xml.text(
                 "bpmn:condition",
-                &[],
-                when.unwrap_or_else(|| record.text("name")),
+                stands_for.as_slice(),
+                when.unwrap_or(name),
             );
             xml.close();
             return;

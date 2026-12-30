@@ -1,0 +1,99 @@
+process:
+  at: [Scans of oversized maps, requests for image files of maps and plans larger than A2]
+  purpose: null
+elements:
+  - {id: E1, type: start, at: [Work begins when a request arrives, 'a request arrives, either on the yellow form or by mail']}
+  - {id: A1, type: activity, at: looks up the shelf mark of every sheet in the map register, words: [shelf mark, look, register, find], by: [reading room clerk, clerk, archive clerk]}
+  - {id: R1, type: rule, at: The studio takes ten sheets per request and no more}
+  - {id: D1, type: choice, at: [The studio takes ten sheets per request and no more, 'For a longer list, the clerk passes
+
+      the whole request on to Lumbeck Repro', In all other cases an order slip is written out]}
+  - {id: A2, type: activity, at: 'the clerk passes
+
+    the whole request on to Lumbeck Repro', words: [pass, Lumbeck, forward, hand, refer, transfer, send, outsourc], by: [reading room clerk, clerk, archive clerk]}
+  - {id: E2, type: end, at: with that it is over for us}
+  - {id: A3, type: activity, at: an order slip is written out, words: [slip]}
+  - {id: A4, type: activity, at: 'the depot assistant
+
+    brings the sheets over from Varnow Street', words: [bring, fetch, transport, collect, deliver, Varnow, trolley], by: [depot assistant, assistant]}
+  - {id: R2, type: rule, at: 'no
+
+    more than three sheets may lie on it at a time'}
+  - {id: W1, type: wait, at: 'In the studio they stay in their folders
+
+    until the next morning'}
+  - {id: A5, type: activity, at: [Each sheet is then examined for damage on the light table, 'This is a job for the paper
+
+      conservator'], words: [examin, damage, inspect, light table, check], by: [paper conservator, conservator]}
+  - {id: R3, type: rule, at: 'A sheet with a tear of more than four
+
+    centimeters must not go through the scanner'}
+  - {id: D2, type: choice, at: ['A sheet with a tear of more than four
+
+      centimeters must not go through the scanner', 'The studio technician photographs it from
+
+      above on the copy stand instead', Every other sheet is run through the scanner]}
+  - {id: A6, type: activity, at: 'The studio technician photographs it from
+
+    above on the copy stand', words: [photograph, copy stand], by: [studio technician, technician, image studio technician]}
+  - {id: A7, type: activity, at: 'Every other sheet is run through the scanner, also by the
+
+    technician', words: [scan], by: [studio technician, technician, image studio technician]}
+  - {id: R4, type: rule, at: gloves are forbidden at the machine}
+  - {id: X1, type: exception, at: [the scanner has lost its setting halfway through a sheet, 'When that happens, the technician runs the calibration strip, and
+
+      the sheet is scanned again from the top edge']}
+  - {id: A8, type: activity, at: the technician runs the calibration strip, words: [calibrat], by: [studio technician, technician, image studio technician]}
+  - {id: A9, type: activity, at: The finished image is saved under the shelf mark, words: [sav, stor, fil]}
+  - {id: A10, type: activity, at: 'the conservator compares it
+
+    with the original along all four edges', words: [compar, original, check, edges], by: [paper conservator, conservator]}
+  - {id: R5, type: rule, at: whoever made an image never checks it}
+  - {id: D3, type: choice, at: ['Where
+
+      lettering is cut off', When the image has passed]}
+  - {id: X2, type: exception, at: ['Where
+
+      lettering is cut off, the image is made once more', 'the image is made once more, in the same way as the first time']}
+  - {id: S1, type: split, at: two things are done side by side}
+  - {id: A11, type: activity, at: 'The depot assistant puts the
+
+    sheet back in its drawer', words: [back, drawer, return], by: [depot assistant, assistant]}
+  - {id: A12, type: activity, at: the clerk drafts the source line, words: [source line, draft], by: [reading room clerk, clerk, archive clerk]}
+  - {id: J1, type: join, at: Only after both does the clerk send the customer the download link}
+  - {id: A13, type: activity, at: does the clerk send the customer the download link, words: [send, link], by: [reading room clerk, clerk, archive clerk]}
+  - {id: E3, type: end, at: The request is closed when the link has gone out}
+  - {id: R6, type: rule, at: Nothing is recorded at less than 400 dpi}
+  - {id: R7, type: rule, at: No ink in the studio}
+  - {id: R8, type: rule, at: The lamp of the light table is off whenever nobody is standing at it}
+  - {id: X3, type: exception, at: ['In her holidays the technician has been known to look the
+
+      sheets over himself', sign with "seen by T." on the slip]}
+optional:
+  - {id: O1, type: activity, at: the sheet is scanned again from the top edge, words: [scan], by: [studio technician, technician, image studio technician]}
+  - {id: O2, type: activity, at: the image is made once more, words: [image, scan, photograph, again, repeat]}
+  - {id: O3, type: exception, at: [Now and then a sheet has a second drawing on its back, It is treated like any other sheet]}
+  - {id: O4, type: choice, at: ['When that happens, the technician runs the calibration strip', the scanner has lost its setting halfway through a sheet]}
+  - {id: O5, type: exception, at: 'For a longer list, the clerk passes
+
+    the whole request on to Lumbeck Repro'}
+  - {id: O6, type: exception, at: 'The studio technician photographs it from
+
+    above on the copy stand instead'}
+  - {id: O7, type: activity, at: 'the technician has been known to look the
+
+    sheets over himself', words: [look, examin, inspect, check], by: [studio technician, technician, image studio technician]}
+  - {id: O8, type: rule, at: 'In the studio they stay in their folders
+
+    until the next morning'}
+  - {id: O10, type: activity, at: sign with "seen by T." on the slip, words: [sign, slip], by: [studio technician, technician, image studio technician]}
+  - {id: O11, type: rule, at: 'with the source
+
+    line in the same message'}
+  - {id: O12, type: rule, at: 'the source line that has to be printed with
+
+    the map'}
+  - {id: O9, type: activity, at: 'Lumbeck
+
+    settles everything else with the customer', words: [settle, customer], by: [Lumbeck Repro, Lumbeck]}
+before: [[A1, A2], [A1, A3], [A3, A4], [A4, W1], [W1, A5], [A4, A5], [A5, A6], [A5, A7], [A5, A9], [A9, A10], [A10, A11], [A10, A12], [A11, A13], [A12, A13]]

@@ -65,7 +65,7 @@ LONG_PART = 5  # words of a sentence without a quote, from which on they can hol
 MOST_STATES = 20_000  # of parallel work. A flow with more is reported, never passed
 TOO_MUCH = "the flow has too much parallel work to check"
 MANUAL = "The draft does not say whether the person works in a system. The activity_type is manual either way"
-ASSUMED = "The sources do not say whether a person or a system does this. The activity_type is assumed"
+ONTOLOGY_VERSION = "0.3.0"  # of the ontology business-process that the records follow
 NOT_STATED = "Not stated in the sources"
 SPACE = uuid.UUID("5d0c8f0e-6a55-5c0b-9f0e-3f3f6f1f7a10")  # makes the same ids from the same draft
 
@@ -415,14 +415,16 @@ def check(draft: dict, sources: dict[str, Source], compared: bool = True) -> lis
     out = [f"{name} is no field of a draft" for name in sorted(draft.keys() - {"process", "sources", "elements", "open_questions"})]
     out += [f"process: {name} is no field of a process"
             for name in sorted(process.keys() - {"key", "process_key", "name", "purpose", "owner", "quotes"})]
-    out += [f"process: {name} has no text" for name in ("name", "purpose") if not is_text(process.get(name))]
+    if not is_text(process.get("name")):
+        out.append("process: name has no text")
     out += [f"process: {line}" for line in name_problems(process, "name", "owner")]
     out += [f"process: {name} has to be letters, digits, - and _" for name in ("key", "process_key")
             if not isinstance(process.get(name), str) or not ID.fullmatch(process[name])]
-    if "owner" not in process:
-        out.append("process: has no owner. Give null if no source names one")
-    elif process["owner"] is not None and not is_text(process["owner"]):
-        out.append("process: owner has no text")
+    for name, missing in (("purpose", "gives one"), ("owner", "names one")):
+        if name not in process:
+            out.append(f"process: has no {name}. Give null if no source {missing}")
+        elif process[name] is not None and not is_text(process[name]):
+            out.append(f"process: {name} has no text")
     out += [f"process: {line}" for line in quote_problems(process, sources, compared)]
     questions = draft.get("open_questions", [])
     if not isinstance(questions, list) or not all(map(is_text, questions)):
@@ -545,7 +547,8 @@ def gaps(draft: dict, sources: dict[str, Source]) -> list[str]:
     out += [f"Passages that no element quotes: {len(left)} of {total}", *left]
     out += [f"Longer parts of the other passages that no element quotes: {len(parts)}", *parts]
     process = draft.get("process")
-    silent = [] if isinstance(process, dict) and is_text(process.get("owner")) else ["  who owns the process"]
+    silent = [f"  {words}" for name, words in (("purpose", "why the process exists"), ("owner", "who owns the process"))
+              if not (isinstance(process, dict) and is_text(process.get(name)))]
     silent += [f"  who performs {e.get('id')}: {e.get('name')}" for e in elements_of(draft)
                if e.get("type") == "activity" and not is_text(e.get("performer"))]
     silent += [f"  whether a person or a system does {e.get('id')}: {e.get('name')}" for e in elements_of(draft)
@@ -611,7 +614,7 @@ def grouped(drafts: list[list[Item]]) -> list[dict[int, Item]]:
 
 
 def compare(drafts: list[tuple[dict, dict[str, Source]]]) -> tuple[list[str], list[str], int]:
-    """Where drafts of the same sources differ: in what they hold, and only in the wording of conditions, rules and handling.
+    """Where drafts of the same sources differ: in what they hold, and only in the wording of the purpose, conditions, rules and handling.
 
     Whether two wordings mean the same is for the reader to say, so every one that differs is given.
     """
@@ -622,9 +625,15 @@ def compare(drafts: list[tuple[dict, dict[str, Source]]]) -> tuple[list[str], li
     count = len(drafts)
     out: list[str] = []
     wordings: list[str] = []
-    owners = [named(p.get("owner") if isinstance(p := draft.get("process"), dict) else None) for draft, _ in drafts]
+    whole = [p if isinstance(p := draft.get("process"), dict) else {} for draft, _ in drafts]
+    owners = [named(process.get("owner")) for process in whole]
     if len({owner.lower() for owner in owners}) > 1:
         out.append("the owner of the process is " + ", ".join(f"{o} in draft {n}" for n, o in enumerate(owners, 1)))
+    purposes = [str(process.get("purpose") or NOT_STATED) for process in whole]
+    if len(set(purposes)) > 1 and NOT_STATED in purposes:
+        out.append("the purpose of the process is " + ", ".join(f"{p} in draft {n}" for n, p in enumerate(purposes, 1)))
+    elif len({" ".join(purpose.lower().split()) for purpose in purposes}) > 1:
+        wordings += ["the purpose of the process:", *(f"  draft {n}: {p}" for n, p in enumerate(purposes, 1))]
     names: dict[tuple[int, str], int] = {}
     for g, group in enumerate(groups):
         for number, item in group.items():
@@ -747,7 +756,7 @@ class Records:
         front: dict[str, object] = {
             "id": self.urn(entity["entity_id"]).removeprefix("urn:mif:"), "type": kind, "created": stamp, "modified": stamp,
             "title": title, "summary": summary, "namespace": space,
-            "ontology": {"'@type'": "OntologyReference", "id": "business-process", "version": "0.3.0"}, "entity": entity}
+            "ontology": {"'@type'": "OntologyReference", "id": "business-process", "version": ONTOLOGY_VERSION}, "entity": entity}
         if links:
             front["relationships"] = [{"type": link, "target": self.urn(to)} for link, to in links]
         front["temporal"] = {"validFrom": stamp, "recordedAt": stamp}
@@ -804,10 +813,10 @@ class Records:
         if kind == "activity":
             system = element["done_by"] == "system"
             links.append(("activity-performed-by", self.performer(element["performer"], system, element["name"])))
-            entity |= {"entity_type": "process-activity", "activity_type": "service" if system else "manual",
+            entity |= {"entity_type": "process-activity", "activity_type": "service" if system else "manual" if element["done_by"] else "not-stated",
                        "display_order": order}
-            if not system:
-                entity["known_ambiguities"] = [MANUAL if element["done_by"] else ASSUMED]
+            if element["done_by"] == "person":
+                entity["known_ambiguities"] = [MANUAL]
         elif kind in ("start", "end", "wait"):
             entity |= {"entity_type": "process-event",
                        "event_position": "intermediate" if kind == "wait" else kind}
@@ -849,9 +858,9 @@ class Records:
         links += [("process-owned-by", self.performer(process.get("owner"), False)), *self.evidence_of(process)]
         self.write({"name": process["name"], "entity_type": "process-definition", "entity_id": self.key,
                     "process_key": process["process_key"].lower(), "model_state": state,
-                    "definition_version": "1", "purpose": process["purpose"], "flow_style": "ordered",
-                    "status": "draft", "evidence_level": self.level},
-                   "_procedural/processes", process["purpose"], links)
+                    "definition_version": "1", **({"purpose": process["purpose"]} if process["purpose"] else {}),
+                    "flow_style": "ordered", "status": "draft", "evidence_level": self.level},
+                   "_procedural/processes", process["purpose"] or f"{sentence(process['name'])} The sources do not say why.", links)
         for order, element in enumerate(elements, 1):
             self.element(element, order)
         for entity_id, entry in self.performers.items():
@@ -911,7 +920,7 @@ def run(args: argparse.Namespace) -> int:
         if len(args.drafts) < 2:
             raise Unusable("compare needs two drafts or more")
         different, wordings, same = compare([load(path) for path in args.drafts])
-        read = ["Conditions, rules and handling in other words. Read whether they mean the same:", *wordings] if wordings else []
+        read = ["The purpose, conditions, rules and handling in other words. Read whether they mean the same:", *wordings] if wordings else []
         for line in [*different, *read]:
             print(line)
         print(f"{same} elements are in all {len(args.drafts)} drafts, {len(different)} differences, "
