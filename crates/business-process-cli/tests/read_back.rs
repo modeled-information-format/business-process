@@ -14,6 +14,8 @@ mod read_back {
 
     const ODD: &str = include_str!("../../../fixtures/readback/odd-cases.json");
     const ODD_TEXT: &str = include_str!("../../../fixtures/readback/odd-cases.md");
+    const MANY: &str = include_str!("../../../fixtures/readback/many-steps.json");
+    const MANY_SHORT: &str = include_str!("../../../fixtures/readback/many-steps.short.md");
 
     fn run(folder: &Path, more: &[&str]) -> Output {
         let mut command = Command::new(env!("CARGO_BIN_EXE_business-process"));
@@ -27,8 +29,12 @@ mod read_back {
     }
 
     fn odd(name: &str, is_turned: bool) -> PathBuf {
+        sketched(name, ODD, is_turned)
+    }
+
+    fn sketched(name: &str, whole: &str, is_turned: bool) -> PathBuf {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("read-back-{name}"));
-        let whole: Value = serde_json::from_str(ODD).unwrap();
+        let whole: Value = serde_json::from_str(whole).unwrap();
         sketch::write(&folder, whole["records"].as_object().unwrap(), is_turned);
         folder
     }
@@ -67,6 +73,59 @@ mod read_back {
                 ODD_TEXT,
             );
         }
+    }
+
+    #[test]
+    fn the_short_form_names_each_step_of_a_small_process() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let text = root.join("fixtures/readback/supplier-invoice.short.md");
+        let expected = std::fs::read_to_string(text).unwrap();
+        let folder = root.join("examples/supplier-invoice");
+        assert_text(&run(&folder, &["--short"]), &expected);
+    }
+
+    #[test]
+    fn the_short_form_puts_many_steps_together_and_asks_ten_questions() {
+        for (name, is_turned) in [("many", false), ("many-turned", true)] {
+            assert_text(
+                &run(&sketched(name, MANY, is_turned), &["--short"]),
+                MANY_SHORT,
+            );
+        }
+    }
+
+    #[test]
+    fn the_short_form_tells_who_is_not_known_and_which_record_is_retired() {
+        let expected = include_str!("../../../fixtures/readback/odd-cases.short.md");
+        let folder = odd("odd-short", false);
+        assert_text(&run(&folder, &["--process", "LEND", "--short"]), expected);
+    }
+
+    #[test]
+    fn the_short_form_says_how_many_steps_it_cuts_off_and_asks_only_open_questions() {
+        let step = |number: usize| {
+            json!({"type": "process-activity", "name": format!("Step {number}"), "activity_type": "manual",
+            "activity-performed-by": [if number % 4 < 2 { "A" } else { "B" }], "followed-by": [format!("S{:02}", number + 1)]})
+        };
+        let mut records = serde_json::Map::new();
+        let ids: Vec<String> = (0..=34).map(|number| format!("S{number:02}")).collect();
+        for (number, id) in ids.iter().enumerate() {
+            records.insert(id.clone(), step(number));
+        }
+        records["S34"] = json!({"type": "process-event", "name": "Done", "event_position": "end"});
+        records.insert(
+            "P".to_owned(),
+            json!({"type": "process-definition", "name": "Long", "has-element": ids}),
+        );
+        for name in ["A", "B"] {
+            records.insert(name.to_owned(), json!({"type": "role", "name": name}));
+        }
+        let whole = json!({"records": records}).to_string();
+        let done = run(&sketched("cut", &whole, false), &["--short"]);
+        let text = String::from_utf8(done.stdout).unwrap();
+        // 34 steps in 17 lines of two
+        assert!(text.ends_with("\n- And 4 more steps.\n"), "{text}");
+        assert!(!text.contains("question"), "{text}");
     }
 
     #[test]

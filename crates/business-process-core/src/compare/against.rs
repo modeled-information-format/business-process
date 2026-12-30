@@ -5,9 +5,10 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use super::sides::{GROUPS, Match, Matches, Side, names_nobody, with_quotes, without_quotes};
+use super::suggest::Suggesting;
 use super::{
-    CONDITION, Difference, EXTRA, Found, MISSING, ORDER, PERFORMER, Said, by_name, listed, named,
-    plain, quoted,
+    CONDITION, Difference, EXTRA, Found, MISSING, ORDER, Open, PERFORMER, Said, by_name, in_list,
+    listed, named, plain, quoted,
 };
 use crate::Records;
 use crate::log::flow::Relation;
@@ -15,6 +16,7 @@ use crate::outcomes::{date, meaning};
 use crate::records::Record;
 use crate::rules::{comparable, shown};
 
+const LEFT: &str = "These names are only on one side. Some may mean the same under other names";
 const REST: &str = " (a person said that none of the other names left means the same)";
 
 /// Two definitions of a process, and what they have in common.
@@ -94,18 +96,20 @@ impl<'a> Pair<'a, '_> {
             let all = all.iter().copied();
             all.filter(|one| kinds.contains(&one.kind())).collect()
         };
-        let names = |all: &[&Record]| {
-            let all = all.iter().map(|one| named(one));
-            all.collect::<Vec<_>>().join(", ")
-        };
+        let names = |all: &[&Record]| all.iter().map(|one| in_list(one)).collect::<Vec<_>>();
         for kinds in GROUPS {
             let ours = of(&self.matches.ours, kinds);
             let theirs = of(&self.matches.theirs, kinds);
             let are_both = !ours.is_empty() && !theirs.is_empty();
             if are_both && !self.matches.rest_differs {
+                let suggesting = Suggesting::new(self.records, self.sides, self.matches);
                 let names = [names(&ours), names(&theirs)];
-                let all = ours.into_iter().chain(theirs);
-                self.unsure(found, all, "May be the same under other names", names);
+                found.open.push(Open {
+                    suggestions: suggesting.pairs(&ours, &theirs),
+                    elements: by_name(ours.into_iter().chain(theirs)),
+                    why: LEFT.to_owned(),
+                    lists: self.titles().into_iter().zip(names).collect(),
+                });
                 continue;
             }
             let more = if are_both { REST } else { "" };

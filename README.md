@@ -9,7 +9,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | Folder | What it holds |
 |---|---|
 | `reports/` | The research report and its recommended design |
-| `docs/plans/close-mif-gaps/` | The main [plan](docs/plans/close-mif-gaps/plan.md): capture processes in MIF, and close the tool gaps in the way. Phase 1 has started, and the first two parts of Phase 2 start beside it |
+| `docs/plans/close-mif-gaps/` | The main [plan](docs/plans/close-mif-gaps/plan.md): capture processes in MIF, and close the tool gaps in the way. Phase 1 is finished, and Phase 2 goes on |
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
@@ -21,8 +21,8 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
 | `fixtures/event-logs/` | Small invented logs: two with gaps and [their counts made by hand](fixtures/event-logs/expected.yaml), and short cases for doubtful decisions and skipped activities |
 | `fixtures/desktop-samples/` | [Invented recordings](fixtures/desktop-samples/README.md) of work on a desktop: two good ones, and one for each fault that has to be refused |
-| `fixtures/comparison/` | Invented pairs of sources that agree or differ, each with the exact answer that `compare` has to give, and one new record |
-| `fixtures/readback/` | An invented process with odd cases, and the texts that `read-back` has to give for it and for the supplier invoice |
+| `fixtures/comparison/` | Invented pairs of sources that agree or differ, each with the exact answer that `compare` has to give, one new record, and a second account of the supplier invoice with what `compare` has to find in it |
+| `fixtures/readback/` | Two invented processes, one with odd cases and one with many steps, and the texts that `read-back` has to give for them and for the supplier invoice |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
 | `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub, and the log that they have to give |
 | `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), [makes such a log from GitHub records](#make-an-event-log-from-github-records), [turns short desktop samples into evidence](#use-a-desktop-sample-as-evidence), [compares sources](#compare-what-the-sources-say), and [tells a process in plain sentences](#read-a-process-back-to-the-people-who-do-it) |
@@ -197,12 +197,20 @@ It refuses a file that holds more than the names of steps, their times and the a
 cargo run --quiet -- compare <folder> --process <entity_id> --out <new folder>
 ```
 
+To see it on two accounts of one process, put the invented supplier invoice and what the finance manager says about it into one folder:
+
+```bash
+two=$(mktemp -d)
+cp examples/supplier-invoice/*.md fixtures/comparison/second-account/*.md "$two"
+cargo run --quiet -- compare "$two" --process PAY
+```
+
 Without `--with`, the other definitions are those with the same `process_key`. The runs are the `process-run` records with a `run-of` link to the first definition. The result is JSON with four lists:
 
 | Name | What it holds |
 |---|---|
 | `disagreements` | Differences that are sure: a step that one source does not have or the log lacks, another order, another performer, another condition |
-| `not_sure` | What may be a difference, and why that is open, such as two steps that may be the same under other names |
+| `not_sure` | What may be a difference, and why that is open, such as two steps that may be the same under other names. Likely pairs are suggested, but only a person can confirm them |
 | `already_recorded` | Differences that a record in the folder holds already. If one was settled, and newer runs still show it, they are named |
 | `not_compared` | What the command passed over, with the reason and the number. Without it, empty lists would look like agreement. The last line on the screen has the numbers of all four |
 
@@ -215,8 +223,10 @@ If two records are the same step, role or rule under different names, say so wit
 `business-process read-back` tells the records of a process in short plain sentences, as Markdown:
 
 ```bash
-cargo run --quiet -- read-back <folder> --process <entity_id>
+cargo run --quiet -- read-back <folder> --process <entity_id> --short
 ```
+
+`--short` gives about one page: the way through the process, and the first ten questions. Leave it out for the full text.
 
 `--process` is needed only if the folder holds several definitions. The text goes through the steps in order: who does each one, how, what comes next, and what can go wrong. It ends with questions about what the records leave open, and says who has confirmed what. No model writes any of it. Give it to the people who do the work, correct the records, and add an entry to `confirmations` for what they say is right. [What read-back writes, and what to do with the answers](docs/reference/read-back.md) has every part and question.
 

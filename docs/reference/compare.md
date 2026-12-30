@@ -33,7 +33,7 @@ The output is JSON with four lists:
 | List | What one entry is |
 |---|---|
 | `disagreements` | A sure difference that no record holds yet: its `kind`, `name`, `elements`, `suspected_cause` and `claims`, as in the record |
-| `not_sure` | Something that may be a difference: the `elements`, and `why` it is open |
+| `not_sure` | Something that may be a difference: the `elements`, and `why` it is open. What a person has to decide comes first. Names that only lack a match come last, together in `lists`, sometimes with [`suggestions`](#suggested-pairs) |
 | `already_recorded` | A sure difference that a record of the folder holds already. See [the same difference again](#the-same-difference-again) |
 | `not_compared` | What the command passed over: `why`, the `count`, and the `elements`. See [what is not compared](#what-is-not-compared) |
 
@@ -50,7 +50,20 @@ A record that both definitions name is the same on both sides. Two records are t
 **What is left** is looked at in three groups: activities, decisions and exceptions together, then events, then rules.
 
 - If only one side has something left in a group, each of these is a disagreement.
-- If both sides do, all of it is one entry in `not_sure`, because it may be the same work under other names. Look at both lists. Name each pair with `--same`. If the rest is really different, add `--rest-differs`.
+- If both sides do, all of it is one entry in `not_sure`, because it may be the same work under other names. `lists` has the names of each side. Look at both, and at the suggested pairs. Name each pair that is right with `--same`. If the rest is really different, add `--rest-differs`.
+
+### Suggested pairs
+
+Where both sides have something left, the entry can have `suggestions`: pairs that are probably the same, the most likely first. Each has the two `entity_id` in `same`, ready for `--same`, and says in `why` what speaks for it.
+
+**A suggestion is only a hint. It is no result.** It changes nothing in the other lists or in the exit status, and it can be wrong: two names can have most words in common and still mean opposite things. Only a person can say that two records are the same.
+
+A pair is suggested only if both have the same type. It counts
+
+- the words that both names have, up to 1000. A word that many of the names left have counts less. Words count as the same if their first five letters are. The figure is the middle of two: how much of all words are in common, and how much of the shorter name. For a rule without a name, its `statements` count;
+- 300 for a step that has a match and comes straight before both, and 300 for one that comes straight after both.
+
+From 600 on, the pair is likely. So two names that share only small words, such as "Is it approved?" and "Is it paid?", are no pair by that alone. If both definitions are ordered, up to 200 more for a similar place in the process decide which of several pairs is the best. Within one entry, no record is in two suggestions. With several other definitions, there is an entry for each.
 
 ## What is compared with another definition
 
@@ -95,8 +108,8 @@ A log shows neither who decides, nor why. So a run is only held to two things, f
 What the import left open stays open. These are in `not_sure`:
 
 - an activity with an `unclear_count` above 0 in `skipped_counts`, or a decision with one in `decision_counts`;
-- an activity with a count of 0, because its events may have another name in the log;
-- each name in `unmatched_activities` that is not the name of an event or a decision of the process, because it may be another name of a known activity. If it is, add it to the `log_names` of that activity, and import the log again;
+- the activities with a count of 0, in one entry, because their events may have another name in the log;
+- the names in `unmatched_activities` that are not the name of an event or a decision of the process, in one entry, because each may be another name of a known activity. If one is, add it to the `log_names` of that activity, and import the log again;
 - a run without `skipped_counts`. Import the log again to get them;
 - every difference of a run that followed another version than the definition has now.
 

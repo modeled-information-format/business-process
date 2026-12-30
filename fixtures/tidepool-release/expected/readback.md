@@ -103,12 +103,12 @@ This is what our records say about this work. They follow what documents say. Pl
 
 ## What we need to know
 
-- Does the owner of the process accept this: The package index is slow? (REL-X1)
 - Is every release approved? (DIS-1) Our sources do not agree:
   - A maintainer approves or refuses every release. (EV-17)
   - Every release is approved first. (EV-15)
   - The release manager pushes the tag when nobody is around. (EV-12)
   - 2 of 9 tagged releases have no approval. (RUN-1)
+- Does the owner of the process accept this: The package index is slow? (REL-X1)
 - Is every release verified before it is announced? (DIS-2) Our sources do not agree:
   - A version is announced when every signature verifies. (EV-11)
   - The release manager once announced a version without checking it. (EV-14)

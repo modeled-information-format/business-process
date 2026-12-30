@@ -60,7 +60,7 @@ CHANGES = {
     "one condition more": (outcome(1, condition="There is one"), "the two sides do not say in the same way when an outcome applies"),
     "label": (outcome(0, label="Refuse"), "has outcomes that may be the same"),
     "way": (other_way, "When does"),
-    "name": (to("A5", name="Give the oars"), "May be the same under other names"),
+    "name": (to("A5", name="Give the oars"), "Some may mean the same under other names"),
     "kind of event": (to("E2", type="wait", next="E3"), "`event_position` of an event"),
     "purpose": (lambda draft: draft["process"].update(purpose="Money comes in"), "`purpose` of the process"),
     "owner": (lambda draft: draft["process"].update(owner=None), "`process-owned-by` of the process"),

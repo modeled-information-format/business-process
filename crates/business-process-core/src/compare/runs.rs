@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::against::has;
 use super::sides::{Side, with_quotes};
 use super::{
-    Claim, Difference, Found, MISSING, ORDER, Said, by_name, is_run, named, plain, quoted,
+    Claim, Difference, Found, MISSING, ORDER, Open, Said, by_name, in_list, is_run, named, plain,
 };
 use crate::Records;
 use crate::records::Record;
@@ -150,15 +150,18 @@ impl<'a> Run<'a, '_> {
     /// What the import left open.
     fn doubts(&self, found: &mut Found<'a>) {
         let run = self.record.name();
-        for row in self.record.list("activity_counts") {
-            let step = self.element(&row["activity_id"]);
-            if let Some(step) = step.filter(|_| row["count"].as_u64() == Some(0)) {
-                let name = named(step);
-                let why =
-                    format!("{run} has no event of {name}. They may have another name in the log");
-                found.unsure([step, self.record], why);
-            }
-        }
+        let counts = self.record.list("activity_counts").iter();
+        let counts = counts.filter(|row| row["count"].as_u64() == Some(0));
+        let steps: Vec<&Record> = counts
+            .filter_map(|row| self.element(&row["activity_id"]))
+            .collect();
+        let names = steps.iter().map(|step| in_list(step)).collect();
+        self.nameless(
+            found,
+            steps,
+            "no event of these activities. Each may have another name in the log",
+            ("Activities without an event", names),
+        );
         for row in self.record.list("decision_counts") {
             let unclear = row["unclear_count"].as_u64().unwrap_or_default();
             let decision = self.element(&row["decision_id"]);
@@ -179,11 +182,30 @@ impl<'a> Run<'a, '_> {
             steps.any(|one| Some(plain(one.text("name"))) == name)
         };
         let names = self.record.list("unmatched_activities").iter();
-        for name in names.filter(|name| !is_step(name)) {
-            let name = quoted(&shown(name));
-            let why =
-                format!("{run} has events with the name {name}, which belongs to no activity");
-            found.unsure([self.record], why);
+        let names = names.filter(|name| !is_step(name)).map(shown).collect();
+        self.nameless(
+            found,
+            Vec::new(),
+            "events with these names, which belong to no activity",
+            ("Names in the log", names),
+        );
+    }
+
+    /// Adds names that only lack a match as one entry, if there are any. The run "has" `what`.
+    fn nameless(
+        &self,
+        found: &mut Found<'a>,
+        elements: Vec<&'a Record>,
+        what: &str,
+        (of, names): (&str, Vec<String>),
+    ) {
+        if !names.is_empty() {
+            found.open.push(Open {
+                elements: by_name(elements.into_iter().chain([self.record])),
+                why: format!("{} has {what}", self.record.name()),
+                lists: vec![(of.to_owned(), names)],
+                ..Open::default()
+            });
         }
     }
 }

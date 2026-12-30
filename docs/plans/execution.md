@@ -7,7 +7,7 @@ title: "How the plans are carried out"
 
 # How the plans are carried out
 
-**Status:** Phase 1 started on 2026-12-29, in all four repositories. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7, ontology 0.2.0, the shared cases, and `mif-rs` 325 are merged. The record check in Rust is built, as the last part of `business-process` 7. Phase 2 started before Phase 1 is finished: its extraction, log import, import of desktop samples, comparison and read-back in `business-process` 8 are built. Last changed 2026-12-30.
+**Status:** Phase 1 started on 2026-12-29, in all four repositories. The release that `mif-rs` waited for, v0.21.0, was published that day. Phase 1 is finished, and was closed on 2026-12-30: all of its work in `ontologies` 155, `MIF` 424, `mif-rs` 325 and `business-process` 7 is merged. Phase 2 started before that and goes on: its extraction, log import, import of desktop samples, comparison and read-back in `business-process` 8 are merged. Last changed 2026-12-30.
 
 This covers the [main plan](close-mif-gaps/plan.md) and the [plan for the other gaps](other-mif-gaps/plan.md). They say what is built, and [the tracing table](gap-tracing.md) shows where each gap is closed. This page says how the work is coordinated.
 
@@ -17,7 +17,7 @@ This covers the [main plan](close-mif-gaps/plan.md) and the [plan for the other 
 - All work is examined, planned from the issues and plans, and understood before it begins.
 - Questions and gaps are settled by asking you, at every stage.
 - All work in `mif-rs` is based on v0.21.0 or newer, never on anything before it. You lifted the hold on 2026-12-29, and the work has started.
-- All work passes the default `health-review` and `project-docs` reviews.
+- All work passes the `health-review` and `project-docs` reviews. Since 2026-12-30, each has [at most two passes for each change](#reviews).
 - All work is delivered with the `stacked-prs` skill. All three skills are in the `project-standards` plugin of the organization's plugin marketplace.
 - Every pull request carries the label `project: business-process`, and all of them are in one GitHub Project.
 - Forks report to the orchestrating session often, so that the work stays aligned.
@@ -93,7 +93,7 @@ The orchestrating session runs this. Each stack moves through these states, and 
 2. **`MIF` 424.** Merged. Each merge there makes `mif-spec.dev` build again, with all that is merged in `.github` and `doc-site`.
 3. **`business-process` 7, first parts,** with the process rules in Rust. Merged, and so is ontology 0.2.0.
 4. **`mif-rs` 325.** It starts from v0.21.0 or newer, and takes the shared cases from `main` of `MIF`. They include those of `MIF` 431 to 435, which came after 424. It builds on the crate `mif-resolve` from `mif-rs` 332, which is merged. This work is merged too.
-5. **`business-process` 7, the check of each record against its ontology in Rust,** in one pull request. It uses the crates of `mif-rs` 325 from one pinned commit, until a release holds them. The shared cases for the Python checker are merged, in a stack of their own. So are the 16 cases of `MIF` 433 to 435, which followed in one pull request.
+5. **`business-process` 7, the check of each record against its ontology in Rust,** in one pull request. Merged. It uses the crates of `mif-rs` 325 from one pinned commit. The switch to the published crates is `business-process` 48. The shared cases for the Python checker are merged, in a stack of their own. So are the 16 cases of `MIF` 433 to 435, which followed in one pull request.
 
 **The first two stacks of Phase 2,** the log import and the extraction, wait for none of these. The log import merges after the pull request that gives the ontology its fields for the figures of a run summary. The Phase 2 stacks in `mif-docs-plugin` and `obsidian-plugin` waited for `mif-rs` 325, and have started since it was merged.
 
@@ -112,9 +112,11 @@ A stack that is ready does not wait for one it does not need. Before each merge,
 Each stack goes through these in order, before its pull requests are opened:
 
 1. **The repository's full check,** with no pending cases except those of a later phase.
-2. **`health-review` of the change, with its defaults.** It starts at `medium`. Every defect that came with the change is fixed, and so is every important older one. It takes at most six passes for each slice of the change.
-3. **`project-docs` review of the change, with its defaults.** It also starts at `medium`, and takes at most three rounds. A new, separate reader does each one. It comes second, so that the pages describe the reviewed code.
+2. **`health-review` of the change, at most two passes in total, both at `medium`** (Owner, 2026-12-30). The limit is for the whole change, not for each slice of it. The second pass is only done if the first one found an important defect. Every defect that came with the change is fixed, and so is every important older one.
+3. **`project-docs` review of the change, with the same limit** (Owner, 2026-12-30). A new, separate reader does each pass, and each reader counts as one. It comes second, so that the pages describe the reviewed code.
 4. **The full check again,** because both reviews change files.
+
+**These limits come before what a skill says** (Owner, 2026-12-30). No review is raised above `medium`, even if the skill or its status asks for it. There are no extra rounds.
 
 **A review passes when it reaches its stopping point** (Owner, 2026-12-29). Either it ended healthy, or its passes are used and every important defect is fixed. Your workspace rules treat such a review as finished. Minor defects are fixed in both cases. In the second case, the pull requests say plainly that it did not end healthy. In both, they say what no reviewer read. Only a review that runs out of passes with an important defect that is not fixed comes to you.
 
@@ -152,5 +154,5 @@ The orchestrating session compares the list and the project with the plans at th
 ## What it costs
 
 - The main plan has at least 16 stacks: six in Phase 1, five in Phase 2, three in Phase 3, one in Phase 4 and one in Phase 5. Phase 1 has six because `business-process` 7 needs three: the first parts, ontology 0.2.0 and the shared cases. Phase 2 has five because `business-process` 8 needs three: the log import, the extraction and the rest. The other plan has five groups of work, one for each repository.
-- Each of these 21 gets both reviews. For these, the limits are six code passes for each slice and three documentation rounds. A review ends sooner when a pass finds nothing important. Seven small additions are single pull requests with code reviews only: `MIF` 431, 433 and 435 with one at `low` each, `MIF` 432 and 434 with two at `low` each, `ontologies` 164 with one at `low` and one at `medium`, and the links to entities in `business-process` with one at `low`. The fields for the figures of a run summary and the record check in Rust are single pull requests too, but each with both reviews. The code review has at most three passes, and the documentation review reads only the changed pages.
+- Each of these 21 gets both reviews. Until 2026-12-30, the limits for these were six code passes for each slice and three documentation rounds. Since then, they are two passes for each change in either review, both at `medium` (Owner, 2026-12-30). A review ends sooner when a pass finds nothing important. Seven small additions are single pull requests with code reviews only: `MIF` 431, 433 and 435 with one at `low` each, `MIF` 432 and 434 with two at `low` each, `ontologies` 164 with one at `low` and one at `medium`, and the links to entities in `business-process` with one at `low`. The fields for the figures of a run summary and the record check in Rust are single pull requests too, but each with both reviews. Those two were done under the older limits: at most three passes of the code review, and a documentation review that read only the changed pages.
 - You are asked when a plan leaves something open, when a review runs out of passes with an important defect that is not fixed, when a check of a finished stack needs your decision, before an epic closes, and before each release. No stack needs an approval.

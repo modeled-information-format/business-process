@@ -92,16 +92,17 @@ This is what our records say about this work. They follow what logs or observati
 
 ## What we need to know
 
-- Who does this: Check the card? (A1)
-- How is this done: Check the card? (A1)
-- What does this mean: A \*valid\* card? (A1)
-- Who decides this: May this member borrow it? (D3)
-- When is "Lesson" the answer to this: What is needed first? (D1)
-- Do all of these come, or only one: "Repair the tool" and "The tool is back"? They follow this: Look at the tool. (A5)
-- Do all of these come, or only one: "Repair the tool" and "Buy a new tool"? They follow this: Repair the tool. (A6)
-- What do you do when this happens: The power is out? (X1)
+- Do all of the next steps come, or only one?
+  - Look at the tool. (A5) It leads to "Repair the tool" and "The tool is back".
+  - Repair the tool. (A6) It leads to "Repair the tool" and "Buy a new tool".
 - Is one tool the limit? (S1) Our sources do not agree:
   - One tool. (EV-1)
+- Who does this: Check the card? (A1)
+- How is this done: Check the card? (A1)
+- Can you make this clear: "A \*valid\* card"? (A1)
+- Who decides this: May this member borrow it? (D3)
+- When is "Lesson" the answer to this: What is needed first? (D1)
+- What do you do when this happens: The power is out? (X1)
 
 ## Who said that it is right
 

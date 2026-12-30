@@ -10,15 +10,15 @@ use crate::records::Record;
 use crate::rules::comparable;
 
 /// The steps of a process with their numbers, and its ends, which have none.
-pub(super) struct Steps<'a> {
-    pub(super) all: Vec<&'a Record>,
+pub(crate) struct Steps<'a> {
+    pub(crate) all: Vec<&'a Record>,
     pub(super) ends: Vec<&'a Record>,
     numbers: BTreeMap<&'a str, usize>,
     order: Order<'a>,
 }
 
 impl<'a> Steps<'a> {
-    pub(super) fn new(records: &'a Records, definition: &Record) -> Self {
+    pub(crate) fn new(records: &'a Records, definition: &Record) -> Self {
         let mut seen = BTreeSet::new();
         let parts = records.targets(definition, "has-element").into_iter();
         let mut parts: Vec<&Record> = parts
@@ -37,8 +37,17 @@ impl<'a> Steps<'a> {
         }
     }
 
-    pub(super) fn number(&self, record: &Record) -> Option<usize> {
+    pub(crate) fn number(&self, record: &Record) -> Option<usize> {
         self.numbers.get(record.path.as_str()).copied()
+    }
+
+    /// Whether one is the other step, or leads to it.
+    pub(super) fn leads(&self, from: &Record, to: &Record) -> bool {
+        from.path == to.path
+            || matches!(
+                self.order.relation(from, to),
+                Relation::Before | Relation::Loop
+            )
     }
 
     /// Whether a step leads back to one that the text told before it.

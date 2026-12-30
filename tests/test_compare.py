@@ -19,6 +19,8 @@ import rust
 
 TIDEPOOL = ROOT / "fixtures" / "tidepool-release"
 ONTOLOGIES = ROOT / ".mif" / "ontologies"
+INVOICE = ROOT / "examples" / "supplier-invoice"
+SECOND = ROOT / "fixtures" / "comparison" / "second-account"
 WANT = yaml.safe_load((TIDEPOOL / "expected" / "disagreements.yaml").read_text())
 
 
@@ -61,7 +63,7 @@ class Compare(unittest.TestCase):
                          for one in found["disagreements"]]
         self.assertEqual(disagreements, [(one["kind"], one["elements"], one["evidence"]) for one in WANT])
         self.assertEqual([one["elements"] for one in found["not_sure"]], [["RUN-1"]])
-        self.assertIn("Restart the publish job", found["not_sure"][0]["why"])
+        self.assertEqual([one["names"] for one in found["not_sure"][0]["lists"]], [["Restart the publish job"]])
 
         # The new records belong in the set, whatever checks it, and hold the differences
         files = sorted(new.iterdir())
@@ -73,6 +75,27 @@ class Compare(unittest.TestCase):
         self.assertEqual(rust.process_problems(self.records), [])
         _, again = run("compare", self.records)
         self.assertEqual((again["disagreements"], len(again["already_recorded"])), ([], len(WANT)))
+
+
+class TwoAccounts(unittest.TestCase):
+    """The supplier invoice, as the clerk and as the finance manager tell it."""
+    maxDiff = None
+
+    def test_the_likely_pairs_are_only_suggested_until_a_person_names_them(self):
+        want = json.loads(SECOND.with_suffix(".json").read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            records = Path(tmp) / "records"
+            shutil.copytree(INVOICE, records)
+            shutil.copytree(SECOND, records, dirs_exist_ok=True)
+            self.assertEqual(check.run(ONTOLOGIES, records)[0], [])
+            for answer, options in (("first", []), ("then", want["options"])):
+                status, found = run("compare", records, "--process", "PAY", *options)
+                self.assertEqual(status, 1)
+                asked = [[one["kind"], one["name"], one["elements"]] for one in found["disagreements"]]
+                self.assertCountEqual(asked, want[answer]["disagreements"])
+                self.assertEqual([one["record"] for one in found["already_recorded"]], want["recorded"])
+                left = [one for one in want["first"]["not_sure"] if answer == "first" or "lists" not in one]
+                self.assertEqual(found["not_sure"], left)
 
 
 if __name__ == "__main__":

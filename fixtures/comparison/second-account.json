@@ -1,0 +1,54 @@
+{
+ "about": "What compare has to find between examples/supplier-invoice and second-account, the same process as the finance manager tells it. `disagreements` has the kind, the question and the elements of each. Written by hand before the first run. That run showed three places where this had not followed docs/reference/compare.md: \"Send payment\" has no evidence but a run, DIS-1 holds the rule already, and the run has no skipped_counts.",
+ "first": {
+  "disagreements": [["performer", "Who decides \"Do the invoice and the purchase order agree?\"?", ["PAY-D1", "PAYM-D1"]]],
+  "not_sure": [
+   {
+    "elements": ["PAY-A3", "PAYM-A4"],
+    "why": "Who does \"Send payment\"? Pay a supplier invoice (PAY) has no evidence for its side, so no record is written"
+   },
+   {
+    "elements": ["PAY-D1", "PAYM-D1"],
+    "why": "The condition of \"Agree\" in \"Do the invoice and the purchase order agree?\" is in other words: \"The supplier and the items match, and the amounts differ by 2 percent or less\" in Pay a supplier invoice (PAY); \"The amounts differ by 5 percent or less\" in Pay a supplier invoice (PAYM)"
+   },
+   {
+    "elements": ["PAY-D1", "PAYM-D1"],
+    "why": "The condition of \"Differ\" in \"Do the invoice and the purchase order agree?\" is in other words: \"The supplier or an item does not match, or the amounts differ by more than 2 percent\" in Pay a supplier invoice (PAY); \"The amounts differ by more than 5 percent\" in Pay a supplier invoice (PAYM)"
+   },
+   {"elements": ["RUN-01"], "why": "RUN-01 does not say which steps were skipped. Import its log again"},
+   {
+    "elements": ["PAY-A1", "PAY-A2", "PAY-X1", "PAYM-A1", "PAYM-A2", "PAYM-A3"],
+    "why": "These names are only on one side. Some may mean the same under other names",
+    "lists": [
+     {
+      "of": "Pay a supplier invoice (PAY)",
+      "names": ["Match invoice to purchase order (PAY-A1)", "Approve payment (PAY-A2)", "Purchase order number is missing (PAY-X1)"]
+     },
+     {
+      "of": "Pay a supplier invoice (PAYM)",
+      "names": ["Compare the invoice with the order (PAYM-A1)", "Sign the payment (PAYM-A2)", "Check the bank details (PAYM-A3)"]
+     }
+    ],
+    "suggestions": [
+     {
+      "same": ["PAY-A1", "PAYM-A1"],
+      "why": "Both come straight after \"Invoice received\" and straight before \"Do the invoice and the purchase order agree?\". Words that are the same or begin alike: \"invoice\", \"order\"."
+     },
+     {
+      "same": ["PAY-A2", "PAYM-A2"],
+      "why": "Both come straight after \"Do the invoice and the purchase order agree?\". Words that are the same or begin alike: \"payment\"."
+     }
+    ]
+   }
+  ]
+ },
+ "options": ["--same", "PAY-A1", "PAYM-A1", "--same", "PAY-A2", "PAYM-A2", "--rest-differs"],
+ "then": {
+  "disagreements": [
+   ["performer", "Who decides \"Do the invoice and the purchase order agree?\"?", ["PAY-D1", "PAYM-D1"]],
+   ["missing-element", "Is \"Purchase order number is missing\" part of the process?", ["PAY-X1"]],
+   ["extra-element", "Is \"Check the bank details\" part of the process?", ["PAYM-A3"]]
+  ]
+ },
+ "recorded": ["DIS-1"]
+}

@@ -1,0 +1,293 @@
+{
+ "about": "An invented process with more steps than the short form names one by one, and with questions that repeat. A record is its type, its fields, and its links by entity_id.",
+ "records": {
+  "BAKE": {
+   "type": "process-definition",
+   "name": "Bake the bread of the day",
+   "model_state": "as-documented",
+   "purpose": "Fresh bread is ready when the shop opens",
+   "trigger": "The night shift begins",
+   "outcomes": [
+    "No customer waits"
+   ],
+   "process-owned-by": [
+    "BAKER"
+   ],
+   "has-element": [
+    "E0",
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "B5",
+    "B6",
+    "B7",
+    "B8",
+    "B9",
+    "B10",
+    "B11",
+    "B12",
+    "B13",
+    "B14",
+    "B15",
+    "E1"
+   ]
+  },
+  "E0": {
+   "type": "process-event",
+   "name": "The shift begins",
+   "event_position": "start",
+   "followed-by": [
+    "B1"
+   ]
+  },
+  "B1": {
+   "type": "process-activity",
+   "name": "Read the orders",
+   "activity_type": "not-stated",
+   "known_ambiguities": [
+    "Which orders count for today?"
+   ],
+   "activity-performed-by": [
+    "BAKER"
+   ],
+   "followed-by": [
+    "B2"
+   ]
+  },
+  "B2": {
+   "type": "process-activity",
+   "name": "Weigh the flour",
+   "activity_type": "not-stated",
+   "known_ambiguities": [
+    "This rests on one general sentence in the handbook."
+   ],
+   "activity-performed-by": [
+    "BAKER"
+   ],
+   "followed-by": [
+    "B3"
+   ]
+  },
+  "B3": {
+   "type": "process-activity",
+   "name": "Mix the dough",
+   "activity_type": "not-stated",
+   "known_ambiguities": [
+    "This rests on one general sentence in the handbook."
+   ],
+   "activity-performed-by": [
+    "BAKER"
+   ],
+   "followed-by": [
+    "B4"
+   ]
+  },
+  "B4": {
+   "type": "process-activity",
+   "name": "Let the dough rest",
+   "activity_type": "not-stated",
+   "known_ambiguities": [
+    "This rests on one general sentence in the handbook."
+   ],
+   "followed-by": [
+    "B5"
+   ]
+  },
+  "B5": {
+   "type": "process-activity",
+   "name": "Form the loaves",
+   "activity_type": "not-stated",
+   "known_ambiguities": [
+    "A loaf has the usual size."
+   ],
+   "activity-performed-by": [
+    "BAKER"
+   ],
+   "followed-by": [
+    "B6"
+   ]
+  },
+  "B6": {
+   "type": "process-activity",
+   "name": "Heat the oven",
+   "activity_type": "not-stated",
+   "known_ambiguities": [
+    "This rests on one general sentence in the handbook."
+   ],
+   "activity-performed-by": [
+    "BAKER"
+   ],
+   "followed-by": [
+    "B7"
+   ]
+  },
+  "B7": {
+   "type": "process-activity",
+   "name": "Bake the loaves",
+   "activity_type": "service",
+   "known_ambiguities": [
+    "Until they are done"
+   ],
+   "activity-performed-by": [
+    "OVEN"
+   ],
+   "followed-by": [
+    "B8"
+   ]
+  },
+  "B8": {
+   "type": "process-activity",
+   "name": "Take the loaves out",
+   "activity_type": "manual",
+   "known_ambiguities": [
+    "This rests on one general sentence in the handbook."
+   ],
+   "activity-performed-by": [
+    "BAKER"
+   ],
+   "followed-by": [
+    "B9"
+   ]
+  },
+  "B9": {
+   "type": "process-activity",
+   "name": "Count the loaves",
+   "activity_type": "manual",
+   "known_ambiguities": [
+    "This  rests on one general sentence in the handbook."
+   ],
+   "activity-performed-by": [
+    "BAKER"
+   ],
+   "followed-by": [
+    "B10"
+   ]
+  },
+  "B10": {
+   "type": "process-activity",
+   "name": "Pack the orders",
+   "activity_type": "manual",
+   "known_ambiguities": [
+    "Large orders come first"
+   ],
+   "activity-performed-by": [
+    "ASSISTANT"
+   ],
+   "followed-by": [
+    "B11"
+   ]
+  },
+  "B11": {
+   "type": "process-activity",
+   "name": "Fill the shelves",
+   "activity_type": "manual",
+   "known_ambiguities": [
+    "Old bread goes to the front"
+   ],
+   "activity-performed-by": [
+    "ASSISTANT"
+   ],
+   "followed-by": [
+    "B12"
+   ]
+  },
+  "B12": {
+   "type": "process-activity",
+   "name": "Write the price signs",
+   "status": "retired",
+   "activity_type": "not-stated",
+   "known_ambiguities": [
+    "Prices as always"
+   ],
+   "activity-performed-by": [
+    "ASSISTANT"
+   ],
+   "followed-by": [
+    "B13"
+   ]
+  },
+  "B13": {
+   "type": "process-activity",
+   "name": "Clean the table",
+   "activity_type": "manual",
+   "known_ambiguities": [
+    "It is clean enough"
+   ],
+   "activity-performed-by": [
+    "BAKER"
+   ],
+   "followed-by": [
+    "B14"
+   ]
+  },
+  "B14": {
+   "type": "process-activity",
+   "name": "Switch the oven off",
+   "activity_type": "manual",
+   "known_ambiguities": [
+    "When nothing is left"
+   ],
+   "activity-performed-by": [
+    "BAKER"
+   ],
+   "followed-by": [
+    "B15"
+   ]
+  },
+  "B15": {
+   "type": "process-activity",
+   "name": "Unlock the door",
+   "activity_type": "manual",
+   "activity-performed-by": [
+    "ASSISTANT"
+   ],
+   "followed-by": [
+    "E1"
+   ]
+  },
+  "E1": {
+   "type": "process-event",
+   "name": "The shop opens",
+   "event_position": "end"
+  },
+  "X1": {
+   "type": "process-exception",
+   "name": "The oven stays cold",
+   "sanctioned": "unknown",
+   "exception-of": [
+    "B7"
+   ]
+  },
+  "X2": {
+   "type": "process-exception",
+   "name": "The flour is used up",
+   "sanctioned": "unknown",
+   "exception-of": [
+    "B3"
+   ]
+  },
+  "R1": {
+   "type": "process-rule",
+   "statements": [
+    "The baker shall count the loaves."
+   ],
+   "status": "active",
+   "governs-work": [
+    "B9"
+   ]
+  },
+  "BAKER": {
+   "type": "role",
+   "name": "Baker"
+  },
+  "ASSISTANT": {
+   "type": "role",
+   "name": "Shop assistant"
+  },
+  "OVEN": {
+   "type": "technology",
+   "name": "Oven control"
+  }
+ }
+}

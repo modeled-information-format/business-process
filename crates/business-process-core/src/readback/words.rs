@@ -52,6 +52,28 @@ pub(super) fn row(words: &[String], last: &str) -> String {
     }
 }
 
+/// The numbers of steps as a person writes them, such as "3 to 5, 7 and 9", with the word before them.
+pub(super) fn spans(mut numbers: Vec<usize>) -> (&'static str, String) {
+    numbers.sort_unstable();
+    numbers.dedup();
+    let word = if numbers.len() == 1 { "step" } else { "steps" };
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    for number in numbers {
+        match spans.last_mut() {
+            Some((_, last)) if *last + 1 == number => *last = number,
+            _ => spans.push((number, number)),
+        }
+    }
+    let words = spans
+        .into_iter()
+        .flat_map(|(first, last)| match last - first {
+            0 => vec![first.to_string()],
+            1 => vec![first.to_string(), last.to_string()],
+            _ => vec![format!("{first} to {last}")],
+        });
+    (word, row(&words.collect::<Vec<_>>(), "and"))
+}
+
 /// The name of a record.
 pub(super) fn name(record: &Record) -> String {
     line(record.text("name"))

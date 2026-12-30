@@ -27,7 +27,7 @@ pub use flow::{Flow, Gateway, Step};
 pub use github::{Answer, GitHub, GitHubError, GitHubLog, Repository, export_github};
 pub use log::{EventLog, LogError, Question, RunRecord, Summary};
 pub use ontology::check_records;
-pub use readback::{ReadBackError, read_back};
+pub use readback::{Form, ReadBackError, read_back};
 pub use records::Records;
 pub use rules::check_processes;
 pub use splits::check_splits;

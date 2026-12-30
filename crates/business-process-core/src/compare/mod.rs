@@ -7,6 +7,7 @@ mod left;
 mod record;
 mod runs;
 mod sides;
+mod suggest;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,6 +18,7 @@ use known::Known;
 use left::{Fields, Left};
 use sides::{Matches, Side};
 pub(crate) use sides::{definition, names_nobody};
+use suggest::Suggestion;
 
 use crate::Records;
 use crate::log::record::uuid;
@@ -132,10 +134,37 @@ impl<'a> Difference<'a> {
 }
 
 /// Something that may be a difference.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 struct Open<'a> {
     elements: Vec<&'a Record>,
     why: String,
+    /// Names that only lack a match, each list with what it is of.
+    lists: Vec<(String, Vec<String>)>,
+    suggestions: Vec<Suggestion<'a>>,
+}
+
+impl Open<'_> {
+    /// What a person has to decide comes before what only lacks a match.
+    fn place(&self) -> (bool, Vec<&str>, &str) {
+        let ids = self.elements.iter().map(|one| one.name()).collect();
+        (!self.lists.is_empty(), ids, &self.why)
+    }
+
+    fn to_json(&self) -> Value {
+        let ids = |of: &[&Record]| of.iter().map(|one| one.name()).collect::<Value>();
+        let mut entry = json!({"elements": ids(&self.elements), "why": self.why});
+        if !self.lists.is_empty() {
+            let lists = self.lists.iter();
+            let lists = lists.map(|(of, names)| json!({"of": of, "names": names}));
+            entry["lists"] = lists.collect();
+        }
+        if !self.suggestions.is_empty() {
+            let pairs = self.suggestions.iter();
+            let pairs = pairs.map(|one| json!({"same": ids(&one.same), "why": one.why}));
+            entry["suggestions"] = pairs.collect();
+        }
+        entry
+    }
 }
 
 /// What the comparison of one source gives.
@@ -164,12 +193,17 @@ impl<'a> Found<'a> {
                 "{} {lacks} has no evidence for its side, so no record is written",
                 difference.name
             ),
+            ..Open::default()
         });
     }
 
     fn unsure(&mut self, elements: impl IntoIterator<Item = &'a Record>, why: String) {
         let elements = by_name(elements.into_iter());
-        self.open.push(Open { elements, why });
+        self.open.push(Open {
+            elements,
+            why,
+            ..Open::default()
+        });
     }
 }
 
@@ -222,10 +256,9 @@ impl<'a> Comparison<'a> {
                 None => new.push(one),
             }
         }
-        let ids = |of: &[&'a Record]| of.iter().map(|one| one.name()).collect::<Vec<_>>();
         let mut open = found.open;
         open.extend(known::unclear(&known));
-        open.sort_by_key(|one| (ids(&one.elements), one.why.clone()));
+        open.sort_by(|one, other| one.place().cmp(&other.place()));
         let causes = new.iter().map(|one| record::cause(records, first, one));
         Ok(Self {
             first,
@@ -268,11 +301,9 @@ impl<'a> Comparison<'a> {
                 "claims": one.claims().map(claim).collect::<Value>(),
             })
         });
-        let open = self.open.iter();
-        let open = open.map(|one| json!({"elements": ids(&one.elements), "why": one.why}));
         json!({
             "disagreements": new.collect::<Value>(),
-            "not_sure": open.collect::<Value>(),
+            "not_sure": self.open.iter().map(Open::to_json).collect::<Value>(),
             "already_recorded": self.known.iter().map(Known::to_json).collect::<Value>(),
             "not_compared": self.left.to_json(),
         })
@@ -323,6 +354,23 @@ fn quoted(name: &str) -> String {
 fn named(record: &Record) -> String {
     let name = record.text("name");
     quoted(if name.is_empty() { record.name() } else { name })
+}
+
+/// What a record is called, or else what it says.
+fn said(record: &Record) -> String {
+    let name = record.text("name");
+    if !name.trim().is_empty() {
+        return name.to_owned();
+    }
+    let said = record.list("statements").iter();
+    said.filter_map(Value::as_str).collect::<Vec<_>>().join(" ")
+}
+
+/// The name of a record with its `entity_id`, for a list.
+fn in_list(record: &Record) -> String {
+    format!("{} ({})", said(record), record.name())
+        .trim_start()
+        .to_owned()
 }
 
 /// Names as a person lists them.

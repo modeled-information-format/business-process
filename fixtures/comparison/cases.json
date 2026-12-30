@@ -141,7 +141,7 @@
   },
   {
    "name": "other-name",
-   "why": "A step on each side that the other lacks may be one step with two names",
+   "why": "A step on each side that the other lacks may be one step with two names. The pair is only suggested",
    "change": {"Q-B": {"name": "Sign the order"}},
    "options": [],
    "status": 1,
@@ -149,7 +149,17 @@
    "not_sure": [
     {
      "elements": ["P-B", "Q-B"],
-     "why": "May be the same under other names: \"Approve the order\" in Handle an order (P); \"Sign the order\" in Handle an order (Q)"
+     "why": "These names are only on one side. Some may mean the same under other names",
+     "lists": [
+      {"of": "Handle an order (P)", "names": ["Approve the order (P-B)"]},
+      {"of": "Handle an order (Q)", "names": ["Sign the order (Q-B)"]}
+     ],
+     "suggestions": [
+      {
+       "same": ["P-B", "Q-B"],
+       "why": "Both come straight after \"Check the order\" and straight before \"Is it approved?\". Words that are the same or begin alike: \"the\", \"order\"."
+      }
+     ]
     }
    ],
    "already_recorded": []
@@ -976,8 +986,16 @@
    "status": 1,
    "disagreements": [],
    "not_sure": [
-    {"elements": ["P-B", "RUN"], "why": "RUN has no event of \"Approve the order\". They may have another name in the log"},
-    {"elements": ["RUN"], "why": "RUN has events with the name \"Sign off\", which belongs to no activity"}
+    {
+     "elements": ["P-B", "RUN"],
+     "why": "RUN has no event of these activities. Each may have another name in the log",
+     "lists": [{"of": "Activities without an event", "names": ["Approve the order (P-B)"]}]
+    },
+    {
+     "elements": ["RUN"],
+     "why": "RUN has events with these names, which belong to no activity",
+     "lists": [{"of": "Names in the log", "names": ["Sign off"]}]
+    }
    ],
    "already_recorded": []
   },
@@ -2093,7 +2111,14 @@
    "not_sure": [
     {
      "elements": ["P-C", "Q-C"],
-     "why": "May be the same under other names: \"Ship the order\" in Handle an order (P); \"Send it\" in Handle an order (Q)"
+     "why": "These names are only on one side. Some may mean the same under other names",
+     "lists": [{"of": "Handle an order (P)", "names": ["Ship the order (P-C)"]}, {"of": "Handle an order (Q)", "names": ["Send it (Q-C)"]}],
+     "suggestions": [
+      {
+       "same": ["P-C", "Q-C"],
+       "why": "Both come straight after \"Is it approved?\" and straight before \"The order is shipped\"."
+      }
+     ]
     }
    ],
    "already_recorded": [],
@@ -2518,7 +2543,17 @@
    "not_sure": [
     {
      "elements": ["P-B", "Q-B", "Q-Y"],
-     "why": "May be the same under other names: \"Approve the order\" in Handle an order (P); \"Approve the order\", \"Approve the order\" in Handle an order (Q)"
+     "why": "These names are only on one side. Some may mean the same under other names",
+     "lists": [
+      {"of": "Handle an order (P)", "names": ["Approve the order (P-B)"]},
+      {"of": "Handle an order (Q)", "names": ["Approve the order (Q-B)", "Approve the order (Q-Y)"]}
+     ],
+     "suggestions": [
+      {
+       "same": ["P-B", "Q-B"],
+       "why": "Both come straight after \"Check the order\" and straight before \"Is it approved?\". Words that are the same or begin alike: \"approve\", \"the\", \"order\"."
+      }
+     ]
     }
    ],
    "already_recorded": []
@@ -2536,7 +2571,11 @@
    "not_sure": [
     {
      "elements": ["P-B", "Q-B"],
-     "why": "May be the same under other names: \"Approve the order\" in Handle an order (P); \"Sign?\" in Handle an order (Q)"
+     "why": "These names are only on one side. Some may mean the same under other names",
+     "lists": [
+      {"of": "Handle an order (P)", "names": ["Approve the order (P-B)"]},
+      {"of": "Handle an order (Q)", "names": ["Sign? (Q-B)"]}
+     ]
     }
    ],
    "already_recorded": []
@@ -3137,6 +3176,163 @@
    "disagreements": [],
    "not_sure": [],
    "already_recorded": [{"kind": "missing-element", "elements": ["P-B"], "record": "DIS-1", "state": "open", "new_evidence": [], "newer_runs": []}]
+  },
+  {
+   "name": "names-last",
+   "why": "What a person decides comes before what only lacks a name",
+   "change": {
+    "Q-B": {"name": "Sign the order"},
+    "Q-D": {
+     "outcomes": [
+      {"label": "Yes", "condition": "The manager agrees", "target_id": "Q-C"},
+      {"label": "No", "condition": "The order is refused", "target_id": "Q-N"}
+     ]
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-D", "Q-D"],
+     "why": "The condition of \"Yes\" in \"Is it approved?\" is in other words: \"The order is approved\" in Handle an order (P); \"The manager agrees\" in Handle an order (Q)"
+    },
+    {
+     "elements": ["P-B", "Q-B"],
+     "why": "These names are only on one side. Some may mean the same under other names",
+     "lists": [
+      {"of": "Handle an order (P)", "names": ["Approve the order (P-B)"]},
+      {"of": "Handle an order (Q)", "names": ["Sign the order (Q-B)"]}
+     ],
+     "suggestions": [
+      {
+       "same": ["P-B", "Q-B"],
+       "why": "Both come straight after \"Check the order\" and straight before \"Is it approved?\". Words that are the same or begin alike: \"the\", \"order\"."
+      }
+     ]
+    }
+   ],
+   "already_recorded": []
+  },
+  {
+   "name": "several-not-in-log",
+   "why": "All steps without events are one entry, and all unknown names another",
+   "change": {
+    "RUN": {
+     "skipped_counts": [],
+     "activity_counts": [{"activity_id": "P-A", "count": 0}, {"activity_id": "P-B", "count": 0}, {"activity_id": "P-C", "count": 8}],
+     "unmatched_activities": ["Sign off", "Look at it"]
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-A", "P-B", "RUN"],
+     "why": "RUN has no event of these activities. Each may have another name in the log",
+     "lists": [{"of": "Activities without an event", "names": ["Check the order (P-A)", "Approve the order (P-B)"]}]
+    },
+    {
+     "elements": ["RUN"],
+     "why": "RUN has events with these names, which belong to no activity",
+     "lists": [{"of": "Names in the log", "names": ["Sign off", "Look at it"]}]
+    }
+   ],
+   "already_recorded": []
+  },
+  {
+   "name": "likely-pair",
+   "why": "A pair needs more than one common word or neighbor",
+   "change": {"Q-A": {"name": "Look at it"}, "Q-B": {"name": "Order approval"}},
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-A", "P-B", "Q-A", "Q-B"],
+     "why": "These names are only on one side. Some may mean the same under other names",
+     "lists": [
+      {"of": "Handle an order (P)", "names": ["Check the order (P-A)", "Approve the order (P-B)"]},
+      {"of": "Handle an order (Q)", "names": ["Look at it (Q-A)", "Order approval (Q-B)"]}
+     ],
+     "suggestions": [
+      {
+       "same": ["P-B", "Q-B"],
+       "why": "Both come straight before \"Is it approved?\". Words that are the same or begin alike: \"approve\" and \"approval\", \"order\"."
+      }
+     ]
+    }
+   ],
+   "already_recorded": []
+  },
+  {
+   "name": "likely-rules",
+   "why": "A rule without a name is shown and compared by what it says",
+   "change": {
+    "P-R": {
+     "entity_type": "process-rule",
+     "statements": ["Orders above 100 dollars need a manager."],
+     "links": {"governs-work": ["P-C"], "evidenced-by": ["EP-C"]}
+    },
+    "Q-R": {
+     "entity_type": "process-rule",
+     "statements": ["A manager signs orders above 100 dollars."],
+     "links": {"governs-work": ["Q-C"], "evidenced-by": ["EQ-C"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-R", "Q-R"],
+     "why": "These names are only on one side. Some may mean the same under other names",
+     "lists": [
+      {"of": "Handle an order (P)", "names": ["Orders above 100 dollars need a manager. (P-R)"]},
+      {"of": "Handle an order (Q)", "names": ["A manager signs orders above 100 dollars. (Q-R)"]}
+     ],
+     "suggestions": [
+      {
+       "same": ["P-R", "Q-R"],
+       "why": "Words that are the same or begin alike: \"orders\", \"above\", \"100\", \"dollars\", \"a\"."
+      }
+     ]
+    }
+   ],
+   "already_recorded": []
+  },
+  {
+   "name": "filler-words",
+   "why": "Two small words in common do not make a likely pair",
+   "change": {
+    "P-R": {
+     "entity_type": "process-rule",
+     "name": "Is it approved?",
+     "statements": ["x"],
+     "links": {"governs-work": ["P-C"], "evidenced-by": ["EP-C"]}
+    },
+    "Q-R": {
+     "entity_type": "process-rule",
+     "name": "Is it paid?",
+     "statements": ["x"],
+     "links": {"governs-work": ["Q-C"], "evidenced-by": ["EQ-C"]}
+    }
+   },
+   "options": [],
+   "status": 1,
+   "disagreements": [],
+   "not_sure": [
+    {
+     "elements": ["P-R", "Q-R"],
+     "why": "These names are only on one side. Some may mean the same under other names",
+     "lists": [
+      {"of": "Handle an order (P)", "names": ["Is it approved? (P-R)"]},
+      {"of": "Handle an order (Q)", "names": ["Is it paid? (Q-R)"]}
+     ]
+    }
+   ],
+   "already_recorded": []
   }
  ]
 }

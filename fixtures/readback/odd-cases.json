@@ -28,7 +28,7 @@
   "R1": {"type": "process-rule", "statements": ["The library shall lend one tool at a time.", "The library shall keep a list"], "status": "proposed", "hardness": "soft", "exception_path": "Ask the librarian", "governs-work": ["LEND", "OUT", "E2", "X1", "E2"]},
   "R2": {"type": "process-rule", "statements": ["An old rule."], "status": "superseded", "governs-work": ["A2"]},
   "R3": {"type": "process-rule", "statements": ["A rule of another process."], "status": "active", "governs-work": ["OUT"]},
-  "S1": {"type": "source-disagreement", "name": "Is one tool the limit", "resolution_state": "open", "claims": [{"claim": "One tool", "evidence_id": "EV-1"}], "disputes": ["R1"]},
+  "S1": {"type": "source-disagreement", "name": "Is one tool the limit", "resolution_state": "open", "claims": [{"claim": "One tool", "evidence_id": "EV-1"}], "disputes": ["R1", "R1"]},
   "S2": {"type": "source-disagreement", "name": "A settled one", "resolution_state": "resolved", "claims": [], "disputes": ["A1"]},
   "S3": {"type": "source-disagreement", "name": "One about another process", "resolution_state": "open", "claims": [], "disputes": ["OUT"]},
   "ROLE-A": {"type": "role", "name": "Librarian"},
