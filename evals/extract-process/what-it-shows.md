@@ -11,7 +11,7 @@
 
 **Known extra elements with the skill:** rules that say what is not done, such as "No flushing" in `tank-return--no-flush`, and small parts of a step, such as opening a valve a quarter turn at a time.
 
-**A fault of the marks in `press-corrections--no-legal-reading`:** they count the change as kept also for a draft that lost it, because "legal" stands in the performer and not in the name of the activity. So the count of kept changes proves nothing for this one version, which is 5 of the 60 changes with the skill. A separate look at these 10 drafts found no reading by the legal adviser as a step in any of them. The fault was found after the runs, so the marks were not corrected, and the test `test_a_draft_of_the_unchanged_text_never_counts_as_a_kept_change` fails because of it. The two 90% shares do not depend on it.
+**Known exception, `press-corrections--no-legal-reading`:** the marks of this one changed version count the change as kept also for a draft that lost it, because "legal" stands in the performer and not in the name of the activity. So the count of kept changes proves nothing for it, which is 5 of the 60 changes with the skill. A separate look at its 10 drafts found no reading by the legal adviser as a step in any of them. The fault was found after the runs. The owner accepted it on 2026-12-30, and the marks stay as they were frozen. A test accepts this one version and fails for any other. The two 90% shares do not depend on it.
 
 **A fault of the marks in the earlier set:** some of its pairs in order name a step that only one of several ways reaches, so no correct draft can meet them. They were not corrected. Pairs have no target.
 
