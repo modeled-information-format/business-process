@@ -1,0 +1,1333 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "ontology": {
+      "@id": "https://mif-spec.dev/ns/ontology",
+      "@context": {
+        "@base": "https://mif-spec.dev/ns/ontology/"
+      }
+    },
+    "entity": {
+      "@id": "https://mif-spec.dev/ns/entity",
+      "@type": "@id",
+      "@context": {
+        "acceptance_criteria": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/acceptance_criteria",
+          "@type": "@json"
+        },
+        "act_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/act_name"
+        },
+        "act_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/act_type"
+        },
+        "active_initiatives": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/active_initiatives",
+          "@container": "@list"
+        },
+        "activity_counts": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/activity_counts",
+          "@type": "@json"
+        },
+        "activity_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/activity_type"
+        },
+        "affected_people": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/affected_people",
+          "@container": "@list"
+        },
+        "akn_uri": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/akn_uri"
+        },
+        "aliases": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/aliases",
+          "@container": "@list"
+        },
+        "alternatives": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/alternatives",
+          "@type": "@json"
+        },
+        "appeal_deadline": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/appeal_deadline"
+        },
+        "applies_to_ids": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/applies_to_ids",
+          "@container": "@list"
+        },
+        "approval": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/approval",
+          "@type": "@json"
+        },
+        "approval_chain": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/approval_chain",
+          "@type": "@json"
+        },
+        "artifact_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/artifact_type"
+        },
+        "assessed_on": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/assessed_on"
+        },
+        "assessment_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/assessment_date"
+        },
+        "assessment_title": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/assessment_title"
+        },
+        "assessment_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/assessment_type"
+        },
+        "assessor": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/assessor"
+        },
+        "assessor_kind": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/assessor_kind"
+        },
+        "associated_plan_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/associated_plan_ref"
+        },
+        "attributed_to": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/attributed_to",
+          "@container": "@list"
+        },
+        "audit_log": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/audit_log",
+          "@type": "@json"
+        },
+        "audit_status": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/audit_status"
+        },
+        "author": {
+          "@id": "https://mif-spec.dev/ns/ontology/mif-base/attribute/author"
+        },
+        "authority": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/authority"
+        },
+        "authority_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/authority_name"
+        },
+        "authority_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/authority_type"
+        },
+        "auto_renew": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/auto_renew"
+        },
+        "automation_id": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/automation_id"
+        },
+        "baseline_period": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/baseline_period"
+        },
+        "baseline_value": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/baseline_value"
+        },
+        "basis_regulation": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/basis_regulation"
+        },
+        "bearer": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/bearer"
+        },
+        "benchmark": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/benchmark"
+        },
+        "boundary": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/boundary",
+          "@type": "@json"
+        },
+        "budget": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/budget",
+          "@type": "@json"
+        },
+        "builder": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/builder"
+        },
+        "capacity_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/capacity_name"
+        },
+        "capacity_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/capacity_type"
+        },
+        "captured_on": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/captured_on"
+        },
+        "case_count": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/case_count"
+        },
+        "case_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/case_name"
+        },
+        "case_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/case_ref"
+        },
+        "category": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/category"
+        },
+        "certifications": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/certifications",
+          "@type": "@json"
+        },
+        "changed_by": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/changed_by"
+        },
+        "changelog": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/changelog",
+          "@type": "@json"
+        },
+        "check_method": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/check_method"
+        },
+        "check_reference": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/check_reference"
+        },
+        "checked_by_role": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/checked_by_role"
+        },
+        "citation": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/citation"
+        },
+        "citation_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/citation_ref"
+        },
+        "claims": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/claims",
+          "@type": "@json"
+        },
+        "classification": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/classification"
+        },
+        "classification_refs": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/classification_refs",
+          "@type": "@json"
+        },
+        "commitment_state": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/commitment_state"
+        },
+        "concerns": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/concerns",
+          "@container": "@list"
+        },
+        "condition": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/condition"
+        },
+        "conditions": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/conditions"
+        },
+        "conferred_by": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/conferred_by"
+        },
+        "conferred_on": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/conferred_on"
+        },
+        "confidence": {
+          "@id": "https://mif-spec.dev/ns/ontology/mif-base/attribute/confidence"
+        },
+        "confirmations": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/confirmations",
+          "@type": "@json"
+        },
+        "conformance": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/conformance",
+          "@type": "@json"
+        },
+        "consequence": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/consequence"
+        },
+        "consequences": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/consequences",
+          "@type": "@json"
+        },
+        "constraint_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/constraint_type"
+        },
+        "contacts": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/contacts",
+          "@type": "@json"
+        },
+        "context": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/context"
+        },
+        "contract_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/contract_name"
+        },
+        "contract_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/contract_type"
+        },
+        "control_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/control_name"
+        },
+        "control_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/control_ref"
+        },
+        "control_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/control_type"
+        },
+        "cost_center": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/cost_center"
+        },
+        "court": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/court"
+        },
+        "coverage_note": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/coverage_note"
+        },
+        "created_at": {
+          "@id": "https://mif-spec.dev/ns/ontology/mif-base/attribute/created_at"
+        },
+        "criteria": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/criteria"
+        },
+        "cycle_end": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/cycle_end"
+        },
+        "cycle_start": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/cycle_start"
+        },
+        "cycle_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/cycle_type"
+        },
+        "date_in_force": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/date_in_force"
+        },
+        "date_no_longer_in_force": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/date_no_longer_in_force"
+        },
+        "date_publication": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/date_publication"
+        },
+        "date_signed": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/date_signed"
+        },
+        "decision": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/decision"
+        },
+        "decision_counts": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/decision_counts",
+          "@type": "@json"
+        },
+        "decision_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/decision_date"
+        },
+        "decision_model_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/decision_model_ref"
+        },
+        "definition": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/definition"
+        },
+        "definition_version": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/definition_version"
+        },
+        "delete_after": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/delete_after"
+        },
+        "departures": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/departures",
+          "@type": "@json"
+        },
+        "dependencies": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/dependencies",
+          "@container": "@list"
+        },
+        "depository": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/depository"
+        },
+        "description": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/description"
+        },
+        "detected_when": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/detected_when"
+        },
+        "digest": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/digest"
+        },
+        "direction": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/direction"
+        },
+        "disagreement_kind": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/disagreement_kind"
+        },
+        "discipline_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/discipline_name"
+        },
+        "discovery_settings": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/discovery_settings"
+        },
+        "display_order": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/display_order"
+        },
+        "documentation_url": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/documentation_url"
+        },
+        "drift_signals": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/drift_signals",
+          "@container": "@list"
+        },
+        "due": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/due"
+        },
+        "duplicate_key": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/duplicate_key",
+          "@container": "@list"
+        },
+        "duplicate_protection": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/duplicate_protection"
+        },
+        "duties_imposed": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/duties_imposed",
+          "@container": "@list"
+        },
+        "ears_patterns": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/ears_patterns",
+          "@container": "@list"
+        },
+        "effective_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/effective_date"
+        },
+        "effective_dates": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/effective_dates"
+        },
+        "eli_uri": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/eli_uri"
+        },
+        "end_states": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/end_states",
+          "@type": "@json"
+        },
+        "ended": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/ended"
+        },
+        "enforcement": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/enforcement"
+        },
+        "enforcement_mechanism": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/enforcement_mechanism"
+        },
+        "entrance_criteria": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/entrance_criteria"
+        },
+        "event_kind": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/event_kind"
+        },
+        "event_position": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/event_position"
+        },
+        "evidence": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/evidence"
+        },
+        "evidence_level": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/evidence_level"
+        },
+        "exact_quote": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/exact_quote"
+        },
+        "exception_kind": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/exception_kind"
+        },
+        "exception_path": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/exception_path"
+        },
+        "excludes": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/excludes",
+          "@container": "@list"
+        },
+        "execution_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/execution_type"
+        },
+        "exit_criteria": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/exit_criteria"
+        },
+        "expiration_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/expiration_date"
+        },
+        "extraction_method": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/extraction_method"
+        },
+        "extractor_version": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/extractor_version"
+        },
+        "factors": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/factors",
+          "@type": "@json"
+        },
+        "fallback": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/fallback"
+        },
+        "findings_count": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/findings_count"
+        },
+        "first_date_entry_in_force": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/first_date_entry_in_force"
+        },
+        "flow_style": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/flow_style"
+        },
+        "forbidden_actions": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/forbidden_actions",
+          "@container": "@list"
+        },
+        "framework_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/framework_ref"
+        },
+        "frequency_estimate": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/frequency_estimate"
+        },
+        "gateway_kind": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/gateway_kind"
+        },
+        "geographic_scope": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/geographic_scope"
+        },
+        "governing_law": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/governing_law"
+        },
+        "handling": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/handling"
+        },
+        "hardness": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/hardness"
+        },
+        "health": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/health",
+          "@type": "@json"
+        },
+        "holder": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/holder"
+        },
+        "horizon": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/horizon"
+        },
+        "identifier": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/identifier"
+        },
+        "implementation_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/implementation_ref"
+        },
+        "imposing_authority": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/imposing_authority"
+        },
+        "in_force": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/in_force"
+        },
+        "includes": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/includes",
+          "@container": "@list"
+        },
+        "informant_role": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/informant_role"
+        },
+        "information_objects": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/information_objects",
+          "@type": "@json"
+        },
+        "initiator": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/initiator"
+        },
+        "instructions": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/instructions",
+          "@container": "@list"
+        },
+        "intended_purpose": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/intended_purpose"
+        },
+        "interfaces": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/interfaces",
+          "@container": "@list"
+        },
+        "inventory_id": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/inventory_id"
+        },
+        "investment": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/investment"
+        },
+        "iso_code": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/iso_code"
+        },
+        "issuing_authority": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/issuing_authority"
+        },
+        "issuing_body": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/issuing_body"
+        },
+        "judgment_needed": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/judgment_needed"
+        },
+        "jurisdiction": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/jurisdiction"
+        },
+        "jurisdiction_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/jurisdiction_name"
+        },
+        "jurisdiction_of_incorporation": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/jurisdiction_of_incorporation"
+        },
+        "jurisdiction_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/jurisdiction_ref"
+        },
+        "jurisdiction_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/jurisdiction_type"
+        },
+        "key_obligations": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/key_obligations"
+        },
+        "kind": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/kind"
+        },
+        "known_ambiguities": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/known_ambiguities",
+          "@container": "@list"
+        },
+        "labels": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/labels",
+          "@type": "@json"
+        },
+        "last_audit_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/last_audit_date"
+        },
+        "last_inventory_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/last_inventory_date"
+        },
+        "last_maintenance": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/last_maintenance"
+        },
+        "last_reviewed": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/last_reviewed"
+        },
+        "legal_basis": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/legal_basis"
+        },
+        "legal_capacity_status": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/legal_capacity_status"
+        },
+        "legal_effect": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/legal_effect"
+        },
+        "legal_source_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/legal_source_type"
+        },
+        "legal_system": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/legal_system"
+        },
+        "level": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/level"
+        },
+        "license_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/license_name"
+        },
+        "license_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/license_type"
+        },
+        "limitations": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/limitations"
+        },
+        "limits": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/limits",
+          "@container": "@list"
+        },
+        "location": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/location",
+          "@type": "@json"
+        },
+        "location_code": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/location_code"
+        },
+        "locator": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/locator"
+        },
+        "log_digest": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/log_digest"
+        },
+        "log_format": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/log_format"
+        },
+        "log_names": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/log_names",
+          "@container": "@list"
+        },
+        "log_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/log_ref"
+        },
+        "maintenance_log": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/maintenance_log",
+          "@type": "@json"
+        },
+        "maintenance_schedule": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/maintenance_schedule"
+        },
+        "mandate": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/mandate"
+        },
+        "mapping_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/mapping_date"
+        },
+        "mapping_relation": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/mapping_relation"
+        },
+        "materials": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/materials",
+          "@container": "@list"
+        },
+        "maturity_current": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/maturity_current"
+        },
+        "maturity_target": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/maturity_target"
+        },
+        "measure": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/measure"
+        },
+        "measure_definition": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/measure_definition"
+        },
+        "measurement_method": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/measurement_method"
+        },
+        "measurements": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/measurements",
+          "@type": "@json"
+        },
+        "metric_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/metric_name"
+        },
+        "modalities": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/modalities",
+          "@container": "@list"
+        },
+        "model_state": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/model_state"
+        },
+        "next_audit_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/next_audit_date"
+        },
+        "next_maintenance": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/next_maintenance"
+        },
+        "next_review": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/next_review"
+        },
+        "obligation_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/obligation_ref"
+        },
+        "obligation_statement": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/obligation_statement"
+        },
+        "obligation_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/obligation_type"
+        },
+        "obligations_summary": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/obligations_summary"
+        },
+        "open_case_count": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/open_case_count"
+        },
+        "order_template": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/order_template"
+        },
+        "origin": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/origin"
+        },
+        "other_records_count": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/other_records_count"
+        },
+        "outcome": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/outcome"
+        },
+        "outcomes": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/outcomes",
+          "@type": "@json"
+        },
+        "overall_result": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/overall_result"
+        },
+        "owner": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/owner",
+          "@type": "@json"
+        },
+        "parent_body": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/parent_body"
+        },
+        "parent_id": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/parent_id"
+        },
+        "parent_unit": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/parent_unit"
+        },
+        "participation_agreed": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/participation_agreed"
+        },
+        "parties": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/parties",
+          "@container": "@list"
+        },
+        "parties_states": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/parties_states",
+          "@container": "@list"
+        },
+        "pass_threshold": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/pass_threshold"
+        },
+        "pattern_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/pattern_name"
+        },
+        "penalty_amount": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/penalty_amount"
+        },
+        "performance_measures": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/performance_measures",
+          "@container": "@list"
+        },
+        "performing_organizations": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/performing_organizations",
+          "@container": "@list"
+        },
+        "permitted_actions": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/permitted_actions",
+          "@container": "@list"
+        },
+        "person_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/person_name"
+        },
+        "person_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/person_type"
+        },
+        "policy_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/policy_name"
+        },
+        "practice_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/practice_name"
+        },
+        "preconditions": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/preconditions",
+          "@container": "@list"
+        },
+        "predicate_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/predicate_type"
+        },
+        "procedural_steps": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/procedural_steps",
+          "@container": "@list"
+        },
+        "procedure_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/procedure_name"
+        },
+        "procedure_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/procedure_type"
+        },
+        "process_key": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/process_key"
+        },
+        "process_level": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/process_level"
+        },
+        "purpose": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/purpose"
+        },
+        "qc_checkpoints": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/qc_checkpoints",
+          "@type": "@json"
+        },
+        "qc_status": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/qc_status"
+        },
+        "quantity": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/quantity"
+        },
+        "question": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/question"
+        },
+        "rationale": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/rationale"
+        },
+        "readme_path": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/readme_path"
+        },
+        "reason": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/reason"
+        },
+        "reassess_by": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/reassess_by"
+        },
+        "recommendation": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/recommendation"
+        },
+        "recommended_execution": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/recommended_execution"
+        },
+        "reference": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/reference"
+        },
+        "regime": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/regime"
+        },
+        "registered_address": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/registered_address"
+        },
+        "regulation_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/regulation_name"
+        },
+        "regulations": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/regulations",
+          "@type": "@json"
+        },
+        "regulatory_capacity": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/regulatory_capacity"
+        },
+        "related_patterns": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/related_patterns",
+          "@container": "@list"
+        },
+        "remediation_deadline": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/remediation_deadline"
+        },
+        "renewal_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/renewal_date"
+        },
+        "report_title": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/report_title"
+        },
+        "reporting_period": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/reporting_period"
+        },
+        "resolution": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/resolution"
+        },
+        "resolution_state": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/resolution_state"
+        },
+        "resolved_by_role": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/resolved_by_role"
+        },
+        "resolved_on": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/resolved_on"
+        },
+        "resource_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/resource_type"
+        },
+        "responsibilities": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/responsibilities",
+          "@container": "@list"
+        },
+        "responsibility": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/responsibility"
+        },
+        "result": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/result"
+        },
+        "retry_rule": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/retry_rule"
+        },
+        "reversible": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/reversible"
+        },
+        "review_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/review_date"
+        },
+        "review_notes": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/review_notes"
+        },
+        "review_period": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/review_period"
+        },
+        "review_status": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/review_status"
+        },
+        "review_triggers": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/review_triggers",
+          "@container": "@list"
+        },
+        "reviewed_by": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/reviewed_by"
+        },
+        "reviewer": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/reviewer"
+        },
+        "right_bearer_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/right_bearer_type"
+        },
+        "right_holder": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/right_holder"
+        },
+        "right_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/right_name"
+        },
+        "right_source": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/right_source"
+        },
+        "right_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/right_type"
+        },
+        "rights_conferred": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/rights_conferred",
+          "@container": "@list"
+        },
+        "risk_class": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/risk_class"
+        },
+        "risk_ids": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/risk_ids",
+          "@container": "@list"
+        },
+        "role_bearer_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/role_bearer_type"
+        },
+        "role_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/role_name"
+        },
+        "role_source": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/role_source"
+        },
+        "rule_kind": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/rule_kind"
+        },
+        "run_log_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/run_log_ref"
+        },
+        "run_outcome": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/run_outcome"
+        },
+        "run_scope": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/run_scope"
+        },
+        "sample_size": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/sample_size"
+        },
+        "sanction_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/sanction_name"
+        },
+        "sanction_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/sanction_type"
+        },
+        "sanctioned": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/sanctioned"
+        },
+        "sanctioned_party": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/sanctioned_party"
+        },
+        "schedule": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/schedule",
+          "@type": "@json"
+        },
+        "scope": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/scope",
+          "@type": "@json"
+        },
+        "scope_dimensions": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/scope_dimensions",
+          "@type": "@json"
+        },
+        "scope_of_capacity": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/scope_of_capacity"
+        },
+        "scores": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/scores",
+          "@type": "@json"
+        },
+        "season": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/season"
+        },
+        "sensitivity": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/sensitivity"
+        },
+        "sequence": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/sequence"
+        },
+        "serial_number": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/serial_number"
+        },
+        "side_effect": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/side_effect"
+        },
+        "skipped_counts": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/skipped_counts",
+          "@type": "@json"
+        },
+        "solution": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/solution"
+        },
+        "source": {
+          "@id": "https://mif-spec.dev/ns/ontology/mif-base/attribute/source"
+        },
+        "source_definition_id": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/source_definition_id"
+        },
+        "source_definition_version": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/source_definition_version"
+        },
+        "source_digest": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/source_digest"
+        },
+        "source_kind": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/source_kind"
+        },
+        "source_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/source_ref"
+        },
+        "source_version": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/source_version"
+        },
+        "stage": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/stage"
+        },
+        "stakeholder": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/stakeholder"
+        },
+        "stakeholders": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/stakeholders",
+          "@type": "@json"
+        },
+        "started": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/started"
+        },
+        "statement": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/statement"
+        },
+        "statements": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/statements",
+          "@container": "@list"
+        },
+        "status": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/status"
+        },
+        "status_history": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/status_history",
+          "@type": "@json"
+        },
+        "steward": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/steward",
+          "@type": "@json"
+        },
+        "stop_method": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/stop_method"
+        },
+        "stop_rules": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/stop_rules",
+          "@type": "@json"
+        },
+        "strategic_classification": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/strategic_classification"
+        },
+        "streams": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/streams",
+          "@container": "@list"
+        },
+        "subcategory": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/subcategory"
+        },
+        "subject": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/subject"
+        },
+        "subject_matter": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/subject_matter"
+        },
+        "submission_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/submission_date"
+        },
+        "supporting_applications": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/supporting_applications",
+          "@type": "@json"
+        },
+        "suspected_cause": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/suspected_cause"
+        },
+        "system": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/system"
+        },
+        "system_assessed": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/system_assessed"
+        },
+        "system_ref": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/system_ref"
+        },
+        "tags": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/tags",
+          "@container": "@list"
+        },
+        "target_date": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/target_date"
+        },
+        "target_value": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/target_value"
+        },
+        "taxonomy": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/taxonomy",
+          "@container": "@list"
+        },
+        "term_expiry": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/term_expiry"
+        },
+        "test_cases": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/test_cases",
+          "@type": "@json"
+        },
+        "tier": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/tier"
+        },
+        "timeline": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/timeline",
+          "@type": "@json"
+        },
+        "timing": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/timing"
+        },
+        "tool_bindings": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/tool_bindings",
+          "@type": "@json"
+        },
+        "tool_rules": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/tool_rules",
+          "@type": "@json"
+        },
+        "transactions": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/transactions",
+          "@type": "@json"
+        },
+        "treaty_name": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/treaty_name"
+        },
+        "treaty_type": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/treaty_type"
+        },
+        "trigger": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/trigger"
+        },
+        "un_registration_number": {
+          "@id": "https://mif-spec.dev/ns/ontology/regulatory-legal/attribute/un_registration_number"
+        },
+        "undo_method": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/undo_method"
+        },
+        "unit": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/unit"
+        },
+        "unmatched_activities": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/unmatched_activities",
+          "@container": "@list"
+        },
+        "updated_at": {
+          "@id": "https://mif-spec.dev/ns/ontology/mif-base/attribute/updated_at"
+        },
+        "uri": {
+          "@id": "https://mif-spec.dev/ns/ontology/engineering-base/attribute/uri"
+        },
+        "valid_from": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/valid_from"
+        },
+        "valid_until": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/valid_until"
+        },
+        "value_stream_id": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/value_stream_id"
+        },
+        "verification": {
+          "@id": "https://mif-spec.dev/ns/ontology/enterprise-architecture/attribute/verification",
+          "@container": "@list"
+        },
+        "version": {
+          "@id": "https://mif-spec.dev/ns/ontology/shared-traits/attribute/version"
+        },
+        "work_inputs": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/work_inputs",
+          "@type": "@json"
+        },
+        "work_outputs": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/work_outputs",
+          "@type": "@json"
+        },
+        "workflow_steps": {
+          "@id": "https://mif-spec.dev/ns/ontology/business-process/attribute/workflow_steps",
+          "@type": "@json"
+        }
+      }
+    },
+    "relationships": {
+      "@id": "mif:relationships",
+      "@container": "@set",
+      "@context": {
+        "@vocab": "https://mif-spec.dev/ns/",
+        "type": {
+          "@id": "mif:relationshipType",
+          "@type": "@vocab",
+          "@context": {
+            "relates-to": "mif:RelatesTo",
+            "derived-from": "mif:DerivedFrom",
+            "supersedes": "mif:Supersedes",
+            "conflicts-with": "mif:ConflictsWith",
+            "part-of": "mif:PartOf",
+            "implements": "mif:Implements",
+            "uses": "mif:Uses",
+            "created": "mif:Created",
+            "mentioned-in": "mif:MentionedIn",
+            "activity-performed-by": "https://mif-spec.dev/ns/ontology/business-process/relationship/activity-performed-by",
+            "amends": "https://mif-spec.dev/ns/ontology/regulatory-legal/relationship/amends",
+            "applies_in": "https://mif-spec.dev/ns/ontology/regulatory-legal/relationship/applies_in",
+            "assesses": "https://mif-spec.dev/ns/ontology/business-process/relationship/assesses",
+            "attests": "https://mif-spec.dev/ns/ontology/engineering-base/relationship/attests",
+            "automates": "https://mif-spec.dev/ns/ontology/business-process/relationship/automates",
+            "based-on-assessment": "https://mif-spec.dev/ns/ontology/business-process/relationship/based-on-assessment",
+            "bounded-by": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/bounded-by",
+            "changes": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/changes",
+            "cites": "https://mif-spec.dev/ns/ontology/regulatory-legal/relationship/cites",
+            "commitment-assigned-to": "https://mif-spec.dev/ns/ontology/business-process/relationship/commitment-assigned-to",
+            "commitment-under": "https://mif-spec.dev/ns/ontology/business-process/relationship/commitment-under",
+            "concerns": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/concerns",
+            "confers": "https://mif-spec.dev/ns/ontology/regulatory-legal/relationship/confers",
+            "confirmed-by": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/confirmed-by",
+            "conflicts-with-constraint": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/conflicts-with-constraint",
+            "constrained-by": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/constrained-by",
+            "constrains": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/constrains",
+            "consumes-information": "https://mif-spec.dev/ns/ontology/business-process/relationship/consumes-information",
+            "contributes-to": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/contributes-to",
+            "controlled-by": "https://mif-spec.dev/ns/ontology/business-process/relationship/controlled-by",
+            "decided-by": "https://mif-spec.dev/ns/ontology/business-process/relationship/decided-by",
+            "decomposed-as": "https://mif-spec.dev/ns/ontology/business-process/relationship/decomposed-as",
+            "delivers-value-to": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/delivers-value-to",
+            "depends-on-component": "https://mif-spec.dev/ns/ontology/engineering-base/relationship/depends-on-component",
+            "disputes": "https://mif-spec.dev/ns/ontology/business-process/relationship/disputes",
+            "evidenced-by": "https://mif-spec.dev/ns/ontology/business-process/relationship/evidenced-by",
+            "exception-of": "https://mif-spec.dev/ns/ontology/business-process/relationship/exception-of",
+            "exercises": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/exercises",
+            "flows-from": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/flows-from",
+            "flows-to": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/flows-to",
+            "followed-by": "https://mif-spec.dev/ns/ontology/business-process/relationship/followed-by",
+            "fulfils-commitment": "https://mif-spec.dev/ns/ontology/business-process/relationship/fulfils-commitment",
+            "governed_by": "https://mif-spec.dev/ns/ontology/regulatory-legal/relationship/governed_by",
+            "governs": "https://mif-spec.dev/ns/ontology/engineering-base/relationship/governs",
+            "governs-work": "https://mif-spec.dev/ns/ontology/business-process/relationship/governs-work",
+            "handled-by-activity": "https://mif-spec.dev/ns/ontology/business-process/relationship/handled-by-activity",
+            "has-element": "https://mif-spec.dev/ns/ontology/business-process/relationship/has-element",
+            "has-part": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/has-part",
+            "has_jurisdiction_in": "https://mif-spec.dev/ns/ontology/regulatory-legal/relationship/has_jurisdiction_in",
+            "implemented-by": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/implemented-by",
+            "imposed-by": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/imposed-by",
+            "imposes": "https://mif-spec.dev/ns/ontology/regulatory-legal/relationship/imposes",
+            "measured-by": "https://mif-spec.dev/ns/ontology/business-process/relationship/measured-by",
+            "nested-in": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/nested-in",
+            "owned-by": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/owned-by",
+            "performed-by": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/performed-by",
+            "process-owned-by": "https://mif-spec.dev/ns/ontology/business-process/relationship/process-owned-by",
+            "produces-information": "https://mif-spec.dev/ns/ontology/business-process/relationship/produces-information",
+            "realized-by-component": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/realized-by-component",
+            "refines": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/refines",
+            "regulates": "https://mif-spec.dev/ns/ontology/regulatory-legal/relationship/regulates",
+            "represents": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/represents",
+            "requires-resource": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/requires-resource",
+            "run-of": "https://mif-spec.dev/ns/ontology/business-process/relationship/run-of",
+            "satisfies": "https://mif-spec.dev/ns/ontology/regulatory-legal/relationship/satisfies",
+            "serves-goal": "https://mif-spec.dev/ns/ontology/business-process/relationship/serves-goal",
+            "supported-by-system": "https://mif-spec.dev/ns/ontology/business-process/relationship/supported-by-system",
+            "supports": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/supports",
+            "transposes": "https://mif-spec.dev/ns/ontology/regulatory-legal/relationship/transposes",
+            "uses-information": "https://mif-spec.dev/ns/ontology/enterprise-architecture/relationship/uses-information",
+            "variant-of": "https://mif-spec.dev/ns/ontology/business-process/relationship/variant-of"
+          }
+        },
+        "target": {
+          "@id": "mif:target",
+          "@type": "@id"
+        },
+        "metadata": {
+          "@id": "mif:metadata",
+          "@type": "@json"
+        }
+      }
+    }
+  }
+}

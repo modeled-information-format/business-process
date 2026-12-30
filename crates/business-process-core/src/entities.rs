@@ -113,6 +113,16 @@ impl Entities {
         named().next().filter(|_| !is_claimed_twice)
     }
 
+    /// The roles that no MIF record describes, without those that several files claim.
+    pub(crate) fn roles(&self) -> impl Iterator<Item = &Record> {
+        let start = format!("{ENTITY}role:");
+        self.others.iter().filter(move |one| {
+            let id = one.urn.strip_prefix(&start);
+            let found = id.and_then(|id| self.role(id));
+            found.is_some_and(|found| std::ptr::eq(found, *one))
+        })
+    }
+
     /// Whether this is an entity that no MIF record describes.
     pub(crate) fn is_other(&self, record: &Record) -> bool {
         self.others.iter().any(|one| std::ptr::eq(one, record))

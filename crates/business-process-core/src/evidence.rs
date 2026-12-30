@@ -45,7 +45,8 @@ pub fn evidence_strength(records: &Records) -> Vec<Strength> {
     elements.map(strength).collect()
 }
 
-fn sources(records: &Records, record: &Record) -> usize {
+/// How many separate sources the evidence of a record comes from.
+pub(crate) fn sources(records: &Records, record: &Record) -> usize {
     let source = |item: &Record| {
         let named = match item.kind() {
             "evidence-item" => item.text("source_ref"),
