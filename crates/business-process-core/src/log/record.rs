@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use super::{Summary, count, hex};
+use super::{LogError, Summary, count, hex};
 
 /// What a record of a run says that the log does not.
 #[derive(Debug)]
@@ -24,7 +24,21 @@ impl Summary {
     /// the same `id`.
     ///
     /// The record names no case, because a case may identify a person.
-    pub fn to_record(&self, run: &RunRecord) -> String {
+    ///
+    /// # Errors
+    ///
+    /// Fails if the `entity_id` is empty, or if one of the records has it already.
+    pub fn to_record(&self, run: &RunRecord) -> Result<String, LogError> {
+        let unusable = |reason| LogError::EntityId {
+            id: run.entity_id.clone(),
+            reason,
+        };
+        if run.entity_id.trim().is_empty() {
+            return Err(unusable("it is empty"));
+        }
+        if self.used_ids.contains(&run.entity_id) {
+            return Err(unusable("another record has it"));
+        }
         let title = self.title();
         let created = run.created.to_string();
         let about = format!(
@@ -57,7 +71,7 @@ impl Summary {
         let mut record = "---".to_owned();
         yaml(&front, "\n", &mut record);
         record.extend(["\n---\n\n", &body]);
-        record
+        Ok(record)
     }
 
     fn title(&self) -> String {
@@ -175,7 +189,7 @@ fn plain(text: &str) -> String {
     for sign in text.chars() {
         if matches!(
             sign,
-            '\\' | '|' | '[' | ']' | '<' | '>' | '`' | '*' | '_' | '#'
+            '\\' | '|' | '[' | ']' | '<' | '>' | '`' | '*' | '_' | '#' | '&'
         ) {
             shown.push('\\');
         }
@@ -214,7 +228,7 @@ fn quoted(text: &str) -> String {
     for sign in Value::from(text).to_string().chars() {
         if matches!(
             sign,
-            '\u{7f}'..='\u{9f}' | '\u{feff}' | '\u{fffe}' | '\u{ffff}'
+            '\u{7f}'..='\u{9f}' | '\u{2028}' | '\u{2029}' | '\u{feff}' | '\u{fffe}' | '\u{ffff}'
         ) {
             let _ = write!(shown, "\\u{:04x}", u32::from(sign));
         } else {

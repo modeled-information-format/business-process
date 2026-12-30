@@ -116,6 +116,11 @@ mod import_log {
             ("<html/>", "root element is not 'log'"),
             ("<log/>", "no event belongs to a case"),
             (ocel_xml, "OCEL 2.0 as XML"),
+            ("PK\u{3}\u{4}", "compressed"),
+            (
+                "<!DOCTYPE log SYSTEM 'x.dtd'><log/>",
+                "Fix: remove the DOCTYPE line",
+            ),
         ] {
             let err = case.refused(log, &[]);
             assert!(err.contains(expected), "{log}: {err}");
@@ -145,6 +150,11 @@ mod import_log {
                 "",
                 r#"{"id":"x","type":"T"},{"id":"x","type":"U"}"#,
                 "two objects have the id 'x'",
+            ),
+            (
+                "",
+                r#"{"id":"\u001b[2J","type":"T"},{"id":"\u001b[2J","type":"U"}"#,
+                "two objects have the id ' [2J'",
             ),
         ] {
             let log = format!(r#"{{"events":[{events}],"objects":[{objects}]}}"#);
@@ -274,6 +284,43 @@ mod import_log {
     }
 
     #[test]
+    fn a_xes_log_is_counted_by_what_can_be_used() {
+        let test = |label: &str, value: &str| {
+            format!("{{label: {label}, test: {{input: Weight, operator: equal, value: {value}}}}}")
+        };
+        let case = Case::new(
+            "xes",
+            &[test("Is", "true"), test("Not", "false")].join(", "),
+        );
+        let event = |value: &str| {
+            format!(
+                "<event><string key='concept:name' value='Weigh'/><boolean key='w' value='{value}'/></event>"
+            )
+        };
+        let start = "<event><string key='concept:name' value='Phone'/><string key='lifecycle:transition' value='start'/></event>";
+        case.write(
+            "log",
+            format!(
+                "<log><trace>{}{}{start}</trace><trace/><trace><event/></trace></log>",
+                event("1"),
+                event("0")
+            ),
+        );
+        let (_, out, err) = case.run(&["--decision", "D", "w", "--without", "Phone", "Weigh"]);
+        assert_eq!(err, "");
+        let out: String = out.split_whitespace().collect::<Vec<_>>().join(" ");
+        for expected in [
+            "\"cases\": 1,",
+            "\"D\": { \"Is\": [ 1, 2 ], \"Not\": [ 1, 2 ] }",
+            "\"1 trace without a name, each counted as a case\"",
+            "\"2 traces without an event that has a name\"",
+            "\"of\": 0",
+        ] {
+            assert!(out.contains(expected), "{expected}: {out}");
+        }
+    }
+
+    #[test]
     fn a_trace_without_a_name_is_never_another_trace() {
         let case = Case::new("names", TWO);
         let event = "<event><string key='concept:name' value='T'/></event>";
@@ -367,7 +414,7 @@ mod import_log {
                     test("One", "operator: equal, value: false"),
                 ]
                 .join(", "),
-                &["true", "\"false\"", "1"],
+                &["true", "\" False\"", "1"],
                 r#"{"Is":[1,2],"One":[1,2]}"#,
             ),
             (
@@ -391,6 +438,20 @@ mod import_log {
     }
 
     #[test]
+    fn two_large_neighbours_are_not_the_same_number() {
+        let test = |label: &str, value: u64| {
+            format!("{{label: {label}, test: {{input: Weight, operator: equal, value: {value}}}}}")
+        };
+        let limit = 1 << 53;
+        let outcomes = [test("One", limit), test("Two", limit + 1)].join(", ");
+        let found = shares("neighbours", &outcomes, &["9007199254740993"]);
+        assert_eq!(
+            found,
+            r#""outcome_shares":{"D":{"One":[0,1],"Two":[1,1]}},"#
+        );
+    }
+
+    #[test]
     fn a_decision_that_no_event_shows_has_no_shares() {
         let case = Case::new("no-shares", TWO);
         case.write("log", weighed(&["\"maybe\""]));
@@ -411,23 +472,40 @@ mod import_log {
     fn the_record_is_new_names_no_case_and_keeps_its_id() {
         let case = Case::new("record", TWO);
         let log = weighed(&["\"yes\""]).replace("\"x\"", "\"Ana Invented\"");
-        case.write("log", log.replace("\"Weigh\"", "\"no\\u007f | <b>\""));
+        case.write(
+            "log",
+            log.replace("\"Weigh\"", "\"no\\u007f | <b> &lt;\\u2028\""),
+        );
         let options = [
             "--without",
-            "no\u{7f} | <b>",
+            "no\u{7f} | <b> &lt;\u{2028}",
             "Repair it",
             "--id",
             "RUN",
             "--out",
         ];
         let to = |file| [&options[..], &[file]].concat();
+        for (id, expected) in [("D", "another record has it"), (" ", "it is empty")] {
+            let (code, _, err) = case.run(&["--id", id, "--out", "one.md"]);
+            assert_eq!(code, Some(4));
+            assert!(
+                err.contains(expected) && !case.0.join("one.md").exists(),
+                "{err}"
+            );
+        }
         let (code, out, err) = case.run(&to("one.md"));
         assert_eq!((code, err.as_str()), (Some(0), ""));
         assert!(out.contains("Ana Invented"));
         let one = std::fs::read_to_string(case.0.join("one.md")).unwrap();
         assert!(!one.contains("Ana"), "{one}");
-        assert!(one.contains("\n    - \"no\\u007f | <b>\"\n"), "{one}");
-        assert!(one.contains("\n| no  \\| \\<b\\> | 1 |\n"), "{one}");
+        assert!(
+            one.contains("\n    - \"no\\u007f | <b> &lt;\\u2028\"\n"),
+            "{one}"
+        );
+        assert!(
+            one.contains("\n| no  \\| \\<b\\> \\&lt;\u{2028} | 1 |\n"),
+            "{one}"
+        );
         assert!(one.contains("| Repair it | 1 | 1 |"), "{one}");
 
         let (code, out, err) = case.run(&to("one.md"));

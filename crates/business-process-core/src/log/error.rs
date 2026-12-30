@@ -28,6 +28,17 @@ pub enum LogError {
         /// The cause.
         source: roxmltree::Error,
     },
+    /// The log refers to a document type, which could make a reader open other files.
+    #[error("the log has a DOCTYPE line, which is not read")]
+    DocumentType,
+    /// The `entity_id` for the new record cannot be used.
+    #[error("'{id}' cannot be the entity_id of the new record: {reason}")]
+    EntityId {
+        /// The `entity_id`.
+        id: String,
+        /// Why not.
+        reason: &'static str,
+    },
     /// The content is neither an OCEL 2.0 nor a XES log.
     #[error("this is no event log: {reason}")]
     NotALog {
@@ -95,6 +106,8 @@ impl LogError {
             Self::Json { .. } | Self::Xml { .. } => {
                 "export the log again; it may have been cut short"
             },
+            Self::DocumentType => "remove the DOCTYPE line from the log",
+            Self::EntityId { .. } => "choose an entity_id that no record has",
             Self::NotALog { .. } => "name an OCEL 2.0 log in JSON or a XES log",
             Self::Incomplete { .. } | Self::Repeated { .. } => {
                 "correct the export: the counts would be wrong"

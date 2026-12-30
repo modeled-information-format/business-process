@@ -11,7 +11,10 @@ pub(super) fn read(
     case_type: Option<&str>,
     digest: String,
 ) -> Result<EventLog, LogError> {
-    let document = Document::parse(text).map_err(|source| LogError::Xml { source })?;
+    let document = Document::parse(text).map_err(|source| match source {
+        roxmltree::Error::DtdDetected => LogError::DocumentType,
+        source => LogError::Xml { source },
+    })?;
     let log = document.root_element();
     if children(log, "object-types").next().is_some() || children(log, "objects").next().is_some() {
         return Err(LogError::Unsupported {
@@ -36,21 +39,25 @@ pub(super) fn read(
     let mut names = BTreeSet::new();
     let (mut unnamed, mut again, mut empty) = (0, 0, 0);
     for (place, trace) in children(log, "trace").enumerate() {
-        let case = attribute(trace, "concept:name").unwrap_or_else(|| {
-            unnamed += 1;
+        let name = attribute(trace, "concept:name");
+        let has_name = name.is_some();
+        let case = name.unwrap_or_else(|| {
             let mut name = format!("trace number {}", place + 1);
             while given.contains(&name) {
                 name.push_str(" (no name)");
             }
             name
         });
-        if children(trace, "event").next().is_none() {
-            empty += 1;
-        } else if !names.insert(case.clone()) {
-            again += 1;
-        }
+        let before = found.events.len();
         for event in children(trace, "event") {
             found.add(event, Some(&case));
+        }
+        if found.events.len() == before {
+            empty += 1;
+        } else if !has_name {
+            unnamed += 1;
+        } else if !names.insert(case) {
+            again += 1;
         }
     }
     let notes = [
@@ -61,7 +68,7 @@ pub(super) fn read(
             "trace",
             "with the name of an earlier one, counted as the same case",
         ),
-        (empty, "trace", "without an event"),
+        (empty, "trace", "without an event that has a name"),
     ];
     Ok(EventLog {
         format: "xes",
@@ -107,6 +114,12 @@ fn children<'a, 'i>(node: Node<'a, 'i>, name: &str) -> impl Iterator<Item = Node
 fn attributes(node: Node<'_, '_>) -> impl Iterator<Item = (String, String)> {
     let pair = |child: Node<'_, '_>| {
         let (key, value) = (child.attribute("key")?, child.attribute("value")?);
+        // XML writes true and false as 1 and 0 too
+        let value = match (child.tag_name().name(), value.trim()) {
+            ("boolean", "1") => "true",
+            ("boolean", "0") => "false",
+            _ => value,
+        };
         Some((key.to_owned(), value.to_owned()))
     };
     node.children().filter_map(pair)

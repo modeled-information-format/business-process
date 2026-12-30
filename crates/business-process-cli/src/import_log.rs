@@ -63,11 +63,10 @@ impl ImportLog {
             let run = RunRecord {
                 entity_id,
                 log_ref: self.log_ref.unwrap_or_else(|| named.clone()),
-                created: Timestamp::now()
-                    .round(jiff::Unit::Second)
-                    .unwrap_or_default(),
+                // Without the fraction, and never in the future
+                created: Timestamp::from_second(Timestamp::now().as_second()).unwrap_or_default(),
             };
-            write_new(&out, &summary.to_record(&run))?;
+            write_new(&out, &summary.to_record(&run).map_err(|e| stopped(&e))?)?;
         }
         let code = u8::from(!summary.notes().is_empty());
         Ok((format!("{:#}\n", summary.to_json()), code))
@@ -77,17 +76,24 @@ impl ImportLog {
 /// Writes a file that is not there yet.
 fn write_new(path: &Path, text: &str) -> Result<(), Stopped> {
     let made = std::fs::File::create_new(path);
-    made.and_then(|mut file| file.write_all(text.as_bytes()))
-        .map_err(|error| {
-            let path = path.display();
-            if error.kind() == ErrorKind::AlreadyExists {
-                let fix = "name a new file, or remove the old one first";
-                Stopped::new(&format!("'{path}' is already there"), fix, 3)
-            } else {
-                let fix = "check that the folder is there and that you may write to it";
-                Stopped::new(&format!("cannot write '{path}': {error}"), fix, 5)
-            }
-        })
+    let write = |mut file: std::fs::File| {
+        let written = file.write_all(text.as_bytes());
+        if written.is_err() {
+            // Half a record would stop the next try and the checks
+            let _ = std::fs::remove_file(path);
+        }
+        written
+    };
+    made.and_then(write).map_err(|error| {
+        let path = path.display();
+        if error.kind() == ErrorKind::AlreadyExists {
+            let fix = "name a new file, or remove the old one first";
+            Stopped::new(&format!("'{path}' is already there"), fix, 3)
+        } else {
+            let fix = "check that the folder is there and that you may write to it";
+            Stopped::new(&format!("cannot write '{path}': {error}"), fix, 5)
+        }
+    })
 }
 
 fn pairs(values: &[String]) -> Vec<(String, String)> {

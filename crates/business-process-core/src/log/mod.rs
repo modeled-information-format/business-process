@@ -56,7 +56,14 @@ impl EventLog {
         if content.starts_with(b"SQLite format 3\0") {
             return unsupported("OCEL 2.0 as an SQLite database");
         }
-        if content.starts_with(&[0x1f, 0x8b]) {
+        let packed: [&[u8]; 5] = [
+            b"\x1f\x8b",
+            b"PK\x03\x04",
+            b"BZh",
+            b"\xfd7zXZ\0",
+            b"\x28\xb5\x2f\xfd",
+        ];
+        if packed.iter().any(|start| content.starts_with(start)) {
             return unsupported("a compressed log");
         }
         let text = std::str::from_utf8(content).map_err(|source| LogError::NotText { source })?;

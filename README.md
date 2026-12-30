@@ -156,7 +156,7 @@ To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `proc
 - The default outcome is taken when every other outcome has a test and none is met.
 - Only exclusive splits are counted. Each such event counts as one decision, so a case that comes back to the split counts again.
 
-**What the counts leave out.** `notes` has a line for each of these that the log has, and then the exit status is 1:
+**What the counts leave out.** `notes` has a line for each of these that the log has, and then the exit status is 1, otherwise 0:
 
 - An event of no case is left out.
 - An event with a `lifecycle:transition` other than `complete`, such as a start, is left out of the counts.
@@ -164,6 +164,6 @@ To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `proc
 - An event without a time, or with a time that has no zone, is counted, but not for `started` and `ended`.
 - An event whose value is missing or stands for no single outcome is left out of the shares of that decision.
 
-A log where an event has no id or type, or where an id is used twice, is refused, because its counts would be wrong.
+An OCEL log where an event has no id or type, or where an id is used twice, is refused, because its counts would be wrong. In a XES log, an event without a `concept:name` is left out, a trace without one is a case of its own, and traces with the same one are one case. `notes` names all three, and also links to objects that the log does not hold, and cases without an event.
 
-Statuses 0, 1, 2, 4 and 5 mean the same as for `check`. Status 3 means that the file for the record is already there.
+Statuses 2 and 4 mean the same as for `check`. Status 3 means that the file for the record is already there, and status 5 that writing failed. If only the output could not be written, for example to a closed pipe, the record is there all the same.

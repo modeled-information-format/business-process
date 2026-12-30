@@ -139,7 +139,10 @@ fn same(value: &Value, logged: &str) -> Option<bool> {
             let logged = date(value).and_then(|_| day(logged)).unwrap_or(logged);
             Some(text == logged)
         },
-        Value::Bool(value) => logged.parse::<bool>().ok().map(|logged| logged == *value),
+        Value::Bool(value) => {
+            let logged = logged.trim().to_lowercase().parse::<bool>().ok()?;
+            Some(logged == *value)
+        },
         Value::Number(_) => order(logged, value).map(std::cmp::Ordering::is_eq),
         _ => None,
     }
@@ -147,7 +150,13 @@ fn same(value: &Value, logged: &str) -> Option<bool> {
 
 /// How a logged number or date compares with a limit of the same kind.
 fn order(logged: &str, limit: &Value) -> Option<std::cmp::Ordering> {
+    let number = limit.to_string();
     if let Some(limit) = limit.as_f64() {
+        // A decimal number cannot tell two neighbours above 2^53 apart
+        let whole = |text: &str| text.trim().parse::<i128>().ok();
+        if let (Some(logged), Some(limit)) = (whole(logged), whole(&number)) {
+            return Some(logged.cmp(&limit));
+        }
         return logged.trim().parse::<f64>().ok()?.partial_cmp(&limit);
     }
     Some(day(logged)?.cmp(date(limit)?))

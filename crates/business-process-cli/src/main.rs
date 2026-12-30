@@ -49,12 +49,12 @@ enum Command {
         folder: PathBuf,
     },
     /// Counts an event log against the records of a process, and prints the counts as JSON: cases,
-    /// events by activity, outcomes of decisions, and activities that no record has. With --out it
+    /// events by activity, outcomes of decisions, and activities that the process does not have. With --out it
     /// also writes them as a record, which holds the address and the digest of the log.
     ///
     /// Exit status: 0 done, 1 done, but `notes` names something that was left out or looks wrong,
     /// 2 wrong use, 3 the file for the record is already there, 4 the log or a record could not be
-    /// used, 5 writing the result failed.
+    /// used, 5 writing the result failed. If that was the output only, the record is there.
     ImportLog(import_log::ImportLog),
 }
 
@@ -67,7 +67,7 @@ struct Stopped {
 impl Stopped {
     fn new(problem: &str, fix: &str, code: u8) -> Self {
         Self {
-            text: format!("Error: {problem}\n  Fix: {fix}\n"),
+            text: format!("Error: {}\n  Fix: {fix}\n", one_field(problem)),
             code,
         }
     }

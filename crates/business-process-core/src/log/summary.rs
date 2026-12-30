@@ -69,6 +69,8 @@ pub struct Summary {
     pub(super) ended: Option<Timestamp>,
     pub(super) activities: Vec<(String, usize)>,
     pub(super) shares: Vec<Share>,
+    /// Every `entity_id` that the records have.
+    pub(super) used_ids: BTreeSet<String>,
     pub(super) unmatched: Vec<String>,
     pub(super) lacks: Vec<Lack>,
     pub(super) notes: Vec<String>,
@@ -107,7 +109,8 @@ impl Summary {
             let decision = Decision::find(records, process, &parts, id)?;
             shares.extend(share(&decision, attribute, &counted, &mut notes));
         }
-        let is_known = |name: &str| known.contains(name) || activities.iter().any(|a| a.0 == name);
+        let is_known =
+            |name: &str| known.contains(name) || log.events.iter().any(|e| e.activity == name);
         let mut lacks = Vec::new();
         for (activity, missing) in &question.without {
             if let Some(name) = [activity, missing].into_iter().find(|n| !is_known(n)) {
@@ -132,6 +135,7 @@ impl Summary {
             ended: times().max(),
             unmatched: unmatched.map(|a| a.0.clone()).collect(),
             activities,
+            used_ids: records.iter().map(|r| r.id().to_owned()).collect(),
             shares,
             lacks,
             notes,
@@ -301,12 +305,20 @@ fn lack(activity: &str, missing: &str, events: &[&Event]) -> Lack {
 /// How the numbers were made, so that someone else can make them again.
 fn settings(log: &EventLog, question: &Question) -> String {
     let mut text = format!(
-        "business-process {} import-log. A case is {}. Events are counted by activity name, with no filter",
+        "business-process {} import-log. A case is {}. The complete events of the cases are counted by activity name, with no other filter",
         env!("CARGO_PKG_VERSION"),
         log.case_is
     );
     for (id, attribute) in &question.decisions {
         text.extend([". The outcome of ", id, " is read from ", attribute]);
+    }
+    for (activity, missing) in &question.without {
+        text.extend([
+            ". Compared: cases with ",
+            activity,
+            " and those with ",
+            missing,
+        ]);
     }
     text
 }
