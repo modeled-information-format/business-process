@@ -62,9 +62,11 @@ impl ExportGitHub {
     }
 }
 
-/// A day as it is typed. Jiff alone would also take a time and a zone, and pass over them.
+/// A day as it is typed. Jiff alone would also take a time, which it passes over, or the year 26.
 fn day(text: &str) -> Result<Date, String> {
-    Date::strptime("%Y-%m-%d", text).map_err(|_| "write the day as 2026-12-01".to_owned())
+    let day = Date::strptime("%Y-%m-%d", text).ok();
+    let day = day.filter(|day| day.to_string() == text);
+    day.ok_or_else(|| "write the day as 2026-12-01".to_owned())
 }
 
 /// How often a request is sent if GitHub fails to answer it.
@@ -77,11 +79,21 @@ impl GitHub for Gh {
     fn get(&self, path: &str) -> Result<Answer, GitHubError> {
         for _ in 1..TRIES {
             match ask(path) {
-                Err(GitHubError::Failed { .. }) => std::thread::sleep(Duration::from_secs(1)),
+                Err(error) if may_pass(&error) => std::thread::sleep(Duration::from_secs(1)),
                 answer => return answer,
             }
         }
         ask(path)
+    }
+}
+
+/// Whether the same request may succeed a moment later: after a fault of the server or of the
+/// connection, for which there is no HTTP status.
+fn may_pass(error: &GitHubError) -> bool {
+    match error {
+        GitHubError::Failed { reason, .. } => reason.contains("HTTP 5"),
+        GitHubError::Refused { reason, .. } => !reason.contains("HTTP "),
+        _ => false,
     }
 }
 

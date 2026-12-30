@@ -211,7 +211,7 @@ mod github {
         let mut github = records();
         (github.answers).retain(|path, _| !path.contains("v1.0.0...v1.0.1"));
         let not_known = "its pull requests are not known, because";
-        // What v1.0.1 was the first to hold is not known, so v1.1.0 may not have it either
+        // v1.1.0 can still be compared with v1.0.1, so only its doubt is named
         let notes = export(&github).unwrap().notes();
         assert_eq!(
             notes[5..],
@@ -219,11 +219,31 @@ mod github {
                 format!(
                     "tidepool/tidepool@v1.0.1: {not_known} GitHub cannot compare it with v1.0.0"
                 ),
-                format!(
-                    "tidepool/tidepool@v1.1.0: {not_known} GitHub cannot compare it with v1.0.0"
-                ),
+                "tidepool/tidepool@v1.1.0: some of its pull requests may belong to v1.0.0, because GitHub cannot compare it with v1.0.0".to_owned(),
             ]
         );
+        let log = export(&github).unwrap().to_ocel();
+        let merged = "03-09T10:00 #3/merged #3 @v1.1.0".to_owned();
+        assert!(events(&log).contains(&merged));
+
+        // The next release on that line does not say it again, and one without commits has no doubt
+        for (commits, doubts) in [(json!([{"sha": "c9"}]), 1), (json!([]), 1)] {
+            let mut github = records();
+            (github.answers).retain(|path, _| !path.contains("v1.0.0...v1.0.1"));
+            let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
+            let draft = &mut github.answers.get_mut(releases).unwrap()[0];
+            draft["draft"] = json!(false);
+            draft["published_at"] = json!("2026-03-20T12:00:00Z");
+            let next = "repos/tidepool/tidepool/compare/v1.1.0...v1.2.0?per_page=100&page=1";
+            let answer = json!({"status": "ahead", "commits": commits});
+            github.answers.insert(next.to_owned(), answer);
+            let notes = export(&github).unwrap().notes();
+            let found = notes
+                .iter()
+                .filter(|note| note.contains("may belong"))
+                .count();
+            assert_eq!(found, doubts, "{notes:?}");
+        }
         let releases = "repos/tidepool/tidepool/releases?per_page=100&page=1";
         let all = github.answers.get_mut(releases).unwrap().as_array_mut();
         all.unwrap().pop();

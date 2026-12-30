@@ -12,6 +12,7 @@ mod export_github {
     /// Gives the answer that a file holds, or what gh says about something that is not there.
     const GH: &str = r#"#!/bin/sh
 [ "$1 $2 $3 $4" = "api --method GET --include" ] || { echo "gh: only reads are allowed" >&2; exit 1; }
+echo >> "$ANSWERS/asked"
 [ -z "$SAYS" ] || { echo "$SAYS" >&2; exit 1; }
 file="$ANSWERS/$(printf %s "$5" | tr '/?&=' '____')"
 [ -f "$file" ] || { printf 'hint: something for a person\ngh: Not Found (HTTP 404)\n' >&2; exit 1; }
@@ -109,32 +110,38 @@ cat "$file"
     #[test]
     fn a_refusal_stops_the_export_and_leaves_no_log() {
         let folder = folder("refused");
-        for (says, repository, code, expected) in [
-            (
-                "",
-                "tidepool/none",
-                5,
-                "GitHub has no 'repos/tidepool/none/releases",
-            ),
+        // What GitHub says, how often it is asked, and what the person reads
+        for (says, asked, expected) in [
             (
                 "gh: API rate limit exceeded for user ID 1. (HTTP 403)",
-                REPOSITORY,
-                5,
+                1,
                 "no more requests for now\n  Fix: wait",
             ),
-            (
-                "gh: Bad credentials (HTTP 401)",
-                REPOSITORY,
-                5,
-                "gh: Bad credentials",
-            ),
-            ("", "tidepool", 2, "is not the name of a repository"),
+            ("gh: Bad credentials (HTTP 401)", 1, "gh: Bad credentials"),
+            ("gh: Unprocessable (HTTP 422)", 1, "GitHub could not make"),
+            ("gh: Server Error (HTTP 502)", 3, "GitHub could not make"),
+            ("error connecting to api.github.com", 3, "error connecting"),
         ] {
-            let (found, out, err) = run(&folder, says, repository);
-            assert_eq!((found, out.as_str()), (Some(code), ""), "{err}");
+            let list = folder.join("answers/asked");
+            let _ = std::fs::remove_file(&list);
+            let (code, out, err) = run(&folder, says, REPOSITORY);
+            assert_eq!((code, out.as_str()), (Some(5), ""), "{err}");
             assert!(err.contains(expected), "{err}");
+            assert_eq!(
+                std::fs::read_to_string(&list).unwrap().lines().count(),
+                asked
+            );
             assert!(!folder.join("log.json").exists());
         }
+        let (code, _, err) = run(&folder, "", "tidepool/none");
+        assert_eq!(code, Some(5));
+        assert!(
+            err.contains("GitHub has no 'repos/tidepool/none/releases"),
+            "{err}"
+        );
+        let (code, _, err) = run(&folder, "", "tidepool");
+        assert_eq!(code, Some(2));
+        assert!(err.contains("is not the name of a repository"), "{err}");
         // Only this folder, because the computer may have a gh of its own
         std::fs::remove_file(folder.join("gh")).unwrap();
         let done = command(
@@ -161,6 +168,7 @@ cat "$file"
                 "the folder of 'none/log.json' is not there",
             ),
             ("9999-12-31", "log.json", 2, "has not come yet"),
+            ("26-12-01", "log.json", 2, "write the day as 2026-12-01"),
             ("2999-01-01", "log.json", 2, "has not come yet"),
             (
                 "2026-03-01T12:00",

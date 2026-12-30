@@ -100,14 +100,17 @@ struct Releases {
 /// A release that was published before another one.
 struct Earlier<'a> {
     tag: &'a str,
-    /// Why it is not known which commits it was the first to hold, if so.
-    gap: Option<String>,
-    /// Releases of which it holds every commit. Others may be missing here.
+    /// Whether it is known which commits it was the first to hold.
+    is_known: bool,
+    /// What is not known about its pull requests.
+    notes: Vec<String>,
+    /// Releases of which it holds every commit, or which GitHub cannot compare with its line.
+    /// Others may be missing here.
     holds: BTreeSet<&'a str>,
 }
 
 /// The commits that one release has and another does not, and whether it holds all of the other.
-/// Or why that is not known.
+/// Or why GitHub does not say.
 type Compared = Result<(BTreeSet<String>, bool), String>;
 
 /// What a workflow run belongs to by its commit: pull requests, and the releases that hold them.
@@ -180,16 +183,14 @@ impl Reader<'_> {
                 let first = found.by_commit.entry(commit);
                 first.or_insert_with(|| object.clone());
             }
-            let gap = this.gap.clone();
+            let notes = this.notes.clone();
             before.push(this);
             if self.is_before(release, "published_at") {
                 continue;
             }
             log.object(&object, Kind::Release);
-            if let Some(gap) = gap {
-                log.note(format!(
-                    "{object}: its pull requests are not known, because {gap}"
-                ));
+            for note in notes {
+                log.note(format!("{object}: {note}"));
             }
             log.event(NewEvent {
                 id: format!("{object}/published"),
@@ -218,35 +219,51 @@ impl Reader<'_> {
         before: &[Earlier<'a>],
         tag: &'a str,
     ) -> Result<(BTreeSet<String>, Earlier<'a>), GitHubError> {
+        let not_known = "its pull requests are not known";
         let mut this = Earlier {
             tag,
-            gap: None,
+            is_known: true,
+            notes: Vec::new(),
             holds: BTreeSet::new(),
         };
         let Some((last, older)) = before.split_last() else {
-            this.gap = Some("it is the first release".to_owned());
+            this.is_known = false;
+            this.notes = vec![format!("{not_known}, because it is the first release")];
             return Ok((BTreeSet::new(), this));
         };
-        let unknown = (older.iter()).filter(|r| r.gap.is_some() && !last.holds.contains(r.tag));
-        let mut new: Option<BTreeSet<String>> = None;
-        for earlier in std::iter::once(last).chain(unknown) {
-            let (commits, is_after) = match self.compare(earlier.tag, tag)? {
-                Ok(compared) => compared,
-                Err(gap) => {
-                    this.gap = Some(gap);
-                    return Ok((BTreeSet::new(), this));
-                },
-            };
-            if is_after {
-                this.holds.insert(earlier.tag);
-                this.holds.extend(&earlier.holds);
-            }
-            new = Some(match new {
-                Some(new) => new.intersection(&commits).cloned().collect(),
-                None => commits,
-            });
+        let (mut new, is_after) = match self.compare(last.tag, tag)? {
+            Ok(compared) => compared,
+            Err(gap) => {
+                this.is_known = false;
+                this.notes = vec![format!("{not_known}, because {gap}")];
+                return Ok((BTreeSet::new(), this));
+            },
+        };
+        if is_after {
+            this.holds.insert(last.tag);
+            this.holds.extend(&last.holds);
         }
-        Ok((new.unwrap_or_default(), this))
+        let unknown = (older.iter()).filter(|r| !r.is_known && !last.holds.contains(r.tag));
+        for earlier in unknown {
+            if new.is_empty() {
+                break;
+            }
+            match self.compare(earlier.tag, tag)? {
+                Ok((commits, is_after)) => {
+                    new.retain(|commit| commits.contains(commit));
+                    this.holds.extend(is_after.then_some(earlier.tag));
+                },
+                // Often they have no common history. The next release need not say it again
+                Err(gap) => {
+                    let earlier = earlier.tag;
+                    this.holds.insert(earlier);
+                    this.notes.push(format!(
+                        "some of its pull requests may belong to {earlier}, because {gap}"
+                    ));
+                },
+            }
+        }
+        Ok((new, this))
     }
 
     /// The commits that a release has and an earlier one does not, and whether it holds all of the
@@ -264,8 +281,8 @@ impl Reader<'_> {
             Err(GitHubError::NotFound { .. }) => {
                 Err(format!("GitHub cannot compare it with {earlier}"))
             },
-            Err(GitHubError::Failed { .. }) => Err(format!(
-                "GitHub failed to compare it with {earlier}, which may work another time"
+            Err(GitHubError::Failed { reason, .. }) => Err(format!(
+                "GitHub failed to compare it with {earlier} ({reason})"
             )),
             Err(error) => return Err(error),
         })
