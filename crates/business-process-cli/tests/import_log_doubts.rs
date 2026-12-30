@@ -442,13 +442,18 @@ mod import_log_doubts {
 
     /// An exception of a step, handled by another one.
     fn write_exception(folder: &Path, of: &str, by: &str) {
-        let entity = json!({"entity_type": "process-exception", "entity_id": "X"});
+        let id = format!("{of}-fails");
+        let entity = json!({"entity_type": "process-exception", "entity_id": id});
         let links = json!([
             {"type": "exception-of", "target": format!("urn:mif:{of}")},
             {"type": "handled-by-activity", "target": format!("urn:mif:{by}")},
         ]);
-        let front = json!({"id": "X", "entity": entity, "relationships": links});
-        std::fs::write(folder.join("X.md"), format!("---\n{front}\n---\n")).unwrap();
+        let front = json!({"id": id, "entity": entity, "relationships": links});
+        std::fs::write(
+            folder.join(format!("{id}.md")),
+            format!("---\n{front}\n---\n"),
+        )
+        .unwrap();
     }
 
     #[test]
@@ -474,6 +479,54 @@ mod import_log_doubts {
         let log = "Check@1=ok B@2 A@3 Go@4";
         let (taken, notes) = count("exception-to-way", write(before, "Check"), log);
         assert_eq!((taken["Yes"], notes), (1, Vec::new()));
+    }
+
+    #[test]
+    fn an_exception_does_not_change_where_ways_meet() {
+        // One exception leads out of a way to the end, and the other one into the other way
+        let write = |folder: &Path| {
+            let flow = "start>P P>A,B A>J B>J J>D D>Go,Repair Go>end Repair>end Quit>last";
+            let outcomes = [outcome("Yes", "ok"), outcome("No", "bad")];
+            write_process(folder, flow, "A B", &json!({"label": "Result"}), &outcomes);
+            write_exception(folder, "A", "Quit");
+            write_exception(folder, "Repair", "B");
+        };
+        for log in ["A@1=ok B@2=ok Go@3", "B@1=ok A@2=ok Go@3"] {
+            let (taken, notes) = count("exceptions-out-and-in", write, log);
+            assert_eq!(taken["Yes"], 1, "{log}: {notes:?}");
+        }
+    }
+
+    #[test]
+    fn a_way_does_not_go_on_through_its_own_fork() {
+        // The exception of A leads back before the fork, and so to B as well
+        let write = |folder: &Path| {
+            let flow = "start>Plan Plan>P P>A,B A>J B>J J>D D>Go,Plan Go>end";
+            let outcomes = [outcome("Yes", "ok"), outcome("No", "bad")];
+            write_process(folder, flow, "A B", &json!({"label": "Result"}), &outcomes);
+            write_exception(folder, "A", "Plan");
+        };
+        let (taken, notes) = count("through-the-fork", write, "B@1=ok A@2=ok Go@3");
+        assert_eq!(taken["Yes"], 1, "{notes:?}");
+    }
+
+    #[test]
+    fn the_two_values_do_not_make_themselves_unsure() {
+        // Only the exception leads to A again, and nothing leads to B
+        let write = |folder: &Path| {
+            let flow = "start>P P>A,B A>J B>J J>D D>Go,Repair Go>end Repair>end";
+            let outcomes = [outcome("Yes", "ok"), outcome("No", "bad")];
+            write_process(folder, flow, "A B", &json!({"label": "Result"}), &outcomes);
+            write_exception(folder, "Repair", "A");
+        };
+        let again =
+            "1 event whose value was given again before the decision, so only the last one counts";
+        let unsure = "1 event where the log does not show whether the decision was made before the value was given again";
+        let (_, notes) = count("own-moment", write, "A@1=ok B@2=ok Go@3");
+        assert_eq!(notes, [again]);
+        // Another event of the same name and moment does leave it open
+        let (_, notes) = count("other-at-the-moment", write, "A@1 A@1=ok B@2=ok Go@3");
+        assert_eq!(notes[1..], [again, unsure]);
     }
 
     #[test]

@@ -111,7 +111,7 @@ A value counts if the split was reached with it. If a case has several values, e
 2. Otherwise they are put in the order of their times. Events of the same moment stay in the order of the log.
 3. In the second case, an event without a time keeps its place if the events of the case that have one already stand in the order of time in the log, and it stands between two of them. Otherwise it is passed over: steps 2 and 3 do not see it.
 
-**What an event after a value shows.** "Leads to" means by way of the flow, without passing the split on the way. Two activities **run beside each other** if they lie on two different ways of one parallel or inclusive split. A way ends before the first step that all ways of that split have to pass, whatever turn they take, before the process ends or comes back to the split. This is usually the join. If there is no such step, a way ends where it comes back to the split. What several of its ways lead to before that lies on none of them. Two events run beside each other if this is so for an activity with the name of the one and an activity with the name of the other.
+**What an event after a value shows.** "Leads to" means by way of the flow, without passing the split on the way. Two activities **run beside each other** if they lie on two different ways of one parallel or inclusive split. A way ends before the first step that all ways of that split have to pass, whatever turn they take, before the process ends or comes back to the split. To find this step, only the `followed-by` links count, not the ways that an exception takes. It is usually the join. The way itself still includes the steps to which an exception leads. A way also ends where it comes back to the split, whether there is such a step or not. What several of its ways lead to before that lies on none of them. Two events run beside each other if this is so for an activity with the name of the one and an activity with the name of the other.
 
 - An event between the two values shows that the case **passed the split** if the split leads to its activity, and the activity of the first value neither leads to it nor runs beside it. If several activities share the name of the event, each is judged by itself: all of them have to show it. If only some do, it is open. It is open as well if several activities share the name of the first value, and only some of them lead there or run beside it.
 - Otherwise the activity of the next value decides. If the activity of the first value leads to it or runs beside it, the first value is replaced. It is replaced as well if that holds only for some of the activities with these names. If not, the first value counts, because only the split can have come between.
@@ -134,7 +134,7 @@ If no event between the two shows the split, the first value is not sure if
 - it is replaced, and the split leads to the name of the next value;
 - it is replaced, and the activity of the first value leads to, or runs beside, only some of the activities with the name of the next;
 - it is replaced, and it is open whether an event between the two shows the split;
-- it is replaced, and an event of the case at the very moment of one of the two shows the split, or leaves it open; or
+- it is replaced, and another event of the case at the very moment of one of the two shows the split, or leaves it open. The two values themselves are no such events; or
 - it is replaced, and the split leads to the name of an event that was passed over anywhere in the case.
 
 **An event of several cases** is judged in each case. It counts if it counts in one of them, and it counts once. It is replaced only if it is replaced in all of them. It is not sure if it is not sure in one of them.
@@ -170,10 +170,11 @@ For this note, a pass counts only if the order of the events is certain. The eve
 - Only the first pass after the value is looked at: the events from that pass to the one before the next pass. The passes are counted as above, beginning at the value, but also where the order of the events is not certain.
 - If the split has no `followed-by` link to the step of one of its outcomes, no case is counted here.
 
-**Known limits.** In two kinds of process, a case that went as planned can still get a note. The counts are right.
+**Known limits.** In some kinds of process, a case that went as planned still gets a note. In the first kind the counts are right. In the other two, the count can also be too low. The first value is then counted as replaced, and as not sure.
 
 - **Two decisions, one after the other, whose ways lead to the same step.** Say a check gives the value for both. The first split leads to the second one or to a repair, and both the second split and the repair lead to `Send`. Then `check, send` gets the note that the case went on another way, for the second decision: its flow alone also allows the way by the repair. The import does not compare the two decisions.
-- **Two checks that run beside each other in a loop.** Both give a value, and the way back from the split leads to both. Then the first value is always counted as not sure, because the second check could belong to the next round.
+- **Two checks that run beside each other in a loop.** Both give a value, and the way back from the split leads to both. The second value can belong to the same round or to the next one. The import takes the same round. If the values of a round are missing in the log, two decisions can count as one.
+- **A check that an exception repeats, and that a loop repeats too.** Say `check, review, check, review` stands in the log, and an exception of the check leads back to the check. Then the import takes the second check for a repetition by the exception, and counts one decision, though the review shows that there were two.
 
 ### 4. Which outcome the value stands for
 

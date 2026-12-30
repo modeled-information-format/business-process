@@ -18,8 +18,8 @@ pub(super) struct Case<'e, 'f> {
     is_in_order: bool,
     /// Whether an event that was passed over may show the split.
     is_open: bool,
-    /// One event of each name, by the moment.
-    at: BTreeMap<Timestamp, BTreeMap<&'e str, &'e Event>>,
+    /// The events by their moment and name. Three of each are enough: two values, and another one.
+    at: BTreeMap<Timestamp, BTreeMap<&'e str, Vec<&'e Event>>>,
     flow: &'f Flow<'f>,
 }
 
@@ -78,10 +78,12 @@ impl<'e, 'f> Case<'e, 'f> {
                 events.sort_by_key(|(_, event)| moment(event));
             }
         }
-        let mut at: BTreeMap<_, BTreeMap<&str, &Event>> = BTreeMap::new();
+        let mut at: BTreeMap<_, BTreeMap<&str, Vec<&Event>>> = BTreeMap::new();
         for (_, event) in &events {
             if let Some(time) = moment(event) {
-                at.entry(time).or_default().insert(&event.activity, event);
+                let names = at.entry(time).or_default();
+                let same = names.entry(&event.activity).or_default();
+                same.extend((same.len() < 3).then_some(event));
             }
         }
         Self {
@@ -205,8 +207,10 @@ impl<'e, 'f> Case<'e, 'f> {
         let mut tied = [value, next].into_iter().filter_map(moment);
         self.is_open
             || tied.any(|time| {
-                let mut events = self.at.get(&time).into_iter().flat_map(BTreeMap::values);
-                events.any(|event| self.flow.passes(value, event) != Some(false))
+                let names = self.at.get(&time).into_iter().flat_map(BTreeMap::values);
+                let is_one = |event: &Event| [value, next].iter().any(|v| std::ptr::eq(*v, event));
+                let mut others = names.flatten().filter(|event| !is_one(event));
+                others.any(|event| self.flow.passes(value, event) != Some(false))
             })
     }
 
@@ -257,7 +261,7 @@ impl<'e, 'f> Case<'e, 'f> {
         let is_later = |earlier: Option<&Event>, event: &Event| {
             let Some(earlier) = earlier else {
                 let tied = moment(event).and_then(|time| self.at.get(&time));
-                let mut names = tied.into_iter().flat_map(BTreeMap::values);
+                let mut names = tied.into_iter().flat_map(BTreeMap::values).flatten();
                 let is_known = |other: &Event| !self.flow.is_unknown(other);
                 return !names.any(|other| other.activity != event.activity && is_known(other));
             };

@@ -57,6 +57,8 @@ impl<'a> Flow<'a> {
             let to = records.targets(record, "followed-by");
             to.iter().filter_map(number).collect()
         };
+        // Without the ways that an exception takes
+        let plain: Vec<Vec<usize>> = all.iter().map(|record| follow(record)).collect();
         let handlers = handlers(records);
         let next: Vec<Vec<usize>> = (all.iter())
             .map(|record| {
@@ -104,14 +106,14 @@ impl<'a> Flow<'a> {
             activities: (all.iter())
                 .map(|record| is_activity(record).then(|| record.log_names()))
                 .collect(),
-            leads: next.iter().map(|to| reach(&next, to, here)).collect(),
+            leads: next.iter().map(|to| reach(&next, to, &[here])).collect(),
             waiting: (steps().filter(|(_, r)| is_gateway(r, "join", &["parallel"])))
                 .map(|(number, _)| number)
                 .collect(),
             forks: forks
-                .map(|(step, r)| Fork::new(&next, step, &follow(r), here))
+                .map(|(step, _)| Fork::new(&next, &plain, step, here))
                 .collect(),
-            from_start: reach(&next, &starts, here),
+            from_start: reach(&next, &starts, &[here]),
             next,
             ways,
             places,
@@ -312,13 +314,16 @@ impl<'a> Flow<'a> {
 }
 
 impl Fork {
-    fn new(next: &[Vec<usize>], step: usize, ways: &[usize], split: usize) -> Self {
-        let on_way = |way: usize, end: usize| {
+    /// `plain` is the flow without exceptions. Where the ways meet is a matter of the plan, so an
+    /// exception does not change it.
+    fn new(next: &[Vec<usize>], plain: &[Vec<usize>], step: usize, split: usize) -> Self {
+        let ways = plain.get(step).map_or(&[][..], Vec::as_slice);
+        let on_way = |way: usize, ends: &[usize]| {
             // Nothing after the end belongs to the way, so not after its first step either
-            reach(next, &[way], end)
+            reach(next, &[way], ends)
         };
-        let end = meeting(next, step, ways).unwrap_or(step);
-        let whole: Vec<Steps> = ways.iter().map(|way| on_way(*way, end)).collect();
+        let end = meeting(plain, step, ways).unwrap_or(step);
+        let whole: Vec<Steps> = ways.iter().map(|way| on_way(*way, &[end, step])).collect();
         let is_own = |place: usize, one: usize| {
             let mut others = whole
                 .iter()
@@ -328,7 +333,7 @@ impl Fork {
         };
         Self {
             step,
-            on: ways.iter().map(|way| on_way(*way, split)).collect(),
+            on: ways.iter().map(|way| on_way(*way, &[split])).collect(),
             own: (whole.iter().enumerate())
                 .map(|(place, all)| {
                     (all.iter().copied())
@@ -357,12 +362,13 @@ fn is_activity(record: &Record) -> bool {
     record.kind() == "process-activity"
 }
 
-/// These steps and all that they lead to. The steps after `end` are found only by another way.
-fn reach(next: &[Vec<usize>], from: &[usize], end: usize) -> Steps {
+/// These steps and all that they lead to. The steps after one of the `ends` are found
+/// only by another way.
+fn reach(next: &[Vec<usize>], from: &[usize], ends: &[usize]) -> Steps {
     let mut seen = Steps::new();
     let mut todo = from.to_vec();
     while let Some(step) = todo.pop() {
-        if seen.insert(step) && step != end {
+        if seen.insert(step) && !ends.contains(&step) {
             todo.extend(next.get(step).into_iter().flatten());
         }
     }
@@ -373,18 +379,18 @@ fn reach(next: &[Vec<usize>], from: &[usize], end: usize) -> Steps {
 /// process or back to the fork. `None` if there is none.
 fn meeting(next: &[Vec<usize>], fork: usize, ways: &[usize]) -> Option<usize> {
     let is_last = |step: &usize| *step == fork || next.get(*step).is_none_or(Vec::is_empty);
-    let mut on_all = ways.iter().map(|way| reach(next, &[*way], fork));
+    let mut on_all = ways.iter().map(|way| reach(next, &[*way], &[fork]));
     let first = on_all.next()?;
     let on_all = on_all.fold(first, |all, one| all.intersection(&one).copied().collect());
     let has_to_be_passed = |step: &usize| {
-        let before = reach(next, ways, *step);
+        let before = reach(next, ways, &[*step]);
         !before.iter().any(|one| one != step && is_last(one))
     };
     let passed: Steps = (on_all.into_iter())
         .filter(|step| *step != fork && has_to_be_passed(step))
         .collect();
     let is_first = |step: &usize| {
-        let before = reach(next, ways, *step);
+        let before = reach(next, ways, &[*step]);
         !before.iter().any(|one| one != step && passed.contains(one))
     };
     passed.iter().copied().find(is_first)
