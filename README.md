@@ -150,6 +150,6 @@ To keep the counts, add `--out <file> --id <entity_id>`. This writes a new `proc
 
 **What a case is.** In XES, a trace. In OCEL, an object of one type: name it with `--case-type` if the events refer to several types.
 
-**How the outcome of a decision is read.** `--decision REL-D2 decision` says that the attribute `decision` of an event holds the value that shows the outcome of the split `REL-D2`. The tests of the outcomes choose which one was taken, or their labels if they have no tests. A value counts if the split was reached with it, so one that was given again before the split counts only once.
+**How the outcome of a decision is read.** `--decision REL-D2 decision` says that the attribute `decision` of an event holds the value that shows the outcome of the split `REL-D2`. The tests of the outcomes choose which one was taken, or their labels if they have no tests. A value counts if the split was reached with it, so one that was given again before the split counts only once. Only logged values are counted, not decisions that nobody wrote down: in the example, `notes` says that two releases went on without one.
 
 The command ends with status 0, or with 1 if `notes` names something that was left out or looks wrong. [What import-log counts, and how](docs/reference/import-log.md) has the exact rule for each figure, every option, and the other statuses.

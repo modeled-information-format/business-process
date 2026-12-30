@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
-use super::outcome::Decision;
+use super::case::Case;
+use super::outcome::{Decision, Meaning};
 use super::{Event, EventLog, LogError, count};
 use crate::Records;
 use crate::records::Record;
@@ -248,56 +249,87 @@ fn share(
     events: &[&Event],
     notes: &mut Vec<String>,
 ) -> Vec<Share> {
+    let id = decision.split.id();
     let mut taken: BTreeMap<&str, usize> = BTreeMap::new();
     let mut unclear = 0;
-    let values = |event: &Event| -> Vec<String> {
-        let named = event
-            .attributes
-            .iter()
-            .filter(|(name, _)| name == attribute);
-        let all = named.map(|(_, value)| value.clone());
-        all.filter(|value| !value.trim().is_empty()).collect()
-    };
-    let of_decision = events.iter().filter(|event| decision.is_shown_by(event));
-    let absent = of_decision.filter(|event| values(event).is_empty()).count();
-    let standing = standing(decision, events, |event| !values(event).is_empty());
-    for event in &standing.events {
-        match values(event).as_slice() {
-            [value] if let Some(label) = decision.outcome(value) => {
+    let (mut not_allowed, mut rest) = (Vec::new(), Vec::new());
+    let mut rest_cases: BTreeSet<&str> = BTreeSet::new();
+    let of_decision = || events.iter().filter(|event| decision.is_shown_by(event));
+    let absent = of_decision().filter(|event| values(event, attribute).is_empty());
+    let absent = absent.count();
+    let standing = standing(decision, attribute, events);
+    for (event, cases) in &standing.events {
+        let values = values(event, attribute);
+        match meaning(decision, event, &values) {
+            Meaning::Outcome(label) => *taken.entry(label).or_default() += 1,
+            Meaning::Rest(label) => {
                 *taken.entry(label).or_default() += 1;
+                rest.extend(values);
+                rest_cases.extend(cases);
             },
-            _ => unclear += 1,
+            Meaning::NotAllowed => not_allowed.extend(values),
+            Meaning::Unclear => unclear += 1,
         }
     }
-    let id = decision.split.id();
-    for (number, how) in [
-        (absent, "has no value"),
-        (unclear, "has a value that stands for no single outcome"),
-    ] {
+    let mut note = |number: usize, one: &str, how: &str| {
         if number > 0 {
-            let events = count(number, "event");
-            notes.push(format!(
-                "{id}: {events} where {attribute} {how}, left out of its shares"
-            ));
+            notes.push(format!("{id}: {} {how}", count(number, one)));
         }
-    }
-    for (number, how) in [
+    };
+    let without = |how: &str| format!("where {attribute} {how}, left out of its shares");
+    note(absent, "event", &without("has no value"));
+    note(
+        unclear,
+        "event",
+        &without("has a value that stands for no single outcome"),
+    );
+    let how = without("has a value that the records do not allow");
+    note(
+        not_allowed.len(),
+        "event",
+        &format!("{how}: {}", listed(&not_allowed)),
+    );
+    note(
+        rest_cases.len(),
+        "case",
+        &format!(
+            "where only the default outcome is left, because no test names the value: {}",
+            listed(&rest)
+        ),
+    );
+    for (number, one, how) in [
         (
             standing.replaced,
+            "event",
             "whose value was given again before the decision, so only the last one counts",
         ),
         (
             standing.unsure,
+            "event",
             "where the log does not show whether the decision was made before the value was given again",
         ),
         (
             standing.elsewhere,
+            "event",
             "after which the case went on another way, so perhaps no decision was made",
         ),
+        (
+            standing.stopped,
+            "event",
+            "after which the log does not show that the case came to the decision, so perhaps none was made",
+        ),
+        (
+            standing.against,
+            "case",
+            "that went on the way of another outcome than the value stands for",
+        ),
+        (
+            standing.more,
+            "case",
+            "that passed the decision more often than it has values, and only the values are counted",
+        ),
     ] {
-        if number > 0 {
-            notes.push(format!("{id}: {} {how}", count(number, "event")));
-        }
+        note(number, one, how);
     }
     let decided = taken.values().sum();
     if decided == 0 {
@@ -315,79 +347,105 @@ fn share(
     decision.labels().map(one).collect()
 }
 
+/// The values of an attribute of an event, without blank ones.
+fn values(event: &Event, attribute: &str) -> Vec<String> {
+    let named = event
+        .attributes
+        .iter()
+        .filter(|(name, _)| name == attribute);
+    let all = named.map(|(_, value)| value.clone());
+    all.filter(|value| !value.trim().is_empty()).collect()
+}
+
+/// What the values of an event stand for together. Two of them stand for no single outcome.
+fn meaning<'a>(decision: &Decision<'a>, event: &Event, values: &[String]) -> Meaning<'a> {
+    match values {
+        [value] => decision.meaning(&event.activity, value),
+        _ => Meaning::Unclear,
+    }
+}
+
+/// The most values that one note names.
+const NAMED: usize = 10;
+
+/// The values, each with how often it came, the most frequent first.
+fn listed(values: &[String]) -> String {
+    let mut found: BTreeMap<&str, usize> = BTreeMap::new();
+    for value in values {
+        *found.entry(value).or_default() += 1;
+    }
+    let mut found: Vec<(&str, usize)> = found.into_iter().collect();
+    found.sort_by_key(|(_, number)| std::cmp::Reverse(*number));
+    let one = |(value, number): &(&str, usize)| format!("'{value}' ({number})");
+    let mut named: Vec<String> = found.iter().take(NAMED).map(one).collect();
+    if found.len() > NAMED {
+        named.push(count(found.len() - NAMED, "other value"));
+    }
+    named.join(", ")
+}
+
 /// The events that show a decision, and how many others there are.
 struct Standing<'a> {
-    events: Vec<&'a Event>,
+    /// Each event with the cases in which it counts.
+    events: Vec<(&'a Event, BTreeSet<&'a str>)>,
     replaced: usize,
     unsure: usize,
     elsewhere: usize,
-}
-
-/// Puts the events of a case in the order of their times. What comes back are the events without
-/// a time that have no known place among the others, which are taken out.
-fn put_in_order<'a>(
-    case: &mut Vec<(usize, &'a Event)>,
-    is_shown: impl Fn(&Event) -> bool,
-) -> Vec<&'a Event> {
-    let has_time = |(_, event): &(usize, &Event)| event.time.is_some();
-    if (case.iter()).any(|one| !has_time(one) && is_shown(one.1)) {
-        // Without the time of a value the order of the log is all there is
-        return Vec::new();
-    }
-    let moments = (case.iter()).filter_map(|(_, event)| event.time.map(|time| time.moment));
-    let is_in_order = moments.is_sorted();
-    let first = case.iter().position(has_time);
-    let last = case.iter().rposition(has_time);
-    // In a log that is in order, an event between two others has its place even without a time
-    let is_between = |n: usize| is_in_order && Some(n) > first && Some(n) < last;
-    let (kept, out): (Vec<_>, Vec<_>) = (std::mem::take(case).into_iter().enumerate())
-        .partition(|(n, one)| has_time(one) || is_between(*n));
-    *case = kept.into_iter().map(|(_, one)| one).collect();
-    if !is_in_order {
-        case.sort_by_key(|(_, event)| event.time.map(|time| time.moment));
-    }
-    out.into_iter().map(|(_, (_, event))| event).collect()
+    stopped: usize,
+    /// How many cases went another way than their value says.
+    against: usize,
+    /// How many cases passed the split more often than they have values.
+    more: usize,
 }
 
 /// Which events show a decision. An event of several cases does if it does in one of them.
-fn standing<'a>(
-    decision: &Decision<'_>,
-    events: &[&'a Event],
-    has_value: impl Fn(&Event) -> bool,
-) -> Standing<'a> {
-    let is_shown = |event: &Event| decision.is_shown_by(event) && has_value(event);
+fn standing<'a>(decision: &Decision<'_>, attribute: &str, events: &[&'a Event]) -> Standing<'a> {
+    let is_shown =
+        |event: &Event| decision.is_shown_by(event) && !values(event, attribute).is_empty();
+    let label = |event: &Event| match meaning(decision, event, &values(event, attribute)) {
+        Meaning::Outcome(label) | Meaning::Rest(label) => Some(label),
+        Meaning::NotAllowed | Meaning::Unclear => None,
+    };
     let mut cases: BTreeMap<&str, Vec<(usize, &Event)>> = BTreeMap::new();
     for (number, event) in events.iter().enumerate() {
         for case in &event.cases {
             cases.entry(case).or_default().push((number, event));
         }
     }
-    let [mut stands, mut unsure, mut elsewhere, mut on_the_way] = [(); 4].map(|()| BTreeSet::new());
-    for case in cases.values_mut() {
-        let passed_over = put_in_order(case, is_shown);
-        let mut shown = decision.shown(case, &has_value);
-        if passed_over.iter().any(|event| decision.may_pass(event)) {
-            // It may have shown that the split came in between
-            shown.unsure.extend(&shown.replaced);
-        }
-        let of_decision = case.iter().filter(|(_, event)| is_shown(event));
+    let mut stands: BTreeMap<usize, BTreeSet<&str>> = BTreeMap::new();
+    let [mut unsure, mut elsewhere, mut stopped, mut on_the_way] =
+        [(); 4].map(|()| BTreeSet::new());
+    let (mut against, mut more) = (0, 0);
+    for (name, events) in cases {
+        let case = Case::new(events, &decision.flow, is_shown);
+        let shown = case.shown(is_shown, label);
+        let of_decision = case.events.iter().filter(|(_, event)| is_shown(event));
         for (number, _) in of_decision.filter(|(number, _)| !shown.replaced.contains(number)) {
-            stands.insert(*number);
-            if !shown.elsewhere.contains(number) {
+            stands.entry(*number).or_default().insert(name);
+            if !shown.elsewhere.contains(number) && !shown.stopped.contains(number) {
                 on_the_way.insert(*number);
             }
         }
         unsure.extend(shown.unsure);
         elsewhere.extend(shown.elsewhere);
+        stopped.extend(shown.stopped);
+        against += usize::from(shown.is_against);
+        more += usize::from(shown.is_more);
     }
     let all = events.iter().filter(|event| is_shown(event)).count();
-    let standing = (events.iter().enumerate()).filter(|(number, _)| stands.contains(number));
+    // Of the cases of an event, one that did not leave the way is enough
+    let in_doubt = |found: &BTreeSet<usize>| found.difference(&on_the_way).count();
+    stopped = &stopped - &elsewhere;
     Standing {
         replaced: all - stands.len(),
-        events: standing.map(|(_, event)| *event).collect(),
         unsure: unsure.len(),
-        // Of the cases of an event, one that did not leave the way is enough
-        elsewhere: elsewhere.difference(&on_the_way).count(),
+        elsewhere: in_doubt(&elsewhere),
+        stopped: in_doubt(&stopped),
+        events: (stands.into_iter())
+            .filter_map(|(number, cases)| Some((*events.get(number)?, cases)))
+            .collect(),
+        against,
+        more,
     }
 }
 

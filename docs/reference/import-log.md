@@ -40,15 +40,15 @@ The log is OCEL 2.0 (Object-Centric Event Log) in JSON, or XES (eXtensible Event
 
 An attribute or name of blanks only counts as missing. If a XES event or trace has a name, time or `lifecycle:transition` twice, the first one is read. Names of activities, cases and attributes are compared exactly, capitals included.
 
-A value of an OCEL attribute that is no text, such as a number, is read as JSON writes it.
+A value of an OCEL attribute that is no text is read first and then written in its shortest form: `1.50` becomes `1.5`, and `1e3` becomes `1000.0`.
 
 **A time** has a form such as `2026-01-05T09:00:00+01:00`:
 
-- A space can stand for the `T`, and the marks between the parts of the date and of the time can be left out.
-- The time, or its minutes and seconds, can be missing: `2026-01-05` is midnight. A second can have up to nine decimals. Second 60 is read as 59.
-- The zone is `Z` or a difference from UTC. Without one, the time is read as UTC. The name of a zone can follow the difference, but not stand alone, as in `2026-01-05T09:00:00[Europe/Berlin]`.
+- A space can stand for the `T`, and blanks around the whole do not count. The marks can be left out in the whole date, the whole time, or both, as in `20260105T090000Z`.
+- The time, or its minutes and seconds, can be missing: `2026-01-05` is midnight. A second can have up to nine decimals, after a point or a comma. Second 60 is read as 59.
+- The zone is `Z` or a difference from UTC, and it needs a time before it. Without a zone, the time is read as UTC. The name of a zone can follow the difference, but not stand alone, as in `2026-01-05T09:00:00[Europe/Berlin]`.
 
-No other form is read, such as the number of a week or of a day in the year, or hour 24. The event then counts as one without a time.
+No other form is read, such as the number of a week or of a day in the year, or hour 24. The last day of the year 9999, which some systems write for "no end", is not read either. The event then counts as one without a time.
 
 **The process** comes from the records, which the [ontology](../../ontologies/business-process.ontology.yaml) describes. Its activities are the `process-activity` records that it names with `has-element`, and the name of an activity is the `name` of its `entity`. The README says [how a link names its target](../../README.md#check-everything).
 
@@ -99,46 +99,73 @@ A value counts if the split was reached with it. If a case has several values, e
 2. Otherwise they are put in the order of their times. Events of the same moment stay in the order of the log.
 3. In the second case, an event without a time keeps its place if the events of the case that have one already stand in the order of time in the log, and it stands between two of them. Otherwise it is passed over: steps 2 and 3 do not see it.
 
-**What an event after a value shows.** "Leads to" means by way of the flow, without passing the split on the way. If several activities of the process share a name, each statement in this list has to hold for all of them. If it holds for some only, it is open.
+**What an event after a value shows.** "Leads to" means by way of the flow, without passing the split on the way.
 
-- An event between the two values shows that the case **passed the split** if the split leads to its activity, and the activity of the first value does not.
-- Otherwise the activity of the next value decides. If the activity of the first value leads to it, or if that is open, the first value is replaced. If not, the first value counts, because only the split can have come between.
+- An event between the two values shows that the case **passed the split** if the split leads to its activity, and the activity of the first value does not. If several activities share the name of the event, each is judged by itself: all of them have to show it. If only some do, it is open. It is open as well if several activities share the name of the first value, and only some of them lead there.
+- Otherwise the activity of the next value decides. If the activity of the first value leads to it, the first value is replaced. It is replaced as well if that holds only for some of the activities with these names. If not, the first value counts, because only the split can have come between.
 - An event whose name is no activity of the process shows nothing.
 
 For example, a check runs before the split, and the split leads to a repair, which leads back to the check. Then `check, repair, check` in one case gives two decisions, and so does `check, check`, because the way back goes only by the split. If an exception of the check also leads straight back to the check, `check, check` gives one decision and one replaced value that is not sure, and `check, repair, check` still gives two.
 
-**Where the log does not show it,** the rule above still decides, but `notes` counts the first of the two values as not sure. Here "the split leads to a name" means that it leads to at least one activity with that name. The first value is not sure if:
+**Where the log does not show it,** the rule above still decides, but `notes` counts the first of the two values as not sure. Here "the split leads to a name" means that it leads to at least one activity with that name.
 
-- the process is not ordered. Then the flow says nothing, and every value but the last one of a case is replaced;
-- it counts, no event between the two shows the split, and the split does not lead to the name of the next value;
+The first value is always not sure if
+
+- the process is not ordered. Then the flow says nothing, and every value but the last one of a case is replaced; or
+- one of the two values has no time, or the time of the first is not before that of the next.
+
+If an event between the two shows the split, the first value is not sure if no such event lies between the two for certain. An event does so if its time is after the first value and before the next one. An event without a time does so if the events of the case that have one stand in the order of time in the log.
+
+If no event between the two shows the split, the first value is not sure if
+
+- it counts, and the split does not lead to the name of the next value;
 - it is replaced, and the split leads to the name of the next value;
+- it is replaced, and the activity of the first value leads only to some of the activities with the name of the next;
 - it is replaced, and it is open whether an event between the two shows the split;
-- it is replaced, and one of the two has no time, or the time of the first is not before that of the next;
-- it is replaced, and the split leads to the name of an event that was passed over anywhere in the case;
-- it is open whether the activity of the first value leads to that of the next.
+- it is replaced, and an event of the case at the very moment of one of the two shows the split, or leaves it open; or
+- it is replaced, and the split leads to the name of an event that was passed over anywhere in the case.
 
 **An event of several cases** is judged in each case. It counts if it counts in one of them, and it counts once. It is replaced only if it is replaced in all of them. It is not sure if it is not sure in one of them.
 
-### 3. Whether the case went another way
+### 3. What else looks wrong in a case
 
-A value that counts can still be followed by no decision. `notes` counts it if no event before the next value, or before the end of the case, shows the split, and at least one shows another way. That is an event of an activity
+The shares never change by this step. Each of these is only a line in `notes`, for a process that is ordered.
+
+**The case went on another way.** This is a value that counts, where no event before the next value, or before the end of the case, shows the split, and at least one shows another way. That is an event of an activity
 
 - to which the activity of the value leads,
-- to which the split does not lead, and which does not lead to the split, and
-- which does not run beside the decision. It runs beside it if a parallel or inclusive split comes after the activity of the value, one of its ways leads to the decision, and the activity is on another of its ways.
+- which does not lead to the split, and
+- which does not run beside the decision. It does if the activity of the value leads to a parallel or inclusive split, one way of that split has the event, and another way leads to the decision and, without passing it, not to the event. So this ends where the ways meet. The ways are the `followed-by` links of that split.
 
-If several activities share the name of the event, this has to be so for each of them, and each activity with the name of the value has to lead there. For the last point it is enough that the parallel or inclusive split comes after one of those.
+If several activities share the name of the event, this has to be so for each of them, and each activity with the name of the value has to lead there. For the last point it is enough that one of those leads to the parallel or inclusive split.
 
-If an event belongs to several cases, `notes` counts it only if this is so in every case where it counts. In a process that is not ordered, nothing is counted here. The shares never change by this step.
+**The case did not come to the decision.** This is the last value of a case, where no event after it shows the split or leaves it open, none shows another way, and an activity between the value and the split is missing. To see that, follow the flow from the activity of the value: through each activity that has an event at the moment of the value or later, or without a time, and through everything that is no activity. A parallel join lets through only if each step before it was reached to which the activity of the value leads. If this does not come to the split, `notes` counts the value. It does not if the split leads to the name of an event that was passed over.
+
+If the event of a value belongs to several cases, `notes` counts it only if one of these two is so in every case where the value counts. If the first one is so in at least one of them, it is counted there, and otherwise as the second.
+
+**The case passed the split more often than it has values.** The count is of logged values, not of decisions: `check, repair, check, go on` with a value at the first check only is one decision in `outcome_shares`, though the case decided twice. `notes` counts the cases where the events show more passes than there are values that count. A case without any value can be one of them.
+
+To count the passes, go through the events of the case in their order. Names that are no activity of the process are left out. An event shows a new pass if the split leads to every activity with its name, and
+
+- if there are events since the last pass, that one included: take the last of them that does not run beside this event. Each activity with its name has to lead to the split, and to no activity with the name of this event. If all run beside it, there is no new pass. Two events run beside each other if they lie on two different ways of one parallel or inclusive split. What several of its ways lead to lies on none of them.
+- if there is none, so at the first event of the case: no activity with its name can be reached from the start of the process without passing the split. The start is each step that no other step leads to. If there is no such step, there is no new pass.
+
+**The value says one way, and the case went another.** The way of an outcome begins at the step that its `target_id` names, and leads on without passing the split again. `notes` counts the cases where an event after a value shows the split, lies on the way of at least one outcome, and not on that of the outcome that the value stands for. If several activities share the name of the event, one of them on the way is enough.
+
+- The next value of the case is such an event too, if its time is after that of the value. Any other event has to lie between the two for certain, as in step 2.
+- Only the first pass after the value is looked at: the events from that pass to the one before the next pass. The passes are counted as above, beginning at the value.
+- If the split has no `followed-by` link to the step of one of its outcomes, no case is counted here.
 
 ### 4. Which outcome the value stands for
 
-Each outcome of the split is held against the value. The default outcome is the one with `is_default: true`.
+If the outcomes have tests, and the `work_outputs` of the activity name the `allowed_values` of the tested output, the value has to be the same as one of them. Otherwise it stands for no outcome, whatever the tests say. Nothing is guessed: `Agrees` is not `agrees`. If activities with the same name both give the output, a value that one of them allows is enough, and if one of them names no allowed values, any value is.
+
+Then each outcome of the split is held against the value. The default outcome is the one with `is_default: true`.
 
 - An outcome with a `test` is met if the test holds.
 - An outcome without a `test`, also the default one, is met if the value is its label. Blanks at the ends and capitals do not count.
 
-If exactly one outcome is met, it was taken. If none is met, the default outcome was taken, but only if every other outcome has a test, and the value can be compared in every test. In all other cases the value stands for no single outcome. The same is true if the event has the attribute more than once with a value. Such an event is left out of the shares, and `notes` counts it. In step 2 it is a value like any other, so it can replace an earlier one.
+If exactly one outcome is met, it was taken. If none is met, the default outcome was taken, but only if every other outcome has a test, and the value can be compared in every test. In all other cases the value stands for no single outcome. The same is true if the event has the attribute more than once with a value. An event with a value that is not allowed, or that stands for no single outcome, is left out of the shares, and `notes` counts it. In step 2 it is a value like any other, so it can replace an earlier one.
 
 | Operator | When the test holds |
 |---|---|
@@ -152,10 +179,10 @@ How a logged value is compared depends on what the test holds. Blanks at its end
 
 | The test holds | The logged value |
 |---|---|
-| A number | Has to be a number, such as `12`, `-3.5` or `1e3`. Two whole numbers are compared exactly, others as floating-point numbers of 64 bits |
+| A number | Has to be a number, such as `12`, `-3.5` or `1e3`. Two whole numbers are compared exactly, others as floating-point numbers of 64 bits. The words `inf` and `nan` are no numbers |
 | `true` or `false` | Has to be one of the two words, whatever its capitals. `less`, `greater` and `between` cannot be used |
-| A date, such as `2026-12-29` | Has to be a date, or a date and time. Then the date that is written in it counts, whatever the zone |
-| Any other text | Has to be the same text, capitals and blanks included. `less`, `greater` and `between` cannot be used |
+| A date, such as `2026-12-29` | Has to begin with a date in this form. A time that follows has to be one that can be read, but its zone is not looked at: the date counts as it is written |
+| Any other text | Has to be the same text, capitals and blanks included. A number or `true` in the log is compared as it is written. `less`, `greater` and `between` cannot be used |
 
 Otherwise the two cannot be compared, and the test does not hold.
 
@@ -168,11 +195,11 @@ The command stops with status 4 if:
 - two outcomes have the same label. Capitals and blanks at the ends make them different only if both outcomes have a `test`;
 - its tests compare more than one input;
 - no activity shows the decision, or, in a process that is not ordered, several give the tested value;
-- another activity of the process has the same name as one that shows it.
+- an activity that does not show the decision has the same name as one that does.
 
 ## The notes
 
-`notes` has one line for each of these that the log has. Each line has the number and what is counted, such as `2 events of no case, left out`. A line about a decision begins with its `entity_id`.
+`notes` has one line for each of these that the log has. A line that names values names the ten most frequent ones, and then how many others there are. The record holds these lines too, so look at the values before you share it. Each line has the number and what is counted, such as `2 events of no case, left out`. A line about a decision begins with its `entity_id`.
 
 | The line says | What is counted |
 |---|---|
@@ -189,9 +216,14 @@ The command stops with status 4 if:
 | `event of several cases, counted once` | Counted events of more than one case |
 | `event where … has no value, left out of its shares` | Counted events of step 1 without a value |
 | `event where … has a value that stands for no single outcome, left out of its shares` | Values that count by step 2, but stand for no single outcome by step 4 |
+| `event where … has a value that the records do not allow, left out of its shares: …` | Values that count by step 2, but are not allowed by step 4. Each value is named, with how often it came |
+| `case where only the default outcome is left, because no test names the value: …` | Cases where a value led to the default outcome only because no test was met. Each value is named, with how often it came. If the records name the allowed values, there is no such line |
 | `event whose value was given again before the decision, so only the last one counts` | Replaced values |
 | `event where the log does not show whether the decision was made before the value was given again` | Values that are not sure, replaced or not |
 | `event after which the case went on another way, so perhaps no decision was made` | Values of step 3 |
+| `event after which the log does not show that the case came to the decision, so perhaps none was made` | Values of step 3 |
+| `case that went on the way of another outcome than the value stands for` | Cases of step 3 |
+| `case that passed the decision more often than it has values, and only the values are counted` | Cases of step 3 |
 | `no event shows an outcome, so it has no shares` | Without a number: the decision was never made |
 
 ## The record

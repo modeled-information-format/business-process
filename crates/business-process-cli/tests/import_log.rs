@@ -306,7 +306,7 @@ mod import_log {
         Way { name: "no-gap", links: ["a d", "a", "b"], has: "", steps: THREE_STEPS, taken: [1, 1], note: "" },
         Way { name: "not-modeled", links: ["d", "d", ""], has: "weight", steps: TWO_STEPS, taken: [1, 1], note: UNSURE },
         Way { name: "after", links: ["d", "", "b"], has: "weight", steps: TWO_STEPS, taken: [1, 0], note: "" },
-        Way { name: "exception", links: ["", "d", ""], has: "exception", steps: &[("Weigh", "1")], taken: [1, 0], note: "" },
+        Way { name: "exception", links: ["", "d", ""], has: "exception", steps: &[("Weigh", "1")], taken: [1, 0], note: "does not show that the case came to the decision" },
     ];
 
     #[test]

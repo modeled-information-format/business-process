@@ -1,6 +1,8 @@
 //! Event logs: read as they are, and counted into the summary of a process run.
 
+mod case;
 mod error;
+mod flow;
 mod ocel;
 mod outcome;
 mod record;

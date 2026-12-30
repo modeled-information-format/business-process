@@ -65,7 +65,9 @@ class LogImport(unittest.TestCase):
     def test_the_tidepool_log_gives_the_hand_made_counts(self):
         want = yaml.safe_load((TIDEPOOL / "expected" / "log-summary.yaml").read_text())
         status, found = import_log(TIDEPOOL / "sources" / "release-log.ocel.json", TIDEPOOL / "records", *TIDEPOOL_QUESTION)
-        self.assertEqual((status, found["notes"]), (0, []))
+        # The same releases as in `without`: they went on after a decision that no event shows
+        more = "that passed the decision more often than it has values, and only the values are counted"
+        self.assertEqual((status, found["notes"]), (1, [f"REL-D2: 2 cases {more}", f"REL-D5: 1 case {more}"]))
         for lack, name in zip(found["without"], ("tagged_without_approval", "announced_without_verification"), strict=True):
             found[name] = [case.removeprefix("release-") for case in lack["cases"]]
         self.assertEqual({name: found[name] for name in want}, want)

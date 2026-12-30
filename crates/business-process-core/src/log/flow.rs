@@ -1,0 +1,329 @@
+//! Where the steps of a process lie, seen from one split.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::Event;
+use crate::Records;
+use crate::records::Record;
+use crate::rules::handlers;
+
+/// The steps that the flow leads to, by their number.
+type Steps = BTreeSet<usize>;
+
+/// The flow of a process, seen from one split.
+pub(super) struct Flow<'a> {
+    split: usize,
+    /// The name of each step that is an activity.
+    activities: Vec<Option<&'a str>>,
+    /// The steps that come straight after each step.
+    next: Vec<Vec<usize>>,
+    /// The steps that each step leads to without passing the split on the way.
+    leads: Vec<Steps>,
+    /// The joins that wait for every way that leads to them.
+    waiting: Steps,
+    forks: Vec<Fork>,
+    /// The first step of the way of each outcome. Empty if the records do not say it for all.
+    ways: BTreeMap<&'a str, usize>,
+    /// What a case can reach from the start of the process without passing the split.
+    from_start: Steps,
+    /// The activities of the process with each name. Empty for a process without an order.
+    places: BTreeMap<&'a str, Vec<usize>>,
+}
+
+/// A split where several ways are taken at once.
+struct Fork {
+    step: usize,
+    /// For each way, the steps on it that come without passing the decision.
+    on: Vec<Steps>,
+    /// For each way, the steps that are on no other one.
+    own: Vec<Steps>,
+}
+
+impl<'a> Flow<'a> {
+    /// The flow of the process with these parts. Steps that the process does not name count too,
+    /// so that a missing name does not cut the flow.
+    pub(super) fn new(
+        records: &'a Records,
+        parts: &[&'a Record],
+        split: &'a Record,
+        is_ordered: bool,
+    ) -> Self {
+        let all: Vec<&Record> = records.iter().collect();
+        let numbers: BTreeMap<&str, usize> = (all.iter().enumerate())
+            .map(|(number, record)| (record.path.as_str(), number))
+            .collect();
+        let number = |record: &&Record| numbers.get(record.path.as_str()).copied();
+        let follow = |record: &Record| -> Vec<usize> {
+            let to = records.targets(record, "followed-by");
+            to.iter().filter_map(number).collect()
+        };
+        let handlers = handlers(records);
+        let next: Vec<Vec<usize>> = (all.iter())
+            .map(|record| {
+                let handled = handlers.get(record.path.as_str()).into_iter().flatten();
+                let mut to = follow(record);
+                to.extend(handled.filter_map(number));
+                to
+            })
+            .collect();
+        let here = numbers.get(split.path.as_str()).copied().unwrap_or(0);
+        let is_gateway = |record: &Record, direction: &str, kinds: &[&str]| {
+            record.kind() == "decision-point"
+                && record.text("direction") == direction
+                && kinds.contains(&record.text("gateway_kind"))
+        };
+        let steps = || all.iter().copied().enumerate();
+        let forks = steps().filter(|(_, r)| is_gateway(r, "split", &["parallel", "inclusive"]));
+        let mut ways = BTreeMap::new();
+        for outcome in split.list("outcomes") {
+            let to = records.targets(split, "followed-by").into_iter();
+            let mut to = to.filter(|to| Some(to.id()) == outcome["target_id"].as_str());
+            if let (Some(label), Some(to)) = (outcome["label"].as_str(), to.next()) {
+                ways.extend(number(&to).map(|to| (label, to)));
+            }
+        }
+        if ways.len() < split.list("outcomes").len() {
+            ways.clear();
+        }
+        let mut places: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        for part in parts.iter().filter(|p| is_ordered && is_activity(p)) {
+            let of_name = places.entry(part.text("name")).or_default();
+            of_name.extend(number(part));
+        }
+        let led_to: Steps = next.iter().flatten().copied().collect();
+        let starts: Vec<usize> = (0..all.len()).filter(|n| !led_to.contains(n)).collect();
+        Self {
+            split: here,
+            activities: (all.iter())
+                .map(|record| is_activity(record).then(|| record.text("name")))
+                .collect(),
+            leads: next.iter().map(|to| reach(&next, to, here)).collect(),
+            waiting: (steps().filter(|(_, r)| is_gateway(r, "join", &["parallel"])))
+                .map(|(number, _)| number)
+                .collect(),
+            forks: forks
+                .map(|(step, r)| Fork::new(&next, step, &follow(r), here))
+                .collect(),
+            from_start: reach(&next, &starts, here),
+            next,
+            ways,
+            places,
+        }
+    }
+
+    /// The activities that an event can stand for: several if they share its name.
+    fn places(&self, event: &Event) -> &[usize] {
+        let places = self.places.get(event.activity.as_str());
+        places.map_or(&[], Vec::as_slice)
+    }
+
+    fn leads(&self, from: usize, to: usize) -> bool {
+        self.leads
+            .get(from)
+            .is_some_and(|led_to| led_to.contains(&to))
+    }
+
+    /// Whether the split leads to a step.
+    fn is_after(&self, step: usize) -> bool {
+        self.leads(self.split, step)
+    }
+
+    /// Whether the process has no order, or not this activity.
+    pub(super) fn is_unknown(&self, event: &Event) -> bool {
+        self.places(event).is_empty()
+    }
+
+    /// Whether the split leads to an activity with the name of the event.
+    pub(super) fn may_follow(&self, event: &Event) -> bool {
+        self.places(event).iter().any(|to| self.is_after(*to))
+    }
+
+    /// Whether one event leads to another without passing the split. `None` if that is so only
+    /// for some of the activities with their names.
+    pub(super) fn leads_to(&self, from: &Event, to: &Event) -> Option<bool> {
+        let leads = (self.places(to).iter())
+            .flat_map(|to| (self.places(from).iter()).map(|from| self.leads(*from, *to)));
+        all_or_none(leads)
+    }
+
+    /// Whether the split lies between two events, whatever way the case took. `None` if the names
+    /// of the activities leave it open.
+    pub(super) fn passes(&self, from: &Event, to: &Event) -> Option<bool> {
+        let shows = |to: &usize| {
+            let leads = self.places(from).iter().map(|from| self.leads(*from, *to));
+            match (self.is_after(*to), all_or_none(leads)) {
+                (false, _) | (_, Some(true)) => Some(false),
+                (true, Some(false)) => Some(true),
+                (true, None) => None,
+            }
+        };
+        let all: Vec<Option<bool>> = self.places(to).iter().map(shows).collect();
+        match all.first() {
+            Some(first) if all.iter().all(|one| one == first) => *first,
+            Some(_) => None,
+            None => Some(false),
+        }
+    }
+
+    /// Whether the case went on where a way leads that does not pass the split.
+    pub(super) fn goes_elsewhere(&self, from: &Event, to: &Event) -> bool {
+        let is_beside = |to: usize| {
+            (self.places(from).iter()).any(|from| {
+                (self.forks.iter())
+                    .any(|f| self.leads(*from, f.step) && f.has_beside(to, self.split))
+            })
+        };
+        let mut places = self.places(to).iter();
+        self.leads_to(from, to) == Some(true)
+            && places.all(|to| !self.leads(*to, self.split) && !is_beside(*to))
+    }
+
+    /// Whether an event shows that the case passed the split once more, after the events `since`
+    /// the last time. The last of them that does not run beside this one decides. Without such
+    /// events, the start of the process does.
+    pub(super) fn is_new_pass(&self, since: &[&Event], event: &Event) -> bool {
+        let places = self.places(event);
+        if places.is_empty() || !places.iter().all(|to| self.is_after(*to)) {
+            return false;
+        }
+        if since.is_empty() {
+            return !self.from_start.is_empty()
+                && !places.iter().any(|to| self.from_start.contains(to));
+        }
+        let mut earlier = since
+            .iter()
+            .rev()
+            .filter(|one| !self.are_beside(one, event));
+        earlier.next().is_some_and(|last| {
+            let mut last = self.places(last).iter();
+            last.all(|from| {
+                self.leads(*from, self.split) && !places.iter().any(|to| self.leads(*from, *to))
+            })
+        })
+    }
+
+    /// Whether two events run at the same time on two ways of a fork.
+    fn are_beside(&self, one: &Event, other: &Event) -> bool {
+        let others = self.places(other);
+        (self.places(one).iter()).any(|one| {
+            let is_beside = |other: &usize| self.forks.iter().any(|f| f.are_beside(*one, *other));
+            others.iter().any(is_beside)
+        })
+    }
+
+    /// Whether the way of the outcome with this label leads to an event. Yes if the records do not
+    /// say which way it takes, or if no way leads there.
+    pub(super) fn is_on_way(&self, label: &str, event: &Event) -> bool {
+        let is_on = |way: usize| {
+            let mut places = self.places(event).iter();
+            places.any(|to| *to == way || (way != self.split && self.leads(way, *to)))
+        };
+        let (mut own, mut any) = (self.ways.is_empty(), false);
+        for (of, way) in &self.ways {
+            any |= is_on(*way);
+            own |= *of == label && is_on(*way);
+        }
+        own || !any
+    }
+
+    /// Whether the case can have reached the split after an event, if it did only the activities
+    /// with these names.
+    pub(super) fn is_reached(&self, from: &Event, done: &BTreeSet<&str>) -> bool {
+        let mut reached: Steps = self.places(from).iter().copied().collect();
+        let on_the_way: Steps = (reached.iter().filter_map(|step| self.leads.get(*step)))
+            .flatten()
+            .copied()
+            .collect();
+        loop {
+            let has = |step: usize| {
+                let is_done = |name: &&str| done.contains(name);
+                self.activities
+                    .get(step)
+                    .is_some_and(|name| name.as_ref().is_none_or(is_done))
+                    && (!self.waiting.contains(&step)
+                        || self.has_every_way(step, &on_the_way, &reached))
+            };
+            let after = reached
+                .iter()
+                .filter_map(|step| self.next.get(*step))
+                .flatten();
+            let new: Vec<usize> = (after.copied())
+                .filter(|step| !reached.contains(step) && has(*step))
+                .collect();
+            if new.is_empty() || reached.contains(&self.split) {
+                return reached.contains(&self.split);
+            }
+            reached.extend(new);
+        }
+    }
+
+    /// Whether each of the steps before a join that lie `on_the_way` was reached.
+    fn has_every_way(&self, join: usize, on_the_way: &Steps, reached: &Steps) -> bool {
+        let is_before = |step: &&usize| self.next.get(**step).is_some_and(|to| to.contains(&join));
+        let mut before = on_the_way.iter().filter(is_before);
+        before.all(|step| reached.contains(step))
+    }
+}
+
+impl Fork {
+    fn new(next: &[Vec<usize>], step: usize, ways: &[usize], split: usize) -> Self {
+        let on_way = |way: usize, end: usize| {
+            // Nothing after the end belongs to the way, so not after its first step either
+            reach(next, &[way], end)
+        };
+        let whole: Vec<Steps> = ways.iter().map(|way| on_way(*way, step)).collect();
+        let is_own = |place: usize, one: usize| {
+            let mut others = whole
+                .iter()
+                .enumerate()
+                .filter(|(other, _)| *other != place);
+            others.all(|(_, other)| !other.contains(&one))
+        };
+        Self {
+            step,
+            on: ways.iter().map(|way| on_way(*way, split)).collect(),
+            own: (whole.iter().enumerate())
+                .map(|(place, all)| {
+                    (all.iter().copied())
+                        .filter(|s| is_own(place, *s))
+                        .collect()
+                })
+                .collect(),
+        }
+    }
+
+    /// Whether a step is on one of the ways, while another way leads to the split, and to the step
+    /// only by way of it. Where the ways meet again before the split, this ends.
+    fn has_beside(&self, step: usize, split: usize) -> bool {
+        self.on.iter().any(|way| way.contains(&step))
+            && (self.on.iter()).any(|way| way.contains(&split) && !way.contains(&step))
+    }
+
+    /// Whether two steps are on two ways that are taken at the same time.
+    fn are_beside(&self, one: usize, other: usize) -> bool {
+        let way_of = |step: usize| self.own.iter().position(|way| way.contains(&step));
+        matches!((way_of(one), way_of(other)), (Some(one), Some(other)) if one != other)
+    }
+}
+
+fn is_activity(record: &Record) -> bool {
+    record.kind() == "process-activity"
+}
+
+/// These steps and all that they lead to. The steps after `end` are found only by another way.
+fn reach(next: &[Vec<usize>], from: &[usize], end: usize) -> Steps {
+    let mut seen = Steps::new();
+    let mut todo = from.to_vec();
+    while let Some(step) = todo.pop() {
+        if seen.insert(step) && step != end {
+            todo.extend(next.get(step).into_iter().flatten());
+        }
+    }
+    seen
+}
+
+/// What all of these say, or `None` if they differ. Nothing says no.
+fn all_or_none(mut all: impl Iterator<Item = bool>) -> Option<bool> {
+    let first = all.next().unwrap_or(false);
+    all.all(|one| one == first).then_some(first)
+}
