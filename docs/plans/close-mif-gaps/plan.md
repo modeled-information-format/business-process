@@ -7,7 +7,7 @@ title: "Capture business processes in MIF, and close the tool gaps that stand in
 
 # Capture business processes in MIF, and close the tool gaps that stand in the way
 
-**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7 and ontology 0.2.0 are merged, but not released. The shared cases are built. Last changed 2026-12-29.
+**Status:** Phase 1 started on 2026-12-29. The release that `mif-rs` waited for, v0.21.0, was published that day. `ontologies` 155, `MIF` 424, the first parts of `business-process` 7 and ontology 0.2.0 are merged, but not released. The shared cases are built. Phase 2 starts before Phase 1 is finished, with the log import and the extraction. Last changed 2026-12-29.
 
 How the work is coordinated, reported and reviewed is in [How the plans are carried out](../execution.md).
 
@@ -19,7 +19,7 @@ How the work is coordinated, reported and reviewed is in [How the plans are carr
 - **MIF tools:** close the gaps, each in the tool's own repository.
 - **Process system:** build the capture, records, exchange and automation in the private `business-process` repository.
 
-**Each phase ends with something you can do with a process.** It holds the work of both tracks for that result, with one stack for each repository, or several where a part has to wait for another repository.
+**Each phase ends with something you can do with a process.** It holds the work of both tracks for that result, with one stack for each repository, or several where a part has to wait for another repository or two parts are built at the same time.
 
 Gaps that a process system does not need are in [a separate plan](../other-mif-gaps/plan.md). The designs are proposals for you to change.
 
@@ -31,7 +31,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 2. **Tests** give the same answer every time: invented data, fixed clock and seeds, sorted output, and no network. Whole files are compared byte for byte with a committed expected file. Coverage is at least 90%.
 3. **Validations** check real artifacts: every record, ontology, release and exported file, against its schema and its rules.
 4. **Evaluations** cover what a test cannot, such as search quality and model output. Code scores them against fixed answers. Targets are set before the first scored run, one set of cases is used for tuning, and another gives the reported result.
-5. **Model output varies, so it is held in two ways.** Recorded outputs are scored in every run, so the result never changes. A separate command runs the live model a fixed number of times, scores each run with the same code, and reports the worst run as well as the average.
+5. **Model output varies, so it is held in two ways.** Recorded outputs are scored in every run, so the result never changes. A separate command runs the live model a fixed number of times, scores each run with the same code, and reports the worst run as well as the average. For the extraction in Phase 2, an assistant makes these runs with the skill, and a script scores what they give.
 6. **The checks are checked.** Each one is given a planted fault and must report it. An empty input or a missing tool fails.
 7. **One command** in each repository runs all of this except the live model runs.
 
@@ -50,7 +50,7 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
   2. **Generated files:** all 30 JSON-LD files are made again with the current generator, in a part of their own. A test then notices an outdated file, and CI also checks the index.
   3. **Undefined names:** `validate-ontologies.py` reports a trait or link end that the chain does not define.
   4. **`mif-docs` traits:** it uses `documented` and `versioned` but does not extend `shared-traits`, which defines them. Without this, the new checker would report every document type that uses them.
-- **`mif-rs`**
+- **`mif-rs`:** the work builds on the crate `mif-resolve` (`mif-rs` 332), which finds what an identifier names. The release of v0.22.0 waits for both.
   1. **Model:** load traits and namespaces, and combine relationships by the rules above.
   2. **Document check:** type, values, trait fields, base type, namespace and ontology version. An undefined attribute is a warning, or an error in strict mode.
   3. **Link check** over a set of documents: undeclared links, forbidden ends and missing targets. A subtype is allowed wherever its parent is.
@@ -82,9 +82,15 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 
 **You can then:** turn interviews, documents, logs and desktop samples into records that show their evidence and where the sources disagree.
 
-**The real process is how MIF work gets released,** from an idea to a published release in this organization. The organization's owner owns it. It starts here and stays through every later phase. Its documents and GitHub records already exist.
+**It starts before Phase 1 is finished** (Owner, 2026-12-29)**:** the log import and the extraction begin at the same time, each with a fork and a stack of its own. Neither needs the work that is left in `mif-rs`.
 
-**Its limits:** it is software work, so it says less about ordinary office processes. The research advises asking at least two people in each role, and here one person may hold most of them.
+**The real process is how MIF work gets released,** from an idea to a published release in this organization. The organization's owner owns it. It starts here and stays through every later phase. It is captured from its documents and logs only, without interviews (Owner, 2026-12-29). These already exist, and the GitHub records are its logs.
+
+**Its limits:** it is software work, so it says less about ordinary office processes. The research advises asking at least two people in each role, but this organization has one developer. So two things stay open:
+- **Steps that are written down nowhere stay invisible.** Neither a document nor a log shows them, and the records cannot say what is missing.
+- **Nobody who does the work has confirmed the records,** unless you read them back. Until then, no element may have one of the two "confirmed" levels of evidence.
+
+Interviews and desktop samples are therefore tested on invented material only.
 
 **MIF tools**
 - **`mif-docs-plugin`**
@@ -93,10 +99,10 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
   1. **Process diagram:** drawn from the records' links, so that people can confirm a drawing as well as sentences.
 
 **Process system**
-1. **Evidence extractor** for interviews and documents. Each draft element has an exact quote and its place. Repeat runs are compared, and a report shows what no source covers.
+1. **Evidence extractor** for interviews and documents: a skill that works in any assistant, not only in Claude (Owner, 2026-12-29). Scripts do all that must be exact, such as finding each quote. No program calls a model with an API key. Each draft element has an exact quote and its place. Repeat runs are compared, and a report shows what no source covers.
 2. **Log import** from OCEL 2.0 and XES to run summaries, with counts and shares calculated by code. The log stays outside MIF.
 3. **Desktop samples:** import short recordings whose start and end the worker marks.
-4. **Comparison:** differences between what people say, documents state and logs show become `source-disagreement` records.
+4. **Comparison:** differences between what people say, documents state and logs show become `source-disagreement` records. For the real process, these are differences between documents and logs.
 5. **Read-back:** short plain sentences for the people who do the work to correct. Each record then says which roles confirmed it, so that a checker can hold the two "confirmed" levels of evidence to it. Today only a process definition has a field for a confirming role, `confirmed_by_role`, and it holds one role.
 
 **Tests**
@@ -107,14 +113,14 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - Diagram: its text form is compared with an expected file. It holds every element and link of the records, and nothing else.
 
 **Evaluations**
-- **Extraction:** invented process texts with the correct elements marked. Code scores the share found and the share correct.
+- **Extraction:** invented process texts with the correct elements marked. Code scores the share found and the share correct. The target is 90 percent for each, in the worst of the repeated runs (Owner, 2026-12-29). If it is missed, the result comes to you before the skill is used on the real process. As a comparison, one published test of GPT-4o found 77 percent of the true elements, and 68 percent of what it extracted was correct.
 - **Drift:** each text also has a version with a step moved, removed or replaced. Code checks whether the change was kept. The target is every change kept.
 - **Document skill:** cases in the `evals.json` form that `mif-docs-plugin` already uses, limited to its `deterministic_checks`.
 
 **Validations**
 - Every extracted record passes the Phase 1 checks, starts as a draft, and has evidence.
 
-**Phase result:** the people who do the work confirm the record, or its open disagreements are visible. Texts with a step changed on purpose keep the change.
+**Phase result:** the real process is recorded as its documents and logs show it, and where they disagree is visible. This does not show that the record is complete, or that the people who do the work agree with it. Only your own read-back can confirm it. Texts with a step changed on purpose keep the change.
 
 ## Phase 3: Ask questions of the process graph
 
@@ -216,8 +222,9 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 
 ## Where one track waits for the other
 
-- **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`, which is merged. The check of each record against its ontology in Rust needs the `mif-rs` check, and that check needs the `MIF` rules.
+- **Phase 1:** ontology 0.2.0 needs `technology` from `ontologies`, which is merged. The check of each record against its ontology in Rust needs the `mif-rs` check, and that check needs the `MIF` rules and the crate from `mif-rs` 332.
 - **Phase 1:** the shared cases in `MIF` come before `mif-rs` 325, which is tested against them. They are merged.
+- **Phase 2:** the log import and the extraction wait for nothing. Their records are held to the two checkers of Phase 1 that are merged.
 - **Phase 3:** the process graph needs the `MIF` and `mif-rs` work.
 - **Phase 4:** the DMN export needs the structured conditions from Phase 1.
 - **Phase 5:** automation needs the structured conditions from Phase 1 and the index age from Phase 3.
@@ -246,7 +253,9 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - **A new version of a process** (Owner, 2026-12-29)**:** the same record with a higher version. The check for automations made from an older version stays.
 - **Approval of automated actions** (Owner, 2026-12-29)**:** each automation record must have an `approval` entry, and it may say that none is needed.
 - **Mappings:** a field in the MIF format.
-- **Real process:** how MIF work gets released.
+- **Real process:** how MIF work gets released, captured from documents and logs only, without interviews.
+- **Start of Phase 2:** before Phase 1 is finished, with the log import and the extraction at the same time.
+- **Extraction:** a skill for any assistant, with scripts for all that must be exact. Its target is 90 percent found and 90 percent correct in the worst of the repeated runs.
 - **Process diagram:** in Phase 2.
 - **`mif-release`:** experimental, so it is out of both plans, and nothing depends on it.
 
@@ -257,4 +266,4 @@ Nothing counts as built until its tests, evaluations and validations pass. They 
 - **When the work of the [other plan](../other-mif-gaps/plan.md) is done,** before, between or after these phases.
 - **What carries out an automated workflow** in Phase 5: which program starts each step, waits for approvals and records what happened. Settled with you before Phase 5 begins.
 - **The licences** of the BPMN, DMN and OCEL schemas, and **the independent BPMN tool** that opens the exported files. Both are needed for Phase 4.
-- **Target scores** for extraction, search and agent runs. They are settled with you before the first scored run of each. One published test of GPT-4o found 0.77 of the true elements, and 0.68 of what it extracted was correct. That is a comparison, not a target. Quotes, kept changes and refused actions already have a target of every case.
+- **Target scores** for search and agent runs. They are settled with you before the first scored run of each. Quotes, kept changes and refused actions already have a target of every case.
