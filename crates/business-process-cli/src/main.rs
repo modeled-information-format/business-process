@@ -3,6 +3,7 @@
 mod ask;
 mod compare;
 mod export_github;
+mod graph;
 mod import_desktop;
 mod import_log;
 mod read_back;
@@ -96,6 +97,19 @@ enum Command {
     /// it, 2 wrong use, 4 what was asked for is not there or a record could not be read, 5 writing
     /// the result failed.
     Ask(ask::Ask),
+    /// Writes the records of a folder as one RDF graph in N-Triples, through their JSON-LD. The records are checked
+    /// first, as `check` does, and if it finds a problem there is no graph. The same records give the same bytes.
+    /// A last line on the error output has the numbers.
+    ///
+    /// Exit status: 0 done, 1 the check found problems and there is no graph, or the graph lacks what the
+    /// error output names, 2 wrong use, 3 the file for the graph is already there, 4 a record, an ontology or
+    /// the mappings could not be used, 5 writing the result failed.
+    Graph(graph::Graph),
+    /// Prints the JSON-LD context of an ontology: the address in RDF of each attribute and link that its records can
+    /// have. It goes after the context of MIF, which knows none of them.
+    ///
+    /// Exit status: 0 done, 2 wrong use, 4 the ontologies could not be used, 5 writing the result failed.
+    Context(graph::Context),
     /// Reads the pull requests, workflow runs and releases of GitHub repositories, and writes them
     /// as an event log that import-log can count. It only reads from GitHub, through the `gh`
     /// program and the account that it is signed in with. It names what it left out.
@@ -158,6 +172,8 @@ fn main() -> ExitCode {
         },
         Command::ReadBack(read_back) => read_back.run(),
         Command::Ask(ask) => ask.run(),
+        Command::Graph(graph) => return graph.run(),
+        Command::Context(context) => context.run(),
         Command::ExportGitHub(export) => export.run(),
     };
     match result {

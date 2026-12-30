@@ -1,7 +1,7 @@
 //! Checks a set of MIF process records as a process, which no single record can show, and counts
 //! event logs into run summaries. It also makes such a log from GitHub
 //! records, turns short desktop samples into evidence, compares the sources of a process, tells it in plain sentences,
-//! and answers questions about it.
+//! answers questions about it, and turns it into an RDF graph.
 
 mod compare;
 mod desktop;
@@ -10,6 +10,7 @@ mod error;
 mod evidence;
 mod flow;
 mod github;
+mod graph;
 mod log;
 mod ontology;
 mod outcomes;
@@ -27,6 +28,7 @@ pub use error::CheckError;
 pub use evidence::{Strength, evidence_strength};
 pub use flow::{Flow, Gateway, Step};
 pub use github::{Answer, GitHub, GitHubError, GitHubLog, Repository, export_github};
+pub use graph::{Graph, GraphError, graph, ontology_context};
 pub use log::{EventLog, LogError, Question, RunRecord, Summary};
 pub use ontology::check_records;
 pub use query::{Found, Query, QueryError, Who, ask};

@@ -13,9 +13,9 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `docs/plans/execution.md` | [How the plans are carried out](docs/plans/execution.md): forks, reports and reviews |
 | `docs/plans/gap-tracing.md` | [Where each researched gap is closed](docs/plans/gap-tracing.md): every gap and its epic. A draft |
 | `docs/plans/other-mif-gaps/` | The [plan](docs/plans/other-mif-gaps/plan.md) for the other MIF gaps the research found. A draft |
-| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, what [`compare`](docs/reference/compare.md) finds, what [`read-back`](docs/reference/read-back.md) tells, what [`ask`](docs/reference/ask.md) answers, and what [`export-github`](docs/reference/export-github.md) writes, and how. What [`import-desktop`](docs/reference/import-desktop.md) reads, refuses and writes. Also [where the two checkers differ](docs/reference/two-checkers.md) |
+| `docs/reference/` | What each figure of [`import-log`](docs/reference/import-log.md) counts, what [`compare`](docs/reference/compare.md) finds, what [`read-back`](docs/reference/read-back.md) tells, what [`ask`](docs/reference/ask.md) answers, what [`graph`](docs/reference/graph.md) writes, and what [`export-github`](docs/reference/export-github.md) writes, and how. What [`import-desktop`](docs/reference/import-desktop.md) reads, refuses and writes. Also [where the two checkers differ](docs/reference/two-checkers.md) |
 | `findings/` | The 15 main findings, one MIF document each |
-| `ontologies/` | The draft `business-process` ontology and its mappings to outside vocabularies |
+| `ontologies/` | The draft `business-process` ontology, its mappings to outside vocabularies, and the JSON-LD contexts that give its names an address |
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `processes/mif-release/` | The first real process: [how MIF work gets released](processes/mif-release/README.md), taken from two sets of documents, with the counts of twelve releases. Drafts that nobody has confirmed |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
@@ -241,6 +241,16 @@ cargo run --quiet -- ask affects examples/supplier-invoice --element RULE-1 --fo
 ```
 
 Each answer names the records that it comes from. It also says what they leave open, and what `check` finds wrong with them: the status is then 1. [What ask answers](docs/reference/ask.md) has every question, option and status.
+
+## Turn the records into a graph
+
+`business-process graph` writes the records as one RDF graph in N-Triples, for any program that reads RDF:
+
+```bash
+cargo run --quiet -- graph examples/supplier-invoice --mappings ontologies/business-process.mappings.ttl --out graph.nt
+```
+
+It checks the records first. Every attribute and link has an address, and the same records give the same bytes. [What graph and context write](docs/reference/graph.md) has the addresses, the options and the statuses.
 
 ## Make an event log from GitHub records
 

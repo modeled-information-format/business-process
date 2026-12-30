@@ -6,8 +6,8 @@
 # relatedMatch: connected, not the same.
 # Term names were checked on 2026-12-29 against P-Plan 1.3 and PKO 2.0.0 (its class
 # list was read as a summary), and against the W3C PROV-O and ORG files.
-# The addresses name the definitions in the ontology. A link in a record has the
-# address https://mif-spec.dev/ns/<name>, so translate it before you use a mapping.
+# The addresses are those that `business-process graph` gives to the types and links of
+# the records, so the mappings can be added to a graph as they are.
 # BPMN, DMN, and OCEL publish no term addresses that were checked, so they are
 # named in notes. Nothing is copied from any of these vocabularies.
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
@@ -16,7 +16,7 @@
 @prefix pko: <https://w3id.org/pko#> .
 @prefix org: <http://www.w3.org/ns/org#> .
 @prefix type: <https://mif-spec.dev/ns/entityType/> .
-@prefix rel: <https://mif-spec.dev/ns/relationship/> .
+@prefix rel: <https://mif-spec.dev/ns/ontology/business-process/relationship/> .
 
 type:process-definition skos:closeMatch pplan:Plan, pko:Procedure ;
     skos:note "BPMN: Process." .
