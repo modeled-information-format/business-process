@@ -30,6 +30,8 @@ impl Kind {
 pub(super) struct NewEvent<'a> {
     pub(super) id: String,
     pub(super) activity: &'a str,
+    /// Its place among the events of the same second: a review comes before the merge.
+    pub(super) rank: u8,
     pub(super) time: &'a Value,
     /// The address of the page that shows it.
     pub(super) source: &'a str,
@@ -41,8 +43,8 @@ pub(super) struct NewEvent<'a> {
 #[derive(Debug, Default)]
 pub struct GitHubLog {
     objects: BTreeMap<String, Kind>,
-    /// By time and then by id, so that the same records give the same log.
-    events: BTreeMap<(Timestamp, String), Value>,
+    /// By time, rank and id, so that the same records give the same log.
+    events: BTreeMap<(Timestamp, u8, String), Value>,
     /// The attributes of each activity.
     types: BTreeMap<String, BTreeSet<&'static str>>,
     left_out: BTreeMap<&'static str, usize>,
@@ -76,7 +78,7 @@ impl GitHubLog {
                 .map(|id| json!({"objectId": id, "qualifier": self.qualifier(id)}))
                 .collect::<Value>(),
         });
-        self.events.insert((time, event.id), written);
+        self.events.insert((time, event.rank, event.id), written);
     }
 
     fn qualifier(&self, object: &str) -> &'static str {

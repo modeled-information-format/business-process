@@ -223,7 +223,9 @@
      "login": "invented-1",
      "type": "User"
     },
-    "html_url": "https://github.com/tidepool/tidepool/actions/runs/92"
+    "html_url": "https://github.com/tidepool/tidepool/actions/runs/92",
+    "workflow_id": 1,
+    "path": ".github/workflows/ci.yml"
    },
    {
     "id": 93,
@@ -242,11 +244,13 @@
      "login": "invented-1",
      "type": "User"
     },
-    "html_url": "https://github.com/tidepool/tidepool/actions/runs/93"
+    "html_url": "https://github.com/tidepool/tidepool/actions/runs/93",
+    "workflow_id": 1,
+    "path": ".github/workflows/ci.yml"
    },
    {
     "id": 90,
-    "name": "Release",
+    "name": "Invented run by invented-1",
     "event": "push",
     "head_branch": "v1.1.0",
     "head_sha": "c3",
@@ -261,7 +265,9 @@
      "login": "invented-1",
      "type": "User"
     },
-    "html_url": "https://github.com/tidepool/tidepool/actions/runs/90"
+    "html_url": "https://github.com/tidepool/tidepool/actions/runs/90",
+    "workflow_id": 2,
+    "path": ".github/workflows/release.yml"
    },
    {
     "id": 91,
@@ -280,7 +286,9 @@
      "login": "invented-1",
      "type": "User"
     },
-    "html_url": "https://github.com/tidepool/tidepool/actions/runs/91"
+    "html_url": "https://github.com/tidepool/tidepool/actions/runs/91",
+    "workflow_id": 1,
+    "path": ".github/workflows/ci.yml"
    },
    {
     "id": 80,
@@ -299,13 +307,15 @@
      "login": "invented-1",
      "type": "User"
     },
-    "html_url": "https://github.com/tidepool/tidepool/actions/runs/80"
+    "html_url": "https://github.com/tidepool/tidepool/actions/runs/80",
+    "workflow_id": 1,
+    "path": ".github/workflows/ci.yml"
    }
   ]
  },
  "repos/tidepool/tidepool/actions/runs/90/attempts/1": {
   "id": 90,
-  "name": "Release",
+  "name": "Invented run by invented-1",
   "event": "push",
   "head_branch": "v1.1.0",
   "head_sha": "c3",
@@ -320,6 +330,20 @@
    "login": "invented-1",
    "type": "User"
   },
-  "html_url": "https://github.com/tidepool/tidepool/actions/runs/90"
+  "html_url": "https://github.com/tidepool/tidepool/actions/runs/90",
+  "workflow_id": 2,
+  "path": ".github/workflows/release.yml"
+ },
+ "repos/tidepool/tidepool/actions/workflows?per_page=100&page=1": {
+  "workflows": [
+   {
+    "id": 1,
+    "name": "CI"
+   },
+   {
+    "id": 2,
+    "name": "Release"
+   }
+  ]
  }
 }

@@ -5,7 +5,7 @@
 mod export_github {
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
-    use std::process::Command;
+    use std::process::{Command, Output};
 
     use serde_json::Value;
 
@@ -34,6 +34,15 @@ cat "$file"
             std::fs::write(folder.join("answers").join(file), answer.to_string()).unwrap();
         }
         folder
+    }
+
+    fn command(folder: &Path, path: &str, since: &str, out: &str) -> std::io::Result<Output> {
+        Command::new(env!("CARGO_BIN_EXE_business-process"))
+            .current_dir(folder)
+            .env("PATH", path)
+            .args(["export-github", "--since", since, "--out", out])
+            .args(["--repo", REPOSITORY])
+            .output()
     }
 
     fn run(folder: &Path, says: &str, repository: &str) -> (Option<i32>, String, String) {
@@ -106,10 +115,36 @@ cat "$file"
             assert!(err.contains(expected), "{err}");
             assert!(!folder.join("log.json").exists());
         }
+        // Only this folder, because the computer may have a gh of its own
         std::fs::remove_file(folder.join("gh")).unwrap();
-        std::fs::create_dir(folder.join("gh")).unwrap();
-        let (code, _, err) = run(&folder, "", REPOSITORY);
+        let done = command(
+            &folder,
+            &folder.display().to_string(),
+            "2026-03-01",
+            "log.json",
+        );
+        let done = done.unwrap();
+        let (code, err) = (done.status.code(), String::from_utf8(done.stderr).unwrap());
         assert_eq!(code, Some(4));
         assert!(err.contains("gh could not be started"), "{err}");
+    }
+
+    #[test]
+    fn what_cannot_work_is_said_before_anything_is_read() {
+        let folder = folder("early");
+        for (since, out, code, expected) in [
+            (
+                "2026-03-01",
+                "none/log.json",
+                5,
+                "the folder of 'none/log.json' is not there",
+            ),
+            ("9999-12-31", "log.json", 2, "is out of range"),
+        ] {
+            let done = command(&folder, "", since, out).unwrap();
+            let err = String::from_utf8(done.stderr).unwrap();
+            assert_eq!(done.status.code(), Some(code), "{err}");
+            assert!(err.contains(expected), "{err}");
+        }
     }
 }

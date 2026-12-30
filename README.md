@@ -177,22 +177,23 @@ It needs the [`gh` program](https://cli.github.com), and uses the account that `
 | `Review the pull request` | When the review was submitted | `result`, `by`, `by_author` |
 | `Merge the pull request` | When it was merged | |
 | `Close the pull request without a merge` | When it was closed | |
-| `Run the workflow <name>` | The last change of the run, which is when it ended. One event for each attempt | `result`, `trigger`, `attempt`, `started` |
+| `Run the workflow <name>`, or the name of its file if GitHub no longer has the workflow | The last change of the run, which is when it ended. One event for each attempt | `result`, `trigger`, `attempt`, `started` |
 | `Publish the release` | When it was published | `prerelease` |
 
 Each event also has its `repository`, and in `source` the address of the page that shows it, so that evidence can point there.
 
-The objects are pull requests, workflow runs and releases. Use one of them as the case, for example `import-log <file> --case-type release`. A pull request belongs to the release that first holds its merge. A workflow run belongs to a pull request if it ran on its last commit or on its merge, and to a release if its tag started the run.
+The objects are pull requests, workflow runs and releases. Use one of them as the case, for example `import-log <file> --case-type release`. A pull request belongs to the first published release that holds its merge. A workflow run belongs to a pull request if it ran on its last commit or on its merge, and to a release if its tag or its publication started the run.
 
-**Names stay out.** The log has no logins, names, titles, or names of branches. `by` says only `person`, `program` or `unknown`, and `by_author` whether the author reviewed their own pull request. An address still holds the name of the owner of the repository, which can be a person, and leads to a page that shows names.
+**Names stay out.** The log has no logins, names, titles, or names of branches. `by` says only `person`, `program` or `unknown`, and `by_author` whether the author reviewed their own pull request, or `unknown` if GitHub no longer has one of the accounts. An address still holds the name of the owner of the repository, which can be a person, and leads to a page that shows names.
 
-**What the log leaves out.** The command names what it met and left out, and then the exit status is 1, otherwise 0: draft releases, reviews that are not submitted, runs that have not finished, earlier attempts that GitHub no longer has, events without a time, and releases that GitHub cannot compare with the one before. It does not name these, because it never reads them:
+**What the log leaves out.** The command names what it met and left out, and then the exit status is 1, otherwise 0: draft releases, reviews that are not submitted, runs that have not finished, earlier attempts that GitHub no longer has, events without a time, and releases whose pull requests are not known, because it is the first one or GitHub cannot compare it with the one before. It does not name these, because it never reads them:
 
 - Who merged or closed a pull request.
 - Comments, single commits, issues and labels.
+- That a pull request was closed and opened again, or that a review was dismissed later. Such a review has the result `dismissed`, at the time when it was submitted.
 - Approvals of deployments, and the jobs inside a run.
 - Runs that were created before `--since` and ran again later.
 - Runs that GitHub has already deleted. It keeps them for a limited time, so export the log before that time is over.
 - What changes while the command reads.
 
-If GitHub refuses a request, for example because the account has used up its requests for the hour, the command stops with status 5 and writes no log, because its counts would be wrong. Each repository takes a request for every 100 pull requests, runs and releases, and one more for each pull request, release and earlier attempt. Status 2 means wrong use, 3 that the file is already there, and 4 that `gh` could not be started.
+If GitHub refuses a request, for example because the account has used up its requests for the hour, the command stops with status 5 and writes no log, because its counts would be wrong. Each repository takes a request for every 100 pull requests, runs and releases, one more for each pull request, release and earlier attempt, and one for the names of its workflows. Status 5 also means that writing failed. If only the output could not be written, for example to a closed pipe, the log is there all the same. Status 2 means wrong use, 3 that the file is already there, and 4 that `gh` could not be started.

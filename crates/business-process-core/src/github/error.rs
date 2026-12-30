@@ -25,6 +25,14 @@ pub enum GitHubError {
     /// The account has made all the requests that GitHub allows for now.
     #[error("GitHub allows no more requests for now")]
     Limit,
+    /// GitHub could not make the answer, for example because it is too large.
+    #[error("GitHub could not make '{path}': {reason}")]
+    Failed {
+        /// What was asked for.
+        path: String,
+        /// What `gh` said.
+        reason: String,
+    },
     /// GitHub refused, or did not answer.
     #[error("GitHub did not give '{path}': {reason}")]
     Refused {
@@ -49,8 +57,9 @@ impl GitHubError {
             Self::Program { .. } => "install gh from https://cli.github.com, and sign in",
             Self::NotFound { .. } => "check the name, and which account `gh auth status` shows",
             Self::Limit => {
-                "wait until the time that `gh api rate_limit` shows as reset, or ask for a later --since"
+                "wait until the time that `gh api rate_limit` shows as reset, or a few minutes if it shows that requests are left"
             },
+            Self::Failed { .. } => "try again later, or with a later --since",
             Self::Refused { .. } => "check the connection and `gh auth status`, then try again",
             Self::Form { .. } => "check that `gh` talks to GitHub, then try again",
         }

@@ -18,6 +18,8 @@ mod github {
         answers: BTreeMap<String, Value>,
         asked: RefCell<Vec<String>>,
         limit: Option<usize>,
+        /// A part of the path of what GitHub cannot make.
+        fails: Option<&'static str>,
     }
 
     impl GitHub for StandIn {
@@ -28,6 +30,10 @@ mod github {
                 .is_some_and(|limit| self.asked.borrow().len() > limit)
             {
                 return Err(GitHubError::Limit);
+            }
+            if self.fails.is_some_and(|part| path.contains(part)) {
+                let (path, reason) = (path.to_owned(), "too large".to_owned());
+                return Err(GitHubError::Failed { path, reason });
             }
             let found = self.answers.get(path).cloned();
             found.ok_or_else(|| GitHubError::NotFound {
@@ -46,7 +52,8 @@ mod github {
     fn export(github: &StandIn) -> Result<GitHubLog, GitHubError> {
         let repository: Repository = "tidepool/tidepool".parse().unwrap();
         let since = "2026-03-01T00:00:00Z".parse().unwrap();
-        export_github(github, &[repository.clone(), repository], since)
+        let same = "Tidepool/TidePool".parse().unwrap();
+        export_github(github, &[same, repository], since)
     }
 
     /// Each event as its time without the year, its id, and the objects besides its own.
@@ -184,9 +191,13 @@ mod github {
         answer("actions/runs?per_page=100&page=1", runs(0..100));
         answer("actions/runs?per_page=100&page=2", runs(99..199));
         answer("actions/runs?per_page=100&page=3", runs(199..199));
+        answer(
+            "actions/workflows?per_page=100&page=1",
+            json!({"workflows": []}),
+        );
         let log = export(&github).unwrap();
         assert_eq!(log.size(), "199 events of 199 objects");
-        assert_eq!(github.asked.borrow().len(), 5);
+        assert_eq!(github.asked.borrow().len(), 6);
     }
 
     #[test]
@@ -213,6 +224,90 @@ mod github {
             notes.pop().unwrap(),
             "tidepool/tidepool@v1.0.1: the first release, so its pull requests are not known"
         );
+    }
+
+    #[test]
+    fn a_comparison_that_github_cannot_make_stops_nothing_else() {
+        let github = StandIn {
+            fails: Some("/compare/"),
+            ..records()
+        };
+        let log = export(&github).unwrap();
+        assert_eq!(log.size(), "14 events of 9 objects");
+        assert_eq!(
+            log.notes()
+                .iter()
+                .filter(|n| n.contains("cannot compare"))
+                .count(),
+            2
+        );
+        let github = StandIn {
+            fails: Some("/reviews"),
+            ..records()
+        };
+        assert!(matches!(export(&github), Err(GitHubError::Failed { .. })));
+    }
+
+    #[test]
+    fn a_pull_request_belongs_to_the_first_release_that_holds_it() {
+        let mut github = records();
+        // The release of an older line comes in between, so the next one has all commits again
+        let next = "repos/tidepool/tidepool/compare/v1.0.1...v1.1.0?per_page=100&page=1";
+        let commits = github.answers.get_mut(next).unwrap()["commits"].as_array_mut();
+        commits.unwrap().push(json!({"sha": "c1"}));
+        let log = export(&github).unwrap().to_ocel();
+        assert!(events(&log).contains(&"03-04T10:00 #2/merged #2 @v1.0.1".to_owned()));
+        // The same if the first one was published before the first day
+        let since = "2026-03-06T00:00:00Z".parse().unwrap();
+        let pulls = "repos/tidepool/tidepool/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1";
+        github.answers.get_mut(pulls).unwrap()[2]["updated_at"] = json!("2026-03-07T00:00:00Z");
+        let repository = "tidepool/tidepool".parse().unwrap();
+        let log = export_github(&github, &[repository], since)
+            .unwrap()
+            .to_ocel();
+        assert!(events(&log).contains(&"03-04T10:00 #2/merged #2".to_owned()));
+    }
+
+    #[test]
+    fn a_run_goes_by_the_name_of_its_workflow_or_of_its_file() {
+        let mut github = records();
+        let workflows = "repos/tidepool/tidepool/actions/workflows?per_page=100&page=1";
+        github
+            .answers
+            .insert(workflows.to_owned(), json!({"workflows": []}));
+        let runs = "repos/tidepool/tidepool/actions/runs?per_page=100&page=1";
+        let run = &mut github.answers.get_mut(runs).unwrap()["workflow_runs"][2];
+        run["event"] = json!("release");
+        run["head_sha"] = json!("c7");
+        let log = export(&github).unwrap().to_ocel();
+        let text = log.to_string();
+        assert!(text.contains("\"Run the workflow release.yml\""), "{text}");
+        assert!(!text.to_lowercase().contains("invented"));
+        // A run that the publication started belongs to the release
+        let expected = "03-10T11:50 /actions/runs/90/attempts/2 /actions/runs/90 @v1.1.0";
+        assert!(events(&log).contains(&expected.to_owned()));
+    }
+
+    #[test]
+    fn events_of_one_second_keep_the_order_of_the_work() {
+        let mut github = records();
+        let pulls = "repos/tidepool/tidepool/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1";
+        github.answers.get_mut(pulls).unwrap()[1]["merged_at"] = json!("2026-03-09T09:00:00Z");
+        github.answers.get_mut(pulls).unwrap()[1]["user"] = Value::Null;
+        let log = export(&github).unwrap().to_ocel();
+        let of_second: Vec<String> = (events(&log).into_iter())
+            .filter(|event| event.starts_with("03-09T09:00"))
+            .collect();
+        assert_eq!(
+            of_second,
+            [
+                "03-09T09:00 #3/review/32 #3 @v1.1.0",
+                "03-09T09:00 #3/merged #3 @v1.1.0",
+            ]
+        );
+        // Nobody knows whether an account that is gone was the author
+        let review = attributes(&log, "tidepool/tidepool#3/review/32");
+        assert_eq!(review["by_author"], "unknown");
     }
 
     #[test]

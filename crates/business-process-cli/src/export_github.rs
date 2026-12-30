@@ -5,7 +5,6 @@ use std::process::Command;
 
 use business_process_core::{GitHub, GitHubError, Repository, export_github};
 use clap::Args;
-use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 
@@ -30,8 +29,16 @@ impl ExportGitHub {
         if self.out.exists() {
             return Err(Stopped::exists(&self.out));
         }
-        let since = TimeZone::UTC.to_timestamp(self.since.into());
-        let log = export_github(&Gh, &self.repo, since.unwrap_or(Timestamp::MIN)).map_err(|e| {
+        let folder = self.out.parent().filter(|f| !f.as_os_str().is_empty());
+        if folder.is_some_and(|folder| !folder.is_dir()) {
+            let problem = format!("the folder of '{}' is not there", self.out.display());
+            return Err(Stopped::new(&problem, "make the folder first", 5));
+        }
+        let since = TimeZone::UTC.to_timestamp(self.since.into()).map_err(|_| {
+            let problem = format!("the day {} is out of range", self.since);
+            Stopped::new(&problem, "give a day that has passed", 2)
+        })?;
+        let log = export_github(&Gh, &self.repo, since).map_err(|e| {
             let code = if matches!(e, GitHubError::Program { .. }) {
                 4
             } else {
@@ -70,6 +77,14 @@ impl GitHub for Gh {
             GitHubError::Limit
         } else if reason.contains("HTTP 404") {
             GitHubError::NotFound { path }
+        } else if ["HTTP 422", "HTTP 5"]
+            .iter()
+            .any(|code| reason.contains(code))
+        {
+            GitHubError::Failed {
+                path,
+                reason: reason.to_owned(),
+            }
         } else {
             GitHubError::Refused {
                 path,

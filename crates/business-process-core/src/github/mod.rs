@@ -57,8 +57,11 @@ pub fn export_github(
     since: Timestamp,
 ) -> Result<GitHubLog, GitHubError> {
     let mut log = GitHubLog::default();
-    let each_once: BTreeSet<&Repository> = repositories.iter().collect();
-    for repository in each_once {
+    // GitHub takes capitals and small letters in these names as the same
+    let each_once: BTreeMap<String, &Repository> = (repositories.iter())
+        .map(|repository| (repository.0.to_lowercase(), repository))
+        .collect();
+    for repository in each_once.into_values() {
         let reader = Reader {
             github,
             repository: &repository.0,
@@ -77,11 +80,12 @@ struct Reader<'a> {
     since: Timestamp,
 }
 
-/// The releases of a repository: the object of each tag, and of each commit that is new in one.
+/// The releases of a repository: the object of each tag, and of each commit the first release that
+/// holds it.
 #[derive(Default)]
 struct Releases {
     by_tag: BTreeMap<String, String>,
-    by_commit: BTreeMap<String, BTreeSet<String>>,
+    by_commit: BTreeMap<String, String>,
 }
 
 /// What a workflow run belongs to by its commit: pull requests, and the releases that hold them.
@@ -134,15 +138,27 @@ impl Reader<'_> {
         let mut before = None;
         for release in published {
             let tag = text(release, "tag_name");
-            let earlier = before.replace(tag);
+            let object = format!("{}@{tag}", self.repository);
+            // Also for the releases that are too old, so that a later one does not claim their
+            // commits when an older line gets a release in between
+            let (commits, gap) = self.new_commits(before.replace(tag), tag)?;
+            for commit in &commits {
+                let first = found.by_commit.entry(text(commit, "sha").to_owned());
+                first.or_insert_with(|| object.clone());
+            }
             if self.is_before(release, "published_at") {
                 continue;
             }
-            let object = format!("{}@{tag}", self.repository);
             log.object(&object, Kind::Release);
+            if let Some(gap) = gap {
+                log.note(format!(
+                    "{object}: {gap}, so its pull requests are not known"
+                ));
+            }
             log.event(NewEvent {
                 id: format!("{object}/published"),
                 activity: "Publish the release",
+                rank: 4,
                 time: &release["published_at"],
                 source: text(release, "html_url"),
                 attributes: vec![
@@ -151,38 +167,27 @@ impl Reader<'_> {
                 ],
                 objects: &[object.clone()].into(),
             });
-            for commit in self.new_commits(&object, earlier, tag, log)? {
-                let releases = found.by_commit.entry(text(&commit, "sha").to_owned());
-                releases.or_default().insert(object.clone());
-            }
             found.by_tag.insert(tag.to_owned(), object);
         }
         Ok(found)
     }
 
-    /// The commits of a release that the one before it does not have.
+    /// The commits of a release that the one before it does not have, or why they are not known.
     fn new_commits(
         &self,
-        release: &str,
         earlier: Option<&str>,
         tag: &str,
-        log: &mut GitHubLog,
-    ) -> Result<Vec<Value>, GitHubError> {
+    ) -> Result<(Vec<Value>, Option<String>), GitHubError> {
         let Some(earlier) = earlier else {
-            log.note(format!(
-                "{release}: the first release, so its pull requests are not known"
-            ));
-            return Ok(Vec::new());
+            return Ok((Vec::new(), Some("the first release".to_owned())));
         };
         let path = format!("compare/{}...{}", encoded(earlier), encoded(tag));
         match self.list(&path, Some("commits"), |_| false) {
-            Err(GitHubError::NotFound { .. }) => {
-                log.note(format!(
-                    "{release}: GitHub cannot compare it with {earlier}, so its pull requests are not known"
-                ));
-                Ok(Vec::new())
+            Err(GitHubError::NotFound { .. } | GitHubError::Failed { .. }) => {
+                let gap = format!("GitHub cannot compare it with {earlier}");
+                Ok((Vec::new(), Some(gap)))
             },
-            answer => answer,
+            commits => Ok((commits?, None)),
         }
     }
 
@@ -200,7 +205,9 @@ impl Reader<'_> {
             let merged = is_merged.then(|| text(&pull, "merge_commit_sha"));
             let of_merge = merged.and_then(|commit| releases.by_commit.get(commit));
             let mut objects = BTreeSet::from([object.clone()]);
-            objects.extend(of_merge.into_iter().flatten().cloned());
+            // A release from before the first day is not in the log
+            let is_in_log = |release: &&String| releases.by_tag.values().any(|r| r == *release);
+            objects.extend(of_merge.filter(is_in_log).cloned());
             let commits = merged.into_iter().chain([text(&pull["head"], "sha")]);
             for commit in commits.filter(|commit| !commit.is_empty()) {
                 let pulls = found.entry(commit.to_owned()).or_default();
@@ -227,15 +234,16 @@ impl Reader<'_> {
         } else {
             None
         };
+        // GitHub does not say in this list who merged or closed it
         let start = ("opened", "Open the pull request", "created_at");
         for (what, activity, name) in std::iter::once(start).chain(end) {
             let mut attributes = vec![("repository", self.repository.to_owned())];
-            // GitHub does not say in this list who merged or closed it
             let by = (what == "opened").then(|| ("by", kind_of(&pull["user"])));
             attributes.extend(by);
             log.event(NewEvent {
                 id: format!("{object}/{what}"),
                 activity,
+                rank: if what == "opened" { 0 } else { 3 },
                 time: &pull[name],
                 source: text(pull, "html_url"),
                 attributes,
@@ -258,17 +266,23 @@ impl Reader<'_> {
         log.left_out(open.len(), "review that is not submitted");
         for review in sent {
             let by = &review["user"]["id"];
-            let is_own = !by.is_null() && *by == pull["user"]["id"];
+            let author = &pull["user"]["id"];
+            let is_own = if by.is_null() || author.is_null() {
+                "unknown".to_owned()
+            } else {
+                (by == author).to_string()
+            };
             log.event(NewEvent {
                 id: format!("{object}/review/{}", review["id"]),
                 activity: "Review the pull request",
+                rank: 2,
                 time: &review["submitted_at"],
                 source: text(review, "html_url"),
                 attributes: vec![
                     ("repository", self.repository.to_owned()),
                     ("result", text(review, "state").to_lowercase()),
                     ("by", kind_of(&review["user"])),
-                    ("by_author", is_own.to_string()),
+                    ("by_author", is_own),
                 ],
                 objects,
             });
@@ -286,13 +300,22 @@ impl Reader<'_> {
         let runs = self.list("actions/runs", Some("workflow_runs"), |run| {
             self.is_before(run, "created_at")
         })?;
+        let workflows = self.list("actions/workflows", Some("workflows"), |_| false)?;
+        let names: BTreeMap<String, &str> = (workflows.iter())
+            .map(|workflow| (workflow["id"].to_string(), text(workflow, "name")))
+            .collect();
         for run in runs {
+            // Not the name of the run, which can hold titles, branches and logins
+            let of_file = text(&run, "path").split('@').next().unwrap_or_default();
+            let name = names.get(&run["workflow_id"].to_string()).copied();
+            let name = name.unwrap_or_else(|| of_file.rsplit('/').next().unwrap_or_default());
+            let activity = format!("Run the workflow {name}");
             let object = format!("{}/actions/runs/{}", self.repository, run["id"]);
             log.object(&object, Kind::WorkflowRun);
             let of_commit = pulls.get(text(&run, "head_sha"));
-            // For a run that a tag started, GitHub gives the tag as the branch
+            // For a run that a tag or a release started, GitHub gives the tag as the branch
             let of_tag = (releases.by_tag.get(text(&run, "head_branch")))
-                .filter(|_| text(&run, "event") == "push");
+                .filter(|_| matches!(text(&run, "event"), "push" | "release"));
             let mut objects = BTreeSet::from([object.clone()]);
             objects.extend(of_commit.into_iter().flatten().chain(of_tag).cloned());
             let last = run["run_attempt"].as_u64().unwrap_or(1);
@@ -302,9 +325,9 @@ impl Reader<'_> {
                     Err(GitHubError::NotFound { .. }) => Value::Null,
                     answer => answer?,
                 };
-                self.attempt(&run, &attempt, number, &objects, log);
+                self.attempt(&activity, &run, (number, &attempt), &objects, log);
             }
-            self.attempt(&run, &run, last, &objects, log);
+            self.attempt(&activity, &run, (last, &run), &objects, log);
         }
         Ok(())
     }
@@ -312,9 +335,9 @@ impl Reader<'_> {
     /// One attempt of a run: the first one, or a later one if a person or program ran it again.
     fn attempt(
         &self,
+        activity: &str,
         run: &Value,
-        attempt: &Value,
-        number: u64,
+        (number, attempt): (u64, &Value),
         objects: &BTreeSet<String>,
         log: &mut GitHubLog,
     ) {
@@ -339,7 +362,8 @@ impl Reader<'_> {
                 "{}/actions/runs/{}/attempts/{number}",
                 self.repository, run["id"]
             ),
-            activity: &format!("Run the workflow {}", text(run, "name")),
+            activity,
+            rank: 1,
             time: &attempt["updated_at"],
             source: &format!("{}/attempts/{number}", text(run, "html_url")),
             attributes,
