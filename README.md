@@ -19,7 +19,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `examples/supplier-invoice/` | An invented process that uses every new record type |
 | `processes/mif-release/` | The first real process: [how MIF work gets released](processes/mif-release/README.md), taken from two sets of documents, with the counts of twelve releases. Drafts that nobody has confirmed |
 | `fixtures/tidepool-release/` | An invented release process to build against: its [sources, records and expected answers](fixtures/tidepool-release/README.md) |
-| `fixtures/event-logs/` | Two small invented logs with gaps, and [their counts made by hand](fixtures/event-logs/expected.yaml) |
+| `fixtures/event-logs/` | Small invented logs: two with gaps and [their counts made by hand](fixtures/event-logs/expected.yaml), and short cases for doubtful decisions and skipped activities |
 | `fixtures/comparison/` | Invented pairs of sources that agree or differ, each with the exact answer that `compare` has to give, and one new record |
 | `fixtures/readback/` | An invented process with odd cases, and the texts that `read-back` has to give for it and for the supplier invoice |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
