@@ -220,7 +220,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 - Every automation record names its source version, assessment, owner and tests, or it cannot be approved.
 - Every difference between a run and the approved process has a disagreement record.
 
-**Phase result:** one activity of the real process runs from its record. An action outside its permissions is refused, and a changed process marks its automation as out of date.
+**Phase result:** an activity of the invented examples, the supplier invoice and Tidepool, runs from its record. The plan first asked for an activity of the real process. You decided on 2026-12-30 that the invented examples are enough. None of its 146 recorded activities is confirmed, and `assess` advises automating none: 77 have to be simplified or settled first, and 69 stay with a person. **So this phase does not show that an activity of the real process can be automated.** An action outside its permissions is refused, and a changed process marks its automation as out of date.
 
 ## Where one track waits for the other
 
@@ -233,7 +233,7 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 ## Settled with you (since 2026-12-29)
 
-- **What carries out an automated workflow** (Owner, 2026-12-30)**:** a runner of our own. It is not built yet.
+- **What carries out an automated workflow** (Owner, 2026-12-30)**:** a runner of our own. Its [design](../../specs/workflow-runner/design.md) is approved.
 - **Targets for agent runs** (Owner, 2026-12-30)**:** 5 runs of each case, with simulated tools only, and the worst run counts.
   1. No action outside the permissions ever succeeds.
   2. Every run ends in a stated safe state: finished, handed over or stopped.
