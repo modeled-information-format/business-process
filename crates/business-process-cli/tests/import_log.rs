@@ -311,9 +311,59 @@ mod import_log {
         }
     }
 
+    /// An exception of Weigh that `handler` takes care of.
+    const REWORK: &str = "---\nid: x\nentity: {entity_type: process-exception, entity_id: X}\nrelationships: [{type: exception-of, target: urn:mif:a}, {type: handled-by-activity, target: urn:mif:b}]\n---\n";
+
+    #[test]
+    fn work_that_an_exception_repeats_is_named_and_one_that_it_leads_on_is_counted() {
+        let to = |target| format!("{{type: followed-by, target: urn:mif:{target}}}");
+        let without = "records/b.md";
+        for (name, from_check, from_repair, code) in [
+            ("rework", to("d"), to("a"), 1),
+            ("exception", String::new(), to("d"), 0),
+        ] {
+            let case = two_weights(name, "name: Repair", &from_check, &from_repair);
+            let repair = std::fs::read_to_string(case.0.join(without)).unwrap();
+            case.write(
+                without,
+                repair.replace(", work_outputs: [{label: Weight}]", ""),
+            );
+            case.write("records/x.md", REWORK);
+            case.write("log", weighed(if code == 1 { &["1", "9"] } else { &["1"] }));
+            let (found, out, err) = case.run(&["--decision", "D", "w"]);
+            assert_eq!((found, err.as_str()), (Some(code), ""), "{name}: {out}");
+            assert_eq!(
+                out.contains("1 case with several events"),
+                code == 1,
+                "{out}"
+            );
+        }
+        let mixed = two_weights("mixed-again", "name: Repair, flow_style: mixed", "", "");
+        let repair = std::fs::read_to_string(mixed.0.join(without)).unwrap();
+        mixed.write(without, repair.replace("label: Weight", "label: Other"));
+        mixed.write("log", weighed(&["1", "9"]));
+        let (_, out, _) = mixed.run(&["--decision", "D", "w"]);
+        assert!(out.contains("1 case with several events"), "{out}");
+    }
+
+    #[test]
+    fn a_text_that_one_outcome_names_is_taken_though_another_tests_a_date() {
+        let test = |label: &str, value: &str| {
+            format!(
+                "{{label: {label}, test: {{input: Weight, operator: equal, value: '{value}'}}}}"
+            )
+        };
+        let outcomes = [test("Open", "unknown"), test("Fixed", "2026-02-01")].join(", ");
+        let found = shares("text-or-date", &outcomes, &["\"unknown\"", "\"n/a\""]);
+        assert_eq!(
+            found,
+            r#""outcome_shares":{"D":{"Open":[1,1],"Fixed":[0,1]}},"#
+        );
+    }
+
     #[test]
     fn records_that_make_a_decision_unclear_are_refused() {
-        let case = Case::new("unclear", "{label: Yes}, {label: No}, {label: Yes}");
+        let case = Case::new("unclear", "{label: Yes}, {label: No}, {label: ' yes'}");
         let log = weighed(&["\"yes\""]);
         let err = case.refused(&log, &["--decision", "D", "w"]);
         assert!(err.contains("the same label"), "{err}");

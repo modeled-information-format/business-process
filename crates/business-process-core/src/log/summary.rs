@@ -206,8 +206,8 @@ fn left_out(log: &EventLog, in_case: &[&Event], counted: &[&Event]) -> Vec<Strin
             "of a step on the way, such as a start, left out of the counts",
         ),
         (
-            counted.iter().filter(|e| e.time.is_none()).count(),
-            "without a time that can be read, counted all the same",
+            in_case.iter().filter(|e| e.time.is_none()).count(),
+            "without a time that can be read, so not seen in started and ended",
         ),
         (
             (in_case.iter())

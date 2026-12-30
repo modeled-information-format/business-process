@@ -38,7 +38,8 @@ impl<'a> Decision<'a> {
         if split.text("gateway_kind") != "exclusive" || split.text("direction") != "split" {
             return Err(stopped("it is not an exclusive split"));
         }
-        let labels: Vec<&Value> = split.list("outcomes").iter().map(|o| &o["label"]).collect();
+        let label = |o: &Value| o["label"].as_str().map(plain);
+        let labels: Vec<Option<String>> = split.list("outcomes").iter().map(label).collect();
         if (1..labels.len()).any(|n| labels[..n].contains(&labels[n])) {
             return Err(stopped("two of its outcomes have the same label"));
         }
@@ -84,7 +85,7 @@ impl<'a> Decision<'a> {
         // events of a case may belong to one decision
         let ends = |path: &str| path == split.path || is_shown(path);
         let earlier = |step: &&Record| before(records, step, ends);
-        let can_repeat = is_ordered && shows.iter().flat_map(earlier).any(is_shown);
+        let can_repeat = !is_ordered || shows.iter().flat_map(earlier).any(is_shown);
         let activities: Vec<&str> = shows.iter().map(|p| p.text("name")).collect();
         let is_another = |p: &&Record| p.kind() == "process-activity" && !is_shown(&p.path);
         if (parts.iter().filter(|p| is_another(p))).any(|p| activities.contains(&p.text("name"))) {
@@ -106,19 +107,22 @@ impl<'a> Decision<'a> {
 
     /// The label of the one outcome that the value stands for. An outcome with a test is taken
     /// when the test holds, and one without a test when the value is its label, whatever the
-    /// capitals. The default outcome is taken when every other one has a test and none holds.
+    /// capitals. The default outcome is taken when every other one has a test that the value
+    /// can be compared with, and none holds.
     pub(super) fn outcome(&self, value: &str) -> Option<&'a str> {
         let is_default = |o: &Value| o["is_default"] == Value::Bool(true);
         let outcomes = self.split.list("outcomes");
         let mut met = Vec::new();
-        let mut tested = true;
+        let (mut tested, mut compared) = (true, true);
         for outcome in outcomes {
             let label = outcome["label"].as_str()?;
             let holds = if outcome["test"].is_object() {
-                holds(&outcome["test"], value)?
+                let holds = holds(&outcome["test"], value);
+                compared &= holds.is_some();
+                holds == Some(true)
             } else {
                 tested &= is_default(outcome);
-                label.trim().to_lowercase() == value.trim().to_lowercase()
+                plain(label) == plain(value)
             };
             if holds {
                 met.push(label);
@@ -126,10 +130,17 @@ impl<'a> Decision<'a> {
         }
         match met.as_slice() {
             [one] => Some(one),
-            [] if tested => (outcomes.iter().find(|o| is_default(o)))?["label"].as_str(),
+            [] if tested && compared => {
+                (outcomes.iter().find(|o| is_default(o)))?["label"].as_str()
+            },
             _ => None,
         }
     }
+}
+
+/// A label in the form in which two are compared.
+fn plain(label: &str) -> String {
+    label.trim().to_lowercase()
 }
 
 /// Whether a logged value meets a test. Nothing if the two cannot be compared.

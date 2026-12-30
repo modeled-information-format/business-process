@@ -18,11 +18,13 @@ invoices.ocel.json:                      # a case is an object of type invoice
   - 1 link from an event to an object that the log does not hold          # i9 in e11
   - 1 object of type invoice without an event                             # i5
   - 2 events of no case, left out                                        # e08, e09
-  - 1 event without a time that can be read, counted all the same         # e03
+  - 1 event without a time that can be read, so not seen in started and ended  # e03
   - 1 event with a time without its zone, read as UTC                     # e10
   - 1 event of several cases, counted once                                # e05
   - 'PAY-D1: 1 event where match has no value, left out of its shares'    # e10
   - 'PAY-D1: 1 event where match has a value that stands for no single outcome, left out of its shares'  # e12
+  # i2 was matched again: e02 and e06. An exception of that step can lead back to it before the decision
+  - 'PAY-D1: 1 case with several events that show its outcome, each counted, though some may belong to one decision'
 invoices.xes:                            # a case is a trace
   cases: 3                               # inv-1 (twice), inv-2, and the third, which has no name
   started: '2026-02-02T07:00:00Z'        # the start of the first match, given as 08:00 in the zone +01:00
@@ -43,4 +45,4 @@ invoices.xes:                            # a case is a trace
   - 1 trace without an event that has a name                             # inv-4
   - 1 event of no case, left out                                         # Archive the month
   - 1 event of a step on the way, such as a start, left out of the counts
-  - 1 event without a time that can be read, counted all the same
+  - 1 event without a time that can be read, so not seen in started and ended
