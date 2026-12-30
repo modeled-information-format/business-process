@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use crate::Records;
-use crate::records::Record;
+use crate::records::{Record, without_blanks};
 use crate::rules::{has, shown};
 
 /// The types that need evidence once they are past draft.
@@ -95,12 +95,6 @@ pub(crate) fn evidence(records: &Records, record: &Record) -> Vec<String> {
 
 fn has_quote(evidence: &Record) -> bool {
     !without_blanks(evidence.text("exact_quote")).is_empty()
-}
-
-/// The text without blank characters around it: the ones that Python's `strip` takes off, so that
-/// both checkers see the same.
-fn without_blanks(text: &str) -> &str {
-    text.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }
 
 /// Whether the evidence shows what happened, and not what someone said or wrote.

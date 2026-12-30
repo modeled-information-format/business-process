@@ -2,8 +2,8 @@
 # https://github.com/modeled-information-format/MIF: the folder cases and codes.yaml. Its README.md, which explains them,
 # and its own pending list stay there. To take a newer copy, replace both, then correct the commit and the checksum here.
 # test_shared_cases.py says how the checksum is made.
-commit: 719bb87e6b88f886c971730f0ddef8488604d905
-sha256: c555f77e84783147f7c1dcc4f1b2ee490d3b9869e8955d4c49e4eeb9e4d26274
+commit: 91818596efa44ea381b3b300473fdf1fefef05e8
+sha256: 422e28e488438a040c87d8c2773e61968e378441dd9c9f5513e9a884cf50fed4
 
 # The Python checker has one mode, the strict one, and no warnings: each problem fails the check. So the severity of a
 # problem is not compared.
@@ -11,7 +11,8 @@ sha256: c555f77e84783147f7c1dcc4f1b2ee490d3b9869e8955d4c49e4eeb9e4d26274
 # The checker has rules of its own beyond the cases. Each record of a process has to name an ontology, its version, a
 # namespace and an entity type; the test leaves this rule out. The test does apply those for an ontology: it may not name
 # what nothing defines, nothing in it extends itself, each schema in it is valid, and a subtype requires all that its
-# parent requires.
+# parent requires. An entity in .mif/entities cannot stand for a type whose content the rules for a process read. No case
+# has such a type.
 
 # Cases with another result on purpose, and why
 differences:

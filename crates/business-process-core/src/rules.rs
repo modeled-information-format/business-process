@@ -13,7 +13,8 @@ const FLOW: [&str; 3] = ["process-activity", "decision-point", "process-event"];
 
 /// Every problem in the records as a process, each with the file it is in.
 pub fn check_processes(records: &Records) -> Vec<String> {
-    let mut found = identifiers(records);
+    let mut found = records.entity_problems().to_vec();
+    found.extend(identifiers(records));
     for record in records.iter() {
         let lines = match record.kind() {
             "process-definition" => definition(records, record),

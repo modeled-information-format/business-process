@@ -43,7 +43,7 @@ forbidden-target:
 missing-target:
   meaning: >-
     Neither the bundle nor a bundle that it links to has the record that the relationship
-    leads to
+    leads to, or the bundle does not have the entity
   severity: warning
 ontology-not-found:
   meaning: The ontology that a record names, or that an ontology extends, is not there
@@ -57,6 +57,9 @@ relationship-conflict:
 namespace-conflict:
   meaning: Unrelated ontologies state a different `type_hint` for one namespace, and nothing settles it
   severity: error
+repeated-entity:
+  meaning: Several files, of records or of entities, claim one entity, so no link to it is judged
+  severity: warning
 no-records:
   meaning: There is no record to check
   severity: error

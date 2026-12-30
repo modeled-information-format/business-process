@@ -18,6 +18,7 @@ import check_process_records as check
 SUITE = ROOT / "tests" / "shared-cases"
 LISTS = yaml.safe_load((ROOT / "tests" / "shared_cases.yaml").read_text())
 CASES = sorted(path.name for path in (SUITE / "cases").iterdir() if path.is_dir())  # Finder adds files of its own
+REPEATED = re.compile(r"(urn:mif:entity:.+?): several files claim this entity, .+")
 MISSING = re.compile(r"(.+): (\S+): target (\S+) is not in the set")
 
 
@@ -25,7 +26,7 @@ def answer(case):
     """What the checker finds, as (code, id of the record or ontology, place). Two messages about one value count once."""
     try:
         onts = check.Ontologies(case / "ontologies")
-        docs = check.read_set(case / "records")[1]
+        _, docs, of_entities = check.read_set(case / "records")
     except check.Unreadable as error:  # the check stops with status 2
         for folder, text in (("ontologies", "no *.ontology.yaml in"), ("records", "no MIF documents in")):
             if text in str(error):
@@ -35,6 +36,7 @@ def answer(case):
     values = dict.fromkeys(problem for problem in problems if problem[1] == "wrong-value")
     found = [(code, docs[where]["id"] if where in docs else where.removeprefix("ontology "), place)
              for where, code, place in [*(problem for problem in problems if problem not in values), *values]]
+    found += [("repeated-entity", None, match[1]) for match in map(REPEATED.fullmatch, of_entities) if match]
     # The rules for a process demand every target, in both checkers. The other process rules are not about the ontology.
     for path, kind, target in (match.groups() for match in map(MISSING.fullmatch, dict.fromkeys(check.check_processes(docs))) if match):
         links = docs[path]["relationships"]

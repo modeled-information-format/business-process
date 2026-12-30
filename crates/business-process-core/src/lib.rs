@@ -1,5 +1,6 @@
 //! Checks a set of MIF process records as a process: what no single record can show.
 
+mod entities;
 mod error;
 mod evidence;
 mod flow;

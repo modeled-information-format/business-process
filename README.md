@@ -85,4 +85,13 @@ The two checks end with one of these statuses:
 
 The Python checker builds the Rust command and lets it read the records (`business-process read`), so both work with the same values.
 
-A relationship names its target by address (`urn:mif:` and the `id`) or by path. The target has to be in the folder that you check, so that folder has to hold the whole process. A path is compared as it is written: capitals count, and symbolic links are not followed.
+A relationship names its target by address (`urn:mif:` and the `id`), by path, or as an entity (`urn:mif:entity:<type>:<id>`). A record has to be in the folder that you check, so that folder has to hold the whole process. A path is compared as it is written: capitals count, and symbolic links are not followed.
+
+An entity is found in two ways: by the `entity_type` and `entity_id` of a record in the folder, or by a file in `.mif/entities/` of the bundle that holds the record. Such a file states an `id` and a `type`:
+
+```yaml
+id: accounts-clerk
+type: role
+```
+
+It has no evidence and no attributes, so it can stand for a role or a system, but not for a step, evidence, or another part whose content the process rules read. If several files claim one entity, the checks report it.

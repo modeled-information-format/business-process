@@ -15,7 +15,8 @@ and checks:
   version (`latest` is always right), unique entity_id, no unknown attribute, and values that fit the type's schema
   and its traits, and the MIF fields that these traits require.
 - link: a declared relationship, allowed ends (a subtype stands for its parent, and a
-  symmetric relationship may run either way), and a target that is in the set. The nine
+  symmetric relationship may run either way), and a target that is in the set: a record, or an
+  entity that a record or a file in the bundle's .mif/entities describes. The nine
   core types of MIF, and types declared in the bundle's .mif/config.yaml, need no
   declaration in the ontology.
 - process: start and end events, every element reachable, every outcome of a split
@@ -56,6 +57,9 @@ CORE_LINKS = {"relates-to", "derived-from", "supersedes", "conflicts-with", "par
 SYMMETRIC_CORE = {"relates-to", "conflicts-with"}
 # What nobody can tell of a record while an ontology that its own one extends is not there
 UNKNOWN = {"unknown-type", "undeclared-attribute", "undeclared-namespace", "undeclared-relationship"}
+# The types whose content the rules for a process read. A record in .mif/entities has none of it.
+NEEDS_RECORD = ELEMENTS | {"process-definition", "process-rule", "process-run", "process-measure", "work-commitment", "evidence-item",
+                           "source-disagreement", "automation-assessment", "automation-specification"}
 FORMATS = Draft202012Validator.FORMAT_CHECKER
 NO_FORMATS = FormatChecker(formats=())
 REFERENCE_ERRORS = (Unresolvable, RecursionError, TypeError, AttributeError, LookupError, ValueError)
@@ -165,12 +169,16 @@ def command():
     return next(path for path in made if path)
 
 
-def read_records(folder):
-    """The records of a folder as the Rust command reads them, so that there is one reader and not two."""
+def read_folder(folder):
+    """The records and entities of a folder as the Rust command reads them, so that there is one reader and not two."""
     done = subprocess.run([command(), "read", "--", str(folder)], capture_output=True, encoding="utf-8", check=False)
     if done.returncode:
         raise Unreadable(done.stderr.strip())
     return json.loads(done.stdout)
+
+
+def read_records(folder):
+    return read_folder(folder)["records"]
 
 
 def shown(value):
@@ -238,7 +246,9 @@ def nearest(stating, above):
 
 
 def same(one, other):
-    """Whether two parts of a definition say the same. For Python alone, true is 1."""
+    """Whether two parts of a definition say the same. For Python alone, true is 1, and `.nan` is not itself."""
+    if one is other:
+        return True
     if isinstance(one, dict) and isinstance(other, dict):
         return one.keys() == other.keys() and all(same(one[key], other[key]) for key in one)
     if isinstance(one, list) and isinstance(other, list):
@@ -427,10 +437,10 @@ def check_ontology(onts, oid):
     return out + check_circles(onts, oid) + check_conflicts(onts, oid)
 
 
-def tidy(doc, targets):
+def tidy(doc, targets, ends):
     """Takes out what has the wrong shape, so that the other checks can go on. Returns what it found.
 
-    `targets` has the file that each link leads to, or None."""
+    `targets` has what each link leads to, or None, and `ends` the record or entity by that name."""
     out = []
     for name in ("entity", "ontology"):
         if not isinstance(doc.get(name, {}), (dict, type(None))):
@@ -443,7 +453,7 @@ def tidy(doc, targets):
     doc["_links_wrong"] = fine != links
     for at, (link, target) in enumerate(zip(links if isinstance(links, list) else [], targets, strict=True)):
         if isinstance(link, dict):
-            link["_to"], link["_at"] = target, at
+            link["_to"], link["_end"], link["_at"] = target, ends.get(target), at
     doc["relationships"] = fine
     return out
 
@@ -508,7 +518,7 @@ def value_errors(schema, value, part=None):
     to another place leads nowhere, because the registry has only the schemas of JSON Schema itself. `part` is the part of the
     schema to hold the value to, if not all of it."""
     try:
-        check_schema(schema)
+        check_schema(schema if part is None else part)
         validator = Draft202012Validator(schema, registry=REGISTRY, format_checker=FORMATS)
         return list(validator.iter_errors(value) if part is None else validator.descend(value, part)), None
     except (SchemaError, re.error, ArithmeticError, *REFERENCE_ERRORS) as error:
@@ -548,7 +558,7 @@ def check_values(entity, chain, kind):
     return list(dict.fromkeys(out))  # each missing one is an error of its own, and names them all
 
 
-def check_document(doc, onts, docs, declared=frozenset()):
+def check_document(doc, onts, declared=frozenset()):
     """(code, place, message) for each problem, as in check_ontology."""
     out = []
     ref, (kind, oid) = doc.get("ontology") or {}, end_of(doc)
@@ -579,7 +589,7 @@ def check_document(doc, onts, docs, declared=frozenset()):
         if rel is None and name not in CORE_LINKS | declared:
             out.append(("undeclared-relationship", place, f"relationship {name} is not declared"))
         # A target that is not in the set is not judged here; check_processes names it.
-        ends = end_of(doc), end_of(docs.get(link["_to"]))
+        ends = end_of(doc), end_of(link["_end"])
         out += [(f"forbidden-{end}", place, f"{name}: {line}") for end, line in wrong_ends(onts, oid, name, rel or {}, ends)]
     return [problem for problem in out if chain["whole"] or problem[0] not in UNKNOWN]
 
@@ -685,9 +695,10 @@ def wrong_tests(entity, processes):
     return out
 
 
-def check_processes(docs):
-    """Rules that need the whole set of records, not one document."""
-    out = []
+def check_processes(docs, entity_problems=()):
+    """Rules that need the whole set of records, not one document. The reader finds the problems of the entities."""
+    out = list(entity_problems)
+    ends = docs | {link["_to"]: link["_end"] for doc in docs.values() for link in doc["relationships"] if link["_to"]}
     links = defaultdict(list)
     for path, doc in docs.items():
         for link in doc["relationships"]:
@@ -695,10 +706,10 @@ def check_processes(docs):
                 links[(path, link["type"])].append(link["_to"])
 
     def kind(path):
-        return text_of(docs[path].get("entity") or {}, "entity_type")
+        return text_of(ends[path].get("entity") or {}, "entity_type")
 
     def eid(path):
-        return text_of(docs[path].get("entity") or {}, "entity_id") or docs[path]["_urn"]
+        return text_of(ends[path].get("entity") or {}, "entity_id") or ends[path]["_urn"]
 
     first, by_id = {}, {}
     for path, doc in docs.items():
@@ -737,7 +748,7 @@ def check_processes(docs):
             ordered = text_of(docs[path]["entity"], "flow_style") in ("", "ordered")
             steps = [p for p in parts if kind(p) == "process-activity" and (p in before or not ordered)]
             named = f"{'earlier ' if ordered else ''}step of the process" + (f" {eid(path)}" if len(processes) > 1 else "")
-            found.append(([rows(docs[p]["entity"], "work_outputs") for p in steps], named))
+            found.append(([rows(ends[p]["entity"], "work_outputs") for p in steps], named))
         return found or [([], "step of the process")]
 
     for path, doc in docs.items():
@@ -752,18 +763,20 @@ def check_processes(docs):
         for link in doc["relationships"]:
             if not link["_to"]:
                 bad(f"{link['type']}: target {link['target']} is not in the set")
+            elif link["_to"] not in docs and kind(link["_to"]) in NEEDS_RECORD:
+                bad(f"{link['type']}: target {link['target']} is only an entity, but a {kind(link['_to'])} needs a MIF record")
         if k == "process-definition":
             parts = [t for t in links[(path, "has-element")]]
             flow = [p for p in parts if kind(p) in FLOW]
             events = [p for p in flow if kind(p) == "process-event"]
-            starts = [p for p in events if docs[p]["entity"].get("event_position") == "start"]
-            ends = {p for p in events if docs[p]["entity"].get("event_position") == "end"}
+            starts = [p for p in events if ends[p]["entity"].get("event_position") == "start"]
+            finals = {p for p in events if ends[p]["entity"].get("event_position") == "end"}
             if not links[(path, "process-owned-by")]:
                 bad("has no process-owned-by link")
             if text_of(entity, "flow_style") in ("", "ordered") and parts:
                 if not starts:
                     bad("has no start event")
-                if not ends:
+                if not finals:
                     bad("has no end event")
                 seen, todo = set(), list(starts)
                 while todo:
@@ -775,9 +788,9 @@ def check_processes(docs):
                 for p in flow:
                     if starts and p not in seen:
                         bad(f"{eid(p)} cannot be reached from a start event")
-                    if p in ends and links[(p, "followed-by")]:
+                    if p in finals and links[(p, "followed-by")]:
                         bad(f"{eid(p)} is an end event but leads on")
-                    if p not in ends and not links[(p, "followed-by")]:
+                    if p not in finals and not links[(p, "followed-by")]:
                         bad(f"{eid(p)} leads nowhere and is not an end event")
                 for p in sorted(seen - set(parts)):
                     bad(f"{eid(p)} is in the flow but is not an element")
@@ -808,7 +821,7 @@ def check_processes(docs):
         level = entity.get("evidence_level")
         if needs_evidence and entity.get("status") not in ("draft", "proposed") and level is None:
             bad("is past draft but has no evidence_level")
-        behind = [docs[p].get("entity") or {} for p in links[(path, "evidenced-by")]]
+        behind = [ends[p].get("entity") or {} for p in links[(path, "evidenced-by")]]
         if level == "observed-in-practice" and not any(e.get("entity_type") == "process-run" or e.get("source_kind") in OBSERVED
                                                        for e in behind):
             bad("is observed-in-practice but links to no run, log or observation")
@@ -859,26 +872,27 @@ def against_ontologies(onts, docs):
     for oid in sorted({member for doc in docs.values() for member in onts.members(end_of(doc)[1])}):
         found += [(f"ontology {oid}", *problem) for problem in check_ontology(onts, oid)]
     for path, doc in docs.items():
-        found += [(path, *problem) for problem in check_document(doc, onts, docs, links_near(Path(path).parent))]
+        found += [(path, *problem) for problem in check_document(doc, onts, links_near(Path(path).parent))]
     return found
 
 
 def read_set(folder):
-    """The records of a folder by file, and what is wrong with their shape."""
-    problems, docs = [], {}
-    for record in read_records(folder):
+    """What is wrong with the shape of the records of a folder, the records by file, and what is wrong with the entities."""
+    whole = read_folder(folder)
+    problems, docs = [], {record["path"]: record["data"] for record in whole["records"]}
+    entities = {one["path"]: {"_urn": one["id"], "entity": {"entity_type": one["type"]}} for one in whole["entities"]}
+    for record in whole["records"]:
         path, doc = record["path"], record["data"]
-        problems += [f"{path}: {line}" for line in tidy(doc, record["targets"]) + demands(doc)]
         doc["_urn"] = f"urn:mif:{doc['id']}"
-        docs[path] = doc
-    return problems, docs
+        problems += [f"{path}: {line}" for line in tidy(doc, record["targets"], docs | entities) + demands(doc)]
+    return problems, docs, whole["problems"]
 
 
 def run(ontology_dir, folder):
     onts = Ontologies(ontology_dir)
-    problems, docs = read_set(folder)
+    problems, docs, entity_problems = read_set(folder)
     problems += [f"{where}: {text}" for where, _, _, text in against_ontologies(onts, docs)]
-    return problems + check_processes(docs), len(docs)
+    return problems + check_processes(docs, entity_problems), len(docs)
 
 
 def say(text, stream):
