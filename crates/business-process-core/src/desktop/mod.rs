@@ -46,14 +46,18 @@ pub struct Statement {
 }
 
 impl Statement {
-    /// Whether everything is stated and the worker agreed. Ask this before you open the recording.
+    /// Whether everything is stated, the worker agreed, and the recording may still be there. Ask this before you open the recording.
     ///
     /// # Errors
     ///
-    /// Fails if the worker did not agree, or if a statement is empty.
-    pub fn check(&self) -> Result<(), DesktopError> {
+    /// Fails if the worker did not agree, if the recording should be gone by `now`, or if a statement
+    /// is empty or cannot be used.
+    pub fn check(&self, now: Timestamp) -> Result<(), DesktopError> {
         if !matches!(self.participation_agreed.as_str(), "yes" | "not-applicable") {
             return Err(DesktopError::NotAgreed);
+        }
+        if self.delete_after < TimeZone::UTC.to_datetime(now).date() {
+            return Err(DesktopError::Kept);
         }
         let stated = [
             ("--id", &self.entity_id),
@@ -69,7 +73,8 @@ impl Statement {
         if id.trim() != id {
             return Err(DesktopError::BlankId { id: id.clone() });
         }
-        if id.contains(|sign: char| matches!(sign, '/' | '\\') || sign.is_control()) {
+        let is_taken = matches!(id.to_lowercase().as_str(), "index" | "log");
+        if is_taken || id.contains(|sign: char| matches!(sign, '/' | '\\') || sign.is_control()) {
             return Err(DesktopError::FileName { id: id.clone() });
         }
         Ok(())
@@ -148,10 +153,9 @@ impl<'a> DesktopImport<'a> {
         stated: &'a Statement,
         now: Timestamp,
     ) -> Result<Self, DesktopError> {
-        stated.check()?;
+        stated.check(now)?;
         let process = process(records, process_id).map_err(DesktopError::Process)?;
         let known = Known::of(records, process);
-        let is_over = stated.delete_after < TimeZone::UTC.to_datetime(now).date();
         let is_single = sample.recordings.len() == 1;
         let mut items = Vec::new();
         for (number, recording) in (1..).zip(&sample.recordings) {
@@ -165,16 +169,10 @@ impl<'a> DesktopImport<'a> {
             if let Some(id) = others.find(|id| id.to_lowercase() == entity_id.to_lowercase()) {
                 return Err(DesktopError::UsedId { id: id.to_owned() });
             }
-            if stated.delete_after < recording.day {
-                return Err(DesktopError::DeleteAfter);
-            }
             if recording.end > now {
                 return Err(DesktopError::Future {
                     place: format!("recording {number}"),
                 });
-            }
-            if is_over {
-                return Err(DesktopError::Kept);
             }
             let id = uuid(&json!([sample.digest, process.urn, entity_id]));
             let mut item = Item {
@@ -405,15 +403,8 @@ impl<'a> Known<'a> {
             activities: BTreeMap::new(),
             applications: BTreeMap::new(),
         };
-        let mut todo: VecDeque<_> = records.targets(process, "has-element").into();
-        let mut seen = BTreeSet::new();
-        while let Some(activity) = todo.pop_front() {
-            // An element that is named twice is still one
-            if activity.kind() != "process-activity" || !seen.insert(activity.path.as_str()) {
-                continue;
-            }
-            let inside = records.targets(activity, "decomposed-as").into_iter();
-            todo.extend(inside.flat_map(|process| records.targets(process, "has-element")));
+        let all = activities(records, process);
+        for &(activity, _) in &all {
             for name in activity.log_names() {
                 known.activities.entry(name).or_default().push(activity);
             }
@@ -425,11 +416,42 @@ impl<'a> Known<'a> {
             known.applications.extend(names);
         }
         // An activity that was replaced does not make the name of the new one unclear
+        let current = all.iter().filter(|(_, holds)| *holds);
+        let current: BTreeSet<&str> = current.map(|(one, _)| one.path.as_str()).collect();
+        let holds = |one: &&Record| current.contains(one.path.as_str());
         for activities in known.activities.values_mut() {
-            if activities.iter().any(|one| one.is_current()) {
-                activities.retain(|one| one.is_current());
+            if activities.iter().any(holds) {
+                activities.retain(holds);
             }
         }
         known
+    }
+}
+
+/// The activities of a process and of those that describe its subprocesses, and whether each one
+/// still holds. What is inside something that is retired or replaced does not.
+fn activities<'a>(records: &'a Records, process: &Record) -> Vec<(&'a Record, bool)> {
+    let mut todo: VecDeque<_> = records.targets(process, "has-element").into();
+    // It comes last, so that an activity that is also inside something current counts as that
+    let mut past = VecDeque::new();
+    let mut seen = BTreeSet::new();
+    let mut found = Vec::new();
+    loop {
+        let is_past = todo.is_empty();
+        let next = if is_past { &mut past } else { &mut todo };
+        let Some(activity) = next.pop_front() else {
+            return found;
+        };
+        // An element that is named twice is still one
+        if activity.kind() != "process-activity" || !seen.insert(activity.path.as_str()) {
+            continue;
+        }
+        let holds = !is_past && activity.is_current();
+        for inside in records.targets(activity, "decomposed-as") {
+            let is_current = holds && inside.is_current();
+            let later = if is_current { &mut todo } else { &mut past };
+            later.extend(records.targets(inside, "has-element"));
+        }
+        found.push((activity, holds));
     }
 }

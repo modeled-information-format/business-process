@@ -26,13 +26,13 @@ All are required, but for `--process`.
 | `--records <FOLDER>` | The folder with the records of the process |
 | `--process <ID>` | The `entity_id` of the process. Needed only if the folder holds several |
 | `--out <NEW FOLDER>` | Where the new records go. The folder must not be there yet |
-| `--id <ID>` | The `entity_id` of the new record. If the file holds several recordings, a number follows it, such as `EV-03-1`. No record may have it already. Capitals do not count, because the file is named after it |
+| `--id <ID>` | The `entity_id` of the new record. If the file holds several recordings, a number follows it, such as `EV-03-1`. No record may have it already. Capitals do not count, because the file is named after it. `index` and `log` are refused, because MIF uses these file names for other pages |
 | `--source-ref <ADDRESS>` | The address of the recording. There is no default, because a path can hold the name of a user |
 | `--informant-role <ROLE>` | The role of the worker, never a name |
 | `--legal-basis <TEXT>` | The legal basis for handling the recording |
 | `--participation-agreed <ANSWER>` | `yes`, `no` or `not-applicable`. With `no`, the command does not even open the file |
 | `--sensitivity <TEXT>` | The classification under the scheme of your organization |
-| `--delete-after <DAY>` | The day after which the recording has to be deleted, such as `2026-06-30`. After that day, in UTC, the command refuses the recording, but it never deletes one |
+| `--delete-after <DAY>` | The day after which the recording has to be deleted, such as `2026-06-30`. After that day, in UTC, the command does not open the recording, but it never deletes one |
 
 What you state goes into the record as you type it. The command cannot tell whether a role is really a person's name. If a file holds several recordings, the same statements go into the record of each, so put recordings with other statements into another file.
 
@@ -66,7 +66,7 @@ The file is XES (eXtensible Event Stream) in a strict form, as UTF-8 text. Each 
 | `time:timestamp` | `date` | When it happened, with its zone. Required |
 | `application` | `string` | Where the worker did it. Optional |
 
-The first event is `Recording started`, and the last is `Recording ended`. The log may also declare the XES extensions Concept and Time, and the version 1.0, 2.0, 1849-2016 or 1849-2023. We have not checked which recorders can write this form, so you may have to convert the file.
+The first event is `Recording started`, and the last is `Recording ended`. The log may also declare the XES extensions Concept and Time, and the version 1.0, 2.0, 1849-2016 or 1849-2023. The last two may also have a dot instead of the hyphen. We have not checked which recorders can write this form, so you may have to convert the file.
 
 ## What is refused
 
@@ -75,9 +75,9 @@ One fault makes the whole file unusable, and no record is written:
 - **It holds more than allowed:** any other attribute, such as typed text, the title of a window, the name of a user or a screenshot. The same is true for a name of the log or of a recording, default values, other XML namespaces, comments and other text.
 - **The marks are not right:** a mark is missing or there twice, or an event is before the start or after the end. Such a file recorded more than was agreed.
 - **An event is not right:** it has no step name, or no time with a zone, or an attribute twice.
-- **The events are not in the order of their times.**
-- **The recording is longer than 30 minutes.** This number is our proposal, and has no source.
-- **Its day is not right:** it ends in the future, or the day of `--delete-after` is over or before the recording.
+- **The events are not in the order of their times,** or the file holds a recording twice.
+- **The recording is longer than 30 minutes.** This number is our proposal, and has no source. Each recording counts alone: the command does not stop you if several short ones follow each other without a gap.
+- **Its day is not right:** it ends in the future, or the day of `--delete-after` is over.
 - **It shows nothing for the process:** it has no step between its marks, or no step that the process has.
 - **The file is not a XES log:** it is not UTF-8 or not valid XML, has a `DOCTYPE` line, or holds no recording.
 
@@ -87,7 +87,7 @@ The message names the recording and the event, but never a value. It names an at
 
 ## What reaches the record
 
-- **Steps:** a step counts for an activity if its name is one of the `log_names` of the activity, or the name of the activity if it has no such list. Names are compared exactly. The activities of a process that describes a subprocess (`decomposed-as`) count too. An activity that is retired or replaced counts only if no current one has the same name. The record shows the activity as the process calls it, not the words of the recording.
+- **Steps:** a step counts for an activity if its name is one of the `log_names` of the activity, or the name of the activity if it has no such list. Names are compared exactly. The activities of a process that describes a subprocess (`decomposed-as`) count too. An activity that is retired or replaced, or belongs to such a subprocess, counts only if no current one has the same name. The record shows the activity as the process calls it, not the words of the recording.
 - **Unknown steps:** the record says only how many there were. The output gives the numbers of the events, so that you can look them up in the recording. If such a step belongs to the process, add its name to `log_names` or record the missing activity, and import again. First make sure that the name holds nothing personal, because `log_names` stays in the records. If it does, record again with other names.
 - **Applications:** the record names one only if an activity of the process has it as a `tool` in `tool_bindings`, or links to a system of that name with `supported-by-system`. Otherwise it says only how many steps were in another one.
 - **Shared names:** if several activities have the name of a step, the record names them all, with "or" between them.

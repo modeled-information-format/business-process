@@ -27,7 +27,15 @@ const EXTENSIONS: [[&str; 3]; 2] = [
 ];
 
 const XES: &str = "http://www.xes-standard.org/";
-const VERSIONS: [&str; 4] = ["1.0", "2.0", "1849-2016", "1849-2023"];
+/// The versions of XES, with the two ways to write those of IEEE 1849.
+const VERSIONS: [&str; 6] = [
+    "1.0",
+    "2.0",
+    "1849-2016",
+    "1849.2016",
+    "1849-2023",
+    "1849.2023",
+];
 
 /// Attributes of XES that a message may name. Any other key can be content itself.
 const USUAL: [&str; 8] = [
@@ -42,7 +50,7 @@ const USUAL: [&str; 8] = [
 ];
 
 /// One step between the marks.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Step {
     /// The number of the event in its recording. The start mark is event 1.
     pub(super) event: usize,
@@ -51,10 +59,11 @@ pub(super) struct Step {
 }
 
 /// One recording, from mark to mark.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Recording {
     /// The day on which it started, as its time gives it: where the worker was, or in UTC.
     pub(super) day: Date,
+    pub(super) start: Timestamp,
     pub(super) end: Timestamp,
     /// The number of its events, with the marks.
     pub(super) events: usize,
@@ -72,9 +81,15 @@ pub(super) fn read(text: &str) -> Result<Vec<Recording>, DesktopError> {
     let document = Document::parse(text).map_err(|error| match error {
         roxmltree::Error::DtdDetected => DesktopError::DocumentType,
         // Its own message can hold a part of the content
-        error => DesktopError::Xml {
-            line: error.pos().row,
-            column: error.pos().col,
+        error => {
+            let place = error.pos();
+            // The reader gives the start of the file where it has no place
+            let place = if (place.row, place.col) == (1, 1) {
+                "from its start on, or it ends too early".to_owned()
+            } else {
+                format!("at line {}, column {}", place.row, place.col)
+            };
+            DesktopError::Xml { place }
         },
     })?;
     let log = document.root_element();
@@ -98,12 +113,16 @@ pub(super) fn read(text: &str) -> Result<Vec<Recording>, DesktopError> {
     }
     let is_expected = log.attributes().all(|one| match one.name() {
         _ if one.namespace().is_some() => false,
-        "xes.version" => VERSIONS.contains(&one.value()),
+        "xes.version" => true,
         "xes.features" => matches!(one.value(), "" | "nested-attributes"),
         _ => false,
     });
     if !is_expected || parts(document.root()).any(|node| node != log) {
         return Err(beside());
+    }
+    let version = log.attribute("xes.version");
+    if version.is_some_and(|version| !VERSIONS.contains(&version)) {
+        return Err(DesktopError::Version);
     }
     let mut traces = Vec::new();
     for node in parts(log) {
@@ -125,10 +144,15 @@ pub(super) fn read(text: &str) -> Result<Vec<Recording>, DesktopError> {
         let place = format!("recording {number}");
         read.push((events(trace, &place)?, place));
     }
-    let recordings = read.into_iter();
-    recordings
-        .map(|(events, place)| recording(events, &place))
-        .collect()
+    let mut recordings: Vec<Recording> = Vec::new();
+    for (events, place) in read {
+        let one = recording(events, &place)?;
+        if recordings.contains(&one) {
+            return Err(DesktopError::Again { place });
+        }
+        recordings.push(one);
+    }
+    Ok(recordings)
 }
 
 fn more(place: &str, what: &str) -> DesktopError {
@@ -262,7 +286,9 @@ fn recording(events: Vec<Event>, place: &str) -> Result<Recording, DesktopError>
     let mut pairs = events.windows(2).enumerate();
     let is_turned = |pair: &[Event]| matches!(pair, [one, next] if next.moment < one.moment);
     if let Some((index, _)) = pairs.find(|(_, pair)| is_turned(pair)) {
-        return marks(at(index + 1), "is earlier than the event before it");
+        return Err(DesktopError::Order {
+            place: at(index + 1),
+        });
     }
     if end.moment.duration_since(start.moment) > SignedDuration::from_mins(MINUTES) {
         return Err(DesktopError::TooLong {
@@ -271,9 +297,12 @@ fn recording(events: Vec<Event>, place: &str) -> Result<Recording, DesktopError>
         });
     }
     if to < 2 {
-        return marks(place.to_owned(), "has no step between its marks");
+        return Err(DesktopError::NoStep {
+            place: place.to_owned(),
+        });
     }
-    let (day, moment, number) = (start.day, end.moment, events.len());
+    let (day, number) = (start.day, events.len());
+    let (start, end) = (start.moment, end.moment);
     let between = (1..).zip(events).skip(1).take(to - 1);
     let step = |(event, one): (usize, Event)| Step {
         event,
@@ -282,7 +311,8 @@ fn recording(events: Vec<Event>, place: &str) -> Result<Recording, DesktopError>
     };
     Ok(Recording {
         day,
-        end: moment,
+        start,
+        end,
         events: number,
         steps: between.map(step).collect(),
     })

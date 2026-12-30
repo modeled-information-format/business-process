@@ -60,7 +60,8 @@ impl ImportDesktop {
             delete_after: self.delete_after,
         };
         let stopped = |error: DesktopError| Stopped::new(&error.to_string(), error.fix(), 4);
-        stated.check().map_err(stopped)?;
+        let now = Timestamp::now();
+        stated.check(now).map_err(stopped)?;
         if self.out.exists() {
             return Err(Stopped::exists(&self.out));
         }
@@ -71,7 +72,6 @@ impl ImportDesktop {
         })?;
         let sample = DesktopSample::parse(&content).map_err(stopped)?;
         let records = Records::read(&self.records)?;
-        let now = Timestamp::now();
         let import = DesktopImport::new(&sample, &records, self.process.as_deref(), &stated, now);
         let import = import.map_err(stopped)?;
         // Without the fraction, and never in the future

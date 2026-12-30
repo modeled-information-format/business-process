@@ -34,7 +34,9 @@ mod import_desktop {
     fn place(name: &str) -> PathBuf {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("import-desktop-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::create_dir_all(folder.join(".mif")).unwrap();
+        // A bundle of its own. Else the new records would count beside those of the repository
+        std::fs::write(folder.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
         folder
     }
 
@@ -74,7 +76,10 @@ mod import_desktop {
         let made = text.split("created: \"").nth(1).unwrap();
         let made = made.split('"').next().unwrap();
         assert!(made.parse::<jiff::Timestamp>().is_ok(), "{made}");
+        // Neither the time nor a new version of the command makes the record a wrong one
+        let version = concat!("business-process ", env!("CARGO_PKG_VERSION"));
         text.replace(made, "2026-12-30T12:00:00Z")
+            .replace(version, "business-process 0.1.0")
     }
 
     /// Whether the command stopped with this status and message, and wrote nothing.
@@ -188,12 +193,10 @@ mod import_desktop {
                 "a record has the entity_id 'EV-01' already",
             ),
             ("--id", " EV-03", "starts or ends with a blank"),
+            ("--id", "LOG", "cannot be the name of a file"),
+            ("--id", "index", "cannot be the name of a file"),
             ("--delete-after", "2026-03-02", "--delete-after is over"),
-            (
-                "--delete-after",
-                "2026-03-01",
-                "--delete-after is before the recording",
-            ),
+            ("--delete-after", "2026-03-01", "--delete-after is over"),
             ("--process", "PAX", "the process is not clear"),
         ] {
             assert_stopped(
@@ -203,6 +206,9 @@ mod import_desktop {
                 &out,
             );
         }
+        // The day is over, whatever else is wrong, and before the recording is opened
+        let over = [("--delete-after", "2026-03-02"), ("--id", "EV-01")];
+        assert_stopped(&sample("nothing.xes", &out, &over), 4, "is over", &out);
         // Without agreement the recording is not even opened
         let done = sample("nothing.xes", &out, &[("--participation-agreed", "no")]);
         assert_stopped(&done, 4, "did not agree", &out);
@@ -308,7 +314,7 @@ mod import_desktop {
                 step(
                     "e",
                     json!({"entity_id": "E", "name": "Send", "status": "retired"}),
-                    json!([]),
+                    json!([{"type": "decomposed-as", "target": "urn:mif:r"}]),
                 ),
             ),
             (
@@ -319,6 +325,15 @@ mod import_desktop {
             (
                 "g",
                 json!({"id": "g", "entity": {"entity_type": "process-event", "entity_id": "G", "name": "Weigh *it*"}}),
+            ),
+            // Inside a retired step, so it does not make the name of the current one unclear
+            (
+                "h",
+                step("h", json!({"entity_id": "H", "name": "Send"}), json!([])),
+            ),
+            (
+                "r",
+                json!({"id": "r", "entity": {"entity_type": "process-definition", "entity_id": "R", "name": "Old"}, "relationships": [link("h")]}),
             ),
             (
                 "q",
