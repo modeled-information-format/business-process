@@ -661,7 +661,7 @@ entity_types:
           type: array
           items:
             type: string
-          description: "Observed activity names that match no recorded activity"
+          description: "Names of events in the log that are no log name of any recorded activity. log_names says which names an activity has"
 
   - name: evidence-item
     description: "One piece of support for a process record: the exact words, document passage, log extract, or observation, with how and under what terms it was captured"
