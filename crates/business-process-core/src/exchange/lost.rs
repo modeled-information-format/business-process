@@ -17,7 +17,10 @@ pub(super) struct Carried {
 pub(super) const BPMN: Carried = Carried {
     fields: &[
         ("process-definition", &["purpose"]),
-        ("process-activity", &["activity_type", "instructions"]),
+        (
+            "process-activity",
+            &["activity_type", "instructions", "work_outputs"],
+        ),
         (
             "decision-point",
             &["question", "gateway_kind", "direction", "outcomes"],

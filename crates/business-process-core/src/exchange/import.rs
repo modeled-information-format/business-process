@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::ids::{Ids, name as name_of};
+use super::read::work::PEOPLE;
 use super::read::{Draft, Found, read};
 use crate::log::hex;
 use crate::log::record::{plain, uuid, yaml};
@@ -119,7 +120,9 @@ impl BpmnImport {
                 "events": count(&["process-event"]),
                 "exceptions": count(&["process-exception"]),
                 "flows": self.found.flows,
-                "lanes": count(&["role", "organization-unit", "component", "technology"]),
+                "lanes": count(&PEOPLE) - self.found.performers,
+                "performers": self.found.performers,
+                "results": self.found.results,
             },
             "read_otherwise": self.found.otherwise.to_json(),
             "left_out": self.found.left.to_json(),

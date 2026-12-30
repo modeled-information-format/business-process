@@ -39,6 +39,12 @@ pub(super) fn write(model: &mut Model<'_>) -> String {
         &[("id", &pool), ("name", name), ("processRef", &model.id)],
     );
     xml.close();
+    for one in &model.resources {
+        let mut attributes = vec![("id", one.id.as_str()), ("name", one.record.text("name"))];
+        attributes.extend(origin(one.record));
+        attributes.push(("mif:type", one.record.kind()));
+        xml.empty("bpmn:resource", &attributes);
+    }
     process(&mut xml, model);
     drawing(&mut xml, model, [&collaboration, &pool]);
     xml.finish()
@@ -193,10 +199,69 @@ fn node(xml: &mut Xml, model: &mut Model<'_>, place: usize) {
             xml.text(name, &[], &flow);
         }
     }
+    if let Shape::Task(_) = shape {
+        results(xml, model, &id, record);
+        performers(xml, model, &id, place);
+    }
     if let Some(kind) = kind {
         event_kind(xml, model, &id, kind, record);
     }
     xml.close();
+}
+
+/// What an activity gives, as its data outputs. BPMN asks for the two sets.
+fn results(xml: &mut Xml, model: &mut Model<'_>, of: &str, record: &Record) {
+    let results = record.list("work_outputs");
+    if results.is_empty() {
+        return;
+    }
+    let [all, inputs, outputs] =
+        ["results", "inputs", "outputs"].map(|part| model.ids.of(&format!("{of}_{part}")));
+    xml.open("bpmn:ioSpecification", &[("id", &all)]);
+    let mut ids = Vec::new();
+    for (number, result) in (1..).zip(results) {
+        let id = model.ids.of(&format!("{of}_result_{number}"));
+        let texts = [("done_when".to_owned(), result["done_when"].as_str())];
+        let values = result["allowed_values"].as_array().into_iter().flatten();
+        let values = (1..)
+            .zip(values)
+            .map(|(number, value)| (format!("value_{number}"), value.as_str()));
+        let texts = texts.into_iter().chain(values);
+        let texts = texts.filter_map(|(what, text)| Some((what, text?)));
+        let texts: Vec<(String, &str)> =
+            texts.filter(|(_, text)| !text.trim().is_empty()).collect();
+        let name = result["label"].as_str().unwrap_or_default();
+        let attributes = [("id", id.as_str()), ("name", name)];
+        if texts.is_empty() {
+            xml.empty("bpmn:dataOutput", &attributes);
+        } else {
+            xml.open("bpmn:dataOutput", &attributes);
+            for (what, text) in texts {
+                tell(xml, model, &id, &what, text);
+            }
+            xml.close();
+        }
+        ids.push(id);
+    }
+    xml.empty("bpmn:inputSet", &[("id", &inputs)]);
+    xml.open("bpmn:outputSet", &[("id", &outputs)]);
+    for id in ids {
+        xml.text("bpmn:dataOutputRefs", &[], &id);
+    }
+    xml.close();
+    xml.close();
+}
+
+fn performers(xml: &mut Xml, model: &mut Model<'_>, of: &str, place: usize) {
+    let all = model.performers.get(&place).into_iter().flatten();
+    let all = all.filter_map(|one| Some(model.resources.get(*one)?.id.clone()));
+    let all: Vec<String> = all.collect();
+    for (number, resource) in (1..).zip(all) {
+        let id = model.ids.of(&format!("{of}_performer_{number}"));
+        xml.open("bpmn:performer", &[("id", &id)]);
+        xml.text("bpmn:resourceRef", &[], &resource);
+        xml.close();
+    }
 }
 
 fn event_kind(xml: &mut Xml, model: &mut Model<'_>, of: &str, kind: &str, record: &Record) {

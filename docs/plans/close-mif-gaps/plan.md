@@ -171,8 +171,8 @@ Interviews and desktop samples are therefore tested on invented material only.
 
 **Process system**
 1. **Process model** in memory, shared by every format.
-2. **BPMN 2.0.2 export** with layout.
-3. **BPMN import** as draft records, because a diagram does not prove what people do.
+2. **BPMN 2.0.2 export** with layout. It also writes the results of each step, and everybody who does it if there are several (Owner, 2026-12-30).
+3. **BPMN import** as draft records, because a diagram does not prove what people do. It also reads the results of a step, whom the step itself names as its performer, and the lane of a subprocess for the steps in it (Owner, 2026-12-30).
 4. **DMN 1.6 export:** a decision table from each decision's structured conditions.
 5. **Loss report:** names everything a format could not carry.
 
