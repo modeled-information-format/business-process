@@ -457,6 +457,12 @@ class PlantedErrors(unittest.TestCase):
         self.expect("outcome Agree tests Match result, which no earlier step of the process PAY-2 gives")
         self.assertFalse([p for p in self.problems() if "of the process PAY gives" in p])
 
+    def test_split_that_a_process_names_twice_is_reported_once(self):
+        self.edit("pay", lambda d: d["relationships"].append({"type": "has-element", "target": self.address("pay-d1")}))
+        self.lead("pay-a1", "followed-by", "pay-a2")
+        found = [p for p in self.problems() if "tests Match result" in p]
+        self.assertEqual([p.split(" outcome ")[1].split()[0] for p in found], ["Agree", "Differ"])
+
     def test_range_that_holds_nothing(self):
         for low, high in ((3, 2), (0, -0.5), ("2026-12-31", "2026-01-01")):
             with self.subTest(low):
