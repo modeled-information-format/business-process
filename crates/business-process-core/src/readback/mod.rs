@@ -2,7 +2,8 @@
 
 mod error;
 mod questions;
-mod steps;
+mod short;
+pub(crate) mod steps;
 mod told;
 mod words;
 
@@ -28,15 +29,33 @@ struct ReadBack<'a> {
     rules: Vec<&'a Record>,
 }
 
+/// How much the text tells.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Form {
+    /// Everything that the records say about the process.
+    #[default]
+    Full,
+    /// About one page: the way through the process, and the questions on which most depends.
+    Short,
+}
+
 /// The records of a process in plain sentences. The records hold every word that is not fixed.
 ///
 /// # Errors
 ///
 /// Fails if the process is not named, and the records do not hold exactly one.
-pub fn read_back(records: &Records, process: Option<&str>) -> Result<String, ReadBackError> {
+pub fn read_back(
+    records: &Records,
+    process: Option<&str>,
+    form: Form,
+) -> Result<String, ReadBackError> {
     let definition =
         definition(records, process).map_err(|known| ReadBackError::Process { known })?;
-    Ok(ReadBack::new(records, definition).text())
+    let told = ReadBack::new(records, definition);
+    Ok(match form {
+        Form::Full => told.text(),
+        Form::Short => told.short(),
+    })
 }
 
 impl<'a> ReadBack<'a> {
@@ -75,15 +94,20 @@ impl<'a> ReadBack<'a> {
         all
     }
 
-    fn text(&self) -> String {
-        let follow = match self.definition.text("model_state") {
+    /// What kind of source the records follow.
+    fn follow(&self) -> &'static str {
+        match self.definition.text("model_state") {
             "as-described" => "They follow what people said. ",
             "as-documented" => "They follow what documents say. ",
             "as-observed" => "They follow what logs or observation show. ",
             "as-prescribed" => "They follow what was approved. ",
             "to-be" => "They say how the work is to be done later. ",
             _ => "",
-        };
+        }
+    }
+
+    fn text(&self) -> String {
+        let follow = self.follow();
         let title = shown(&name(self.definition));
         let first =
             format!("# {title}\n\nThis is what our records say about this work. {follow}{ASK}\n");

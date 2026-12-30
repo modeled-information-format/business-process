@@ -106,6 +106,7 @@ pub(super) fn unclear<'a>(known: &[Known<'a>]) -> Vec<Open<'a>> {
         Open {
             elements: by_name(elements.copied()),
             why: format!("{record} may hold only one of these: {}", names.join(" ")),
+            ..Open::default()
         }
     });
     several.collect()

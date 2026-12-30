@@ -14,6 +14,8 @@ mod read_back {
 
     const ODD: &str = include_str!("../../../fixtures/readback/odd-cases.json");
     const ODD_TEXT: &str = include_str!("../../../fixtures/readback/odd-cases.md");
+    const MANY: &str = include_str!("../../../fixtures/readback/many-steps.json");
+    const MANY_SHORT: &str = include_str!("../../../fixtures/readback/many-steps.short.md");
 
     fn run(folder: &Path, more: &[&str]) -> Output {
         let mut command = Command::new(env!("CARGO_BIN_EXE_business-process"));
@@ -27,8 +29,12 @@ mod read_back {
     }
 
     fn odd(name: &str, is_turned: bool) -> PathBuf {
+        sketched(name, ODD, is_turned)
+    }
+
+    fn sketched(name: &str, whole: &str, is_turned: bool) -> PathBuf {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("read-back-{name}"));
-        let whole: Value = serde_json::from_str(ODD).unwrap();
+        let whole: Value = serde_json::from_str(whole).unwrap();
         sketch::write(&folder, whole["records"].as_object().unwrap(), is_turned);
         folder
     }
@@ -65,6 +71,25 @@ mod read_back {
             assert_text(
                 &run(&odd(name, is_turned), &["--process", "LEND"]),
                 ODD_TEXT,
+            );
+        }
+    }
+
+    #[test]
+    fn the_short_form_names_each_step_of_a_small_process() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let text = root.join("fixtures/readback/supplier-invoice.short.md");
+        let expected = std::fs::read_to_string(text).unwrap();
+        let folder = root.join("examples/supplier-invoice");
+        assert_text(&run(&folder, &["--short"]), &expected);
+    }
+
+    #[test]
+    fn the_short_form_puts_many_steps_together_and_asks_ten_questions() {
+        for (name, is_turned) in [("many", false), ("many-turned", true)] {
+            assert_text(
+                &run(&sketched(name, MANY, is_turned), &["--short"]),
+                MANY_SHORT,
             );
         }
     }

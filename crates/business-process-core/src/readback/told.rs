@@ -80,13 +80,7 @@ impl<'a> ReadBack<'a> {
     }
 
     pub(super) fn step(&self, step: &'a Record) -> Told {
-        let title = sentence(&title(step));
-        let before = match (step.kind(), step.text("event_position")) {
-            ("process-event", "start") => "It starts with this: ",
-            ("process-event", _) => "This happens: ",
-            _ => "",
-        };
-        let mut told = Told::new(format!("{before}{title} {}", mark(step)));
+        let mut told = Told::new(Self::heading(step));
         if step.text("status") == "retired" {
             told.add("The record of this step is retired.");
         }

@@ -58,10 +58,10 @@ This is what our records say about this work. They follow what people said. Plea
 
 ## What we need to know
 
-- Does the owner of the process accept this: Purchase order number is missing? (PAY-X1)
 - Is a second approval given? (DIS-1) Our sources do not agree:
   - Every invoice above 10,000 dollars has two approvals. (EV-02)
   - 38 percent of those invoices have one approval. (RUN-01)
+- Does the owner of the process accept this: Purchase order number is missing? (PAY-X1)
 
 ## Who said that it is right
 
