@@ -9,6 +9,8 @@ title: "What import-log counts, and how"
 
 `business-process import-log` reads an event log and the records of a process, and counts what the log shows about that process. This page says for each figure what is counted and how, so that you can make the counts again by other means. The [README](../../README.md#count-an-event-log) shows the first use.
 
+> **Warning: do not use it for desktop recordings, or for any other log whose event names can hold personal data.** With `--out`, the names of events that match no activity go into the record, and the output on the screen names them too. A recorder may use the title of a window as the name, and a title can hold a person's name. The command also knows no marks for the start and the end of a recording. In an invented sample, it counted the event `Mail from Jane Doe - Outlook` from before `Recording started`, and wrote that name into the record.
+
 ```text
 business-process import-log <LOG> --records <FOLDER> [options]
 ```
