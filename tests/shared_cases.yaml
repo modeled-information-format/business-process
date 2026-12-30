@@ -9,7 +9,12 @@ sha256: c555f77e84783147f7c1dcc4f1b2ee490d3b9869e8955d4c49e4eeb9e4d26274
 
 # Cases with another result on purpose, and why
 differences:
-  linked-target: &complete A process is checked as one complete set of records, so a target in a linked bundle counts as missing.
+  linked-target: &complete
+    reason: A process is checked as one complete set of records, so a target in a linked bundle counts as missing.
+    problems:
+      - code: missing-target
+        record: 00000000-0000-4000-8000-000000000002
+        place: relationships[0]
   linked-target-forbidden: *complete
 
 # Cases that do not pass yet. One that passes fails the test until it is taken off the list
