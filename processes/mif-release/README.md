@@ -99,6 +99,22 @@ The log holds what GitHub recorded about `mif-rs`, made with [`export-github`](.
 
 A release that failed at first is not a case of its own. Its failed attempts count as repeated steps of the release that came out.
 
+### What was counted
+
+The cut log has 2,992 events and 12 cases. Its SHA-256 is `bd12c138a271980751b8da791829dd6a88320076cf428836f74ac202157f9208`. A second count without the import gave the same figures.
+
+| Step | Count | |
+|---|---|---|
+| `mif-rs` B4 "Build every binary crate across 5 platforms" | 18 | 12 succeeded and 6 failed. The repeats belong to v0.18.0 (2), v0.18.1 (1), v0.19.0 (1) and v0.19.1 (2) |
+| `mif-rs` B9 "Create the GitHub Release" | 12 | One for each release |
+| `mif-rs` C4 "Publish the crates to crates.io" | 12 | One for each release |
+| `mif-rs` H6 "Regenerate the tap formulae" | 0 | The workflow never ran |
+| Organization A32 "Deploy the site" | 100 | One for each merged pull request. 8 were cancelled |
+| Organization A36 "Create the GitHub Release" | 12 | One for each release |
+| Organization A37 "Run the attested pipeline" | 18 | As for B4 |
+
+The other 102 steps of `mif-rs` and 37 of the organization have no name in the log. Nothing here says whether they ran. The documents and the log have not been compared yet.
+
 ### Names in the log and steps in the process
 
 Each match is a judgment. A step that has no name here has no count, which does not mean that it did not run.
@@ -122,4 +138,3 @@ These stay unmatched on purpose:
 | `Run the workflow Docker` | Started three times on request (`workflow_dispatch`). No source names such a run |
 | `Run the workflow Deploy to GitHub Pages` for `mif-rs`, `Run the workflow Publish to crates.io` for the organization | The account does not name it |
 | All other workflows, such as `Security Audit`, `Secrets Scan`, `quality-gates` and `Spell Check` | They check code all the time, and no source names them as a step of a release. `Security Audit` is not the audit inside the workflow `Release` |
-
