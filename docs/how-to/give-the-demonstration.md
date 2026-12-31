@@ -2,7 +2,7 @@
 id: 19cdce39-e878-4b14-a068-36cebf87ad05
 type: procedural
 created: '2026-12-31T21:00:00Z'
-modified: '2026-12-31T21:00:00Z'
+modified: '2026-12-31T23:00:00Z'
 namespace: how-to/demonstration
 title: "How to give the live demonstration"
 tags:
@@ -48,10 +48,12 @@ Open <http://127.0.0.1:8765/> in the browser. Make the window at least 1,200 poi
 
 ## Step 3: Choose the records
 
-Press one of the two buttons at the top left:
+Press one of the four buttons at the top left. Each set was collected in a different way:
 
-- **Pay a supplier invoice:** an invented process of 24 records. Start here, because it is small enough to follow.
-- **Release mif-rs:** a real process of 519 records. Change to it to show that the same tools work at that size.
+- **Pay a supplier invoice:** an invented process of 24 records, with one of each kind of source. Start here, because it is small enough to follow.
+- **Release Tidepool:** an invented process of 49 records, from a procedure, two interviews and a log that disagree.
+- **Release mif-rs:** a real process of 519 records, from two documents and the records of GitHub.
+- **Release in the organization:** a real process of 199 records, from one runbook.
 
 ## Step 4: Go through the chapters
 
@@ -60,22 +62,23 @@ Move with the right and left arrow keys, or press a chapter in the list. Each ch
 | Chapter | What to press | What the audience sees |
 |---|---|---|
 | 1. The process, written down | Nothing | The steps in their order |
-| 2. Can we trust it? | **Break two things, then check** | The check fails, and names both faults with their file |
-| 3. How do we know? | Nothing | How strong the evidence of each step is |
-| 4. Ask it a question | A record in the list, then one of the questions | The answer, with the words of the source |
-| 5. Read it back to the team | Nothing | The records in plain sentences |
-| 6. Compare with what happened | Nothing | A log of 48 invoices counted against the records |
-| 7. Open it in other tools | **Write the decision tables (DMN)** | The process diagram, then the decision table |
-| 8. Should a machine do it? | A step in the list | Whether to automate the step, with the reasons |
+| 2. How it was collected | Each set in turn, then **Import a desktop recording** | How this set was collected, its sources with their quotes, and another way of collecting at work |
+| 3. Can we trust it? | **Break two things, then check** | The check fails, and names both faults with their file |
+| 4. How do we know? | Nothing | How strong the evidence of each step is |
+| 5. Ask it a question | A record in the list, then one of the questions | The answer, with the words of the source |
+| 6. Read it back to the team | Nothing | The records in plain sentences |
+| 7. Compare with what happened | Nothing | A log counted against the records |
+| 8. Open it in other tools | **Write the decision tables (DMN)** | The process diagram, then the decision table |
+| 9. Should a machine do it? | A step in the list | Whether to automate the step, with the reasons |
 
 To show that a result is not prepared, open **Show exactly what the command printed** under it.
 
 ## Step 5: Jump to one chapter
 
-Add the set and the number of the chapter to the address. For chapter 4 on the real process:
+Add the set and the number of the chapter to the address. For chapter 5 on the real process:
 
 ```text
-http://127.0.0.1:8765/#release/4
+http://127.0.0.1:8765/#release/5
 ```
 
 ## Step 6: Stop the page
