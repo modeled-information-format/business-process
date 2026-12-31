@@ -120,7 +120,7 @@ def record(folder, name, title, summary, kind, attributes, links=()):
     """Writes one record, and returns how many links it has."""
     base, namespace = BASES.get(kind, ("procedural", "_procedural/processes"))
     front = {"id": urn(name).removeprefix("urn:mif:"), "type": base, "created": AT, "modified": AT, "title": title, "summary": summary,
-             "namespace": namespace, "ontology": {"@type": "OntologyReference", "id": "business-process", "version": "0.3.0"},
+             "namespace": namespace, "ontology": {"@type": "OntologyReference", "id": "business-process", "version": "0.4.0"},
              "entity": {"name": title, "entity_type": kind, "entity_id": name, **attributes},
              "relationships": [{"type": link, "target": urn(to)} for link, to in links],
              "temporal": {"validFrom": AT, "recordedAt": AT},

@@ -9,7 +9,7 @@ namespace: "_procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.3.0"
+  version: "0.4.0"
 entity:
   name: "Run the local checks on the fix"
   entity_type: "process-activity"

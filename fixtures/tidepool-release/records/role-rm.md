@@ -9,7 +9,7 @@ namespace: semantic/business-architecture/organization
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.3.0
+  version: 0.4.0
 entity:
   name: Release manager
   entity_type: role

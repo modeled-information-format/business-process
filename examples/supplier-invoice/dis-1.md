@@ -9,7 +9,7 @@ namespace: _episodic/disagreements
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.3.0
+  version: 0.4.0
 entity:
   name: Is a second approval given?
   entity_type: source-disagreement
