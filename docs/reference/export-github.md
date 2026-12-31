@@ -112,7 +112,7 @@ If a pull request is merged into the branch of another one, and that one is squa
    - that was merged at the same moment as the inner one, or later.
 
    If there are several, it is the one that was merged first, and of those of one moment, the one with the lowest number.
-3. The inner pull request belongs to the release that holds the merge commit of the outer one. If no release holds that commit, the search goes on from the outer one in the same way, over any number of steps. It ends without a release if a pull request has no outer one, or if a step leads back to a pull request that it has passed.
+3. The inner pull request belongs to the release that holds the merge commit of the outer one. If no release holds that commit, the search goes on from the outer one in the same way, over any number of steps. It ends without a release if a pull request has no outer one, or if a step leads back to a pull request that it has passed. If the release that it finds was published before the first day, the inner pull request has no release in the log, as in the rule above.
 
 A pull request that was closed without a merge, or is still open, is never the outer one. So a pull request has no release if the only one from that branch was not merged.
 
