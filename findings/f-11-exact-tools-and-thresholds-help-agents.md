@@ -14,7 +14,7 @@ tags:
 ontology:
   '@type': OntologyReference
   id: research
-  version: 0.1.2
+  version: 0.2.0
 entity:
   name: Exact tools, thresholds, and edge cases help agents more than stronger wording
   entity_type: research-finding

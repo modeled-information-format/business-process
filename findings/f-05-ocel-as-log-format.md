@@ -13,7 +13,7 @@ tags:
 ontology:
   '@type': OntologyReference
   id: research
-  version: 0.1.2
+  version: 0.2.0
 entity:
   name: OCEL 2.0 is the practical log format, but it does not link events to documented steps
   entity_type: research-finding

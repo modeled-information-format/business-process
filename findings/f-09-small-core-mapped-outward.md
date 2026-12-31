@@ -14,7 +14,7 @@ tags:
 ontology:
   '@type': OntologyReference
   id: research
-  version: 0.1.2
+  version: 0.2.0
 entity:
   name: Use a small core and map it to outside vocabularies
   entity_type: research-finding

@@ -50,7 +50,7 @@ mod check {
         folder
     }
 
-    const ACTIVITY: &str = "---\nid: a\ntype: procedural\ncreated: 2026-12-30T00:00:00Z\nnamespace: _procedural/processes\nontology:\n  id: business-process\n  version: 0.4.0\nentity:\n  entity_type: process-activity\n  entity_id: A\n  name: Sort\n  activity_type: manual\n  status: draft\n---\n\nInvented.\n";
+    const ACTIVITY: &str = "---\nid: a\ntype: procedural\ncreated: 2026-12-30T00:00:00Z\nnamespace: _procedural/processes\nontology:\n  id: business-process\n  version: 0.5.0\nentity:\n  entity_type: process-activity\n  entity_id: A\n  name: Sort\n  activity_type: manual\n  status: draft\n---\n\nInvented.\n";
 
     #[test]
     fn the_examples_have_no_problems() {
@@ -114,7 +114,7 @@ mod check {
                 "undeclared-attribute at entity.colour: ",
             ),
             ("/processes", "/none", "undeclared-namespace at namespace: "),
-            ("0.4.0", "0.1.0", "version-mismatch at ontology.version: "),
+            ("0.5.0", "0.1.0", "version-mismatch at ontology.version: "),
             (
                 "id: business",
                 "id: busy",
@@ -140,7 +140,7 @@ mod check {
                 "",
                 "ontology nothing is not loaded",
             ),
-            ("  version: 0.4.0\n", "", "names no version of its ontology"),
+            ("  version: 0.5.0\n", "", "names no version of its ontology"),
             (
                 "namespace: _procedural/processes\n",
                 "",

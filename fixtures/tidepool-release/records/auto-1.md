@@ -9,7 +9,7 @@ namespace: procedural/automations
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.4.0
+  version: 0.5.0
 entity:
   name: Run the release check in the build system
   entity_type: automation-specification

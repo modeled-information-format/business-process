@@ -13,7 +13,7 @@ tags:
 ontology:
   '@type': OntologyReference
   id: research
-  version: 0.1.2
+  version: 0.2.0
 entity:
   name: The EU AI Act duties for high-risk uses at work now start on 2 December 2027
   entity_type: research-finding

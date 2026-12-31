@@ -9,7 +9,7 @@ namespace: "episodic/evidence"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.4.0"
+  version: "0.5.0"
 entity:
   name: "SKILL.md, line 126"
   entity_type: "evidence-item"

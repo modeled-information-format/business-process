@@ -9,7 +9,7 @@ namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.4.0"
+  version: "0.5.0"
 entity:
   name: "Download the release assets"
   entity_type: "process-activity"

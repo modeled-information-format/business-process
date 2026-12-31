@@ -9,7 +9,7 @@ namespace: semantic/business-architecture/information
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.4.0
+  version: 0.5.0
 entity:
   name: Supplier invoice
   entity_type: information-concept

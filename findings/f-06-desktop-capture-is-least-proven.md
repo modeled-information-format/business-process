@@ -14,7 +14,7 @@ tags:
 ontology:
   '@type': OntologyReference
   id: research
-  version: 0.1.2
+  version: 0.2.0
 entity:
   name: Desktop recording has the thinnest evidence and heavy legal limits
   entity_type: research-finding

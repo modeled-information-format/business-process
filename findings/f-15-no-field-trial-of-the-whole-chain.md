@@ -13,7 +13,7 @@ tags:
 ontology:
   '@type': OntologyReference
   id: research
-  version: 0.1.2
+  version: 0.2.0
 entity:
   name: No field trial of the whole chain was found
   entity_type: research-finding

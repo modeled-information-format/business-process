@@ -35,7 +35,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
 | `scripts/`, `tests/` | A checker in Python for what the MIF validators leave out, and the tests. They hold it and the Rust command to the same answers, apart from [a list of differences](docs/reference/two-checkers.md), and both to the [shared cases of MIF](tests/shared_cases.yaml). Also the scripts that measure how well a process is taken from a text, and one that holds BPMN and DMN files to the official schemas |
 | `research_notes/` | The notes behind the report, with sources and gaps |
-| `.mif/ontologies/` | Copies of the parent ontologies, from commit `5577ad3` of [`ontologies`](https://github.com/modeled-information-format/ontologies/tree/5577ad3a174af9dc2fcefeb5d35a6f843c811972/ontologies), and a link to the draft |
+| `.mif/ontologies/` | Copies of the parent ontologies, from commit `6ebbe4a` of [`ontologies`](https://github.com/modeled-information-format/ontologies/tree/6ebbe4a1fffcf4ddfcfead238feabd19d7ac1d23/ontologies), and a link to the draft |
 
 ## Check everything
 

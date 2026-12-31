@@ -24,7 +24,7 @@ Each text is run five times, and the worst run counts. In that run with the skil
 
 ## The result of the second version
 
-Since these runs, the skill has changed in two ways. It writes version 0.4.0 of the ontology into the records instead of 0.3.0, and it writes a namespace without the underscore before its base type: `procedural/processes`, not `_procedural/processes`. It has not been run again, so **there is no proof of the target for the version that is here**.
+Since these runs, the skill has changed in two ways. It writes version 0.5.0 of the ontology into the records instead of 0.3.0, and it writes a namespace without the underscore before its base type: `procedural/processes`, not `_procedural/processes`. It has not been run again, so **there is no proof of the target for the version that is here**.
 
 On 2026-12-30 the measured version reached the target in all five runs with the set `reported-2`. The runs without the skill reached both 90% shares too, but did not keep every change. [The scores](RESULTS.md) start with what this shows and what it does not. How it came about:
 

@@ -9,7 +9,7 @@ namespace: semantic/process-measures
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.4.0
+  version: 0.5.0
 entity:
   name: Time from receipt to payment
   entity_type: process-measure

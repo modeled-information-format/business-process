@@ -9,7 +9,7 @@ namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.4.0"
+  version: "0.5.0"
 entity:
   name: "Release gated on every phase"
   entity_type: "process-rule"
