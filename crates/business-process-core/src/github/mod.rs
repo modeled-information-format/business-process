@@ -168,6 +168,22 @@ fn link_all<'a>(
     }
 }
 
+/// For the name of a branch, the pull requests from it that were merged: when, the number, and
+/// the pull request.
+type Merged<'a> = BTreeMap<&'a str, Vec<(Timestamp, Option<u64>, &'a Value)>>;
+
+/// The pull request into whose branch this one was merged: the first one from that branch that
+/// was merged at the same time or later.
+fn outer_of<'a>(inner: &Value, all: &Merged<'a>) -> Option<&'a Value> {
+    let merged = time(&inner["merged_at"])?;
+    let of_branch = all.get(text(&inner["base"], "ref"))?.iter();
+    let later =
+        of_branch.filter(|(at, _, pull)| *at >= merged && pull["number"] != inner["number"]);
+    later
+        .min_by_key(|(at, number, _)| (*at, *number))
+        .map(|(.., pull)| *pull)
+}
+
 impl Reader<'_> {
     /// Every item of a list, up to the first one that `is_old` says is too old. GitHub gives the
     /// newest first. An item that moves to the next page while the list is read counts once.
@@ -357,6 +373,7 @@ impl Reader<'_> {
         let mut in_doubt = BTreeSet::new();
         let path = "pulls?state=all&sort=updated&direction=desc";
         let all = self.list(path, |p| self.is_before(p, "updated_at"))?;
+        let outer = self.merged_by_branch(&all);
         for pull in &all {
             let object = self.object_of(pull);
             log.object(&object, Kind::PullRequest);
@@ -366,7 +383,7 @@ impl Reader<'_> {
             // If no release holds the merge, the pull request may have been merged into the branch
             // of another one
             let through = (is_merged && of_merge.is_none())
-                .then(|| self.release_through(pull, &all, releases, log));
+                .then(|| self.release_through(pull, &outer, releases, log));
             let (of_merge, through) = match through.flatten() {
                 Some((release, outer)) => (Some(release), Some(outer)),
                 None => (of_merge, None),
@@ -408,7 +425,7 @@ impl Reader<'_> {
     fn release_through<'a>(
         &self,
         pull: &Value,
-        all: &[Value],
+        all: &Merged<'_>,
         releases: &'a Releases,
         log: &mut GitHubLog,
     ) -> Option<(&'a String, String)> {
@@ -416,7 +433,7 @@ impl Reader<'_> {
         let mut inner = pull;
         // Two branches can be merged into each other in one second
         while seen.insert(inner["number"].as_u64()) {
-            let outer = self.outer_of(inner, all)?;
+            let outer = outer_of(inner, all)?;
             log.step(self.object_of(inner), self.object_of(outer));
             let release = releases.by_commit.get(text(outer, "merge_commit_sha"));
             if let Some(release) = release {
@@ -427,20 +444,19 @@ impl Reader<'_> {
         None
     }
 
-    /// The pull request into whose branch this one was merged: the first one from that branch, in
-    /// this repository, that was merged at the same time or later.
-    fn outer_of<'a>(&self, inner: &Value, all: &'a [Value]) -> Option<&'a Value> {
-        let branch = text(&inner["base"], "ref");
-        let merged = time(&inner["merged_at"])?;
-        let is_outer = |pull: &&Value| {
-            pull["number"] != inner["number"]
-                && !branch.is_empty()
-                && text(&pull["head"], "ref") == branch
-                && text(&pull["head"]["repo"], "full_name") == self.repository
-                && time(&pull["merged_at"]).is_some_and(|at| at >= merged)
-        };
-        let all = all.iter().filter(is_outer);
-        all.min_by_key(|pull| (time(&pull["merged_at"]), pull["number"].as_u64()))
+    /// The merged pull requests whose branch is in this repository, by the name of that branch.
+    fn merged_by_branch<'a>(&self, all: &'a [Value]) -> Merged<'a> {
+        let mut found = Merged::new();
+        for pull in all {
+            let is_here = text(&pull["head"]["repo"], "full_name") == self.repository;
+            let merged = time(&pull["merged_at"]).filter(|_| is_here);
+            let branch = text(&pull["head"], "ref");
+            if let Some(merged) = merged.filter(|_| !branch.is_empty()) {
+                let of_branch: &mut Vec<_> = found.entry(branch).or_default();
+                of_branch.push((merged, pull["number"].as_u64(), pull));
+            }
+        }
+        found
     }
 
     /// The commits of a pull request, also those before the last one: a check that failed first and

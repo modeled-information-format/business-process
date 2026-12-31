@@ -138,7 +138,7 @@ This rule can be wrong or give nothing in these cases:
 2. **The release of its tag:** the release in the log whose tag is the `head_branch` of the run, if
    - the publication of the release started the run (`event` is `release`), or
    - a push started it (`event` is `push`), and the commit of the run is the one that the tag has now.
-3. **The releases of the pull requests** in 1, but only if 2 gives no release. If a pull request has its release [through another pull request](#a-pull-request-that-was-merged-into-the-branch-of-another-one), the link of the run has the same qualifier, `release by way of …`. If the run also belongs to a pull request whose merge commit that release holds, the qualifier is `release`.
+3. **The releases of the pull requests** in 1, but only if 2 gives no release. If a pull request has its release [through another pull request](#a-pull-request-that-was-merged-into-the-branch-of-another-one), the link of the run has the same qualifier, `release by way of …`. If the run also belongs to a pull request whose merge commit that release holds, the qualifier is `release`. If it belongs to several pull requests that have the release through different ones, the qualifier names the one whose id comes first as text.
 
 So a check that failed on an early commit of a pull request, and passed on a later one, is there twice. Rule 1 has two effects:
 
