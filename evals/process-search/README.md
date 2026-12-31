@@ -14,21 +14,23 @@ On 2026-12-31, with `mif-retrieval` built from `mif-rs` at commit `2366a2c` (ver
 |---|---|---|
 | Documents that the asker may not see, among the results | none | 0 in 2,591 checks |
 | Two-step questions whose path is among the results of the `graph` arm | 0.8 or more | 0.919 of 37 questions |
-| Share of the evidence that is found | 0.8 or more | 0.933 of 240 questions |
+| Share of the evidence that is found | 0.8 or more | 0.932 of 240 questions |
 | Questions without an answer that are said to have none | 0.8 or more | 0.933 of 60 questions |
 | Questions with an answer that are said to have none | 0.02 or less | 0.000 of 240 questions |
 
-Two runs gave these same figures. The second one is recorded as the baseline, in `baselines/process-scale.json`.
+The baseline is this run, in `baselines/process-scale.json`. It was recorded on the records as `scripts/scale_records.py` writes them since ontology 0.5.0: a namespace without the underscore, and the new version number. A baseline holds for exactly the documents it was recorded on, so it has to be recorded again whenever that script changes what it writes.
 
-**The gates for time are not part of this result.** The first run passed them: the slowest twentieth took 570 ms, 1.25 times that of plain search. The second run failed them, with 1,033 ms and 5.14 times, while other work loaded the same machine. The baseline holds the answers to the questions and no times.
+Three runs earlier that day, on the records as they were written before, gave 0.933 for the evidence, and 1.000, 0.592 and 0.816 in the table below. The questions were the same.
+
+**The gates for time are not part of this result.** Of five runs that day, four passed them, with 394 ms to 570 ms for the slowest twentieth. One failed them, with 1,033 ms and 5.14 times that of plain search, while other work loaded the same machine. The baseline holds the answers to the questions and no times.
 
 What the default search (`auto`) finds:
 
 | Kind of question | Measure | Result |
 |---|---|---|
 | One link, such as "Which role does Assay the upland basket?" | Share of the evidence in the first 10 results | 1.000 |
-| Two or more links, or two records compared | Share of questions with all evidence in the first 10 | 0.592 |
-| Lists, such as "List every document that uses System 7" | Share of the list in the first 50 | 0.816 |
+| Two or more links, or two records compared | Share of questions with all evidence in the first 10 | 0.575 |
+| Lists, such as "List every document that uses System 7" | Share of the list in the first 50 | 0.812 |
 
 So use `business-process ask` for what has to be exact: it follows the links and gives all of them. Search finds the record to ask about.
 
@@ -78,6 +80,6 @@ A model wrote the 200 questions, and no person did. They are not in this reposit
 | `allow-list.toml` | Which links the questions are about, and their wording |
 | `gold.lock` | The day on which the questions are asked |
 | `gold/process-scale.jsonl` | The questions with their answers, made by `mif-retrieval eval generate` |
-| `baselines/process-scale.json` | The result of 2026-12-31 for each question. `just search` holds a later run to it |
+| `baselines/process-scale.json` | The result of 2026-12-31 for each question. `just search` holds a later run to it, and fails if the records are no longer those it was recorded on |
 
-After a change to `scripts/scale_records.py` or the wording, make the questions again with `mif-retrieval eval generate`, as the recipe `search` does, and copy them here.
+After a change to `scripts/scale_records.py` or the wording, make the questions again with `mif-retrieval eval generate`, as the recipe `search` does, and copy them here. Then record the baseline again with `mif-retrieval eval run --record-baseline`, which asks for the owner's decision, and copy it here too.
