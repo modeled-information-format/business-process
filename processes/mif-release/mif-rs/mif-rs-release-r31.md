@@ -9,7 +9,7 @@ namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.4.0"
+  version: "0.5.0"
 entity:
   name: "Verification on another machine"
   entity_type: "process-rule"

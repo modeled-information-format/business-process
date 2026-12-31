@@ -2,6 +2,15 @@
 
 The ontology is a draft and is not published. The skill in `skills/extract-process` writes its version into each record, so both change together.
 
+## 0.5.0
+
+### Changed
+
+- The three namespace roots are declared without the underscore: `procedural`, `semantic` and `episodic`. MIF decided this form on 2026-12-30 ([MIF 444](https://github.com/modeled-information-format/MIF/issues/444)). The form with the underscore is still read and means the same, so `_procedural/processes` and `procedural/processes` are one namespace.
+- The parent ontologies in `.mif/ontologies/` are those of commit `6ebbe4a` of `ontologies`, which declare and suggest the same form: `mif-base` 2.2.0, `enterprise-architecture` 0.5.0, `engineering-base` 0.5.0, `regulatory-legal` 0.5.0 and `research` 0.2.0. In `regulatory-legal`, three links also have a hyphen in place of an underscore: `applies-in`, `governed-by` and `has-jurisdiction-in`. No record in this repository uses them. `business-process.context.jsonld` has their new names.
+
+No type, attribute or link of this ontology changed. A record that was valid with 0.4.0 only needs the new version number.
+
 ## 0.4.0
 
 ### Added

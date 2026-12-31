@@ -9,7 +9,7 @@ namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.4.0"
+  version: "0.5.0"
 entity:
   name: "Does any member have a `[[bin]]` target?"
   entity_type: "decision-point"

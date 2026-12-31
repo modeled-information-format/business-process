@@ -9,7 +9,7 @@ namespace: procedural/automations
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.4.0
+  version: 0.5.0
 entity:
   name: Match invoices automatically
   entity_type: automation-specification

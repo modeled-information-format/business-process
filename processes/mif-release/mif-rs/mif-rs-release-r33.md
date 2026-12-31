@@ -9,7 +9,7 @@ namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.4.0"
+  version: "0.5.0"
 entity:
   name: "No signer flag for binaries and crates"
   entity_type: "process-rule"

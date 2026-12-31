@@ -35,7 +35,7 @@
 # the ontology schema has no field for them.
 ontology:
   id: business-process
-  version: "0.4.0"
+  version: "0.5.0"
   description: "Business process domain ontology: versioned process definitions with their activities, decision points, events, rules, and exceptions; planned and observed work; the evidence behind each element and the disagreements between sources; and the assessment and control of automation"
   schema_url: >-
     https://mif-spec.dev/schema/ontology/ontology.schema.json
@@ -43,7 +43,7 @@ ontology:
     - enterprise-architecture  # business-process, role, organization-unit, component, constraint, goal; brings in the bases, and through engineering-base also technology
 
 namespaces:
-  _procedural:
+  procedural:
     type_hint: procedural
     children:
       processes:
@@ -52,7 +52,7 @@ namespaces:
       automations:
         description: "Automation specifications: the approved control sheet for each automated element"
         type_hint: procedural
-  _semantic:
+  semantic:
     type_hint: semantic
     children:
       process-rules:
@@ -61,7 +61,7 @@ namespaces:
       process-measures:
         description: "Measures of processes and activities, with their baselines"
         type_hint: semantic
-  _episodic:
+  episodic:
     type_hint: episodic
     children:
       evidence:

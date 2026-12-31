@@ -9,7 +9,7 @@ namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.4.0"
+  version: "0.5.0"
 entity:
   name: "Rollback re-pushes an existing tag, which starts the release automation again"
   entity_type: "process-exception"

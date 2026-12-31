@@ -13,7 +13,7 @@ tags:
 ontology:
   '@type': OntologyReference
   id: research
-  version: 0.1.2
+  version: 0.2.0
 entity:
   name: Language models replace unusual processes with the usual one
   entity_type: research-finding

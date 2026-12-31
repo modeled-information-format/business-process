@@ -13,7 +13,7 @@ tags:
 ontology:
   '@type': OntologyReference
   id: research
-  version: 0.1.2
+  version: 0.2.0
 entity:
   name: Evidence, and disagreement between sources, need records of their own
   entity_type: research-finding

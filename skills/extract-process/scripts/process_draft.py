@@ -65,7 +65,7 @@ LONG_PART = 5  # words of a sentence without a quote, from which on they can hol
 MOST_STATES = 20_000  # of parallel work. A flow with more is reported, never passed
 TOO_MUCH = "the flow has too much parallel work to check"
 MANUAL = "The draft does not say whether the person works in a system. The activity_type is manual either way"
-ONTOLOGY_VERSION = "0.4.0"  # of the ontology business-process that the records follow
+ONTOLOGY_VERSION = "0.5.0"  # of the ontology business-process that the records follow
 NOT_STATED = "Not stated in the sources"
 SPACE = uuid.UUID("5d0c8f0e-6a55-5c0b-9f0e-3f3f6f1f7a10")  # makes the same ids from the same draft
 

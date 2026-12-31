@@ -9,7 +9,7 @@ namespace: episodic/runs
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.4.0
+  version: 0.5.0
 entity:
   name: Ten Tidepool releases, March to November 2026
   entity_type: process-run

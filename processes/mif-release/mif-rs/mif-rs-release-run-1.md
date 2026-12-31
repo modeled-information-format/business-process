@@ -9,7 +9,7 @@ namespace: "episodic/runs"
 ontology:
   "@type": "OntologyReference"
   id: "business-process"
-  version: "0.4.0"
+  version: "0.5.0"
 entity:
   name: "12 cases of Release mif-rs, 2026-07-17 to 2026-12-27"
   entity_type: "process-run"

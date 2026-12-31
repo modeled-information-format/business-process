@@ -12,7 +12,7 @@ tags:
 ontology:
   '@type': OntologyReference
   id: research
-  version: 0.1.2
+  version: 0.2.0
 entity:
   name: A process model discovered from a log depends on its settings
   entity_type: research-finding

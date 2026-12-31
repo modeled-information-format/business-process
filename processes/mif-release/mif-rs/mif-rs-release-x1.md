@@ -9,7 +9,7 @@ namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.4.0"
+  version: "0.5.0"
 entity:
   name: "Runbook wants a MAJOR bump for breaking changes and allows them in a MINOR bump"
   entity_type: "process-exception"
