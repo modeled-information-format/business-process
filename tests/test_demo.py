@@ -27,22 +27,23 @@ class Demo(unittest.TestCase):
                 server.ask("f", query)
 
     def test_what_is_not_offered_is_refused_before_anything_runs(self):
-        for action, query in (("rm", {}), ("check", {"set": "elsewhere"}), ("import-log", {"set": "release"}),
-                              ("check-with-faults", {"set": "release"}), ("assess", {"activity": "../x"})):
+        for action, query in (("rm", {}), ("check", {"set": "elsewhere"}), ("check-with-faults", {"set": "release"}),
+                              ("assess", {"activity": "../x"})):
             with self.subTest(action), self.assertRaises(server.Refused):
                 server.answer(action, query)
 
     def test_each_set_and_each_fault_is_there(self):
         for one in server.SETS.values():
             self.assertTrue((ROOT / one["folder"]).is_dir())
-            self.assertTrue("log" not in one or (ROOT / one["log"]).is_file())
+        self.assertTrue((ROOT / server.LOG["file"]).is_file())
+        self.assertTrue((ROOT / server.SETS[server.LOG["set"]]["folder"] / server.LOG["run"]).is_file())
         for file, old, new, what in server.FAULTS:
             self.assertIn(old, (ROOT / server.SETS["invoice"]["folder"] / file).read_text())
             self.assertTrue(what and old != new)
 
     def test_the_page_asks_only_for_actions_that_the_server_has(self):
         page = server.PAGE.read_text()
-        offered = {*server.ACTIONS, "import-log", "export-bpmn", "export-dmn", "check-with-faults"}
+        offered = {*server.ACTIONS, "import-log", "compare", "export-bpmn", "export-dmn", "check-with-faults"}
         asked = {text.split('"')[0] for text in page.split('run("')[1:]}
         self.assertEqual(asked - offered, set())
         self.assertEqual(offered - asked, set())

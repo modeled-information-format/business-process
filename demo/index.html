@@ -309,27 +309,25 @@ const CHAPTERS = [
   {
     name: "Compare with what happened", kicker: "What it does",
     title: "What people say is held against what the system logs show.",
-    lead: "An event log from a business system shows which steps really ran, and how often. The tool counts it against the records and names where the two differ.",
-    how: "The tool reads logs in the two usual formats, XES and OCEL, matches each event to a step by its name, and counts cases, steps and skipped steps.",
+    lead: "An event log from a business system shows which steps really ran, how often, and how each decision went. The tool counts it against the records and names where the two differ.",
+    how: "The tool reads logs in the two usual formats, XES and OCEL, matches each event to a step by its name, and counts cases, steps and the outcomes of decisions. The count becomes a record of its own, which the other records are compared with.",
     body(out) {
-      if (!state.sets[state.set].has_log) {
-        show(out, async () => {
-          const done = await run("compare");
-          const answer = parsed(done) || {};
-          return [el("p", { class: "note" }, "This set has no event log in the repository. Its runs are already recorded, and the tool compares the records with them."), strip(done), compared(answer, done), raw(done)];
-        });
-        return;
-      }
       show(out, async () => {
         const [log, compare] = [await run("import-log"), await run("compare")];
         const counts = parsed(log) || {};
         const most = Math.max(1, ...Object.values(counts.events_by_activity || {}));
-        return [strip(log),
-          el("div", { class: "grid" }, el("div", { class: "figure" }, el("b", {}, String(counts.cases ?? "?")), el("span", {}, "cases in the log")),
-            el("div", { class: "figure" }, el("b", {}, String((counts.unmatched_activities || []).length)), el("span", {}, "names in the log that no step has"))),
+        const decisions = Object.entries(counts.decision_counts || {});
+        return [state.sets[state.set].has_log ? null : el("p", { class: "note" }, "This chapter always uses the invented supplier invoice: its log of 48 invoices is in the repository. The log of the real release process is read from GitHub, which this page does not do."),
+          strip(log),
+          el("div", { class: "grid" }, el("div", { class: "figure" }, el("b", {}, String(counts.cases ?? "?")), el("span", {}, "invoices in the log")),
+            el("div", { class: "figure" }, el("b", {}, String(Object.keys(counts.events_by_activity || {}).length)), el("span", {}, "steps of the records found in the log")),
+            el("div", { class: "figure" }, el("b", {}, String((counts.unmatched_activities || []).length)), el("span", {}, "names in the log that no step has")),
+            el("div", { class: "figure" }, el("b", {}, String((counts.notes || []).length)), el("span", {}, "entries that the tool could not use"))),
           el("div", { class: "card" }, el("h2", {}, "How often each step ran"), el("table", {}, Object.entries(counts.events_by_activity || {}).map(([name, count]) =>
             el("tr", {}, el("td", { style: "width:40%" }, name), el("td", {}, el("div", { class: "bar", style: `width:${Math.round(100 * count / most)}%` })), el("td", { style: "width:4em" }, String(count))))),
-            el("h3", {}, "Gaps in the log, which the tool names and does not guess at"), el("p", { class: "note" }, "This example log has faults on purpose. A real log has them too: an entry without a name, a time nobody can read. Each one is counted and said."), el("ul", {}, (counts.notes || []).map(note => el("li", {}, note)))),
+            decisions.map(([id, outcomes]) => [el("h3", {}, `How the decision went: ${named(id)}`), el("table", {}, Object.entries(outcomes).map(([label, [count, of]]) =>
+              el("tr", {}, el("td", { style: "width:40%" }, el("span", { class: "badge warm" }, label)), el("td", {}, el("div", { class: "bar", style: `width:${Math.round(100 * count / of)}%; background: var(--warm)` })), el("td", { style: "width:6em" }, `${count} of ${of}`))))]),
+            (counts.notes || []).length ? [el("h3", {}, "What the tool could not use"), el("ul", {}, counts.notes.map(note => el("li", {}, note)))] : null),
           strip(compare), compared(parsed(compare) || {}, compare), raw(log)];
       });
     },

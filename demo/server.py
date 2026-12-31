@@ -21,10 +21,12 @@ VIEWER = ROOT / "tests" / "other-tools" / "node_modules" / "bpmn-js" / "dist" / 
 PROGRAM = Path(os.environ.get("BUSINESS_PROCESS_BIN") or ROOT / "target" / "debug" / "business-process")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
 SETS = {
-    "invoice": {"folder": "examples/supplier-invoice", "title": "Pay a supplier invoice", "kind": "An invented example",
-                "log": "fixtures/event-logs/invoices.xes"},
+    "invoice": {"folder": "examples/supplier-invoice", "title": "Pay a supplier invoice", "kind": "An invented example"},
     "release": {"folder": "processes/mif-release/mif-rs", "title": "Release mif-rs", "kind": "A real process, as drafts"},
 }
+# The invented log of the demonstration, and the run record of the example that its count replaces in a copy
+LOG = {"set": "invoice", "file": "demo/invoices.xes", "decision": ["--decision", "PAY-D1", "match"], "run": "run-01.md",
+       "id": "RUN-01", "version": "1", "ref": "urn:example:finance-log-2026-q1"}
 # What is taken out of one record of the invented example, to show that the check notices it
 FAULTS = [
     ("pay-d1.md", "  evidence_level: quote-verified\n", "", "The decision no longer says how strong its evidence is."),
@@ -61,7 +63,6 @@ ACTIONS = {
     "evidence": lambda folder, query: ["evidence", folder],
     "ask": ask,
     "read-back": lambda folder, query: ["read-back", folder],
-    "compare": lambda folder, query: ["compare", folder],
     "assess": lambda folder, query: ["assess", folder, "--activity", name_of(query, "activity")],
 }
 
@@ -82,10 +83,10 @@ def answer(action, query):
     folder = chosen["folder"]
     if action in ACTIONS:
         return run(ACTIONS[action](folder, query))
-    if action == "import-log":
-        if "log" not in chosen:
-            raise Refused("this set has no event log")
-        return run(["import-log", "--records", folder, chosen["log"]])
+    if action == "import-log":  # always the invented example: the log is of its process
+        return run(["import-log", "--records", SETS[LOG["set"]]["folder"], LOG["file"], *LOG["decision"]])
+    if action == "compare":
+        return compare_with_log()
     if action in ("export-bpmn", "export-dmn"):
         with tempfile.TemporaryDirectory() as temporary:
             file = Path(temporary) / ("process.bpmn" if action == "export-bpmn" else "decisions.dmn")
@@ -110,6 +111,24 @@ def answer(action, query):
     raise Refused("no such action")
 
 
+def compare_with_log():
+    """Counts the log into a run record, in a copy of the example, and compares the records with it."""
+    with tempfile.TemporaryDirectory() as temporary:
+        copy = Path(shutil.copytree(ROOT / SETS[LOG["set"]]["folder"], Path(temporary) / "copy"))
+        old = copy / LOG["run"]
+        identifier = re.search(r"^id: .*$", old.read_text(), re.MULTILINE)
+        if identifier is None:
+            raise Refused(f"{LOG['run']} has no id")
+        old.unlink()
+        made = run(["import-log", "--records", str(copy), LOG["file"], *LOG["decision"], "--out", str(old), "--id", LOG["id"],
+                    "--definition-version", LOG["version"], "--log-ref", LOG["ref"]])
+        if made["status"] != 0 or not old.is_file():
+            return made
+        # The other records link to the run by its id, so the new record takes the place of the old one
+        old.write_text(re.sub(r"^id: .*$", identifier[0], old.read_text(), count=1, flags=re.MULTILINE))
+        return run(["compare", str(copy)], ["compare", "copy-with-the-run-of-this-log"])
+
+
 class Handler(BaseHTTPRequestHandler):
     def send(self, status, kind, body):
         self.send_response(status)
@@ -127,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/viewer.js" and VIEWER.is_file():
             self.send(HTTPStatus.OK, "text/javascript; charset=utf-8", VIEWER.read_bytes())
         elif url.path == "/api/sets":
-            sets = {key: {**one, "has_log": "log" in one} for key, one in SETS.items()}
+            sets = {key: {**one, "has_log": key == LOG["set"]} for key, one in SETS.items()}
             self.send(HTTPStatus.OK, "application/json", json.dumps({"sets": sets, "viewer": VIEWER.is_file()}).encode())
         elif url.path.startswith("/api/run/"):
             try:
