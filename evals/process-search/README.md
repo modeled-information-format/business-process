@@ -8,32 +8,52 @@
 
 ## The result
 
-On 2026-12-30, with `mif-retrieval` 0.22.0 and its default models, **search did not pass**. Three of its gates failed. One of them has two limits:
+On 2026-12-31, with `mif-retrieval` built from `mif-rs` at commit `2366a2c` (version 0.22.0, not yet released), its default models and the ordinary words of the ontology, **search passed every gate for what it finds**:
 
 | Gate | Needed | Found |
+|---|---|---|
+| Documents that the asker may not see, among the results | none | 0 in 2,591 checks |
+| Two-step questions whose path is among the results of the `graph` arm | 0.8 or more | 0.919 of 37 questions |
+| Share of the evidence that is found | 0.8 or more | 0.933 of 240 questions |
+| Questions without an answer that are said to have none | 0.8 or more | 0.933 of 60 questions |
+| Questions with an answer that are said to have none | 0.02 or less | 0.000 of 240 questions |
+
+Two runs gave these same figures. The second one is recorded as the baseline, in `baselines/process-scale.json`.
+
+**The gates for time are not part of this result.** The first run passed them: the slowest twentieth took 570 ms, 1.25 times that of plain search. The second run failed them, with 1,033 ms and 5.14 times, while other work loaded the same machine. The baseline holds the answers to the questions and no times.
+
+What the default search (`auto`) finds:
+
+| Kind of question | Measure | Result |
+|---|---|---|
+| One link, such as "Which role does Assay the upland basket?" | Share of the evidence in the first 10 results | 1.000 |
+| Two or more links, or two records compared | Share of questions with all evidence in the first 10 | 0.592 |
+| Lists, such as "List every document that uses System 7" | Share of the list in the first 50 | 0.816 |
+
+So use `business-process ask` for what has to be exact: it follows the links and gives all of them. Search finds the record to ask about.
+
+### Before the repairs
+
+On 2026-12-30, before three faults of the search were repaired in `mif-rs` (pull requests 352, 354 and 355) and without the ordinary words, three gates failed:
+
+| Gate | Needed | Found then |
 |---|---|---|
 | Two-step questions whose path is among the results of the `graph` arm | 0.8 or more | 0.703 of 37 questions |
 | Questions without an answer that are said to have none | 0.8 or more | 0.750 of 60 questions |
 | Questions with an answer that are said to have none | 0.02 or less | 0.075 of 240 questions |
 | The time of the slowest twentieth, compared with that of plain search | 1.5 times or less | 1.91 times |
 
-The second and third row belong to one gate. This was the only run, and no question was changed after it.
-
-What the default search (`auto`) finds:
-
-| Kind of question | Measure | Result |
-|---|---|---|
-| One link, such as "Which role does Assay the upland basket?" | Share of the evidence in the first 10 results | 0.967 |
-| Two or more links, or two records compared | Share of questions with all evidence in the first 10 | 0.575 |
-| Lists, such as "List every document that uses System 7" | Share of the list in the first 50 | 0.816 |
-
-So use `business-process ask` for what has to be exact: it follows the links and gives all of them. Search finds the record to ask about.
+The default search found 0.967, 0.575 and 0.816 then, in the order of the table above.
 
 ## With the ordinary words for links
 
-Since version 0.4.0, the ontology holds ordinary words for its links, such as "is performed by". **The `mif-rs` that this repository uses (commit `52202eb0`) does not read them yet.** They take effect with the version that contains [mif-rs 361](https://github.com/modeled-information-format/mif-rs/pull/361).
+Since version 0.4.0, the ontology holds ordinary words for its links, such as "is performed by". `mif-retrieval` reads them from version 0.22.0, which contains [mif-rs 361](https://github.com/modeled-information-format/mif-rs/pull/361), when `--ontologies` names their folder. `just search` does so.
 
-They were measured on 2026-12-30 with that pull request before its merge, at commit `652a01e`, on the same records, with and without the words:
+**The `mif-rs` crates that this repository builds with (commit `52202eb0`) are older.** That does not matter here: the search is a program of its own, and `just search` uses the one that is installed.
+
+Without the words, on 2026-12-31 with the same program and records, the gate for questions without an answer failed with 0.717 of 60. With them it is 0.933, as above.
+
+Before the merge of that pull request, at commit `652a01e`, the words were measured on the same records, with and without them, and also with 200 new questions in free wording:
 
 | Questions | Needed | Without the words | With the words |
 |---|---|---|---|
@@ -46,12 +66,10 @@ So the target is reached for the fixed wording, and missed by far for the free w
 
 A model wrote the 200 questions, and no person did. They are not in this repository, and `just search` does not ask them.
 
-`just search` also measures without the words, even with a `mif-retrieval` that can use them, because it names no folder of ontologies. To measure with them, add `--ontologies .mif/ontologies` to `mif-retrieval eval run` in the recipe once that version is installed.
-
 ## What it does not show
 
 - The records are invented and much alike. The figures say how search does with many records that look the same, not how it does with yours.
-- There is no baseline yet. `mif-retrieval` records one only for a decision of the owner, so a later run cannot be compared by the program.
+- Times. They depend on the machine and on what else it does, so the baseline holds none.
 
 ## The files
 
@@ -60,5 +78,6 @@ A model wrote the 200 questions, and no person did. They are not in this reposit
 | `allow-list.toml` | Which links the questions are about, and their wording |
 | `gold.lock` | The day on which the questions are asked |
 | `gold/process-scale.jsonl` | The questions with their answers, made by `mif-retrieval eval generate` |
+| `baselines/process-scale.json` | The result of 2026-12-31 for each question. `just search` holds a later run to it |
 
 After a change to `scripts/scale_records.py` or the wording, make the questions again with `mif-retrieval eval generate`, as the recipe `search` does, and copy them here.
