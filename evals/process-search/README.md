@@ -2,7 +2,9 @@
 
 300 questions about 4,112 invented process records, asked with `mif-retrieval eval`. `just search` makes the records, checks that the questions are those that these records give, and holds the answers to the full gates of `mif-retrieval`.
 
-**Search often gives no warning when the records hold no answer.** Use `business-process ask` for exact answers. The owner accepted this limit on 2026-12-30.
+**A search never says that the records hold no answer.** It shows the nearest records. The tool `mif_retrieval_search`, which agents use, also lists in `untrusted.question` which relationships the records named in the question have, so that a reader can judge. The command `mif-retrieval search` does not. Use `business-process ask` for exact answers.
+
+"Said to have none", in the tables below, is about something else: whether `mif-retrieval` recognizes for itself that a question has no answer. It writes that only to its log, as `abstained`, and counts it in its evaluation. It misses most such questions in free wording. The owner accepted this limit on 2026-12-30.
 
 ## The result
 
