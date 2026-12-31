@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Run the release check
 summary: The build system checks the exact commit to be released.
-namespace: _procedural/processes
+namespace: procedural/processes
 ontology:
   '@type': OntologyReference
   id: business-process

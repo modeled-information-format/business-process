@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Second approval above the limit
 summary: Large payments need two approvals.
-namespace: _semantic/process-rules
+namespace: semantic/process-rules
 ontology:
   '@type': OntologyReference
   id: business-process

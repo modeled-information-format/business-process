@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Invoices matched correctly
 summary: How often the match result is right.
-namespace: _semantic/process-measures
+namespace: semantic/process-measures
 ontology:
   '@type': OntologyReference
   id: business-process

@@ -234,7 +234,7 @@ impl Replay<'_> {
             "modified": created,
             "title": name,
             "summary": about,
-            "namespace": "_episodic/runs",
+            "namespace": "episodic/runs",
             "ontology": ontology,
             "entity": entity,
             "relationships": [{"type": "run-of", "target": of}],

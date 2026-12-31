@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Withdraw the release
 summary: The release manager withdraws the release and warns users.
-namespace: _procedural/processes
+namespace: procedural/processes
 ontology:
   '@type': OntologyReference
   id: business-process

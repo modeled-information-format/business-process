@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Pay invoice 4711 by 15 January
 summary: A payment that is due and has not yet been observed.
-namespace: _episodic/runs
+namespace: episodic/runs
 ontology:
   '@type': OntologyReference
   id: business-process

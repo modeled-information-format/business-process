@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Purchase order number is missing
 summary: Some invoices arrive without a purchase order number.
-namespace: _procedural/processes
+namespace: procedural/processes
 ontology:
   '@type': OntologyReference
   id: business-process

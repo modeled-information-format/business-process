@@ -5,7 +5,7 @@ created: '2026-12-30T09:00:00Z'
 modified: '2026-12-30T09:00:00Z'
 title: Check the bank details
 summary: "The clerk calls the supplier."
-namespace: _procedural/processes
+namespace: procedural/processes
 ontology:
   '@type': OntologyReference
   id: business-process

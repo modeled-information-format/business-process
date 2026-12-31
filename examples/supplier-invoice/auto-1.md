@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Match invoices automatically
 summary: Code compares the invoice with the purchase order. People keep the cases it cannot match.
-namespace: _procedural/automations
+namespace: procedural/automations
 ontology:
   '@type': OntologyReference
   id: business-process

@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Finance system
 summary: A purchased application that holds invoices, purchase orders, and payments.
-namespace: _semantic/entities
+namespace: semantic/entities
 ontology:
   '@type': OntologyReference
   id: business-process

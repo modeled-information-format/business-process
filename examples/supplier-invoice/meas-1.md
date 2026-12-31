@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Time from receipt to payment
 summary: How long a supplier waits.
-namespace: _semantic/process-measures
+namespace: semantic/process-measures
 ontology:
   '@type': OntologyReference
   id: business-process

@@ -5,7 +5,7 @@ created: '2026-12-30T09:00:00Z'
 modified: '2026-12-30T09:00:00Z'
 title: Compare the invoice with the order
 summary: "The clerk compares the two."
-namespace: _procedural/processes
+namespace: procedural/processes
 ontology:
   '@type': OntologyReference
   id: business-process

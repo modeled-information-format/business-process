@@ -5,7 +5,7 @@ created: "TIME"
 modified: "TIME"
 title: "Is \"Approve the order\" always done?"
 summary: "3 sources of the process Handle an order do not agree."
-namespace: "_episodic/disagreements"
+namespace: "episodic/disagreements"
 entity:
   name: "Is \"Approve the order\" always done?"
   entity_type: "source-disagreement"

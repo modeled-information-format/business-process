@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Should code run the release check?
 summary: The check follows fixed rules and gives pass or fail.
-namespace: _episodic/assessments
+namespace: episodic/assessments
 ontology:
   '@type': OntologyReference
   id: business-process

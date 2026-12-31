@@ -100,7 +100,7 @@ impl Comparison<'_> {
             "modified": created,
             "title": one.name,
             "summary": about,
-            "namespace": "_episodic/disagreements",
+            "namespace": "episodic/disagreements",
             "ontology": self.first.ontology(),
             "entity": {
                 "name": one.name,

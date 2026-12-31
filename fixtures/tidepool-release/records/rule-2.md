@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Only a checked commit is released
 summary: The check comes before the tag.
-namespace: _semantic/process-rules
+namespace: semantic/process-rules
 ontology:
   '@type': OntologyReference
   id: business-process

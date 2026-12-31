@@ -52,8 +52,8 @@ WORDS = {
         "lacemaker", "miller", "potter", "ropemaker", "sawyer", "tanner", "upholsterer", "weaver",
     ],
 }
-BASES = {"process-rule": ("semantic", "_semantic/process-rules"), "evidence-item": ("episodic", "_episodic/evidence"),
-         "role": ("semantic", "semantic/business-architecture/organization"), "technology": ("semantic", "_semantic/entities")}
+BASES = {"process-rule": ("semantic", "semantic/process-rules"), "evidence-item": ("episodic", "episodic/evidence"),
+         "role": ("semantic", "semantic/business-architecture/organization"), "technology": ("semantic", "semantic/entities")}
 
 
 @dataclass
@@ -118,7 +118,7 @@ def urn(name):
 
 def record(folder, name, title, summary, kind, attributes, links=()):
     """Writes one record, and returns how many links it has."""
-    base, namespace = BASES.get(kind, ("procedural", "_procedural/processes"))
+    base, namespace = BASES.get(kind, ("procedural", "procedural/processes"))
     front = {"id": urn(name).removeprefix("urn:mif:"), "type": base, "created": AT, "modified": AT, "title": title, "summary": summary,
              "namespace": namespace, "ontology": {"@type": "OntologyReference", "id": "business-process", "version": "0.4.0"},
              "entity": {"name": title, "entity_type": kind, "entity_id": name, **attributes},

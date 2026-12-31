@@ -57,7 +57,7 @@ impl Summary {
             "modified": created,
             "title": title,
             "summary": about,
-            "namespace": "_episodic/runs",
+            "namespace": "episodic/runs",
             "ontology": self.process.ontology,
             "entity": self.entity(&title, run),
             "relationships": [{"type": "run-of", "target": self.process.urn}],
