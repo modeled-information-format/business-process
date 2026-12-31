@@ -56,6 +56,11 @@ workflows:
     shellcheck --version >/dev/null
     actionlint
 
+# The demonstration as a static page that runs nothing: every result is asked from the command once. Not in check
+demo-static folder: other-tools
+    cargo build --quiet --locked
+    uv run --locked python demo/capture.py {{folder}}
+
 # A page in the browser that runs the command on the invented example and on the real release process. Not in check
 demo port="8765": other-tools
     cargo build --quiet --locked

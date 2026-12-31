@@ -1,4 +1,7 @@
 """The page of the demonstration (demo/server.py): what it runs, and what it refuses."""
+import contextlib
+import io
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -68,6 +71,38 @@ class Demo(unittest.TestCase):
         self.assertEqual(made["disagreements"], [{"name": "d", "state": "open", "claims": ["c"]}])
         self.assertEqual((made["records"], made["confirmed"], made["levels"]), (7, 1, {"extracted": 1}))
         self.assertNotIn("read", server.collected(records)["sources"][0])
+
+    def test_a_capture_holds_every_result_that_the_page_can_ask_for(self):
+        import capture
+        steps = {"elements": {"D": {"type": "decision-point"}, "A": {"type": "process-activity"}, "S": {"type": "process-event"},
+                              "E": {"type": "process-event"}, "G": {"type": "goal"}},
+                 "answer": [{"element": name} for name in ("S", "A", "D", "G", "E", "gone")]}
+        asked = []
+
+        def answer(action, query):
+            asked.append((action, dict(query)))
+            return {"command": action, "status": 0, "seconds": 0, "errors": "", "output": json.dumps(steps) + "</script>"}
+
+        made = capture.capture("2026-12-31", answer)
+        self.assertEqual(set(made["sets"]), set(server.SETS))
+        self.assertEqual(made["picks"]["invoice"], {"ask": ["D", "A", "S", "E"], "assess": ["A"], "ends": ["S", "E"]})
+        self.assertEqual(len(made["results"]), len(asked))
+        self.assertEqual(sum(action == "check-with-faults" for action, _ in asked), 1)
+        for name in ("ask|invoice|kind=steps", "ask|release|element=D|kind=next", "ask|tidepool|from=S|kind=paths|to=E",
+                     "assess|organization|activity=A", "compare|invoice", "import-desktop|release"):
+            self.assertIn(name, made["results"])
+        page = capture.page(made)
+        self.assertIn("window.CAPTURE = {", page)
+        self.assertEqual(page.count("</script>"), server.PAGE.read_text().count("</script>") + 1)
+        # The page builds the name of a result in the same way
+        self.assertIn('[action, state.set, ...Object.keys(asked).sort().map(name => `${name}=${asked[name]}`)].join("|")', page)
+
+    def test_a_capture_does_not_write_over_a_folder(self):
+        import capture
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            self.assertEqual(capture.main([str(ROOT / "demo")]), 3)
+            self.assertEqual(capture.main([]), 2)
+        self.assertIn("already there", said.getvalue())
 
 
 if __name__ == "__main__":
