@@ -15,9 +15,9 @@
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { font-family: var(--sans); color: var(--ink); background: var(--paper); display: grid; grid-template-columns: 300px 1fr; font-size: 16px; line-height: 1.5; }
+body { font-family: var(--sans); color: var(--ink); background: var(--paper); display: grid; grid-template-columns: 300px minmax(0, 1fr); overflow: hidden; font-size: 16px; line-height: 1.5; }
 button, select { font: inherit; }
-nav { background: var(--night); color: #fff; padding: 28px 22px; display: flex; flex-direction: column; gap: 22px; overflow-y: auto; }
+nav { background: var(--night); color: #fff; padding: 28px 22px; display: flex; flex-direction: column; gap: 22px; overflow-y: auto; min-width: 0; }
 .brand { font-family: var(--serif); font-size: 22px; line-height: 1.2; }
 .brand small { display: block; font-family: var(--sans); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--night-soft); margin-bottom: 8px; }
 .sets { display: grid; gap: 8px; }
@@ -30,7 +30,8 @@ ol.chapters button::before { counter-increment: chapter; content: counter(chapte
 ol.chapters button[aria-current="true"] { background: #1b2e3f; color: #fff; }
 ol.chapters button:hover { color: #fff; }
 nav .foot { margin-top: auto; font-size: 12px; color: var(--night-soft); }
-main { overflow-y: auto; padding: 44px 56px 80px; }
+main { overflow-y: auto; overflow-x: hidden; min-width: 0; padding: 44px 56px 80px; }
+main > * { max-width: 1180px; }
 .kicker { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
 h1 { font-family: var(--serif); font-weight: 500; font-size: 44px; line-height: 1.12; margin: 10px 0 14px; max-width: 20em; letter-spacing: -.01em; }
 .lead { font-size: 19px; color: var(--soft); max-width: 44em; margin: 0 0 8px; }
@@ -45,8 +46,9 @@ select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); 
 label { font-size: 13px; color: var(--soft); display: grid; gap: 4px; }
 .strip { font-family: var(--mono); font-size: 13px; background: var(--night); color: #d7e3ee; border-radius: 12px; padding: 12px 16px; margin: 0 0 18px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
 .strip .prompt { color: #4fb9a6; }
+.strip .prompt + span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .strip .meta { margin-left: auto; color: var(--night-soft); }
-.strip .ok { color: #7fd6a4; } .strip .fail { color: #ff9c8f; }
+.strip .ok { color: #7fd6a4; } .strip .fail { color: #f2c078; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin: 0 0 16px; box-shadow: 0 1px 2px rgba(20, 32, 43, .04); }
 .card h2 { font-family: var(--serif); font-weight: 500; font-size: 22px; margin: 0 0 10px; }
 .card h3 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 16px 0 8px; }
@@ -76,6 +78,7 @@ tr:last-child td { border-bottom: 0; }
 .verdict { display: flex; gap: 16px; align-items: center; border-radius: 14px; padding: 18px 22px; margin: 0 0 16px; font-size: 18px; }
 .verdict b { font-family: var(--serif); font-size: 28px; font-weight: 500; }
 .verdict.good { background: var(--good-soft); color: var(--good); } .verdict.bad { background: var(--bad-soft); color: var(--bad); }
+.summary { background: var(--warm-soft); color: #6b3410; border-radius: 10px; padding: 10px 14px; margin: 12px 0 0; font-size: 14px; }
 .problem { font-family: var(--mono); font-size: 13px; padding: 8px 12px; background: var(--bad-soft); border-radius: 8px; margin: 0 0 6px; color: #7a1a14; }
 blockquote { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--warm); background: var(--warm-soft); border-radius: 0 10px 10px 0; font-family: var(--serif); font-size: 16px; }
 blockquote footer { font-family: var(--sans); font-size: 12px; color: var(--soft); margin-top: 6px; }
@@ -90,7 +93,7 @@ details summary { cursor: pointer; color: var(--soft); font-size: 13px; }
 .pager { display: flex; justify-content: space-between; margin-top: 30px; }
 .pager button { background: transparent; border: 0; color: var(--accent); font-weight: 600; cursor: pointer; padding: 8px 0; }
 .wait { color: var(--soft); font-style: italic; }
-@media (max-width: 900px) { body { grid-template-columns: 1fr; } nav { flex-direction: row; flex-wrap: wrap; } main { padding: 28px 20px 60px; } h1 { font-size: 32px; } }
+@media (max-width: 900px) { body { grid-template-columns: minmax(0, 1fr); overflow: auto; } nav { flex-direction: row; flex-wrap: wrap; } main { padding: 28px 20px 60px; } h1 { font-size: 32px; } }
 </style>
 </head>
 <body>
@@ -127,7 +130,7 @@ async function run(action, parameters) {
 function strip(result) {
   const ok = result.status === 0;
   return el("div", { class: "strip" }, el("span", { class: "prompt" }, "$"), el("span", {}, result.command),
-    el("span", { class: "meta" }, el("span", { class: ok ? "ok" : "fail" }, ok ? "exit status 0: nothing to report" : `exit status ${result.status}: it found something to report`), `  ·  ${result.seconds} s`));
+    el("span", { class: "meta" }, el("span", { class: ok ? "ok" : "fail" }, ok ? "exit status 0: nothing to report" : `exit status ${result.status}: the tool has findings`), `  ·  ${result.seconds} s`));
 }
 
 function raw(result) {
@@ -326,7 +329,7 @@ const CHAPTERS = [
             el("div", { class: "figure" }, el("b", {}, String((counts.unmatched_activities || []).length)), el("span", {}, "names in the log that no step has"))),
           el("div", { class: "card" }, el("h2", {}, "How often each step ran"), el("table", {}, Object.entries(counts.events_by_activity || {}).map(([name, count]) =>
             el("tr", {}, el("td", { style: "width:40%" }, name), el("td", {}, el("div", { class: "bar", style: `width:${Math.round(100 * count / most)}%` })), el("td", { style: "width:4em" }, String(count))))),
-            el("h3", {}, "What the tool says about the log"), el("ul", {}, (counts.notes || []).map(note => el("li", {}, note)))),
+            el("h3", {}, "Gaps in the log, which the tool names and does not guess at"), el("p", { class: "note" }, "This example log has faults on purpose. A real log has them too: an entry without a name, a time nobody can read. Each one is counted and said."), el("ul", {}, (counts.notes || []).map(note => el("li", {}, note)))),
           strip(compare), compared(parsed(compare) || {}, compare), raw(log)];
       });
     },
@@ -394,9 +397,12 @@ const CHAPTERS = [
 ];
 
 function compared(answer, done) {
-  const rows = [["Disagreements between the records and the runs", answer.disagreements], ["Not sure", answer.not_sure], ["Already recorded as a disagreement", answer.already_recorded], ["Not compared", answer.not_compared]];
-  return el("div", { class: "card" }, el("h2", {}, "Records against runs"), el("table", {}, rows.map(([what, list]) => el("tr", {}, el("td", { style: "width:40%" }, what), el("td", { style: "width:4em" }, el("b", {}, String((list || []).length))),
-    el("td", {}, (list || []).slice(0, 3).map(one => el("div", { class: "note" }, one.why || JSON.stringify(one).slice(0, 160))))))), done.status ? el("div", { class: "problem" }, done.errors) : null);
+  const size = list => (list || []).reduce((sum, one) => sum + (one.count || 1), 0);
+  const rows = [["New disagreements between the records and the runs", answer.disagreements], ["Not sure", answer.not_sure], ["Already recorded as a disagreement", answer.already_recorded], ["Not compared", answer.not_compared]];
+  const said = (done.errors || "").trim();
+  return el("div", { class: "card" }, el("h2", {}, "Records against runs"), el("table", {}, rows.map(([what, list]) => el("tr", {}, el("td", { style: "width:40%" }, what), el("td", { style: "width:4em" }, el("b", {}, String(size(list)))),
+    el("td", {}, (list || []).slice(0, 3).map(one => el("div", { class: "note" }, `${one.why || JSON.stringify(one).slice(0, 160)}${(one.elements || []).length ? ` (${one.elements.slice(0, 8).join(", ")})` : ""}`)))))),
+    said ? el("div", { class: "summary" }, el("b", {}, "The tool sums up: "), said.replace(/\. `not_compared`.*$/, ".")) : null);
 }
 
 function markdown(text) {
