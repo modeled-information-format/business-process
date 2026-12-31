@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Update the compare links in `CHANGELOG.md`"
 summary: "Update the compare links in `CHANGELOG.md`. A draft taken from the sources."
-namespace: "_procedural/processes"
+namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

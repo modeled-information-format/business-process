@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Content of the PR body"
 summary: "The PR body shall list what the release contains and note anything operator-relevant."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

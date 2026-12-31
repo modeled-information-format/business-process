@@ -6,7 +6,7 @@ modified: '2026-12-29T12:00:00Z'
 title: No single capture method finds a whole process
 summary: In one direct comparison of five methods, the best single method found 62 percent of the 66 steps
   found in total. Review of the full written model found 6 percent.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

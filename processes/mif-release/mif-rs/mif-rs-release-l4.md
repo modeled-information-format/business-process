@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Bump the workspace version for the hotfix"
 summary: "Bump the workspace version for the hotfix. A draft taken from the sources."
-namespace: "_procedural/processes"
+namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

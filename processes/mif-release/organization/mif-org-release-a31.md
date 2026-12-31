@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Merge the integration branch to main via PR with a merge commit"
 summary: "Merge the integration branch to main via PR with a merge commit. A draft taken from the sources."
-namespace: "_procedural/processes"
+namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

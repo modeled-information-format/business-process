@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Aggregate gate guard"
 summary: "The PR shall be monitored with the aggregate-gate guard, not with a naive all-non-pending check."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

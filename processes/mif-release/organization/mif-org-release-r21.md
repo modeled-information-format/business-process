@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Reviews converged"
 summary: "The reviews of an epic PR shall have converged; one known false positive from an automated reviewer shall count as converged and shall not be looped."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

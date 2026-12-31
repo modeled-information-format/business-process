@@ -7,7 +7,7 @@ title: Most MIF tools accept records that break their ontology
 summary: The format validators and the search index accepted wrong values, unknown types, and links that
   the ontology does not allow. The release check caught wrong values but skipped a record of an unknown
   type.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

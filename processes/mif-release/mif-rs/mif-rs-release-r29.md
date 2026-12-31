@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "No Homebrew run forced"
 summary: "While the Homebrew chain is not armed, nobody shall wait for a Homebrew run or dispatch one."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

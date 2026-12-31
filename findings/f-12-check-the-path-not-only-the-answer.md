@@ -6,7 +6,7 @@ modified: '2026-12-29T12:00:00Z'
 title: A correct answer can hide a skipped procedure
 summary: On one customer-checking task, 31 to 49 percent of correct answers skipped the procedure when
   the whole procedure was given in the prompt.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

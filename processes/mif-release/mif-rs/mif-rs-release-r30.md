@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "One Trivy scan only"
 summary: "The Trivy scan shall run once, against the first resolved bin only, and missing runs for the other bins shall not be treated as a bug."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Red non-required check dealt with first"
 summary: "When a non-required check is red, its root cause shall be fixed or a tracked follow-up shall be filed before the work proceeds."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

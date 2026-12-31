@@ -7,7 +7,7 @@ title: Desktop recording has the thinnest evidence and heavy legal limits
 summary: In the main study, the method found the routines of one of two recorded workers and none of the
   other, who switched between worksheets. European guidance calls keystroke logging and screen capture
   disproportionate for remote work, and says employee consent is highly unlikely to be valid.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

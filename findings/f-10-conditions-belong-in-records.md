@@ -6,7 +6,7 @@ modified: '2026-12-29T12:00:00Z'
 title: Conditions on a path belong in a record, not only on a link
 summary: In tests, the MIF retrieval tool returned the strength of a link but not its metadata, and the
   release table has no column for it.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

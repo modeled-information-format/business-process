@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Limits on an integration branch"
 summary: "A dedicated release/integration branch shall be used only to stage a large divergent release apart from `main`, and shall be ephemeral and pruned at cutover."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

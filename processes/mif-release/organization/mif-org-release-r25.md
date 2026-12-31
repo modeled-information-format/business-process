@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Audit trail left behind"
 summary: "The process shall leave behind the audit report, one issue per epic with real sub-issues, a decision log on the decision sub-issues and the workplan issue, the release workplan issue, one PR per epic, the cutover PR, the tag, the Release, and the verified attestation."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

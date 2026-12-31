@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "RELEASING.md, line 202"
 summary: "A passage from a source."
-namespace: "_episodic/evidence"
+namespace: "episodic/evidence"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Confirm a MAJOR version bump and `BREAKING CHANGE:` in commit bodies"
 summary: "Confirm a MAJOR version bump and `BREAKING CHANGE:` in commit bodies. A draft taken from the sources."
-namespace: "_procedural/processes"
+namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

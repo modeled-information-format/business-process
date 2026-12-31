@@ -6,7 +6,7 @@ modified: '2026-12-29T12:00:00Z'
 title: Evidence, and disagreement between sources, need records of their own
 summary: What a rule says, what people say, and what a log shows are different claims. In the nursing
   study, one apparent conflict was a condition that applied only to one group of drugs.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

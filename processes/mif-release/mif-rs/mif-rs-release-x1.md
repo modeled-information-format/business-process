@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Runbook wants a MAJOR bump for breaking changes and allows them in a MINOR bump"
 summary: "Runbook wants a MAJOR bump for breaking changes and allows them in a MINOR bump. A draft taken from the sources."
-namespace: "_procedural/processes"
+namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

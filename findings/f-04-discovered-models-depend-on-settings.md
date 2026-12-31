@@ -5,7 +5,7 @@ created: '2026-12-29T12:00:00Z'
 modified: '2026-12-29T12:00:00Z'
 title: A process model discovered from a log depends on its settings
 summary: No discovery algorithm was best on every measure across 24 real logs.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

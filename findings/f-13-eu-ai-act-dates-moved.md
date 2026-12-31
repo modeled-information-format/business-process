@@ -6,7 +6,7 @@ modified: '2026-12-29T12:00:00Z'
 title: The EU AI Act duties for high-risk uses at work now start on 2 December 2027
 summary: AI intended to monitor and evaluate workers is listed as high risk. Those duties were postponed
   from August 2026. The ban on inferring emotions at work already applies.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

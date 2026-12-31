@@ -5,7 +5,7 @@ created: "2026-12-30T14:23:49Z"
 modified: "2026-12-30T14:23:49Z"
 title: "12 cases of Audit-gated attested release, 2026-07-17 to 2026-12-27"
 summary: "A summary of 12 cases and 2992 events, counted from the event log."
-namespace: "_episodic/runs"
+namespace: "episodic/runs"
 ontology:
   "@type": "OntologyReference"
   id: "business-process"

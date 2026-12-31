@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Open decisions block their epic's PR"
 summary: "The PR of an epic shall not be finalized while a decision of that epic is open; an open decision shall not block the audit."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

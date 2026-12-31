@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Contents of the release tracking epic"
 summary: "The release tracking epic shall capture the current state, the fixed decisions, the prerequisite epics, the cutover phases, verification, and rollback."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

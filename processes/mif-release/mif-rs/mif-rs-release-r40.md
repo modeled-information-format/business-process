@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Commit prefixes and changelog sections"
 summary: "Each conventional commit prefix shall map onto its changelog section: `feat:` Added, `fix:` Fixed, `docs:` Documentation, `perf:` Performance, `refactor:` Refactored, `test:` Testing, `chore:` Miscellaneous."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

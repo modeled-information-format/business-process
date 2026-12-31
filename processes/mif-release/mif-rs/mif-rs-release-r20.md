@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Trusted Publishing for every crate"
 summary: "Trusted Publishing shall be configured for all 12 crates, and verified per crate on crates.io rather than inferred from publication status."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
