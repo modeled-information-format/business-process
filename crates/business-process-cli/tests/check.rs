@@ -99,6 +99,8 @@ mod check {
         let file = folder.join("a.md");
         for (old, new, expected) in [
             ("", "", ""),
+            // A base-type root means the same without its underscore
+            ("_procedural/processes", "procedural/processes", ""),
             (
                 "process-activity",
                 "proces-activity",
