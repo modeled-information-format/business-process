@@ -16,7 +16,7 @@ check: lint other-tools test rust records format workflows
 # Python lint, and the lock file is up to date
 lint:
     uv lock --check
-    uv run --locked ruff check scripts skills tests
+    uv run --locked ruff check scripts skills tests demo
 
 # Independent readers of BPMN and DMN, which the tests ask. The versions are fixed
 other-tools:
@@ -55,6 +55,11 @@ format:
 workflows:
     shellcheck --version >/dev/null
     actionlint
+
+# A page in the browser that runs the command on the invented example and on the real release process. Not in check
+demo port="8765": other-tools
+    cargo build --quiet --locked
+    uv run --locked python demo/server.py {{port}}
 
 # It prints the time and memory of each run. It needs mif-retrieval 0.22.0
 # Exact answers from about 4,100 invented records, and as many records and links in the graph and the index. Not in check

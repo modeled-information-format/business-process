@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business processes as records: a live demonstration</title>
+<style>
+:root {
+  --ink: #14202b; --soft: #51606e; --faint: #8794a0; --line: #dfe5ea; --paper: #f6f4ef; --card: #ffffff;
+  --night: #0f1b26; --night-soft: #9fb0bf; --accent: #0e7c6b; --accent-soft: #e2f3ef; --warm: #b4541a; --warm-soft: #fbeee4;
+  --bad: #b3261e; --bad-soft: #fbe9e7; --good: #1a7f4b; --good-soft: #e5f4ec;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font-family: var(--sans); color: var(--ink); background: var(--paper); display: grid; grid-template-columns: 300px 1fr; font-size: 16px; line-height: 1.5; }
+button, select { font: inherit; }
+nav { background: var(--night); color: #fff; padding: 28px 22px; display: flex; flex-direction: column; gap: 22px; overflow-y: auto; }
+.brand { font-family: var(--serif); font-size: 22px; line-height: 1.2; }
+.brand small { display: block; font-family: var(--sans); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--night-soft); margin-bottom: 8px; }
+.sets { display: grid; gap: 8px; }
+.sets button { text-align: left; background: transparent; color: #fff; border: 1px solid #2b3d4e; border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.sets button small { display: block; color: var(--night-soft); font-size: 12px; }
+.sets button[aria-pressed="true"] { background: #1b2e3f; border-color: #4fb9a6; }
+ol.chapters { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: chapter; }
+ol.chapters button { width: 100%; text-align: left; background: transparent; border: 0; color: var(--night-soft); padding: 9px 10px; border-radius: 8px; cursor: pointer; display: flex; gap: 10px; }
+ol.chapters button::before { counter-increment: chapter; content: counter(chapter); font-family: var(--mono); font-size: 12px; opacity: .7; padding-top: 3px; }
+ol.chapters button[aria-current="true"] { background: #1b2e3f; color: #fff; }
+ol.chapters button:hover { color: #fff; }
+nav .foot { margin-top: auto; font-size: 12px; color: var(--night-soft); }
+main { overflow-y: auto; padding: 44px 56px 80px; }
+.kicker { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: 44px; line-height: 1.12; margin: 10px 0 14px; max-width: 20em; letter-spacing: -.01em; }
+.lead { font-size: 19px; color: var(--soft); max-width: 44em; margin: 0 0 8px; }
+.how { max-width: 52em; margin: 18px 0 26px; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; font-size: 15px; }
+.how b { color: var(--accent); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 16px; }
+.go { background: var(--ink); color: #fff; border: 0; border-radius: 999px; padding: 11px 22px; cursor: pointer; font-weight: 600; }
+.go:hover { background: #000; }
+.go.second { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+.go.danger { background: var(--bad); }
+select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; max-width: 30em; }
+label { font-size: 13px; color: var(--soft); display: grid; gap: 4px; }
+.strip { font-family: var(--mono); font-size: 13px; background: var(--night); color: #d7e3ee; border-radius: 12px; padding: 12px 16px; margin: 0 0 18px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.strip .prompt { color: #4fb9a6; }
+.strip .meta { margin-left: auto; color: var(--night-soft); }
+.strip .ok { color: #7fd6a4; } .strip .fail { color: #ff9c8f; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin: 0 0 16px; box-shadow: 0 1px 2px rgba(20, 32, 43, .04); }
+.card h2 { font-family: var(--serif); font-weight: 500; font-size: 22px; margin: 0 0 10px; }
+.card h3 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 16px 0 8px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.figure { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.figure b { display: block; font-family: var(--serif); font-size: 34px; font-weight: 500; line-height: 1.1; }
+.figure span { color: var(--soft); font-size: 14px; }
+.flow { display: flex; flex-wrap: wrap; gap: 10px 0; align-items: stretch; max-height: 460px; overflow-y: auto; padding: 4px; }
+.node { display: flex; align-items: center; }
+.node .box { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 12px; width: 190px; min-height: 86px; font-size: 14px; }
+.node .box small { display: block; color: var(--faint); font-family: var(--mono); font-size: 11px; }
+.node .box em { display: block; font-style: normal; color: var(--soft); font-size: 12px; margin-top: 4px; }
+.node.event .box { border-radius: 44px; background: var(--good-soft); border-color: #bfe0cd; padding-left: 20px; }
+.node.decision .box { background: var(--warm-soft); border-color: #efcfb5; }
+.node::after { content: "→"; color: var(--faint); padding: 0 8px; }
+.node:last-child::after { content: ""; }
+.badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-top: 6px; }
+.badge.warm { background: var(--warm-soft); color: var(--warm); } .badge.bad { background: var(--bad-soft); color: var(--bad); } .badge.good { background: var(--good-soft); color: var(--good); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); font-weight: 600; padding: 6px 10px 8px 0; border-bottom: 1px solid var(--line); }
+td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+.scroll { max-height: 440px; overflow-y: auto; }
+.ladder { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 8px; }
+.ladder i { width: 14px; height: 8px; border-radius: 2px; background: var(--line); }
+.ladder i.on { background: var(--accent); }
+.verdict { display: flex; gap: 16px; align-items: center; border-radius: 14px; padding: 18px 22px; margin: 0 0 16px; font-size: 18px; }
+.verdict b { font-family: var(--serif); font-size: 28px; font-weight: 500; }
+.verdict.good { background: var(--good-soft); color: var(--good); } .verdict.bad { background: var(--bad-soft); color: var(--bad); }
+.problem { font-family: var(--mono); font-size: 13px; padding: 8px 12px; background: var(--bad-soft); border-radius: 8px; margin: 0 0 6px; color: #7a1a14; }
+blockquote { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--warm); background: var(--warm-soft); border-radius: 0 10px 10px 0; font-family: var(--serif); font-size: 16px; }
+blockquote footer { font-family: var(--sans); font-size: 12px; color: var(--soft); margin-top: 6px; }
+.bar { height: 10px; border-radius: 6px; background: var(--accent); min-width: 4px; }
+.prose { max-height: 520px; overflow-y: auto; font-size: 15px; }
+.prose h1 { font-size: 26px; margin: 0 0 10px; } .prose h2 { font-family: var(--serif); font-weight: 500; font-size: 20px; margin: 18px 0 6px; }
+.prose ul, .prose ol { padding-left: 22px; margin: 6px 0; }
+#canvas { height: 460px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+pre.raw { font-family: var(--mono); font-size: 12px; background: #f1f3f5; border-radius: 10px; padding: 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; margin: 8px 0 0; }
+details summary { cursor: pointer; color: var(--soft); font-size: 13px; }
+.note { color: var(--soft); font-size: 14px; }
+.pager { display: flex; justify-content: space-between; margin-top: 30px; }
+.pager button { background: transparent; border: 0; color: var(--accent); font-weight: 600; cursor: pointer; padding: 8px 0; }
+.wait { color: var(--soft); font-style: italic; }
+@media (max-width: 900px) { body { grid-template-columns: 1fr; } nav { flex-direction: row; flex-wrap: wrap; } main { padding: 28px 20px 60px; } h1 { font-size: 32px; } }
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand"><small>Live demonstration</small>Business processes as records</div>
+  <div class="sets" id="sets"></div>
+  <ol class="chapters" id="chapters"></ol>
+  <div class="foot">Every result on this page comes from the <code>business-process</code> command, run on this computer when you press a button. The command is shown above each result.</div>
+</nav>
+<main id="main"></main>
+<script>
+"use strict";
+const LEVELS = ["extracted", "quote-verified", "confirmed-by-one-person", "confirmed-by-two-roles", "observed-in-practice"];
+const state = { set: "invoice", sets: {}, viewer: false, chapter: 0, elements: {}, order: [] };
+const main = document.getElementById("main");
+
+function el(tag, attributes, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes || {})) {
+    if (key === "class") node.className = value; else if (key.startsWith("on")) node.addEventListener(key.slice(2), value); else node.setAttribute(key, value);
+  }
+  for (const child of children.flat()) if (child !== null && child !== undefined && child !== false) node.append(child);
+  return node;
+}
+
+async function run(action, parameters) {
+  const query = new URLSearchParams({ set: state.set, ...(parameters || {}) });
+  const response = await fetch(`/api/run/${action}?${query}`);
+  const body = await response.json();
+  if (body.refused) throw new Error(body.refused);
+  return body;
+}
+
+function strip(result) {
+  const ok = result.status === 0;
+  return el("div", { class: "strip" }, el("span", { class: "prompt" }, "$"), el("span", {}, result.command),
+    el("span", { class: "meta" }, el("span", { class: ok ? "ok" : "fail" }, ok ? "exit status 0: nothing to report" : `exit status ${result.status}: it found something to report`), `  ·  ${result.seconds} s`));
+}
+
+function raw(result) {
+  return el("details", {}, el("summary", {}, "Show exactly what the command printed"), el("pre", { class: "raw" }, (result.output + result.errors) || "(nothing)"));
+}
+
+function parsed(result) {
+  try { return JSON.parse(result.output.slice(0, result.output.lastIndexOf("}") + 1)); } catch { return null; }
+}
+
+function named(id) {
+  const one = state.elements[id];
+  return one && one.name ? `${one.name}` : id;
+}
+
+function ladder(level) {
+  const at = LEVELS.indexOf(level);
+  return el("span", { class: "ladder", title: level || "not stated" }, LEVELS.map((_, i) => el("i", { class: i <= at ? "on" : "" })));
+}
+
+async function show(target, work) {
+  target.replaceChildren(el("p", { class: "wait" }, "Running the command …"));
+  try { target.replaceChildren(...(await work()).flat().filter(Boolean)); } catch (error) { target.replaceChildren(el("div", { class: "problem" }, String(error.message || error))); }
+}
+
+async function loadElements() {
+  const result = await run("ask", { kind: "steps" });
+  const answer = parsed(result) || { answer: [], elements: {} };
+  state.elements = answer.elements || {};
+  state.order = (answer.answer || []).map(step => step.element);
+  return { result, answer };
+}
+
+function picker(label, filter, chosen) {
+  const ids = Object.keys(state.elements).filter(id => !filter || filter(state.elements[id]));
+  const select = el("select", {}, ids.map(id => el("option", { value: id }, `${id}  ·  ${named(id)}`.slice(0, 90))));
+  if (chosen && ids.includes(chosen)) select.value = chosen;
+  return { select, label: el("label", {}, label, select) };
+}
+
+const kindOf = type => type === "process-event" ? "event" : type === "decision-point" ? "decision" : "activity";
+
+const CHAPTERS = [
+  {
+    name: "The process, written down", kicker: "What it is",
+    title: "A business process, kept as plain records that people and programs can both read.",
+    lead: "Each step, decision, role and piece of evidence is one small text file. Together they describe how the work is done, who does it, and how we know.",
+    how: "The tool reads every record of the folder and puts the steps in their order. Nothing is drawn by hand: this picture is built from the records each time.",
+    body(out) {
+      show(out, async () => {
+        const { result, answer } = await loadElements();
+        const types = Object.values(state.elements).reduce((sum, one) => ({ ...sum, [one.type]: (sum[one.type] || 0) + 1 }), {});
+        const count = type => types[type] || 0;
+        return [strip(result),
+          el("div", { class: "grid" },
+            el("div", { class: "figure" }, el("b", {}, String(count("process-activity"))), el("span", {}, "steps of work")),
+            el("div", { class: "figure" }, el("b", {}, String(count("decision-point"))), el("span", {}, "points where somebody decides")),
+            el("div", { class: "figure" }, el("b", {}, String(count("process-event"))), el("span", {}, "starts and ends")),
+            el("div", { class: "figure" }, el("b", {}, String(count("role") + count("technology"))), el("span", {}, "roles and systems that do the work"))),
+          el("div", { class: "card" }, el("h2", {}, "The steps, in the order the records give"),
+            el("div", { class: "flow" }, (answer.answer || []).map(step => {
+              const one = state.elements[step.element] || {};
+              return el("div", { class: `node ${kindOf(one.type)}` }, el("div", { class: "box" }, el("small", {}, step.element), one.name || "",
+                (step.by || []).length ? el("em", {}, `by ${step.by.map(named).join(", ")}`) : null,
+                one.status === "disputed" ? el("span", { class: "badge bad" }, "sources disagree") : null));
+            })),
+            el("p", { class: "note" }, "Green: a start or an end. Orange: a decision. White: a step of work.")),
+          raw(result)];
+      });
+    },
+  },
+  {
+    name: "Can we trust it?", kicker: "What it does",
+    title: "The records are checked like accounts: every gap is named, with its file.",
+    lead: "A process description is only useful if it is complete and consistent. The check holds every record to the rules, and fails on the first thing that is missing.",
+    how: "The tool holds each record to the vocabulary it names, and then checks the folder as one process: every step has an owner, every branch leads somewhere, every claim past a draft says how it is known.",
+    body(out) {
+      const result = el("div");
+      const check = () => show(result, async () => {
+        const done = await run("check");
+        const last = done.output.trim().split("\n").pop() || "";
+        const problems = done.output.trim().split("\n").slice(0, -1);
+        return [strip(done), el("div", { class: `verdict ${done.status === 0 ? "good" : "bad"}` }, el("b", {}, done.status === 0 ? "Passed" : "Failed"), last),
+          problems.slice(0, 40).map(line => el("div", { class: "problem" }, line)), raw(done)];
+      });
+      const broken = () => show(result, async () => {
+        const done = await run("check-with-faults");
+        const lines = done.output.trim().split("\n");
+        return [strip(done), el("div", { class: "card" }, el("h2", {}, "What we changed in a copy"), el("ul", {}, done.faults.map(what => el("li", {}, what))),
+          el("p", { class: "note" }, "The real records are not touched. The check runs on a temporary copy.")),
+          el("div", { class: `verdict ${done.status === 0 ? "good" : "bad"}` }, el("b", {}, done.status === 0 ? "Passed" : "Failed"), lines[lines.length - 1]),
+          lines.slice(0, -1).map(line => el("div", { class: "problem" }, line)), raw(done)];
+      });
+      out.replaceChildren(el("div", { class: "controls" }, el("button", { class: "go", onclick: check }, "Check the records"),
+        state.set === "invoice" ? el("button", { class: "go danger", onclick: broken }, "Break two things, then check") : null), result);
+      check();
+    },
+  },
+  {
+    name: "How do we know?", kicker: "What it does",
+    title: "Every step says how strong its evidence is, and from how many separate sources.",
+    lead: "A sentence in a manual is weaker than a log that shows the work being done. The records keep that difference, so a reader can tell a fact from a claim.",
+    how: "The tool counts the separate sources behind each element from its evidence links. Several passages of one document count once.",
+    body(out) {
+      show(out, async () => {
+        const done = await run("evidence");
+        const rows = done.output.trim().split("\n").filter(Boolean).map(line => line.split("\t"));
+        const strong = rows.filter(row => LEVELS.indexOf(row[1]) >= 2).length;
+        return [strip(done),
+          el("div", { class: "grid" },
+            el("div", { class: "figure" }, el("b", {}, String(rows.length)), el("span", {}, "elements with evidence")),
+            el("div", { class: "figure" }, el("b", {}, String(rows.filter(row => Number(row[2]) > 1).length)), el("span", {}, "rest on two or more separate sources")),
+            el("div", { class: "figure" }, el("b", {}, String(strong)), el("span", {}, "are confirmed by people or seen in practice"))),
+          el("div", { class: "card scroll" }, el("table", {}, el("tr", {}, el("th", {}, "Element"), el("th", {}, "Strength, weak to strong"), el("th", {}, "Separate sources")),
+            rows.map(([id, level, sources]) => el("tr", {}, el("td", {}, el("b", {}, named(id)), el("div", { class: "note" }, id)), el("td", {}, ladder(level), level), el("td", {}, sources))))),
+          raw(done)];
+      });
+    },
+  },
+  {
+    name: "Ask it a question", kicker: "What it does",
+    title: "Ask what happens next, what a change would touch, and what proves it.",
+    lead: "The answers are exact, not a guess of a language model. The same records always give the same answer, with the quoted words of the source beside it.",
+    how: "The tool follows the links between the records. It needs no index, no model and no network.",
+    body(out) {
+      const result = el("div");
+      const decisions = Object.keys(state.elements).filter(id => state.elements[id].type === "decision-point");
+      const pick = picker("About which record?", one => ["process-activity", "decision-point", "process-event", "role", "technology"].includes(one.type), decisions[0]);
+      const ask = (kind, parameters) => show(result, async () => {
+        const done = await run("ask", { kind, ...parameters });
+        const answer = parsed(done) || { answer: [] };
+        const quotes = Object.entries(answer.evidence || {}).filter(([, one]) => one.exact_quote).slice(0, 4).map(([id, one]) =>
+          el("blockquote", {}, `“${one.exact_quote}”`, el("footer", {}, `${one.name || id}${one.locator && !(one.name || "").includes(one.locator) ? `, ${one.locator}` : ""}`)));
+        let body;
+        if (kind === "next") {
+          body = el("table", {}, el("tr", {}, el("th", {}, "Then"), el("th", {}, "When"), el("th", {}, "A program can test")),
+            answer.answer.map(way => el("tr", {}, el("td", {}, el("b", {}, way.to ? named(way.to) : "Nothing recorded"), el("div", { class: "note" }, way.to || "")),
+              el("td", {}, way.outcome ? el("span", { class: "badge warm" }, way.outcome) : "Always", el("div", {}, way.condition || "")),
+              el("td", {}, way.test ? el("code", {}, `${way.test.input} ${way.test.operator} ${way.test.value}`) : ""))));
+        } else if (kind === "affects") {
+          body = el("table", {}, el("tr", {}, el("th", {}, "Affected"), el("th", {}, "Links away"), el("th", {}, "Because")),
+            answer.answer.slice(0, 60).map(one => el("tr", {}, el("td", {}, el("b", {}, named(one.element)), el("div", { class: "note" }, one.element)), el("td", {}, String(one.distance)),
+              el("td", {}, (one.because || []).map(why => el("div", {}, `${why.from} ${why.link || why.field} ${why.to}`))))));
+        } else if (kind === "evidence") {
+          body = el("div", {}, answer.answer.map(one => el("p", {}, ladder(one.evidence_level), el("b", {}, one.evidence_level || "not stated"), `, from ${one.sources} separate source${one.sources === 1 ? "" : "s"}`)));
+        } else {
+          body = el("div", {}, answer.answer.map((path, at) => el("div", {}, el("h3", {}, `Path ${at + 1}, ${path.steps.length} steps`),
+            el("div", { class: "flow" }, path.steps.map(id => el("div", { class: `node ${kindOf((state.elements[id] || {}).type)}` }, el("div", { class: "box" }, el("small", {}, id), named(id))))))));
+        }
+        const empty = !answer.answer.length ? el("p", { class: "note" }, "The records hold no answer to this.") : null;
+        return [strip(done), el("div", { class: "card scroll" }, body, empty), quotes.length ? el("div", { class: "card" }, el("h2", {}, "In the words of the source"), quotes) : null,
+          (answer.notes || []).map(note => el("p", { class: "note" }, `Note: ${typeof note === "string" ? note : JSON.stringify(note)}`)), raw(done)];
+      });
+      const ends = state.order.filter(id => (state.elements[id] || {}).type === "process-event");
+      out.replaceChildren(el("div", { class: "controls" }, pick.label),
+        el("div", { class: "controls" },
+          el("button", { class: "go", onclick: () => ask("next", { element: pick.select.value }) }, "What comes next?"),
+          el("button", { class: "go second", onclick: () => ask("affects", { element: pick.select.value }) }, "What would a change affect?"),
+          el("button", { class: "go second", onclick: () => ask("evidence", { element: pick.select.value }) }, "What supports it?"),
+          ends.length > 1 ? el("button", { class: "go second", onclick: () => ask("paths", { from: ends[0], to: ends[1] }) }, `Show the way from “${named(ends[0])}” to “${named(ends[1])}”`) : null), result);
+      if (pick.select.value) ask("next", { element: pick.select.value });
+    },
+  },
+  {
+    name: "Read it back to the team", kicker: "What it does",
+    title: "The records are told back in plain sentences, for the people who do the work to correct.",
+    lead: "The people who know the process do not read data files. So the tool writes what it holds as ordinary text, and ends with the questions that the records leave open.",
+    how: "The tool turns each record into sentences by fixed rules. No language model writes this text, so it says only what the records say.",
+    body(out) {
+      show(out, async () => {
+        const done = await run("read-back");
+        return [strip(done), el("div", { class: "card prose" }, markdown(done.output)), raw(done)];
+      });
+    },
+  },
+  {
+    name: "Compare with what happened", kicker: "What it does",
+    title: "What people say is held against what the system logs show.",
+    lead: "An event log from a business system shows which steps really ran, and how often. The tool counts it against the records and names where the two differ.",
+    how: "The tool reads logs in the two usual formats, XES and OCEL, matches each event to a step by its name, and counts cases, steps and skipped steps.",
+    body(out) {
+      if (!state.sets[state.set].has_log) {
+        show(out, async () => {
+          const done = await run("compare");
+          const answer = parsed(done) || {};
+          return [el("p", { class: "note" }, "This set has no event log in the repository. Its runs are already recorded, and the tool compares the records with them."), strip(done), compared(answer, done), raw(done)];
+        });
+        return;
+      }
+      show(out, async () => {
+        const [log, compare] = [await run("import-log"), await run("compare")];
+        const counts = parsed(log) || {};
+        const most = Math.max(1, ...Object.values(counts.events_by_activity || {}));
+        return [strip(log),
+          el("div", { class: "grid" }, el("div", { class: "figure" }, el("b", {}, String(counts.cases ?? "?")), el("span", {}, "cases in the log")),
+            el("div", { class: "figure" }, el("b", {}, String((counts.unmatched_activities || []).length)), el("span", {}, "names in the log that no step has"))),
+          el("div", { class: "card" }, el("h2", {}, "How often each step ran"), el("table", {}, Object.entries(counts.events_by_activity || {}).map(([name, count]) =>
+            el("tr", {}, el("td", { style: "width:40%" }, name), el("td", {}, el("div", { class: "bar", style: `width:${Math.round(100 * count / most)}%` })), el("td", { style: "width:4em" }, String(count))))),
+            el("h3", {}, "What the tool says about the log"), el("ul", {}, (counts.notes || []).map(note => el("li", {}, note)))),
+          strip(compare), compared(parsed(compare) || {}, compare), raw(log)];
+      });
+    },
+  },
+  {
+    name: "Open it in other tools", kicker: "What it does",
+    title: "The same records become a standard process diagram and a decision table.",
+    lead: "BPMN and DMN are the standards that process and decision tools read. The export passes their official schemas, and it lists everything the standard could not carry.",
+    how: "The tool builds one model of the process in memory and writes it as BPMN 2.0.2 with a drawing, and as DMN 1.6. The diagram below is drawn by bpmn-js, an independent viewer, from the file just written.",
+    body(out) {
+      const result = el("div");
+      const bpmn = () => show(result, async () => {
+        const done = await run("export-bpmn");
+        const report = parsed(done) || {};
+        const canvas = el("div", { id: "canvas" });
+        const nodes = [strip(done), el("div", { class: "grid" }, Object.entries(report.drawn || {}).map(([what, count]) => el("div", { class: "figure" }, el("b", {}, String(count)), el("span", {}, `${what} in the diagram`)))),
+          state.viewer ? canvas : el("p", { class: "note" }, "The viewer bpmn-js is not installed here, so the file is not drawn. Run `just other-tools` once."),
+          el("div", { class: "card scroll" }, el("h2", {}, `What BPMN cannot carry: ${(report.lost || []).length} kinds of content, each named`),
+            el("table", {}, (report.lost || []).slice(0, 60).map(one => el("tr", {}, el("td", {}, one.what), el("td", {}, (one.elements || []).slice(0, 6).join(", ")))))), raw(done)];
+        if (state.viewer && done.file) setTimeout(() => draw(canvas, done.file), 0);
+        return nodes;
+      });
+      const dmn = () => show(result, async () => {
+        const done = await run("export-dmn");
+        const report = parsed(done) || {};
+        const xml = new DOMParser().parseFromString(done.file || "<x/>", "application/xml");
+        const tables = [...xml.getElementsByTagName("decision")].map(decision => {
+          const texts = (node, tag) => [...node.getElementsByTagName(tag)].map(entry => (entry.getElementsByTagName("text")[0] || entry).textContent.trim());
+          const inputs = [...decision.getElementsByTagName("input")].map(input => input.getAttribute("label") || texts(input, "inputExpression")[0] || "Input");
+          const rules = [...decision.getElementsByTagName("rule")];
+          if (!rules.length) return null;
+          return el("div", { class: "card" }, el("h2", {}, decision.getAttribute("name") || "Decision"),
+            el("table", {}, el("tr", {}, inputs.map(name => el("th", {}, `If ${name} is`)), el("th", {}, "Then the answer is"), el("th", {}, "Which leads to")),
+              rules.map(rule => el("tr", {}, texts(rule, "inputEntry").map(text => el("td", {}, el("code", {}, text))), el("td", {}, el("span", { class: "badge warm" }, texts(rule, "outputEntry").join(", "))), el("td", {}, texts(rule, "annotationEntry").join(", "))))));
+        }).filter(Boolean);
+        return [strip(done), el("div", { class: "grid" }, Object.entries(report.drawn || {}).map(([what, count]) => el("div", { class: "figure" }, el("b", {}, String(count)), el("span", {}, `${what} in the file`)))),
+          tables.length ? tables.slice(0, 12) : el("p", { class: "note" }, "No decision of this process has a test that a program can run, so there is no table."), raw(done)];
+      });
+      out.replaceChildren(el("div", { class: "controls" }, el("button", { class: "go", onclick: bpmn }, "Write the process diagram (BPMN)"), el("button", { class: "go second", onclick: dmn }, "Write the decision tables (DMN)")), result);
+      bpmn();
+    },
+  },
+  {
+    name: "Should a machine do it?", kicker: "What it does",
+    title: "For each step, the tool says whether to automate it, assist the person, simplify first, or leave it.",
+    lead: "The answer comes with its reasons, taken from the record: can the step be undone, is its result testable, is the record settled, how often does it run.",
+    how: "The tool rates fixed factors from the fields of the record. An approved automation is then held to a control sheet: before each action, the tool decides whether that action is allowed now.",
+    body(out) {
+      const result = el("div");
+      const pick = picker("Which step?", one => one.type === "process-activity");
+      const assess = () => show(result, async () => {
+        const done = await run("assess", { activity: pick.select.value });
+        const answer = parsed(done);
+        if (!answer) return [strip(done), el("div", { class: "problem" }, done.errors || done.output)];
+        return [strip(done), el("div", { class: "verdict good" }, el("b", {}, answer.recommendation), answer.recommended_execution ? `done by ${answer.recommended_execution}` : ""),
+          (answer.reasons || []).length ? el("div", { class: "card" }, el("h2", {}, "Reasons"), el("ul", {}, answer.reasons.map(reason => el("li", {}, typeof reason === "string" ? reason : JSON.stringify(reason))))) : null,
+          el("div", { class: "card" }, el("table", {}, el("tr", {}, el("th", {}, "Factor"), el("th", {}, "What the record says"), el("th", {}, "Read from"), el("th", {}, "Points to")),
+            (answer.factors || []).map(one => el("tr", {}, el("td", {}, el("b", {}, one.factor)), el("td", {}, one.rating), el("td", {}, el("code", {}, one.basis)), el("td", {}, el("span", { class: "badge" }, one.points_to)))))), raw(done)];
+      });
+      pick.select.addEventListener("change", assess);
+      out.replaceChildren(el("div", { class: "controls" }, pick.label, el("button", { class: "go", onclick: assess }, "Assess this step")), result);
+      if (pick.select.value) assess(); else result.replaceChildren(el("p", { class: "note" }, "This set has no step of work."));
+    },
+  },
+];
+
+function compared(answer, done) {
+  const rows = [["Disagreements between the records and the runs", answer.disagreements], ["Not sure", answer.not_sure], ["Already recorded as a disagreement", answer.already_recorded], ["Not compared", answer.not_compared]];
+  return el("div", { class: "card" }, el("h2", {}, "Records against runs"), el("table", {}, rows.map(([what, list]) => el("tr", {}, el("td", { style: "width:40%" }, what), el("td", { style: "width:4em" }, el("b", {}, String((list || []).length))),
+    el("td", {}, (list || []).slice(0, 3).map(one => el("div", { class: "note" }, one.why || JSON.stringify(one).slice(0, 160))))))), done.status ? el("div", { class: "problem" }, done.errors) : null);
+}
+
+function markdown(text) {
+  const out = el("div");
+  let list = null;
+  for (const line of text.split("\n")) {
+    const item = line.match(/^(\s*)(?:[-*]|\d+\.) (.*)$/);
+    if (item) {
+      if (!list) { list = el("ul"); out.append(list); }
+      list.append(el("li", { style: `margin-left:${item[1].length * 8}px` }, item[2]));
+      continue;
+    }
+    list = null;
+    if (line.startsWith("## ")) out.append(el("h2", {}, line.slice(3)));
+    else if (line.startsWith("# ")) out.append(el("h1", {}, line.slice(2)));
+    else if (line.trim()) out.append(el("p", {}, line));
+  }
+  return out;
+}
+
+async function draw(canvas, xml) {
+  if (!window.BpmnJS) {
+    await new Promise((resolve, reject) => { const script = el("script", { src: "/viewer.js" }); script.onload = resolve; script.onerror = reject; document.head.append(script); });
+  }
+  const viewer = new window.BpmnJS({ container: canvas });
+  try { await viewer.importXML(xml); viewer.get("canvas").zoom("fit-viewport"); } catch (error) { canvas.replaceChildren(el("div", { class: "problem" }, String(error.message || error))); }
+}
+
+function render() {
+  const chapter = CHAPTERS[state.chapter];
+  document.querySelectorAll("#chapters button").forEach((button, at) => button.setAttribute("aria-current", String(at === state.chapter)));
+  document.querySelectorAll("#sets button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.set === state.set)));
+  const out = el("div");
+  main.replaceChildren(el("div", { class: "kicker" }, `${chapter.kicker}  ·  ${state.sets[state.set].title}`), el("h1", {}, chapter.title), el("p", { class: "lead" }, chapter.lead),
+    el("div", { class: "how" }, el("b", {}, "How it does it: "), chapter.how), out,
+    el("div", { class: "pager" }, state.chapter ? el("button", { onclick: () => go(state.chapter - 1) }, `← ${CHAPTERS[state.chapter - 1].name}`) : el("span"),
+      state.chapter < CHAPTERS.length - 1 ? el("button", { onclick: () => go(state.chapter + 1) }, `${CHAPTERS[state.chapter + 1].name} →`) : el("span")));
+  main.scrollTop = 0;
+  chapter.body(out);
+}
+
+function go(chapter) {
+  state.chapter = Math.max(0, Math.min(CHAPTERS.length - 1, chapter));
+  history.replaceState(null, "", `#${state.set}/${state.chapter + 1}`);
+  render();
+}
+
+async function choose(set) {
+  state.set = set;
+  try { await loadElements(); } catch { state.elements = {}; state.order = []; }
+  go(state.chapter);
+}
+
+async function start() {
+  const { sets, viewer } = await (await fetch("/api/sets")).json();
+  Object.assign(state, { sets, viewer });
+  document.getElementById("sets").replaceChildren(...Object.entries(sets).map(([key, one]) => el("button", { "data-set": key, onclick: () => choose(key) }, one.title, el("small", {}, one.kind))));
+  document.getElementById("chapters").replaceChildren(...CHAPTERS.map((chapter, at) => el("li", {}, el("button", { onclick: () => go(at) }, chapter.name))));
+  document.addEventListener("keydown", event => {
+    if (["SELECT", "INPUT", "BUTTON"].includes(event.target.tagName)) return;
+    if (event.key === "ArrowRight") go(state.chapter + 1);
+    if (event.key === "ArrowLeft") go(state.chapter - 1);
+  });
+  const [set, chapter] = location.hash.slice(1).split("/");
+  if (sets[set]) state.set = set;
+  if (Number(chapter) >= 1) state.chapter = Math.min(CHAPTERS.length, Number(chapter)) - 1;
+  await choose(state.set);
+}
+
+start();
+</script>
+</body>
+</html>
