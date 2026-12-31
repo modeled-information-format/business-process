@@ -15,11 +15,10 @@ repository = "https://github.com/modeled-information-format/business-process"
 # Declare each dependency once, at full precision, with only the features used.
 [workspace.dependencies]
 thiserror = "2.0.18"
-# From one commit of mif-rs, because no release holds the check against ontologies yet. All three
-# together, or there would be two versions of one crate. Change them to the published crates when they are out.
-mif-frontmatter = { version = "0.21.0", git = "https://github.com/modeled-information-format/mif-rs", rev = "52202eb02a0778a84845a8bb7b58595d597535ef" }
-mif-ontology = { version = "0.21.0", git = "https://github.com/modeled-information-format/mif-rs", rev = "52202eb02a0778a84845a8bb7b58595d597535ef" }
-mif-resolve = { version = "0.21.0", git = "https://github.com/modeled-information-format/mif-rs", rev = "52202eb02a0778a84845a8bb7b58595d597535ef" }
+# The three crates of mif-rs go together, or there would be two versions of one crate.
+mif-frontmatter = "0.22.0"
+mif-ontology = "0.22.0"
+mif-resolve = "0.22.0"
 serde_norway = "0.9.42"
 serde_json = { version = "1.0.150", features = ["preserve_order"] }
 roxmltree = { version = "0.21.3", default-features = false, features = ["positions", "std"] }

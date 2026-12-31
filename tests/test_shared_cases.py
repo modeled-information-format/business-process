@@ -98,10 +98,10 @@ class SharedCases(unittest.TestCase):
         self.assertEqual(faults(self.suite, set(LISTS["pending"])), [])
 
     def test_the_command_gives_the_same_result_on_every_case(self):
-        self.assertEqual(faults(self.suite, set(LISTS["pending"]), answer_of_command), [])
+        self.assertEqual(faults(self.suite, {*LISTS["pending"], *LISTS["pending_in_command"]}, answer_of_command), [])
 
     def test_the_lists_name_cases_and_reasons(self):
-        self.assertEqual({*LISTS["pending"], *LISTS["differences"]} - set(CASES), set())
+        self.assertEqual({*LISTS["pending"], *LISTS["pending_in_command"], *LISTS["differences"]} - set(CASES), set())
         for name, stated in LISTS["differences"].items():
             self.assertTrue(stated["reason"])
             shared = yaml.safe_load((SUITE / "cases" / name / "expected.yaml").read_text())["problems"]
@@ -130,8 +130,8 @@ class SharedCases(unittest.TestCase):
             text = path.read_text()
             self.assertIn(old, text)
             path.write_text(text.replace(old, new))
-        for of in (answer, answer_of_command):
-            found = faults(self.suite, {*LISTS["pending"], "valid-record"}, of)
+        for of, more in ((answer, []), (answer_of_command, LISTS["pending_in_command"])):
+            found = faults(self.suite, {*LISTS["pending"], *more, "valid-record"}, of)
             self.assertEqual([line.split(":")[0] for line in found],
                              ["missing-target", "unknown-type", "valid-record passes now", "wrong-value"])
 

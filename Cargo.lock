@@ -457,8 +457,9 @@ checksum = "c2a86d3146ed3995b5913c414f6664344b9617457320782e64f0bb44afd49d74"
 
 [[package]]
 name = "mif-core"
-version = "0.21.0"
-source = "git+https://github.com/modeled-information-format/mif-rs?rev=52202eb02a0778a84845a8bb7b58595d597535ef#52202eb02a0778a84845a8bb7b58595d597535ef"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7c420857025ed1152f5855228e8d4622e650b861561a3c717258c5fe538e2e0"
 dependencies = [
  "mif-problem",
  "serde",
@@ -471,8 +472,9 @@ dependencies = [
 
 [[package]]
 name = "mif-frontmatter"
-version = "0.21.0"
-source = "git+https://github.com/modeled-information-format/mif-rs?rev=52202eb02a0778a84845a8bb7b58595d597535ef#52202eb02a0778a84845a8bb7b58595d597535ef"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5beca13b9189cbce2ec8dc4f8e2e6d8f52116a5c2d3473b00ff0c6478c4fd292"
 dependencies = [
  "mif-problem",
  "serde",
@@ -483,8 +485,9 @@ dependencies = [
 
 [[package]]
 name = "mif-ontology"
-version = "0.21.0"
-source = "git+https://github.com/modeled-information-format/mif-rs?rev=52202eb02a0778a84845a8bb7b58595d597535ef#52202eb02a0778a84845a8bb7b58595d597535ef"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "52b321d3a3f75c7ed398f4765a5853643b7b102666b2d7ac0157de3ab92b386d"
 dependencies = [
  "jsonschema",
  "mif-core",
@@ -498,8 +501,9 @@ dependencies = [
 
 [[package]]
 name = "mif-problem"
-version = "0.21.0"
-source = "git+https://github.com/modeled-information-format/mif-rs?rev=52202eb02a0778a84845a8bb7b58595d597535ef#52202eb02a0778a84845a8bb7b58595d597535ef"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "623c7b3e21198375e8bc7d0b162f431b700b01a63e3fd1e74351045b1bfdc370"
 dependencies = [
  "serde",
  "serde_json",
@@ -507,8 +511,9 @@ dependencies = [
 
 [[package]]
 name = "mif-resolve"
-version = "0.21.0"
-source = "git+https://github.com/modeled-information-format/mif-rs?rev=52202eb02a0778a84845a8bb7b58595d597535ef#52202eb02a0778a84845a8bb7b58595d597535ef"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "db76408395c38a46a208a9407b6451cfa7f5e96e248c193f192c07c51b9cb928"
 dependencies = [
  "mif-core",
  "mif-frontmatter",
@@ -521,11 +526,11 @@ dependencies = [
 
 [[package]]
 name = "mif-schema"
-version = "0.21.0"
-source = "git+https://github.com/modeled-information-format/mif-rs?rev=52202eb02a0778a84845a8bb7b58595d597535ef#52202eb02a0778a84845a8bb7b58595d597535ef"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b53f22d22aa75e06f6fa17b88f310e11124fc0b1e92fbcdcfd96b47a02f7f04"
 dependencies = [
  "jsonschema",
- "mif-core",
  "mif-problem",
  "serde_json",
  "thiserror",

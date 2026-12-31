@@ -51,7 +51,7 @@ The default search found 0.967, 0.575 and 0.816 then, in the order of the table 
 
 Since version 0.4.0, the ontology holds ordinary words for its links, such as "is performed by". `mif-retrieval` reads them from version 0.22.0, which contains [mif-rs 361](https://github.com/modeled-information-format/mif-rs/pull/361), when `--ontologies` names their folder. `just search` does so.
 
-**The `mif-rs` crates that this repository builds with (commit `52202eb0`) are older.** That does not matter here: the search is a program of its own, and `just search` uses the one that is installed.
+**The `mif-rs` crates that this repository builds with are those of 0.22.0.** That does not matter here: the search is a program of its own, and `just search` uses the one that is installed.
 
 Without the words, on 2026-12-31 with the same program and records, the gate for questions without an answer failed with 0.717 of 60. With them it is 0.933, as above.
 

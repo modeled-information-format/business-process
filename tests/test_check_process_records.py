@@ -1434,7 +1434,7 @@ class HarborRecords(unittest.TestCase):
         self.ontology("harbor", ["east", "west"])
         self.record("quay", "berth")
         self.assertEqual(self.problems(), [
-            "ontology harbor: namespace _semantic/tides: type_hint differs between east and west; state it here"])
+            "ontology harbor: namespace semantic/tides: type_hint differs between east and west; state it here"])
 
     def test_problem_of_an_extended_ontology_is_reported_there(self):
         self.ontology("bay", ["coast"], **self.moors(to=["pier"]))
