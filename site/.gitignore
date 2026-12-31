@@ -2,3 +2,4 @@ node_modules/
 dist/
 .astro/
 public/demonstration/
+src/content/docs/records/

@@ -61,6 +61,7 @@ site: other-tools
     cargo build --quiet --locked
     rm -rf site/public/demonstration
     uv run --locked python demo/capture.py site/public/demonstration
+    uv run --locked python demo/record_pages.py site/src/content/docs/records
     npm ci --prefix site --no-audit --no-fund
     npm run build --prefix site
     npm run check-links --prefix site
