@@ -4,6 +4,9 @@
 mod sketch;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod read_back {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
@@ -11,6 +14,7 @@ mod read_back {
     use serde_json::{Value, json};
 
     use crate::sketch;
+    use crate::temporary::temporary;
 
     const ODD: &str = include_str!("../../../fixtures/readback/odd-cases.json");
     const ODD_TEXT: &str = include_str!("../../../fixtures/readback/odd-cases.md");
@@ -33,7 +37,7 @@ mod read_back {
     }
 
     fn sketched(name: &str, whole: &str, is_turned: bool) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("read-back-{name}"));
+        let folder = temporary().join(format!("read-back-{name}"));
         let whole: Value = serde_json::from_str(whole).unwrap();
         sketch::write(&folder, whole["records"].as_object().unwrap(), is_turned);
         folder
@@ -144,7 +148,7 @@ mod read_back {
 
     #[test]
     fn a_role_from_an_entity_file_and_an_address_as_a_target_are_told() {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("read-back-entities");
+        let folder = temporary().join("read-back-entities");
         let records = json!({
             "P": {"type": "process-definition", "name": "Lend", "has-element": ["D", "A"], "confirmations": [{"role_id": "desk", "confirmed_on": "2026-12-28"}]},
             "D": {"type": "decision-point", "name": "Ready?", "gateway_kind": "exclusive", "direction": "split", "outcomes": [{"label": "Yes", "condition": "It is", "target_id": "URN:MIF:a"}], "followed-by": ["A"]},

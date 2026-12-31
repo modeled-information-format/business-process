@@ -1,12 +1,17 @@
 //! `business-process import-bpmn`: what it refuses, and files that a person or a tool has changed.
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod import_bpmn {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
 
     use business_process_core::BpmnImport;
     use serde_json::{Value, json};
+
+    use crate::temporary::temporary;
 
     const START: &str = r#"<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mif="urn:mif:business-process" targetNamespace="x">"#;
 
@@ -15,7 +20,7 @@ mod import_bpmn {
     }
 
     fn place(name: &str) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("import-{name}"));
+        let folder = temporary().join(format!("import-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir(&folder).unwrap();
         folder

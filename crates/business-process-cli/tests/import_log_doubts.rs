@@ -2,6 +2,9 @@
 //! examples come from an independent count that was made from the documentation alone.
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod import_log_doubts {
     use std::collections::BTreeMap;
     use std::fmt::Write as _;
@@ -9,6 +12,8 @@ mod import_log_doubts {
     use std::process::Command;
 
     use serde_json::{Value, json};
+
+    use crate::temporary::temporary;
 
     const ONTOLOGIES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.mif/ontologies");
 
@@ -96,7 +101,7 @@ mod import_log_doubts {
         log: &str,
         options: &[&str],
     ) -> Result<(Value, String), String> {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("doubts-{name}"));
+        let folder = temporary().join(format!("doubts-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join("records")).unwrap();
         std::fs::create_dir_all(folder.join(".mif")).unwrap();

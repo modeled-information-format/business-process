@@ -2,11 +2,16 @@
 //! hand from the documentation.
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod compare {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
     use serde_json::{Map, Value, json};
+
+    use crate::temporary::temporary;
 
     const CASES: &str = include_str!("../../../fixtures/comparison/cases.json");
 
@@ -57,7 +62,7 @@ mod compare {
         records: &Map<String, Value>,
         prefix: impl Fn(usize) -> String,
     ) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("compare-{name}"));
+        let folder = temporary().join(format!("compare-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
         // A bundle of its own. Else the records of all tests would count as one set
         std::fs::create_dir_all(folder.join(".mif")).unwrap();

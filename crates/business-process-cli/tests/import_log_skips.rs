@@ -5,14 +5,17 @@
 mod sketch;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod import_log_skips {
     use std::fmt::Write as _;
-    use std::path::Path;
     use std::process::Command;
 
     use serde_json::{Value, json};
 
     use crate::sketch;
+    use crate::temporary::temporary;
 
     const CASES: &str = include_str!("../../../fixtures/event-logs/skips.json");
 
@@ -59,8 +62,7 @@ mod import_log_skips {
     /// Runs one case. `is_turned` turns the order of the files. Gives the rows and the record.
     fn count(case: &Value, is_turned: bool) -> (Value, String) {
         let name = case["name"].as_str().unwrap();
-        let folder =
-            Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("skips-{name}-{is_turned}"));
+        let folder = temporary().join(format!("skips-{name}-{is_turned}"));
         let mut records = case["records"].as_object().unwrap().clone();
         for record in records.values_mut() {
             let kind = record["type"].as_str().unwrap().to_owned();

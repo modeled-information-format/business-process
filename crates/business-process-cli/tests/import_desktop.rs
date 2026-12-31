@@ -1,12 +1,17 @@
 //! `business-process import-desktop` as a person runs it, on invented recordings only.
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod import_desktop {
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
     use serde_json::{Value, json};
+
+    use crate::temporary::temporary;
 
     const RECORDS: &str = "examples/supplier-invoice";
     /// What the invented recordings hold and no result may show.
@@ -32,7 +37,7 @@ mod import_desktop {
 
     /// An empty place for the files of one test.
     fn place(name: &str) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("import-desktop-{name}"));
+        let folder = temporary().join(format!("import-desktop-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join(".mif")).unwrap();
         // A bundle of its own. Else the new records would count beside those of the repository

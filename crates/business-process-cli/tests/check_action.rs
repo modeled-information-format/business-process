@@ -5,6 +5,9 @@
 mod example;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod check_action {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
@@ -12,11 +15,12 @@ mod check_action {
     use serde_json::{Map, Value, json};
 
     use crate::example::{copy, ontologies, root};
+    use crate::temporary::temporary;
 
     const CASES: &str = include_str!("../../../fixtures/automation/control-cases.json");
 
     fn folder(name: &str) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("check-action-{name}"));
+        let folder = temporary().join(format!("check-action-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         folder

@@ -6,6 +6,9 @@
 mod example;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod runner {
     use std::path::{Path, PathBuf};
     use std::process::{Child, Command, Output, Stdio};
@@ -14,6 +17,7 @@ mod runner {
     use serde_json::{Map, Value, json};
 
     use crate::example::{copy, ontologies};
+    use crate::temporary::temporary;
 
     const CASES: &str = include_str!("../../../fixtures/automation/runner-cases.json");
     const READ: &str = "Read invoice";
@@ -28,7 +32,7 @@ mod runner {
 
     impl Desk {
         fn new(name: &str, sheet: &Value) -> Self {
-            let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("run-{name}"));
+            let folder = temporary().join(format!("run-{name}"));
             let _ = std::fs::remove_dir_all(&folder);
             std::fs::create_dir_all(&folder).unwrap();
             let desk = Self {
@@ -874,7 +878,7 @@ mod runner {
                 .join("../../fixtures/tidepool-release")
                 .join(name)
         };
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("run-tidepool");
+        let folder = temporary().join("run-tidepool");
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let write = |name: &str, value: &Value| {

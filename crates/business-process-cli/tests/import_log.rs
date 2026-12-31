@@ -2,9 +2,14 @@
 //! to the command in `tests/test_log_import.py`.
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod import_log {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::process::Command;
+
+    use crate::temporary::temporary;
 
     const PROCESS: &str = "---\nid: p\nentity: {entity_type: process-definition, entity_id: P, name: Repair}\nrelationships:\n- {type: has-element, target: urn:mif:a}\n- {type: has-element, target: urn:mif:b}\n- {type: has-element, target: urn:mif:d}\n- {type: has-element, target: urn:mif:j}\n---\n";
     const CHECK: &str = "---\nid: a\nentity: {entity_type: process-activity, entity_id: A, name: Weigh, work_outputs: [{label: Weight}, {label: Color}]}\nrelationships: [{type: followed-by, target: urn:mif:d}]\n---\n";
@@ -22,7 +27,7 @@ mod import_log {
 
     impl Case {
         fn new(name: &str, outcomes: &str) -> Self {
-            let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("import-log-{name}"));
+            let folder = temporary().join(format!("import-log-{name}"));
             if folder.exists() {
                 std::fs::remove_dir_all(&folder).unwrap();
             }
