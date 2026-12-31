@@ -393,8 +393,9 @@ impl Reader<'_> {
             let is_in_log =
                 |release: &&String| (releases.by_tag.values()).any(|(_, r)| r == *release);
             let of_merge = of_merge.filter(is_in_log);
-            if of_merge.is_some() && through.is_none() {
-                // An older release may have been the first to hold it
+            if of_merge.is_some() {
+                // An older release may have been the first to hold it. That goes by the merge of
+                // this pull request, also if the release was found through another one
                 let merged = time(&pull["merged_at"]);
                 let older = (releases.gaps.iter()).filter(|(published, _)| merged <= *published);
                 in_doubt.extend(older.map(|(_, note)| note));

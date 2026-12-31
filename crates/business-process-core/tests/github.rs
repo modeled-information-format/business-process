@@ -638,6 +638,73 @@ mod github {
         let log = export(&github).unwrap();
         assert_eq!(links(&log, "#5/merged"), Vec::<String>::new());
         assert_eq!(links(&log, "#6/merged"), Vec::<String>::new());
+        // Each step that was taken is named
+        assert_eq!(object_links(&log, "#5"), ["merged into the branch of #6"]);
+        assert_eq!(object_links(&log, "#6"), ["merged into the branch of #5"]);
+    }
+
+    #[test]
+    fn a_step_that_was_not_merged_ends_the_way_to_a_release() {
+        let mut github = records_with_an_outer_pull_request();
+        // The sixth came from `middle` and went into `whole`, but was closed without a merge
+        add_pull(&mut github, 6, ("whole", "middle"), None);
+        add_pull(
+            &mut github,
+            7,
+            ("middle", "piece"),
+            Some(("08T10:30", "m7")),
+        );
+        let log = export(&github).unwrap();
+        assert_eq!(links(&log, "#7/merged"), Vec::<String>::new());
+        assert_eq!(object_links(&log, "#7"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_older_release_whose_commits_are_not_known_is_named_for_the_inner_one() {
+        let old = format!("{COMMITS}v1.0.0&per_page=100&page=1");
+        let mut github = records_with_an_outer_pull_request();
+        github.answers.remove(&old);
+        add_pull(&mut github, 5, ("whole", "part"), Some(("08T11:00", "m5")));
+        // Merged after that release was published, like the outer one
+        assert_eq!(export(&github).unwrap().notes().len(), 5);
+        // Merged before it, and the outer one after it
+        github.answers.get_mut(PULLS).unwrap()[0]["merged_at"] = json!("2026-01-30T12:00:00Z");
+        let log = export(&github).unwrap();
+        assert_eq!(links(&log, "#5/merged"), [THROUGH_3]);
+        let notes = log.notes();
+        assert_eq!(notes.len(), 6, "{notes:?}");
+        assert!(notes[5].contains("@v1.0.0"), "{notes:?}");
+    }
+
+    #[test]
+    fn a_run_of_two_pull_requests_names_the_first_one_through_which_the_release_was_found() {
+        let mut github = records_with_an_outer_pull_request();
+        // The release v1.1.0 also holds the merge of the eighth, which came from `other`
+        add_pull(&mut github, 8, ("main", "other"), Some(("09T09:00", "c2")));
+        add_pull(&mut github, 5, ("whole", "part"), Some(("08T11:00", "m5")));
+        add_pull(&mut github, 6, ("other", "piece"), Some(("08T11:00", "m6")));
+        let log = export(&github).unwrap();
+        assert_eq!(
+            links(&log, "#6/merged"),
+            ["@v1.1.0 as release by way of #8"]
+        );
+        // Both have the commit of run 89
+        for number in [5, 6] {
+            set_pull_commits(&mut github, number, ["shared".to_owned()].into_iter());
+        }
+        let runs = github.answers.get_mut(RUNS).unwrap()["workflow_runs"].as_array_mut();
+        let mut runs = runs.unwrap().iter_mut();
+        runs.find(|run| run["id"] == 89).unwrap()["head_sha"] = json!("shared");
+        let log = export(&github).unwrap();
+        let of_run = links(&log, "/actions/runs/89/attempts/1");
+        assert_eq!(
+            of_run,
+            [
+                "#6 as pull request",
+                "/actions/runs/89 as workflow run",
+                THROUGH_3
+            ]
+        );
     }
 
     #[test]
