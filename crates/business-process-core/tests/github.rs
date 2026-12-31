@@ -473,8 +473,9 @@ mod github {
             "base": {"ref": base},
             "html_url": format!("https://github.com/tidepool/tidepool/pull/{number}"),
         });
+        // Before the others, because the list ends at the first one from before the first day
         let all = github.answers.get_mut(PULLS).unwrap().as_array_mut();
-        all.unwrap().push(pull);
+        all.unwrap().insert(0, pull);
         for list in ["reviews", "commits"] {
             let path = format!("repos/tidepool/tidepool/pulls/{number}/{list}?per_page=100&page=1");
             github.answers.insert(path, json!([]));
@@ -563,8 +564,7 @@ mod github {
         );
         // One that is still open gives none either
         add_pull(&mut github, 6, ("waiting", "idea"), None);
-        let open = github.answers.get_mut(PULLS).unwrap().as_array_mut();
-        let open = open.unwrap().last_mut().unwrap();
+        let open = &mut github.answers.get_mut(PULLS).unwrap()[0];
         open["state"] = json!("open");
         open["closed_at"] = Value::Null;
         add_pull(&mut github, 7, ("idea", "piece"), Some(("11T10:00", "m7")));
