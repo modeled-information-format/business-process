@@ -97,6 +97,15 @@ blockquote footer { font-family: var(--sans); font-size: 12px; color: var(--soft
 pre.raw { font-family: var(--mono); font-size: 12px; background: #f1f3f5; border-radius: 10px; padding: 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; margin: 8px 0 0; }
 details summary { cursor: pointer; color: var(--soft); font-size: 13px; }
 .note { color: var(--soft); font-size: 14px; }
+.trail { list-style: none; margin: 0; padding: 0; counter-reset: trail; }
+.trail li { counter-increment: trail; position: relative; padding: 0 0 16px 46px; }
+.trail li::before { content: counter(trail); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; }
+.trail li:not(:last-child)::after { content: ""; position: absolute; left: 14px; top: 34px; bottom: 4px; width: 2px; background: var(--line); }
+.trail b { display: block; } .trail span { color: var(--soft); font-size: 15px; }
+.source { border-top: 1px solid var(--line); padding: 14px 0 4px; } .source:first-of-type { border-top: 0; padding-top: 0; }
+.source .ref { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; color: var(--soft); }
+.source blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--accent); font-family: var(--serif); font-size: 16px; }
+.source blockquote small { display: block; font-family: var(--sans); color: var(--faint); font-size: 12px; }
 .pager { display: flex; justify-content: space-between; margin-top: 30px; }
 .pager button { background: transparent; border: 0; color: var(--accent); font-weight: 600; cursor: pointer; padding: 8px 0; }
 .wait { color: var(--soft); font-style: italic; }
@@ -122,7 +131,7 @@ function el(tag, attributes, ...children) {
   for (const [key, value] of Object.entries(attributes || {})) {
     if (key === "class") node.className = value; else if (key.startsWith("on")) node.addEventListener(key.slice(2), value); else node.setAttribute(key, value);
   }
-  for (const child of children.flat()) if (child !== null && child !== undefined && child !== false) node.append(child);
+  for (const child of children.flat(Infinity)) if (child !== null && child !== undefined && child !== false) node.append(child);
   return node;
 }
 
@@ -167,7 +176,7 @@ function ladder(level) {
 
 async function show(target, work) {
   target.replaceChildren(el("p", { class: "wait" }, "Running the command …"));
-  try { target.replaceChildren(...(await work()).flat().filter(Boolean)); } catch (error) { target.replaceChildren(el("div", { class: "problem" }, String(error.message || error))); }
+  try { target.replaceChildren(...(await work()).flat(Infinity).filter(Boolean)); } catch (error) { target.replaceChildren(el("div", { class: "problem" }, String(error.message || error))); }
 }
 
 async function loadElements() {
@@ -186,6 +195,84 @@ function picker(label, filter, chosen) {
 }
 
 const kindOf = type => type === "process-event" ? "event" : type === "decision-point" ? "decision" : "activity";
+
+const KINDS = { document: "A document", interview: "An interview", "desktop-observation": "A desktop recording", "system-log": "A system log" };
+const STORIES = {
+  invoice: {
+    made: "Invented, to show one of each kind of source side by side. No real process was observed.",
+    trail: [
+      ["A procedure, read by a person", "A person took one sentence of the written payment procedure as the proof of a step."],
+      ["An interview, read by a model and checked by an analyst", "A model took the clerk's words out of the transcript. A process analyst then checked the quote. The record names both."],
+      ["A log of the finance system, counted by code", "The command counts how often each step ran and how the decision went. No model reads a log. The records hold the count of an invented log of 1,204 invoices. A smaller log of 48 invoices is a file here, and the page counts it while you watch."],
+      ["A recording of the desktop, marked by the worker", "A worker records a short part of the work and marks its start and end. The command matches each recorded step to a step of the records. Press the button below to run it."],
+    ],
+    limits: "The sources are invented, so the two addresses lead nowhere. Only the log and the recording are files in this repository.",
+  },
+  tidepool: {
+    made: "Invented, to test a capture from its start to its end. The sources came first, with two disagreements planted in them. The records are what those sources have to give.",
+    trail: [
+      ["Four sources of three kinds", "One written procedure, two interviews with different roles, and an event log of ten releases."],
+      ["Each step with its exact quote", "A model read the texts. Each record holds the words of its source, their place, and the digest of the file. The page has just read these files again: see below."],
+      ["The log counted by code", "The command reads the log, matches each event to a step by its name, and counts. One name in the log belongs to no step, and the command says so."],
+      ["Where the sources disagree", "The procedure and the maintainer say every release is approved. The release manager and the log say otherwise. That stays visible as a record of its own, and nobody smooths it out."],
+    ],
+    limits: "Tidepool does not exist. This set shows that the tools find what was planted. It does not show how a real team works.",
+  },
+  release: {
+    made: "Real: how mif-rs is released. Taken from two documents and from what GitHub recorded. Nobody was interviewed, because the organization has one developer.",
+    trail: [
+      ["Two texts, fixed at a commit", "The release runbook and the release skill of mif-rs. One record also quotes the runbook of the organization. Each record names the address of its text with the commit, and the digest of the text."],
+      ["Five separate readers", "Five readers each wrote a draft with the extraction skill, without seeing the others. All five were the same model, so they can share a mistake."],
+      ["A script, where it has to be exact", "A script found every quote at its place, character for character, and listed where the five drafts differ."],
+      ["Each difference settled with the text", "Not by the majority. Where the text leaves it open, the record holds an open question. Where the runbook and the skill contradict each other, both quotes stand in an exception."],
+      ["The log from GitHub", "The pull requests and workflow runs of the releases, exported with export-github. One case is one release. The command counted it into one run record. The log itself stays outside the records."],
+      ["Not yet read back", "No person who does the work has confirmed a record. So every record is a draft, and none may claim a confirmed level of evidence."],
+    ],
+    limits: "A step that no document and no log shows stays invisible. The sources are on GitHub and the log is outside this repository, so this page cannot read them again.",
+  },
+  organization: {
+    made: "Real: how any repository of the organization is released. Taken from one runbook, and held against the releases of mif-rs.",
+    trail: [
+      ["One text, fixed at a commit", "The release runbook of the organization. It is a rule for every repository, not the account of one."],
+      ["Five separate readers", "The same method as for mif-rs: five drafts with the extraction skill, by the same model."],
+      ["A script, then the text", "A script found every quote and listed the differences. Each one was settled with the runbook."],
+      ["A log of one repository", "The same log of mif-rs as for the other account. It shows how one repository follows the rule, and says nothing about the others."],
+      ["Not yet read back", "No person has confirmed a record. Every record is a draft."],
+    ],
+    limits: "One source only: nothing here can show where practice differs from the runbook, apart from the log of one repository.",
+  },
+};
+
+function sourceCard(one, here) {
+  const proof = one.read
+    ? el("span", { class: `badge ${one.same_digest && one.quotes_found === one.count ? "good" : "bad"}` }, `read again just now: the file is ${one.same_digest ? "unchanged" : "changed"}, and ${one.quotes_found} of ${one.count} quotes stand in it, character for character`)
+    : el("span", { class: "badge warm" }, here ? "not found in this repository" : "outside this repository: the record holds its address and its digest");
+  return el("div", { class: "source" }, el("b", {}, `${KINDS[one.kind] || one.kind}  ·  ${one.count} ${one.count === 1 ? "quote" : "quotes"}`), el("div", { class: "ref" }, one.ref),
+    el("div", { class: "note" }, `Taken out by: ${one.method === "person" ? "a person" : one.method === "model" ? "a model" : one.method || "not stated"}${one.by ? ` (${one.by})` : ""}`), proof,
+    one.quotes.slice(0, 2).map(quote => el("blockquote", {}, `“${quote.quote}”`, el("small", {}, quote.at ? `at: ${quote.at}` : ""))));
+}
+
+function otherWay(result) {
+  const answer = parsed(result) || {};
+  if (answer.recordings) {
+    const one = answer.recordings[0] || {};
+    return [el("div", { class: "grid" }, el("div", { class: "figure" }, el("b", {}, String((one.activities || []).length)), el("span", {}, "recorded steps that match a step of the records")),
+      el("div", { class: "figure" }, el("b", {}, String((one.unknown_steps || []).length)), el("span", {}, "recorded steps that no record has")),
+      el("div", { class: "figure" }, el("b", {}, String((one.unknown_applications || []).length)), el("span", {}, "steps done in an application that the records do not name")),
+      el("div", { class: "figure" }, el("b", {}, String((result.written || []).length)), el("span", {}, "new record of evidence written"))),
+      el("p", { class: "note" }, "The exit status is 1 on purpose: the recording shows work that the records do not have. That is what a recording is for. The command only reads it. It refuses a recording that holds more than it should, such as typed text.")];
+  }
+  if (answer.read) {
+    const list = (title, items) => (items || []).length ? [el("h3", {}, title), el("ul", {}, items.map(item => el("li", {}, `${item.what} (${(item.elements || []).join(", ")})`)))] : null;
+    return [el("div", { class: "grid" }, ["activities", "decisions", "events", "flows"].map(key => el("div", { class: "figure" }, el("b", {}, String(answer.read[key] ?? 0)), el("span", {}, `${key} read from the diagram`)))),
+      el("div", { class: "card" }, el("h2", {}, `${(result.written || []).length} draft records written`), el("p", { class: "note" }, "A diagram has no evidence. So each record is a draft, and the command says what it could not take over."),
+        list("Read in another way", answer.read_otherwise), list("Left out", answer.left_out), list("Still missing", answer.still_missing))];
+  }
+  const most = Math.max(1, ...Object.values(answer.events_by_activity || {}));
+  return [el("div", { class: "card" }, el("h2", {}, `${answer.cases ?? "?"} cases counted`), el("table", {}, Object.entries(answer.events_by_activity || {}).map(([name, count]) =>
+    el("tr", {}, el("td", { style: "width:40%" }, name), el("td", {}, el("div", { class: "bar", style: `width:${Math.round(100 * count / most)}%` })), el("td", { style: "width:4em" }, String(count))))),
+    (answer.unmatched_activities || []).length ? el("p", { class: "note" }, `Names in the log that no step has: ${answer.unmatched_activities.join(", ")}`) : null)];
+}
 
 const CHAPTERS = [
   {
@@ -212,6 +299,41 @@ const CHAPTERS = [
                 one.status === "disputed" ? el("span", { class: "badge bad" }, "sources disagree") : null));
             })),
             el("p", { class: "note" }, "Green: a start or an end. Orange: a decision. White: a step of work.")),
+          raw(result)];
+      });
+    },
+  },
+  {
+    name: "How it was collected", kicker: "Where it comes from",
+    title: "Each process here was collected in a different way, and its records say how.",
+    lead: "A process can come from documents, from interviews, from the logs of a system, from a recording of the desktop, or from a diagram. Each way sees something that the others miss. Change the set on the left to see four different collections.",
+    how: "The account of each collection below is written by hand, from the notes kept with the records. Everything under it is read from the records at this moment: each source, who took the quotes out of it, and whether the quotes still stand in the source.",
+    body(out) {
+      show(out, async () => {
+        const result = await run("collected");
+        const facts = result.collected || { sources: [], runs: [], disagreements: [], levels: {}, records: 0, confirmed: 0 };
+        const story = STORIES[state.set] || { made: "", trail: [], limits: "" };
+        const here = state.sets[state.set].sources_here;
+        const quotes = facts.sources.reduce((sum, one) => sum + one.count, 0);
+        const result2 = el("div");
+        const way = action => () => show(result2, async () => { const done = await run(action); return [strip(done), otherWay(done), raw(done)]; });
+        const picked = choice(el("button", { class: "go second", onclick: way("import-desktop") }, "Import a desktop recording"),
+          el("button", { class: "go second", onclick: way("import-bpmn") }, "Read a diagram from another tool"),
+          state.sets[state.set].has_log ? el("button", { class: "go second", onclick: way("import-log") }, "Count the system log") : null);
+        return [el("div", { class: "card" }, el("h2", {}, "How this one was collected"), el("p", {}, story.made),
+            el("ol", { class: "trail" }, story.trail.map(([what, detail]) => el("li", {}, el("b", {}, what), el("span", {}, detail)))),
+            el("div", { class: "summary" }, el("b", {}, "What this collection cannot show: "), story.limits)),
+          strip(result),
+          el("div", { class: "grid" }, el("div", { class: "figure" }, el("b", {}, String(facts.sources.length)), el("span", {}, "sources that the records quote")),
+            el("div", { class: "figure" }, el("b", {}, String(quotes)), el("span", {}, "exact quotes, each with its place")),
+            el("div", { class: "figure" }, el("b", {}, facts.runs.reduce((sum, run) => sum + (run.case_count || 0), 0).toLocaleString("en")), el("span", {}, "cases counted from a log")),
+            el("div", { class: "figure" }, el("b", {}, String(facts.confirmed)), el("span", {}, "records confirmed by a person who does the work"))),
+          el("div", { class: "card" }, el("h2", {}, "The sources, as the records name them"), facts.sources.map(one => sourceCard(one, here))),
+          facts.runs.length ? el("div", { class: "card" }, el("h2", {}, "What a log showed"), facts.runs.map(one => [el("p", {}, el("b", {}, one.name || one.entity_id)),
+            el("p", { class: "note" }, `Format: ${one.log_format || "not stated"}. Where the log is: ${one.log_ref || "not stated"}.`)])) : null,
+          facts.disagreements.length ? el("div", { class: "card" }, el("h2", {}, "Where the sources disagree"), facts.disagreements.map(one => [el("p", {}, el("b", {}, one.name || ""), " ", el("span", { class: "badge warm" }, one.state || "open")),
+            el("ul", {}, one.claims.filter(Boolean).map(claim => el("li", {}, claim)))])) : null,
+          el("div", { class: "card" }, el("h2", {}, "Run another way of collecting"), el("p", { class: "note" }, "These run on invented files of the repository and write into a temporary folder. The desktop recording is of the supplier invoice. The diagram is a returns process drawn in another tool."), picked.group, result2),
           raw(result)];
       });
     },
@@ -337,10 +459,10 @@ const CHAPTERS = [
         const counts = parsed(log) || {};
         const most = Math.max(1, ...Object.values(counts.events_by_activity || {}));
         const decisions = Object.entries(counts.decision_counts || {});
-        return [state.sets[state.set].has_log ? null : el("p", { class: "note" }, "This chapter always uses the invented supplier invoice: its log of 48 invoices is in the repository. The log of the real release process is read from GitHub, which this page does not do."),
+        return [state.sets[state.set].has_log ? null : el("p", { class: "note" }, "For this set, the chapter uses the invented supplier invoice: its log of 48 invoices is in the repository. The log of the real releases is outside it."),
           strip(log),
-          el("div", { class: "grid" }, el("div", { class: "figure" }, el("b", {}, String(counts.cases ?? "?")), el("span", {}, "invoices in the log")),
-            el("div", { class: "figure" }, el("b", {}, String(Object.keys(counts.events_by_activity || {}).length)), el("span", {}, "steps of the records found in the log")),
+          el("div", { class: "grid" }, el("div", { class: "figure" }, el("b", {}, String(counts.cases ?? "?")), el("span", {}, "cases in the log")),
+            el("div", { class: "figure" }, el("b", {}, String(Object.keys(counts.events_by_activity || {}).length)), el("span", {}, "different names of steps in the log")),
             el("div", { class: "figure" }, el("b", {}, String((counts.unmatched_activities || []).length)), el("span", {}, "names in the log that no step has")),
             el("div", { class: "figure" }, el("b", {}, String((counts.notes || []).length)), el("span", {}, "entries that the tool could not use"))),
           el("div", { class: "card" }, el("h2", {}, "How often each step ran"), el("table", {}, Object.entries(counts.events_by_activity || {}).map(([name, count]) =>
@@ -421,7 +543,7 @@ function compared(answer, done) {
   const rows = [["New disagreements between the records and the runs", answer.disagreements], ["Not sure", answer.not_sure], ["Already recorded as a disagreement", answer.already_recorded], ["Not compared", answer.not_compared]];
   const said = (done.errors || "").trim();
   return el("div", { class: "card" }, el("h2", {}, "Records against runs"), el("table", {}, rows.map(([what, list]) => el("tr", {}, el("td", { style: "width:40%" }, what), el("td", { style: "width:4em" }, el("b", {}, String(size(list)))),
-    el("td", {}, (list || []).slice(0, 3).map(one => el("div", { class: "note" }, `${one.why || JSON.stringify(one).slice(0, 160)}${(one.elements || []).length ? ` (${one.elements.slice(0, 8).join(", ")})` : ""}`)))))),
+    el("td", {}, (list || []).slice(0, 3).map(one => el("div", { class: "note" }, `${one.why || (one.record ? `${one.record}, ${one.state || "state not given"}` : JSON.stringify(one).slice(0, 160))}${(one.elements || []).length ? ` (${one.elements.slice(0, 8).join(", ")})` : ""}`)))))),
     said ? el("div", { class: "summary" }, el("b", {}, "The tool sums up: "), said.replace(/\. `not_compared`.*$/, ".")) : null);
 }
 

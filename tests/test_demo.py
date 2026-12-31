@@ -35,6 +35,9 @@ class Demo(unittest.TestCase):
     def test_each_set_and_each_fault_is_there(self):
         for one in server.SETS.values():
             self.assertTrue((ROOT / one["folder"]).is_dir())
+            for file in (one.get("log", [])[:1], [one["sources"]] if "sources" in one else []):
+                self.assertTrue(all((ROOT / name).exists() for name in file))
+        self.assertTrue((ROOT / server.DESKTOP[0]).is_file() and (ROOT / server.DIAGRAM[0]).is_file())
         self.assertTrue((ROOT / server.LOG["file"]).is_file())
         self.assertTrue((ROOT / server.SETS[server.LOG["set"]]["folder"] / server.LOG["run"]).is_file())
         for file, old, new, what in server.FAULTS:
@@ -43,10 +46,28 @@ class Demo(unittest.TestCase):
 
     def test_the_page_asks_only_for_actions_that_the_server_has(self):
         page = server.PAGE.read_text()
-        offered = {*server.ACTIONS, "import-log", "compare", "export-bpmn", "export-dmn", "check-with-faults"}
-        asked = {text.split('"')[0] for text in page.split('run("')[1:]}
+        offered = {*server.ACTIONS, "import-log", "compare", "export-bpmn", "export-dmn", "check-with-faults", "collected",
+                   "import-desktop", "import-bpmn"}
+        asked = {text.split('"')[0] for call in ('run("', 'way("') for text in page.split(call)[1:]}
         self.assertEqual(asked - offered, set())
         self.assertEqual(offered - asked, set())
+
+    def test_what_the_records_say_about_their_collection(self):
+        quote = {"entity_type": "evidence-item", "source_kind": "document", "source_ref": "demo/invoices.xes",
+                 "exact_quote": "inv-001", "locator": "1", "extraction_method": "person", "source_digest": "sha256:0"}
+        absent = {**quote, "source_ref": "https://example.org/x", "exact_quote": "y"}
+        run = {"entity_type": "process-run", "name": "r", "case_count": 3, "secret": 1}
+        told = {"entity_type": "source-disagreement", "name": "d", "resolution_state": "open", "claims": [{"claim": "c"}]}
+        step = {"entity_type": "process-activity", "evidence_level": "extracted", "confirmations": [{"role": "x"}]}
+        records = [{"data": {"entity": one}} for one in (quote, quote, absent, run, told, step)] + [{"data": {}}]
+        made = server.collected(records, ".")
+        here, away = made["sources"]
+        self.assertEqual((here["count"], here["read"], here["same_digest"], here["quotes_found"]), (2, True, False, 2))
+        self.assertNotIn("read", away)
+        self.assertEqual(made["runs"], [{"name": "r", "case_count": 3}])
+        self.assertEqual(made["disagreements"], [{"name": "d", "state": "open", "claims": ["c"]}])
+        self.assertEqual((made["records"], made["confirmed"], made["levels"]), (7, 1, {"extracted": 1}))
+        self.assertNotIn("read", server.collected(records)["sources"][0])
 
 
 if __name__ == "__main__":
