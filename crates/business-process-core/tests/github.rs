@@ -528,7 +528,6 @@ mod github {
     const THROUGH_3: &str = "@v1.1.0 as release by way of #3";
 
     #[test]
-    #[ignore = "pending: the code for issue 37 is in the next part"]
     fn a_pull_request_merged_into_the_branch_of_another_one_gets_its_release() {
         let mut github = records_with_an_outer_pull_request();
         // Two steps: the sixth was merged into the branch of the fifth, and that one into `whole`
@@ -551,7 +550,6 @@ mod github {
     }
 
     #[test]
-    #[ignore = "pending: the code for issue 37 is in the next part"]
     fn an_outer_pull_request_that_was_not_merged_gives_no_release() {
         let mut github = records();
         // The fourth one was closed without a merge
@@ -576,7 +574,6 @@ mod github {
     }
 
     #[test]
-    #[ignore = "pending: the code for issue 37 is in the next part"]
     fn the_outer_pull_request_is_the_first_of_that_branch_that_was_merged_afterwards() {
         let mut github = records_with_an_outer_pull_request();
         // The second pull request came from a branch of the same name, but was merged before
@@ -600,7 +597,6 @@ mod github {
     }
 
     #[test]
-    #[ignore = "pending: the code for issue 37 is in the next part"]
     fn a_branch_of_another_repository_is_not_the_branch_that_was_merged_into() {
         for repository in [json!({"full_name": "elsewhere/tidepool"}), Value::Null] {
             let mut github = records_with_an_outer_pull_request();
@@ -613,7 +609,6 @@ mod github {
     }
 
     #[test]
-    #[ignore = "pending: the code for issue 37 is in the next part"]
     fn a_release_that_holds_the_merge_itself_comes_first() {
         let mut github = records_with_an_outer_pull_request();
         // The fifth was merged into `whole`, and the release v1.0.1 holds that merge
@@ -636,7 +631,6 @@ mod github {
     }
 
     #[test]
-    #[ignore = "pending: the code for issue 37 is in the next part"]
     fn branches_that_were_merged_into_each_other_end_the_search() {
         let mut github = records();
         add_pull(&mut github, 5, ("one", "other"), Some(("08T11:00", "m5")));
@@ -647,7 +641,6 @@ mod github {
     }
 
     #[test]
-    #[ignore = "pending: the code for issue 37 is in the next part"]
     fn a_run_shows_whether_its_release_was_found_through_an_outer_pull_request() {
         let mut github = records_with_an_outer_pull_request();
         add_pull(&mut github, 5, ("whole", "part"), Some(("08T11:00", "m5")));

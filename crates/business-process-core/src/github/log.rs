@@ -8,6 +8,9 @@ use serde_json::{Value, json};
 use super::time;
 use crate::log::count;
 
+/// The qualifier of the link from a pull request to the one into whose branch it was merged.
+const STEP: &str = "merged into the branch of";
+
 /// What an object of the log is.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -26,6 +29,10 @@ impl Kind {
     }
 }
 
+/// The objects that an event belongs to. A release that was found through another pull request
+/// names that pull request.
+pub(super) type Links = BTreeMap<String, Option<String>>;
+
 /// An event as it is read.
 pub(super) struct NewEvent<'a> {
     pub(super) id: String,
@@ -36,13 +43,16 @@ pub(super) struct NewEvent<'a> {
     /// The address of the page that shows it.
     pub(super) source: &'a str,
     pub(super) attributes: Vec<(&'static str, String)>,
-    pub(super) objects: &'a BTreeSet<String>,
+    pub(super) objects: &'a Links,
 }
 
 /// An event log of GitHub records, and what was left out of it.
 #[derive(Debug, Default)]
 pub struct GitHubLog {
     objects: BTreeMap<String, Kind>,
+    /// For a pull request, the one into whose branch it was merged, if its release was looked for
+    /// there.
+    steps: BTreeMap<String, String>,
     /// By time, rank and id, so that the same records give the same log.
     events: BTreeMap<(Timestamp, u8, InOrder), Value>,
     /// The attributes of each activity.
@@ -104,15 +114,25 @@ impl GitHubLog {
                 .map(|(name, value)| json!({"name": name, "value": value}))
                 .collect::<Value>(),
             "relationships": objects
-                .map(|id| json!({"objectId": id, "qualifier": self.qualifier(id)}))
+                .map(|(id, through)| json!({"objectId": id, "qualifier": self.qualifier(id, through.as_deref())}))
                 .collect::<Value>(),
         });
         self.events
             .insert((time, event.rank, InOrder::new(event.id)), written);
     }
 
-    fn qualifier(&self, object: &str) -> &'static str {
-        self.objects.get(object).map_or("", |kind| kind.name())
+    /// The type of the object, and the pull request through which the link was found, if any.
+    fn qualifier(&self, object: &str, through: Option<&str>) -> String {
+        let kind = self.objects.get(object).map_or("", |kind| kind.name());
+        through.map_or_else(
+            || kind.to_owned(),
+            |pull| format!("{kind} by way of {pull}"),
+        )
+    }
+
+    /// Says that the release of `inner` was looked for at `outer`, into whose branch it was merged.
+    pub(super) fn step(&mut self, inner: String, outer: String) {
+        self.steps.insert(inner, outer);
     }
 
     pub(super) fn left_out(&mut self, number: usize, what: &'static str) {
@@ -146,7 +166,12 @@ impl GitHubLog {
                 .collect::<Value>(),
             "objects": (self.objects.iter())
                 .map(|(id, kind)| json!({
-                    "id": id, "type": kind.name(), "attributes": [], "relationships": [],
+                    "id": id,
+                    "type": kind.name(),
+                    "attributes": [],
+                    "relationships": (self.steps.get(id).iter())
+                        .map(|outer| json!({"objectId": outer, "qualifier": STEP}))
+                        .collect::<Value>(),
                 }))
                 .collect::<Value>(),
             "events": self.events.values().cloned().collect::<Value>(),
