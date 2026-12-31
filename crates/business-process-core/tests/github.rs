@@ -450,6 +450,228 @@ mod github {
         ));
     }
 
+    /// Adds a pull request of the repository itself that is closed now: merged with this commit at
+    /// this time of a day in March, or not merged.
+    fn add_pull(
+        github: &mut StandIn,
+        number: u8,
+        (base, head): (&str, &str),
+        merged: Option<(&str, &str)>,
+    ) {
+        let at = merged.map(|(time, _)| format!("2026-03-{time}:00Z"));
+        let pull = json!({
+            "id": 1000 + u64::from(number),
+            "number": number,
+            "state": "closed",
+            "user": {"id": 1, "login": "invented-1", "type": "User"},
+            "created_at": "2026-03-07T09:00:00Z",
+            "updated_at": "2026-03-12T09:00:00Z",
+            "merged_at": at,
+            "closed_at": at.as_deref().unwrap_or("2026-03-12T09:00:00Z"),
+            "merge_commit_sha": merged.map(|(_, commit)| commit),
+            "head": {"sha": format!("h{number}"), "ref": head, "repo": {"full_name": "tidepool/tidepool"}},
+            "base": {"ref": base},
+            "html_url": format!("https://github.com/tidepool/tidepool/pull/{number}"),
+        });
+        // Before the others, because the list ends at the first one from before the first day
+        let all = github.answers.get_mut(PULLS).unwrap().as_array_mut();
+        all.unwrap().insert(0, pull);
+        for list in ["reviews", "commits"] {
+            let path = format!("repos/tidepool/tidepool/pulls/{number}/{list}?per_page=100&page=1");
+            github.answers.insert(path, json!([]));
+        }
+    }
+
+    /// Says from which branch a pull request of the records comes, and into which it goes.
+    fn set_branches(github: &mut StandIn, number: u8, base: &str, head: &str, repository: &str) {
+        let all = github.answers.get_mut(PULLS).unwrap().as_array_mut();
+        let mut all = all.unwrap().iter_mut();
+        let pull = all.find(|pull| pull["number"] == number).unwrap();
+        pull["base"] = json!({"ref": base});
+        pull["head"]["ref"] = json!(head);
+        pull["head"]["repo"] = json!({"full_name": repository});
+    }
+
+    /// The third pull request comes from the branch `whole`, and a release holds its merge.
+    fn records_with_an_outer_pull_request() -> StandIn {
+        let mut github = records();
+        set_branches(&mut github, 3, "main", "whole", "tidepool/tidepool");
+        github
+    }
+
+    /// The objects of an event besides the first, each with the qualifier of its link.
+    fn links(log: &GitHubLog, id: &str) -> Vec<String> {
+        let log = log.to_ocel();
+        let mut events = log["events"].as_array().unwrap().iter();
+        let event = events.find(|event| event["id"] == format!("tidepool/tidepool{id}"));
+        let all = event.unwrap()["relationships"].as_array().unwrap().iter();
+        let one = |link: &Value| {
+            let text = format!("{} as {}", link["objectId"], link["qualifier"]);
+            text.replace("tidepool/tidepool", "").replace('"', "")
+        };
+        all.skip(1).map(one).collect()
+    }
+
+    /// The pull requests that an object of the log is linked to, each with the qualifier.
+    fn object_links(log: &GitHubLog, id: &str) -> Vec<String> {
+        let log = log.to_ocel();
+        let mut objects = log["objects"].as_array().unwrap().iter();
+        let object = objects.find(|object| object["id"] == format!("tidepool/tidepool{id}"));
+        let all = object.unwrap()["relationships"].as_array().unwrap().iter();
+        let one = |link: &Value| {
+            let text = format!("{} {}", link["qualifier"], link["objectId"]);
+            text.replace("tidepool/tidepool", "").replace('"', "")
+        };
+        all.map(one).collect()
+    }
+
+    const THROUGH_3: &str = "@v1.1.0 as release by way of #3";
+
+    #[test]
+    #[ignore = "pending: the code for issue 37 is in the next part"]
+    fn a_pull_request_merged_into_the_branch_of_another_one_gets_its_release() {
+        let mut github = records_with_an_outer_pull_request();
+        // Two steps: the sixth was merged into the branch of the fifth, and that one into `whole`
+        add_pull(&mut github, 5, ("whole", "part"), Some(("08T11:00", "m5")));
+        add_pull(&mut github, 6, ("part", "piece"), Some(("08T10:30", "m6")));
+        let log = export(&github).unwrap();
+        assert_eq!(links(&log, "#5/merged"), [THROUGH_3]);
+        assert_eq!(links(&log, "#6/merged"), [THROUGH_3]);
+        assert_eq!(links(&log, "#6/opened"), [THROUGH_3]);
+        // The log names each step
+        assert_eq!(object_links(&log, "#6"), ["merged into the branch of #5"]);
+        assert_eq!(object_links(&log, "#5"), ["merged into the branch of #3"]);
+        // A release that holds the merge itself is linked as before
+        assert_eq!(links(&log, "#3/merged"), ["@v1.1.0 as release"]);
+        assert_eq!(object_links(&log, "#3"), Vec::<String>::new());
+        assert_eq!(log.notes().len(), 5);
+        // The import reads such a log
+        let text = log.to_ocel().to_string();
+        assert!(EventLog::parse(text.as_bytes(), Some("release")).is_ok());
+    }
+
+    #[test]
+    #[ignore = "pending: the code for issue 37 is in the next part"]
+    fn an_outer_pull_request_that_was_not_merged_gives_no_release() {
+        let mut github = records();
+        // The fourth one was closed without a merge
+        set_branches(&mut github, 4, "main", "dropped", "tidepool/tidepool");
+        add_pull(
+            &mut github,
+            5,
+            ("dropped", "part"),
+            Some(("11T10:00", "m5")),
+        );
+        // One that is still open gives none either
+        add_pull(&mut github, 6, ("waiting", "idea"), None);
+        let open = &mut github.answers.get_mut(PULLS).unwrap()[0];
+        open["state"] = json!("open");
+        open["closed_at"] = Value::Null;
+        add_pull(&mut github, 7, ("idea", "piece"), Some(("11T10:00", "m7")));
+        let log = export(&github).unwrap();
+        for id in ["#5/merged", "#7/merged"] {
+            assert_eq!(links(&log, id), Vec::<String>::new(), "{id}");
+        }
+        assert_eq!(object_links(&log, "#5"), Vec::<String>::new());
+    }
+
+    #[test]
+    #[ignore = "pending: the code for issue 37 is in the next part"]
+    fn the_outer_pull_request_is_the_first_of_that_branch_that_was_merged_afterwards() {
+        let mut github = records_with_an_outer_pull_request();
+        // The second pull request came from a branch of the same name, but was merged before
+        set_branches(&mut github, 2, "main", "whole", "tidepool/tidepool");
+        add_pull(&mut github, 5, ("whole", "part"), Some(("08T11:00", "m5")));
+        let log = export(&github).unwrap();
+        assert_eq!(links(&log, "#5/merged"), [THROUGH_3]);
+
+        // Merged in the same second, it still counts, and the lower number comes first
+        let mut github = records_with_an_outer_pull_request();
+        add_pull(&mut github, 5, ("whole", "part"), Some(("09T10:00", "m5")));
+        add_pull(&mut github, 8, ("main", "whole"), Some(("09T10:00", "c1")));
+        let log = export(&github).unwrap();
+        assert_eq!(links(&log, "#5/merged"), [THROUGH_3]);
+
+        // After the merge of the outer one, the branch belongs to no pull request
+        let mut github = records_with_an_outer_pull_request();
+        add_pull(&mut github, 5, ("whole", "part"), Some(("09T10:01", "m5")));
+        let log = export(&github).unwrap();
+        assert_eq!(links(&log, "#5/merged"), Vec::<String>::new());
+    }
+
+    #[test]
+    #[ignore = "pending: the code for issue 37 is in the next part"]
+    fn a_branch_of_another_repository_is_not_the_branch_that_was_merged_into() {
+        for repository in [json!({"full_name": "elsewhere/tidepool"}), Value::Null] {
+            let mut github = records_with_an_outer_pull_request();
+            let third = &mut github.answers.get_mut(PULLS).unwrap()[1];
+            third["head"]["repo"] = repository;
+            add_pull(&mut github, 5, ("whole", "part"), Some(("08T11:00", "m5")));
+            let log = export(&github).unwrap();
+            assert_eq!(links(&log, "#5/merged"), Vec::<String>::new());
+        }
+    }
+
+    #[test]
+    #[ignore = "pending: the code for issue 37 is in the next part"]
+    fn a_release_that_holds_the_merge_itself_comes_first() {
+        let mut github = records_with_an_outer_pull_request();
+        // The fifth was merged into `whole`, and the release v1.0.1 holds that merge
+        add_pull(&mut github, 5, ("whole", "part"), Some(("04T09:00", "c1")));
+        // The release of the sixth is from before the first day, so the log has none for it
+        add_pull(&mut github, 6, ("whole", "piece"), Some(("08T11:00", "c0")));
+        let log = export(&github).unwrap();
+        assert_eq!(links(&log, "#5/merged"), ["@v1.0.1 as release"]);
+        assert_eq!(links(&log, "#6/merged"), Vec::<String>::new());
+        assert_eq!(object_links(&log, "#5"), Vec::<String>::new());
+
+        // So it is if the release of the outer one is from before the first day
+        let mut github = records();
+        add_pull(&mut github, 5, ("main", "whole"), Some(("08T12:00", "c0")));
+        add_pull(&mut github, 6, ("whole", "piece"), Some(("08T11:00", "m6")));
+        let log = export(&github).unwrap();
+        assert_eq!(links(&log, "#6/merged"), Vec::<String>::new());
+        // The step is still named, because it was found
+        assert_eq!(object_links(&log, "#6"), ["merged into the branch of #5"]);
+    }
+
+    #[test]
+    #[ignore = "pending: the code for issue 37 is in the next part"]
+    fn branches_that_were_merged_into_each_other_end_the_search() {
+        let mut github = records();
+        add_pull(&mut github, 5, ("one", "other"), Some(("08T11:00", "m5")));
+        add_pull(&mut github, 6, ("other", "one"), Some(("08T11:00", "m6")));
+        let log = export(&github).unwrap();
+        assert_eq!(links(&log, "#5/merged"), Vec::<String>::new());
+        assert_eq!(links(&log, "#6/merged"), Vec::<String>::new());
+    }
+
+    #[test]
+    #[ignore = "pending: the code for issue 37 is in the next part"]
+    fn a_run_shows_whether_its_release_was_found_through_an_outer_pull_request() {
+        let mut github = records_with_an_outer_pull_request();
+        add_pull(&mut github, 5, ("whole", "part"), Some(("08T11:00", "m5")));
+        let runs = github.answers.get_mut(RUNS).unwrap()["workflow_runs"].as_array_mut();
+        let runs = runs.unwrap();
+        // Run 89 ran on the merge of the fifth, which only that pull request has
+        (runs.iter_mut().find(|run| run["id"] == 89).unwrap())["head_sha"] = json!("m5");
+        let log = export(&github).unwrap();
+        let of_run = links(&log, "/actions/runs/89/attempts/1");
+        assert_eq!(of_run, ["/actions/runs/89 as workflow run", THROUGH_3]);
+        // Run 91 ran on a commit of the third, and the release holds the merge of that one
+        set_pull_commits(&mut github, 5, ["h3".to_owned()].into_iter());
+        let log = export(&github).unwrap();
+        let of_run = links(&log, "/actions/runs/91/attempts/1");
+        assert_eq!(
+            of_run,
+            [
+                "#5 as pull request",
+                "/actions/runs/91 as workflow run",
+                "@v1.1.0 as release"
+            ]
+        );
+    }
+
     #[test]
     fn the_commits_of_a_release_are_read_until_those_of_an_earlier_one() {
         let mut github = records();
