@@ -5,7 +5,7 @@ created: '2026-12-30T09:00:00Z'
 modified: '2026-12-30T09:00:00Z'
 title: Finance manager interview
 summary: "What the finance manager said."
-namespace: _episodic/evidence
+namespace: episodic/evidence
 ontology:
   '@type': OntologyReference
   id: business-process

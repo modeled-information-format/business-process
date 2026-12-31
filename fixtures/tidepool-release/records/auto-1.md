@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Run the release check in the build system
 summary: The build system runs the check and records the result.
-namespace: _procedural/automations
+namespace: procedural/automations
 ontology:
   '@type': OntologyReference
   id: business-process

@@ -5,7 +5,7 @@ created: '2026-12-30T09:00:00Z'
 modified: '2026-12-30T09:00:00Z'
 title: Invoice received
 summary: "An invoice arrives."
-namespace: _procedural/processes
+namespace: procedural/processes
 ontology:
   '@type': OntologyReference
   id: business-process

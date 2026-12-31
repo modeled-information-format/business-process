@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Announce the version
 summary: The release manager announces the version.
-namespace: _procedural/processes
+namespace: procedural/processes
 ontology:
   '@type': OntologyReference
   id: business-process

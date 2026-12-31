@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Is a second approval given?
 summary: The written procedure and the log do not agree.
-namespace: _episodic/disagreements
+namespace: episodic/disagreements
 ontology:
   '@type': OntologyReference
   id: business-process

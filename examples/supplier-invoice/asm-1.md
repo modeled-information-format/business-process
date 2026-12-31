@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Should matching be automated?
 summary: Matching follows stated rules and happens often. The missing number needs a person.
-namespace: _episodic/assessments
+namespace: episodic/assessments
 ontology:
   '@type': OntologyReference
   id: business-process

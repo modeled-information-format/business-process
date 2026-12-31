@@ -394,7 +394,7 @@ impl<'a> Assessment<'a> {
             "modified": now,
             "title": name,
             "summary": about,
-            "namespace": "_episodic/assessments",
+            "namespace": "episodic/assessments",
             "ontology": self.of.ontology(),
             "entity": {
                 "name": name,

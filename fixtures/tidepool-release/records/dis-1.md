@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Is every release approved?
 summary: The procedure and the maintainer say yes. The release manager and the log say no.
-namespace: _episodic/disagreements
+namespace: episodic/disagreements
 ontology:
   '@type': OntologyReference
   id: business-process

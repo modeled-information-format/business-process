@@ -845,7 +845,7 @@ class Records:
             links = [("exception-of", f"{self.key}-{element['at']}")]
             if element["handled_by"]:
                 links.append(("handled-by-activity", f"{self.key}-{element['handled_by']}"))
-        self.write(entity | state, "_semantic/process-rules" if kind == "rule" else "_procedural/processes",
+        self.write(entity | state, "semantic/process-rules" if kind == "rule" else "procedural/processes",
                    element["statement"] if kind == "rule" else f"{sentence(element['name'])} A draft taken from the sources.",
                    links + self.evidence_of(element))
 
@@ -860,7 +860,7 @@ class Records:
                     "process_key": process["process_key"].lower(), "model_state": state,
                     "definition_version": "1", **({"purpose": process["purpose"]} if process["purpose"] else {}),
                     "flow_style": "ordered", "status": "draft", "evidence_level": self.level},
-                   "_procedural/processes", process["purpose"] or f"{sentence(process['name'])} The sources do not say why.", links)
+                   "procedural/processes", process["purpose"] or f"{sentence(process['name'])} The sources do not say why.", links)
         for order, element in enumerate(elements, 1):
             self.element(element, order)
         for entity_id, entry in self.performers.items():
@@ -872,9 +872,9 @@ class Records:
                 entity["responsibilities"] = work
             what = "which system this is" if entry["system"] else "who this is"
             missing = f"The sources do not say {what}. A person has to name it." if entry["name"] == NOT_STATED else ""
-            self.write(entity, "_semantic/entities", missing or f"{sentence(entry['name'])} A draft taken from the sources.", [])
+            self.write(entity, "semantic/entities", missing or f"{sentence(entry['name'])} A draft taken from the sources.", [])
         for known, entity_id in self.evidence.items():
-            self.write(self.evidence_entity(known, entity_id), "_episodic/evidence", "A passage from a source.", [])
+            self.write(self.evidence_entity(known, entity_id), "episodic/evidence", "A passage from a source.", [])
         return self.files
 
     def evidence_entity(self, known: tuple[str, str, str, str], entity_id: str) -> dict:

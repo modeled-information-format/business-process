@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Build system
 summary: Runs the check and the two publishing jobs.
-namespace: _semantic/entities
+namespace: semantic/entities
 ontology:
   '@type': OntologyReference
   id: business-process

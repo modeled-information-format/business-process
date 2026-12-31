@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Ten Tidepool releases, March to November 2026
 summary: A summary of ten releases, counted from the event log.
-namespace: _episodic/runs
+namespace: episodic/runs
 ontology:
   '@type': OntologyReference
   id: business-process

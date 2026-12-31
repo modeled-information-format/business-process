@@ -227,10 +227,10 @@ fn record(
     created: &str,
 ) -> String {
     let (sort, namespace) = match draft.kind {
-        "evidence-item" => ("episodic", "_episodic/evidence"),
+        "evidence-item" => ("episodic", "episodic/evidence"),
         "role" | "organization-unit" => ("semantic", "semantic/business-architecture/organization"),
-        "component" | "technology" => ("semantic", "_semantic/entities"),
-        _ => ("procedural", "_procedural/processes"),
+        "component" | "technology" => ("semantic", "semantic/entities"),
+        _ => ("procedural", "procedural/processes"),
     };
     let about = if draft.kind == "evidence-item" {
         "The BPMN file from which these records were taken."

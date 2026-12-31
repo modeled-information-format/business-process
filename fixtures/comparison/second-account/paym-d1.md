@@ -5,7 +5,7 @@ created: '2026-12-30T09:00:00Z'
 modified: '2026-12-30T09:00:00Z'
 title: "Do the invoice and the purchase order agree?"
 summary: "The amounts may differ a little."
-namespace: _procedural/processes
+namespace: procedural/processes
 ontology:
   '@type': OntologyReference
   id: business-process

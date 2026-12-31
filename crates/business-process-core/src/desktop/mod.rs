@@ -267,7 +267,7 @@ impl<'a> DesktopImport<'a> {
             "modified": created,
             "title": title,
             "summary": about,
-            "namespace": "_episodic/evidence",
+            "namespace": "episodic/evidence",
             "ontology": self.process.ontology(),
             "entity": {
                 "name": title,

@@ -5,7 +5,7 @@ created: '2026-12-29T09:00:00Z'
 modified: '2026-12-29T09:00:00Z'
 title: Supplier invoices paid, 1 October to 15 December
 summary: A summary of 1,204 cases from the finance system.
-namespace: _episodic/runs
+namespace: episodic/runs
 ontology:
   '@type': OntologyReference
   id: business-process
