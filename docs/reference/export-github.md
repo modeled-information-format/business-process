@@ -105,7 +105,7 @@ The commits of a release are not known in two cases. Then it holds none in step 
 
 If a pull request is merged into the branch of another one, and that one is squashed into the main branch, no release holds its merge commit, although its work was released. So this rule follows the rule above:
 
-1. It applies only to a merged pull request whose merge commit no release holds, also none from before the first day.
+1. It applies only to a merged pull request whose merge commit no release is known to hold, also none from before the first day. A release whose commits are not known does not count here, because nobody can say what it holds.
 2. **The outer pull request** is the one in the log
    - whose branch (`head.ref`) is the branch that the inner one was merged into (`base.ref`),
    - whose branch is in this repository and not in a fork (`head.repo.full_name`), and
