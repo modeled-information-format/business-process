@@ -56,6 +56,15 @@ workflows:
     shellcheck --version >/dev/null
     actionlint
 
+# The documentation site, with the demonstration as a capture, built and with its links checked. Not in check
+site: other-tools
+    cargo build --quiet --locked
+    rm -rf site/public/demonstration
+    uv run --locked python demo/capture.py site/public/demonstration
+    npm ci --prefix site --no-audit --no-fund
+    npm run build --prefix site
+    npm run check-links --prefix site
+
 # The demonstration as a static page that runs nothing: every result is asked from the command once. Not in check
 demo-static folder: other-tools
     cargo build --quiet --locked
