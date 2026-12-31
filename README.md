@@ -142,7 +142,7 @@ The script cannot tell whether a quote supports its element, or whether the text
 
 What the assistant sends to its provider is up to that assistant. Look at that before you give it texts that are not public.
 
-In a test with four new, short texts and three changed versions of each, the skill [reached its target](evals/extract-process/RESULTS.md): in every run it found at least 90% of the marked elements, and at least 90% of what it wrote down was correct. **The same model reached these shares without the skill too.** With it, the drafts missed about a third as many elements, had about a third as many that are not marked, and kept every changed step. The records, the list of gaps and the comparison of drafts were not measured. [How it is measured](evals/extract-process/README.md) says more.
+In a test with four new, short texts and three changed versions of each, an earlier version of the skill [reached its target](evals/extract-process/RESULTS.md): in every run it found at least 90% of the marked elements, and at least 90% of what it wrote down was correct. **The same model reached these shares without the skill too.** With it, the drafts missed about a third as many elements, had about a third as many that are not marked, and kept every changed step. The records, the list of gaps and the comparison of drafts were not measured. Since then the skill has changed in one line, the version number of the ontology, and it has not been run again. [How it is measured](evals/extract-process/README.md) says more.
 
 ## Count an event log
 

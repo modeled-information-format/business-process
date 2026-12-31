@@ -29,7 +29,7 @@ So use `business-process ask` for what has to be exact: it follows the links and
 
 ## With the ordinary words for links
 
-Since version 0.4.0, the ontology holds ordinary words for its links, such as "is done by". **The `mif-rs` that this repository uses (commit `52202eb0`) does not read them yet.** They take effect with the version that contains [mif-rs 361](https://github.com/modeled-information-format/mif-rs/pull/361).
+Since version 0.4.0, the ontology holds ordinary words for its links, such as "is performed by". **The `mif-rs` that this repository uses (commit `52202eb0`) does not read them yet.** They take effect with the version that contains [mif-rs 361](https://github.com/modeled-information-format/mif-rs/pull/361).
 
 They were measured on 2026-12-30 with that pull request before its merge, at commit `652a01e`, on the same records, with and without the words:
 
@@ -43,6 +43,8 @@ They were measured on 2026-12-30 with that pull request before its merge, at com
 So the target is reached for the fixed wording, and missed by far for the free wording. The words help mostly where a question uses one of them before the name of the record: there, 12 of 15 questions without an answer were recognized, and 3 of the 85 others.
 
 A model wrote the 200 questions, and no person did. They are not in this repository, and `just search` does not ask them.
+
+`just search` also measures without the words, even with a `mif-retrieval` that can use them, because it names no folder of ontologies. To measure with them, add `--ontologies .mif/ontologies` to `mif-retrieval eval run` in the recipe once that version is installed.
 
 ## What it does not show
 

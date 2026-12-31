@@ -20,11 +20,13 @@ Each text is run five times, and the worst run counts. In that run with the skil
 
 - **Tuning:** seven texts by the author of the skill. The skill, the scorer and these marks may be improved with them, so their scores prove nothing.
 - **Reported:** four texts, written and marked by others who had not seen the skill, with three changed versions each. They gave the result for the first version of the skill, and they are used up.
-- **Reported-2:** the texts for the version of the skill that is here, made in the same way. Only the last reported set can prove the target.
+- **Reported-2:** the texts for the second measured version of the skill, made in the same way. Only the last reported set can prove the target.
 
-## The result of the version that is here
+## The result of the second version
 
-On 2026-12-30 this version reached the target in all five runs with the set `reported-2`. The runs without the skill reached both 90% shares too, but did not keep every change. [The scores](RESULTS.md) start with what this shows and what it does not. How it came about:
+Since these runs, the skill has changed in one line: it writes version 0.4.0 of the ontology into the records instead of 0.3.0. It has not been run again, so **there is no proof of the target for the version that is here**.
+
+On 2026-12-30 the measured version reached the target in all five runs with the set `reported-2`. The runs without the skill reached both 90% shares too, but did not keep every change. [The scores](RESULTS.md) start with what this shows and what it does not. How it came about:
 
 - One Claude model wrote and marked the texts, and a second one marked them again and corrected the marks. Neither had seen the skill.
 - The texts and marks were frozen before the last two changes of the skill. Whoever made these changes had seen only the names of the texts and the numbers of their marks.
