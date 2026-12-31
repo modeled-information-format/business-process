@@ -4,6 +4,9 @@
 mod example;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod generate {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
@@ -11,11 +14,12 @@ mod generate {
     use serde_json::{Map, Value, json};
 
     use crate::example::{changed, copy, ontologies};
+    use crate::temporary::temporary;
 
     const FILES: [&str; 3] = ["instructions.md", "workflow.json", "tests.json"];
 
     fn folder(name: &str) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("generate-{name}"));
+        let folder = temporary().join(format!("generate-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         folder

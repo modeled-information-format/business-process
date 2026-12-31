@@ -4,6 +4,9 @@
 mod sketch;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod export_dmn {
     use std::path::{Path, PathBuf};
     use std::process::Command;
@@ -11,6 +14,7 @@ mod export_dmn {
     use serde_json::Value;
 
     use crate::sketch;
+    use crate::temporary::temporary;
 
     fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -21,7 +25,7 @@ mod export_dmn {
     }
 
     fn assert_made(name: &str, folder: &Path, expected: &str) {
-        let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.dmn"));
+        let out = temporary().join(format!("{name}.dmn"));
         let _ = std::fs::remove_file(&out);
         let mut command = Command::new(env!("CARGO_BIN_EXE_business-process"));
         command.arg("export-dmn").arg(folder).arg("--out").arg(&out);
@@ -45,7 +49,7 @@ mod export_dmn {
         let whole: Value = serde_json::from_str(&read("odd-decisions.json")).unwrap();
         for is_turned in [false, true] {
             let name = format!("odd-decisions-{is_turned}");
-            let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("dmn-{name}"));
+            let folder = temporary().join(format!("dmn-{name}"));
             sketch::write(&folder, whole["records"].as_object().unwrap(), is_turned);
             assert_made(&name, &folder, "odd-decisions");
         }

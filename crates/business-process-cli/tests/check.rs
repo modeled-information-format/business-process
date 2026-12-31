@@ -1,9 +1,14 @@
 //! The command as a person runs it.
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod check {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
+
+    use crate::temporary::temporary;
 
     const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
@@ -36,7 +41,7 @@ mod check {
     }
 
     fn folder(name: &str) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let folder = temporary().join(name);
         if folder.exists() {
             std::fs::remove_dir_all(&folder).unwrap();
         }

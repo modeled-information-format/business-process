@@ -5,6 +5,9 @@
 mod example;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod replay {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
@@ -12,11 +15,12 @@ mod replay {
     use serde_json::{Value, json};
 
     use crate::example::{copy, ontologies};
+    use crate::temporary::temporary;
 
     const CASES: &str = include_str!("../../../fixtures/automation/replay-cases.json");
 
     fn folder(name: &str) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("replay-{name}"));
+        let folder = temporary().join(format!("replay-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         folder

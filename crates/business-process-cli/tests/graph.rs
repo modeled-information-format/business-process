@@ -2,9 +2,14 @@
 //! JSON-LD program; here are the bytes, the files and the faults.
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod graph {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
+
+    use crate::temporary::temporary;
 
     fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -12,7 +17,7 @@ mod graph {
 
     /// A folder with the supplier invoice example. `name` gives each file its new name.
     fn invoice(test: &str, name: impl Fn(&str) -> String) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("graph-{test}"));
+        let folder = temporary().join(format!("graph-{test}"));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join(".mif")).unwrap();
         std::fs::write(folder.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
@@ -241,7 +246,7 @@ mod graph {
 
     #[test]
     fn a_name_keeps_the_address_of_the_ontology_that_it_comes_from() {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("graph-owners");
+        let folder = temporary().join("graph-owners");
         std::fs::create_dir_all(&folder).unwrap();
         // Pond and marsh know nothing of each other. The island joins them, and the harbor extends that
         for (id, extends, names) in [

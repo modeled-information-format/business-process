@@ -2,12 +2,17 @@
 
 #[cfg(unix)]
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod export_github {
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
 
     use serde_json::{Value, json};
+
+    use crate::temporary::temporary;
 
     /// Gives the answer that a file holds, or what gh says about something that is not there.
     const GH: &str = r#"#!/bin/sh
@@ -24,7 +29,7 @@ cat "$file"
 "#;
 
     fn folder(name: &str) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("export-{name}"));
+        let folder = temporary().join(format!("export-{name}"));
         if folder.exists() {
             std::fs::remove_dir_all(&folder).unwrap();
         }

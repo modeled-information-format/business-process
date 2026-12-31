@@ -5,6 +5,9 @@
 mod sketch;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod assess {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
@@ -12,6 +15,7 @@ mod assess {
     use serde_json::{Map, Value, json};
 
     use crate::sketch;
+    use crate::temporary::temporary;
 
     const CASES: &str = include_str!("../../../fixtures/automation/assess-cases.json");
 
@@ -48,7 +52,7 @@ mod assess {
         let whole: Value = serde_json::from_str(CASES).unwrap();
         for (number, case) in whole["cases"].as_array().unwrap().iter().enumerate() {
             let records = changed(&whole["base"], &case["set"]);
-            let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("assess-{number}"));
+            let folder = temporary().join(format!("assess-{number}"));
             sketch::write(&folder, &records, number % 2 == 1);
             let found = answer(&folder, case["of"].as_str().unwrap_or("A"));
             let named = |list: &Value| -> Value {

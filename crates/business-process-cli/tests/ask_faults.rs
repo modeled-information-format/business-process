@@ -5,6 +5,9 @@
 mod sketch;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod ask_faults {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
@@ -12,6 +15,7 @@ mod ask_faults {
     use serde_json::{Value, json};
 
     use crate::sketch;
+    use crate::temporary::temporary;
 
     fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -19,7 +23,7 @@ mod ask_faults {
 
     /// The supplier invoice example, with `old` replaced by `new` in one of its files.
     fn invoice(name: &str, file: &str, old: &str, new: &str) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ask-faults-{name}"));
+        let folder = temporary().join(format!("ask-faults-{name}"));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join(".mif")).unwrap();
         std::fs::write(folder.join(".mif/config.yaml"), "linked_bundles: []\n").unwrap();
@@ -194,7 +198,7 @@ mod ask_faults {
 
     #[test]
     fn more_paths_than_asked_for_are_noted() {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ask-faults-limit");
+        let folder = temporary().join("ask-faults-limit");
         sketch::write(&folder, complaint()["records"].as_object().unwrap(), false);
         let told = doubtful(
             &folder,
@@ -211,7 +215,7 @@ mod ask_faults {
         let step = &mut whole["records"]["F-A1"];
         step["activity_type"] = json!("subprocess");
         step["decomposed-as"] = json!(["REF"]);
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ask-faults-circle");
+        let folder = temporary().join("ask-faults-circle");
         sketch::write(&folder, whole["records"].as_object().unwrap(), false);
         let told = doubtful(&folder, &["steps", "--process", "CMP"]);
         let steps = told["answer"].as_array().unwrap().iter();
@@ -223,7 +227,7 @@ mod ask_faults {
 
     /// Records of which each has only its type and its links.
     fn sketched(test: &str, records: &Value) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ask-faults-{test}"));
+        let folder = temporary().join(format!("ask-faults-{test}"));
         sketch::write(&folder, records.as_object().unwrap(), false);
         folder
     }
@@ -446,7 +450,7 @@ Evidence for PAY-D1: EV-01, urn:example:interview-2026-12-10, 00:14:05 to 00:16:
         let path = pretty(&folder, &["paths", "--from", "PAY-E1", "--to", "PAY-A1"]);
         assert!(path.starts_with("Path 1: PAY-E1 \"Invoice received\"\n  -> PAY-A1 "));
 
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ask-faults-pretty");
+        let folder = temporary().join("ask-faults-pretty");
         sketch::write(&folder, complaint()["records"].as_object().unwrap(), false);
         let nested = pretty(&folder, &["nested", "--process", "CMP"]);
         assert!(nested.contains("F-A3"), "{nested}");

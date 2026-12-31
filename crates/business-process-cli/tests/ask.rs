@@ -4,6 +4,9 @@
 mod sketch;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod ask {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
@@ -11,6 +14,7 @@ mod ask {
     use serde_json::{Value, json};
 
     use crate::sketch;
+    use crate::temporary::temporary;
 
     fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -65,7 +69,7 @@ mod ask {
     }
 
     fn complaint(name: &str, is_turned: bool) -> (PathBuf, Value) {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ask-{name}"));
+        let folder = temporary().join(format!("ask-{name}"));
         let whole = fixture("complaint.json");
         sketch::write(&folder, whole["records"].as_object().unwrap(), is_turned);
         (folder, whole)

@@ -4,6 +4,9 @@
 mod sketch;
 
 #[cfg(test)]
+mod temporary;
+
+#[cfg(test)]
 mod export_bpmn {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
@@ -11,6 +14,7 @@ mod export_bpmn {
     use serde_json::Value;
 
     use crate::sketch;
+    use crate::temporary::temporary;
 
     fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -21,7 +25,7 @@ mod export_bpmn {
     }
 
     fn new_file(name: &str) -> PathBuf {
-        let file = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.bpmn"));
+        let file = temporary().join(format!("{name}.bpmn"));
         let _ = std::fs::remove_file(&file);
         file
     }
@@ -33,7 +37,7 @@ mod export_bpmn {
     }
 
     fn sketched(name: &str, whole: &str, is_turned: bool) -> PathBuf {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("bpmn-{name}"));
+        let folder = temporary().join(format!("bpmn-{name}"));
         let whole: Value = serde_json::from_str(&read(whole)).unwrap();
         sketch::write(&folder, whole["records"].as_object().unwrap(), is_turned);
         folder
@@ -78,7 +82,7 @@ mod export_bpmn {
 
     #[test]
     fn a_process_of_which_nobody_is_known_has_no_lanes() {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("bpmn-nobody");
+        let folder = temporary().join("bpmn-nobody");
         let records = serde_json::json!({
             "P": {"type": "process-definition", "has-element": ["A"]},
             "A": {"type": "process-activity", "activity_type": "manual"},
@@ -96,7 +100,7 @@ mod export_bpmn {
 
     #[test]
     fn a_step_without_a_neighbor_is_not_given_to_anybody() {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("bpmn-alone");
+        let folder = temporary().join("bpmn-alone");
         let records = serde_json::json!({
             "P": {"type": "process-definition", "flow_style": "mixed", "has-element": ["A", "Z"]},
             "A": {"type": "process-activity", "activity_type": "manual", "activity-performed-by": ["R"]},
