@@ -63,11 +63,12 @@ scale folder=`mktemp -d`:
     uv run --locked python scripts/scale_records.py check "{{folder}}/made" --index
 
 # It fails too if the questions are not those that these records give
-# 300 search questions about the same records, held to the gates of mif-retrieval. Not in check
+# 300 search questions about the same records, held to the gates of mif-retrieval and to the recorded
+# baseline, with the ordinary words of the ontology. It needs mif-retrieval 0.22.0. Not in check
 search folder=`mktemp -d`:
     uv run --locked python scripts/scale_records.py make "{{folder}}/made"
     cp -R evals/process-search "{{folder}}/eval"
     mif-retrieval eval generate --corpus "{{folder}}/made/records" --name process-scale --eval-dir "{{folder}}/eval"
     cmp "{{folder}}/eval/gold/process-scale.jsonl" evals/process-search/gold/process-scale.jsonl
     mif-retrieval eval run --corpus "{{folder}}/made/records" --name process-scale --eval-dir "{{folder}}/eval" \
-        --no-baseline --time 20 --gates full --report "{{folder}}/search.json"
+        --ontologies .mif/ontologies --time 20 --gates full --report "{{folder}}/search.json"
