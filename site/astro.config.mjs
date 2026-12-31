@@ -19,7 +19,7 @@ const base = "/business-process";
 const githubRepo = "https://github.com/modeled-information-format/business-process";
 
 export default defineConfig({
-  site: "https://modeled-information-format.github.io",
+  site: "https://mif-spec.dev",
   base,
   // docs/ is symlinked into src/content/docs. Without preserveSymlinks, Vite
   // resolves a symlinked file to its real path under the repository root,
@@ -82,14 +82,14 @@ export default defineConfig({
         {
           label: "MIF ecosystem",
           items: [
-            { label: "MIF home", link: "https://modeled-information-format.github.io/" },
-            { label: "Ecosystem docs", link: "https://modeled-information-format.github.io/docs/" },
-            { label: "mif-rs", link: "https://modeled-information-format.github.io/mif-rs/" },
+            { label: "MIF home", link: "https://mif-spec.dev/" },
+            { label: "Ecosystem docs", link: "https://mif-spec.dev/docs/" },
+            { label: "mif-rs", link: "https://mif-spec.dev/mif-rs/" },
             { label: "mif-retrieval", link: "https://mif-spec.dev/mif-rs/retrieval/" },
-            { label: "mif-release", link: "https://modeled-information-format.github.io/mif-release/" },
-            { label: "mif-docs", link: "https://modeled-information-format.github.io/mif-docs-plugin/" },
-            { label: "Ontology corpus", link: "https://modeled-information-format.github.io/ontologies/" },
-            { label: "Plugin marketplace", link: "https://modeled-information-format.github.io/claude-code-plugins/" },
+            { label: "mif-release", link: "https://mif-spec.dev/mif-release/" },
+            { label: "mif-docs", link: "https://mif-spec.dev/mif-docs-plugin/" },
+            { label: "Ontology corpus", link: "https://mif-spec.dev/ontologies/" },
+            { label: "Plugin marketplace", link: "https://mif-spec.dev/claude-code-plugins/" },
             { label: "Structured MADR", link: "https://smadr.dev/" },
             { label: "Specification (mif-spec.dev)", link: "https://mif-spec.dev/introduction/" },
           ],
