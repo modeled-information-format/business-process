@@ -14,7 +14,9 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
+html { overflow: hidden; }
 html, body { height: 100%; margin: 0; }
+body { position: fixed; inset: 0; }
 body { font-family: var(--sans); color: var(--ink); background: var(--paper); display: grid; grid-template-columns: 300px minmax(0, 1fr); overflow: hidden; font-size: 16px; line-height: 1.5; }
 button, select { font: inherit; }
 nav { background: var(--night); color: #fff; padding: 28px 22px; display: flex; flex-direction: column; gap: 22px; overflow-y: auto; min-width: 0; }
@@ -41,12 +43,17 @@ h1 { font-family: var(--serif); font-weight: 500; font-size: 44px; line-height: 
 .go { background: var(--ink); color: #fff; border: 0; border-radius: 999px; padding: 11px 22px; cursor: pointer; font-weight: 600; }
 .go:hover { background: #000; }
 .go.second { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+.choice .go { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+.choice .go:hover { background: #e9edf0; }
+.choice .go[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.choice .go.danger { border-color: var(--bad); color: var(--bad); }
+.choice .go.danger[aria-pressed="true"] { background: var(--bad); color: #fff; }
 .go.danger { background: var(--bad); }
 select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; max-width: 30em; }
 label { font-size: 13px; color: var(--soft); display: grid; gap: 4px; }
 .strip { font-family: var(--mono); font-size: 13px; background: var(--night); color: #d7e3ee; border-radius: 12px; padding: 12px 16px; margin: 0 0 18px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
 .strip .prompt { color: #4fb9a6; }
-.strip .prompt + span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.strip .prompt + span { flex: 1 1 420px; min-width: 0; overflow-wrap: anywhere; }
 .strip .meta { margin-left: auto; color: var(--night-soft); }
 .strip .ok { color: #7fd6a4; } .strip .fail { color: #f2c078; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin: 0 0 16px; box-shadow: 0 1px 2px rgba(20, 32, 43, .04); }
@@ -93,7 +100,7 @@ details summary { cursor: pointer; color: var(--soft); font-size: 13px; }
 .pager { display: flex; justify-content: space-between; margin-top: 30px; }
 .pager button { background: transparent; border: 0; color: var(--accent); font-weight: 600; cursor: pointer; padding: 8px 0; }
 .wait { color: var(--soft); font-style: italic; }
-@media (max-width: 900px) { body { grid-template-columns: minmax(0, 1fr); overflow: auto; } nav { flex-direction: row; flex-wrap: wrap; } main { padding: 28px 20px 60px; } h1 { font-size: 32px; } }
+@media (max-width: 900px) { html { overflow: auto; } body { position: static; grid-template-columns: minmax(0, 1fr); overflow: auto; } nav { flex-direction: row; flex-wrap: wrap; } main { padding: 28px 20px 60px; } h1 { font-size: 32px; } }
 </style>
 </head>
 <body>
@@ -125,6 +132,13 @@ async function run(action, parameters) {
   const body = await response.json();
   if (body.refused) throw new Error(body.refused);
   return body;
+}
+
+function choice(...buttons) {
+  const all = buttons.flat().filter(Boolean);
+  const group = el("div", { class: "controls choice" }, all);
+  all.forEach(button => button.addEventListener("click", () => all.forEach(one => one.setAttribute("aria-pressed", String(one === button)))));
+  return { group, press: at => all[at] && all.forEach((one, i) => one.setAttribute("aria-pressed", String(i === at))) };
 }
 
 function strip(result) {
@@ -224,8 +238,10 @@ const CHAPTERS = [
           el("div", { class: `verdict ${done.status === 0 ? "good" : "bad"}` }, el("b", {}, done.status === 0 ? "Passed" : "Failed"), lines[lines.length - 1]),
           lines.slice(0, -1).map(line => el("div", { class: "problem" }, line)), raw(done)];
       });
-      out.replaceChildren(el("div", { class: "controls" }, el("button", { class: "go", onclick: check }, "Check the records"),
-        state.set === "invoice" ? el("button", { class: "go danger", onclick: broken }, "Break two things, then check") : null), result);
+      const picked = choice(el("button", { class: "go", onclick: check }, "Check the records"),
+        state.set === "invoice" ? el("button", { class: "go danger", onclick: broken }, "Break two things, then check") : null);
+      out.replaceChildren(picked.group, result);
+      picked.press(0);
       check();
     },
   },
@@ -285,12 +301,16 @@ const CHAPTERS = [
           (answer.notes || []).map(note => el("p", { class: "note" }, `Note: ${typeof note === "string" ? note : JSON.stringify(note)}`)), raw(done)];
       });
       const ends = state.order.filter(id => (state.elements[id] || {}).type === "process-event");
-      out.replaceChildren(el("div", { class: "controls" }, pick.label),
-        el("div", { class: "controls" },
-          el("button", { class: "go", onclick: () => ask("next", { element: pick.select.value }) }, "What comes next?"),
-          el("button", { class: "go second", onclick: () => ask("affects", { element: pick.select.value }) }, "What would a change affect?"),
-          el("button", { class: "go second", onclick: () => ask("evidence", { element: pick.select.value }) }, "What supports it?"),
-          ends.length > 1 ? el("button", { class: "go second", onclick: () => ask("paths", { from: ends[0], to: ends[1] }) }, `Show the way from “${named(ends[0])}” to “${named(ends[1])}”`) : null), result);
+      let last = "next";
+      const about = kind => () => { last = kind; ask(kind, { element: pick.select.value }); };
+      const picked = choice(
+        el("button", { class: "go", onclick: about("next") }, "What comes next?"),
+        el("button", { class: "go", onclick: about("affects") }, "What would a change affect?"),
+        el("button", { class: "go", onclick: about("evidence") }, "What supports it?"),
+        ends.length > 1 ? el("button", { class: "go", onclick: () => { last = "paths"; ask("paths", { from: ends[0], to: ends[1] }); } }, `Show the way from “${named(ends[0])}” to “${named(ends[1])}”`) : null);
+      pick.select.addEventListener("change", () => { if (last === "paths") { last = "next"; picked.press(0); } ask(last, { element: pick.select.value }); });
+      out.replaceChildren(el("div", { class: "controls" }, pick.label), picked.group, result);
+      picked.press(0);
       if (pick.select.value) ask("next", { element: pick.select.value });
     },
   },
@@ -366,7 +386,9 @@ const CHAPTERS = [
         return [strip(done), el("div", { class: "grid" }, Object.entries(report.drawn || {}).map(([what, count]) => el("div", { class: "figure" }, el("b", {}, String(count)), el("span", {}, `${what} in the file`)))),
           tables.length ? tables.slice(0, 12) : el("p", { class: "note" }, "No decision of this process has a test that a program can run, so there is no table."), raw(done)];
       });
-      out.replaceChildren(el("div", { class: "controls" }, el("button", { class: "go", onclick: bpmn }, "Write the process diagram (BPMN)"), el("button", { class: "go second", onclick: dmn }, "Write the decision tables (DMN)")), result);
+      const picked = choice(el("button", { class: "go", onclick: bpmn }, "Write the process diagram (BPMN)"), el("button", { class: "go", onclick: dmn }, "Write the decision tables (DMN)"));
+      out.replaceChildren(picked.group, result);
+      picked.press(0);
       bpmn();
     },
   },
@@ -470,6 +492,8 @@ async function start() {
   await choose(state.set);
 }
 
+history.scrollRestoration = "manual";
+window.scrollTo(0, 0);
 start();
 </script>
 </body>
