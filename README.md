@@ -1,3 +1,8 @@
+<p align="center">
+  <img src=".github/social-preview.png" width="860"
+       alt="business-process: business processes as MIF records. The line Collected. Checked. Compared. above five commands: check, ask, compare, read-back, export-bpmn. Above them, the chevron-M mark.">
+</p>
+
 # Business process capture
 
 Draft work on recording business processes as documents in
