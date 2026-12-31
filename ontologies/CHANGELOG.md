@@ -2,6 +2,14 @@
 
 The ontology is a draft and is not published. The skill in `skills/extract-process` writes its version into each record, so both change together.
 
+## 0.4.0
+
+### Added
+
+- `phrases` on each of the 25 links: 273 ordinary words for them, such as "is done by" for `activity-performed-by`, and "performs" for the way back. This is a field of MIF 1.8.0. Search uses the words to see which link a question means. The `mif-rs` that this repository uses does not read them yet. [What they change, and what they do not](../evals/process-search/README.md#with-the-ordinary-words-for-links).
+
+Nothing else changed. A record that was valid with 0.3.0 only needs the new version number.
+
 ## 0.3.0
 
 ### Changes that break

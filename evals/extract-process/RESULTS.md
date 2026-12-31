@@ -4,7 +4,9 @@ Written by `scripts/score_extraction.py --write` from the recorded runs. Do not 
 
 **Target, in the worst run:** 90.0% of the marked elements found, 90.0% of the extracted elements correct, every quote exact, every change kept. It has to be reached both in the texts as written and in the changed versions.
 
-**What the result of 2026-12-30 shows about the version of the skill that is here:**
+**What the result of 2026-12-30 shows about the version of the skill that was measured:**
+
+Since these runs, the skill differs only in the version number of the ontology that it writes into the records: 0.4.0 instead of 0.3.0. It has not been run again, so there is no proof of the target for the version that is here.
 
 - The skill reached the target: in each of five runs, at least 90% of the marked elements were found, at least 90% of the extracted elements were correct, every quote was exact, and every change was kept. Each single text also reached both shares in each run.
 - The same model reached both 90% shares without the skill too, and every quote was exact. It missed the target because 6 of 60 changes did not count as kept.
@@ -25,7 +27,7 @@ Written by `scripts/score_extraction.py --write` from the recorded runs. Do not 
 
 ## Reported result
 
-Made by Claude Code 2.1.358, claude-opus-5-6 on 2026-12-30, runs of each text: 5. **Target reached.**
+Made by Claude Code 2.1.358, claude-opus-5-6 on 2026-12-30, runs of each text: 5. **Target reached by an earlier version of the skill. No proof of the target: the skill has changed since these runs.**
 
 | Texts as written | Found | Correct | Optional, not counted | Quotes exact | Changes kept | Pairs in order | Drafts without problems | Process quoted | Purpose right |
 |---|---|---|---|---|---|---|---|---|---|

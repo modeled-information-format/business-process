@@ -29,7 +29,7 @@ Start with the [report](<reports/Business process capture and modeling.md>).
 | `fixtures/queries/` | Questions about three invented processes, with the answers written by hand that `ask` has to give |
 | `evals/extract-process/` | What [measures how well a process is taken from a text](evals/extract-process/README.md). The marked texts are in `skills/extract-process/evals/` |
 | `evals/agent-runs/` | [How well an agent works from a record](evals/agent-runs/README.md): invented cases with simulated tools, and [the result of Claude Opus 5.6](evals/agent-runs/RESULTS.md) |
-| `evals/process-search/` | [How well `mif-retrieval` finds what stands in process records](evals/process-search/README.md): 300 questions about some 4,100 invented records |
+| `evals/process-search/` | [How well `mif-retrieval` finds what stands in process records](evals/process-search/README.md): 300 questions about some 4,100 invented records. Search often gives no warning when the records hold no answer |
 | `fixtures/github-records/` | Invented answers of GitHub, which the tests of the export read instead of GitHub, and the log that they have to give |
 | `crates/` | The `business-process` command, in Rust. It checks a set of records against their ontology, and as a process: owners, evidence, order, tests of outcomes, the counts of runs, names from logs, and splits that close. It also counts the sources behind each element, [counts an event log](#count-an-event-log), [makes such a log from GitHub records](#make-an-event-log-from-github-records), [turns short desktop samples into evidence](#use-a-desktop-sample-as-evidence), [compares sources](#compare-what-the-sources-say), [tells a process in plain sentences](#read-a-process-back-to-the-people-who-do-it), [answers questions about it](#ask-a-question-about-a-process), [turns it into a graph](#turn-the-records-into-a-graph), [writes it for BPMN and DMN tools](#open-a-process-in-a-bpmn-tool), [takes in BPMN files](#take-in-a-bpmn-file), and [controls automations](#automate-an-activity-from-its-record) |
 | `skills/extract-process/` | A [skill](skills/extract-process/SKILL.md) for assistants: take a process out of documents and interviews, with an exact quote for every element |
@@ -254,6 +254,8 @@ cargo run --quiet -- check-action fixtures/tidepool-release/records --automation
 A fifth, **`runner`**, carries out the workflow with simulated tools. It checks each action, waits for approvals, and goes on after a crash. No command uses a real tool. [How an activity is automated from its record](docs/reference/automate.md) has the control sheet, the form of the log, every reason for a refusal, and the statuses.
 
 ## Ask a question about a process
+
+Use `ask`, below, for an exact answer. **A search with `mif-retrieval` often gives no warning when the records hold no answer:** of 100 such questions in free wording, it recognized 15 in the best measurement so far. It then shows the nearest records, which can look like an answer. [What was measured](evals/process-search/README.md).
 
 `business-process ask` answers questions from the records alone: what comes next and when, the paths between two steps, who does which step, the processes inside a process, what a change affects, and which evidence supports a step.
 

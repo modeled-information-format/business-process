@@ -44,7 +44,7 @@ The last line on the error output counts the records, the links and the statemen
 
 The JSON-LD context of MIF does not know the attributes and links of an ontology, so without more they would be lost. `business-process context` makes the missing part from the ontology. `ontologies/business-process.context.jsonld` is its output, for use with other programs together with `ontologies/mif.context.jsonld`, which is a copy of that of MIF. After a change to the ontology, make it again; a test says if it is out of date.
 
-MIF is to make such contexts itself, for every ontology ([epic 425](https://github.com/modeled-information-format/MIF/issues/425)). Then the module `context` of the command and both files can go. The addresses are the same as those of the epic: all 371 attributes and 71 links of ontology 0.2.0 were compared on 2026-12-30. The eight attributes that 0.3.0 added for automations were not.
+MIF is to make such contexts itself, for every ontology ([epic 425](https://github.com/modeled-information-format/MIF/issues/425)). Then the module `context` of the command and both files can go. The addresses are the same as those of the epic: all 371 attributes and 71 links of ontology 0.2.0 were compared on 2026-12-30. The eight attributes that 0.3.0 added for automations were not. Version 0.4.0 adds no attribute and no link.
 
 ## The exit status
 

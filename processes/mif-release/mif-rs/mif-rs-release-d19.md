@@ -9,7 +9,7 @@ namespace: "_procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.3.0"
+  version: "0.4.0"
 entity:
   name: "Which option is taken for the affected crate?"
   entity_type: "decision-point"

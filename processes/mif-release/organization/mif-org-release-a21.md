@@ -9,7 +9,7 @@ namespace: "_procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.3.0"
+  version: "0.4.0"
 entity:
   name: "Reject the known false positive with a written rationale"
   entity_type: "process-activity"

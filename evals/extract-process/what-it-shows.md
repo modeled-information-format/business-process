@@ -1,4 +1,6 @@
-**What the result of 2026-12-30 shows about the version of the skill that is here:**
+**What the result of 2026-12-30 shows about the version of the skill that was measured:**
+
+Since these runs, the skill differs only in the version number of the ontology that it writes into the records: 0.4.0 instead of 0.3.0. It has not been run again, so there is no proof of the target for the version that is here.
 
 - The skill reached the target: in each of five runs, at least 90% of the marked elements were found, at least 90% of the extracted elements were correct, every quote was exact, and every change was kept. Each single text also reached both shares in each run.
 - The same model reached both 90% shares without the skill too, and every quote was exact. It missed the target because 6 of 60 changes did not count as kept.

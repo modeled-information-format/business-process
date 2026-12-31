@@ -9,7 +9,7 @@ namespace: "_episodic/evidence"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"
-  version: "0.3.0"
+  version: "0.4.0"
 entity:
   name: "release-runbook.md, lines 107-108"
   entity_type: "evidence-item"

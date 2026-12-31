@@ -253,7 +253,7 @@ fn record(
         "ontology": {
             "@type": "OntologyReference",
             "id": "business-process",
-            "version": "0.3.0",
+            "version": "0.4.0",
         },
         "entity": entity,
         "relationships": links.collect::<Value>(),

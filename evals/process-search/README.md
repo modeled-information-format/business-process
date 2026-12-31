@@ -2,6 +2,8 @@
 
 300 questions about 4,112 invented process records, asked with `mif-retrieval eval`. `just search` makes the records, checks that the questions are those that these records give, and holds the answers to the full gates of `mif-retrieval`.
 
+**Search often gives no warning when the records hold no answer.** Use `business-process ask` for exact answers. The owner accepted this limit on 2026-12-30.
+
 ## The result
 
 On 2026-12-30, with `mif-retrieval` 0.22.0 and its default models, **search did not pass**. Three of its gates failed. One of them has two limits:
@@ -24,6 +26,23 @@ What the default search (`auto`) finds:
 | Lists, such as "List every document that uses System 7" | Share of the list in the first 50 | 0.816 |
 
 So use `business-process ask` for what has to be exact: it follows the links and gives all of them. Search finds the record to ask about.
+
+## With the ordinary words for links
+
+Since version 0.4.0, the ontology holds ordinary words for its links, such as "is done by". **The `mif-rs` that this repository uses (commit `52202eb0`) does not read them yet.** They take effect with the version that contains [mif-rs 361](https://github.com/modeled-information-format/mif-rs/pull/361).
+
+They were measured on 2026-12-30 with that pull request before its merge, at commit `652a01e`, on the same records, with and without the words:
+
+| Questions | Needed | Without the words | With the words |
+|---|---|---|---|
+| The 300 above, in fixed wording: no answer, and said to have none | 80% or more | 43 of 60 (72%) | 56 of 60 (93%) |
+| The same: an answer, but said to have none | 2% or less | 0 of 240 | 0 of 240 |
+| 200 new ones, in free wording: no answer, and said to have none | 80% or more | 1 of 100 | **15 of 100** |
+| The same: an answer, but said to have none | 2% or less | 0 of 100 | 0 of 100 |
+
+So the target is reached for the fixed wording, and missed by far for the free wording. The words help mostly where a question uses one of them before the name of the record: there, 12 of 15 questions without an answer were recognized, and 3 of the 85 others.
+
+A model wrote the 200 questions, and no person did. They are not in this repository, and `just search` does not ask them.
 
 ## What it does not show
 

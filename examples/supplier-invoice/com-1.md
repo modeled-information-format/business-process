@@ -9,7 +9,7 @@ namespace: _episodic/runs
 ontology:
   '@type': OntologyReference
   id: business-process
-  version: 0.3.0
+  version: 0.4.0
 entity:
   name: Pay invoice 4711 by 15 January
   entity_type: work-commitment

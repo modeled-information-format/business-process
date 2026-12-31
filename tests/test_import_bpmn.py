@@ -255,7 +255,7 @@ class ImportBpmn(unittest.TestCase):
         losses, folder, report = self.out_and_back(records, "PAY", "good")
         step = next(one for one in front(folder) if one["entity"]["entity_id"] == "PAY-A3")
         faults = {
-            "another version": lambda text: text.replace('version: "0.3.0"', 'version: "0.2.0"'),
+            "another version": lambda text: text.replace('version: "0.4.0"', 'version: "0.2.0"'),
             "a link to nowhere": lambda text: text.replace(step["id"], "00000000-0000-8000-8000-000000000000") if f'id: "{step["id"]}"' not in text else text,
             "a flow that is gone": lambda text: text.replace('type: "followed-by"', 'type: "has-element"') if 'entity_id: "PAY-A2"' in text else text,
             "a type that is unknown": lambda text: text.replace('entity_type: "process-event"', 'entity_type: "process-evnt"'),
