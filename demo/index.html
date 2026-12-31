@@ -114,10 +114,10 @@ details summary { cursor: pointer; color: var(--soft); font-size: 13px; }
 </head>
 <body>
 <nav>
-  <div class="brand"><small>Live demonstration</small>Business processes as records</div>
+  <div class="brand"><small id="mode">Live demonstration</small>Business processes as records</div>
   <div class="sets" id="sets"></div>
   <ol class="chapters" id="chapters"></ol>
-  <div class="foot">Every result on this page comes from the <code>business-process</code> command, run on this computer when you press a button. The command is shown above each result.</div>
+  <div class="foot" id="foot">Every result on this page comes from the <code>business-process</code> command, run on this computer when you press a button. The command is shown above each result.</div>
 </nav>
 <main id="main"></main>
 <script>
@@ -135,7 +135,16 @@ function el(tag, attributes, ...children) {
   return node;
 }
 
+// A static copy of this page holds every result in CAPTURE (see demo/capture.py), and asks no server
+const CAPTURE = window.CAPTURE || null;
+
 async function run(action, parameters) {
+  if (CAPTURE) {
+    const asked = parameters || {};
+    const result = CAPTURE.results[[action, state.set, ...Object.keys(asked).sort().map(name => `${name}=${asked[name]}`)].join("|")];
+    if (!result) throw new Error("This result is not in the capture.");
+    return result;
+  }
   const query = new URLSearchParams({ set: state.set, ...(parameters || {}) });
   const response = await fetch(`/api/run/${action}?${query}`);
   const body = await response.json();
@@ -153,7 +162,7 @@ function choice(...buttons) {
 function strip(result) {
   const ok = result.status === 0;
   return el("div", { class: "strip" }, el("span", { class: "prompt" }, "$"), el("span", {}, result.command),
-    el("span", { class: "meta" }, el("span", { class: ok ? "ok" : "fail" }, ok ? "exit status 0: nothing to report" : `exit status ${result.status}: the tool has findings`), `  ·  ${result.seconds} s`));
+    el("span", { class: "meta" }, el("span", { class: ok ? "ok" : "fail" }, ok ? "exit status 0: nothing to report" : `exit status ${result.status}: the tool has findings`), `  ·  ${result.seconds} s${CAPTURE ? `  ·  captured ${CAPTURE.day}` : ""}`));
 }
 
 function raw(result) {
@@ -175,7 +184,7 @@ function ladder(level) {
 }
 
 async function show(target, work) {
-  target.replaceChildren(el("p", { class: "wait" }, "Running the command …"));
+  target.replaceChildren(el("p", { class: "wait" }, CAPTURE ? "Reading the capture …" : "Running the command …"));
   try { target.replaceChildren(...(await work()).flat(Infinity).filter(Boolean)); } catch (error) { target.replaceChildren(el("div", { class: "problem" }, String(error.message || error))); }
 }
 
@@ -187,8 +196,8 @@ async function loadElements() {
   return { result, answer };
 }
 
-function picker(label, filter, chosen) {
-  const ids = Object.keys(state.elements).filter(id => !filter || filter(state.elements[id]));
+function picker(label, filter, chosen, offered) {
+  const ids = Object.keys(state.elements).filter(id => (!filter || filter(state.elements[id])) && (!offered || offered.includes(id)));
   const select = el("select", {}, ids.map(id => el("option", { value: id }, `${id}  ·  ${named(id)}`.slice(0, 90))));
   if (chosen && ids.includes(chosen)) select.value = chosen;
   return { select, label: el("label", {}, label, select) };
@@ -396,7 +405,7 @@ const CHAPTERS = [
     body(out) {
       const result = el("div");
       const decisions = Object.keys(state.elements).filter(id => state.elements[id].type === "decision-point");
-      const pick = picker("About which record?", one => ["process-activity", "decision-point", "process-event", "role", "technology"].includes(one.type), decisions[0]);
+      const pick = picker("About which record?", one => ["process-activity", "decision-point", "process-event", "role", "technology"].includes(one.type), decisions[0], CAPTURE && CAPTURE.picks[state.set].ask);
       const ask = (kind, parameters) => show(result, async () => {
         const done = await run("ask", { kind, ...parameters });
         const answer = parsed(done) || { answer: [] };
@@ -422,7 +431,7 @@ const CHAPTERS = [
         return [strip(done), el("div", { class: "card scroll" }, body, empty), quotes.length ? el("div", { class: "card" }, el("h2", {}, "In the words of the source"), quotes) : null,
           (answer.notes || []).map(note => el("p", { class: "note" }, `Note: ${typeof note === "string" ? note : JSON.stringify(note)}`)), raw(done)];
       });
-      const ends = state.order.filter(id => (state.elements[id] || {}).type === "process-event");
+      const ends = CAPTURE ? CAPTURE.picks[state.set].ends : state.order.filter(id => (state.elements[id] || {}).type === "process-event");
       let last = "next";
       const about = kind => () => { last = kind; ask(kind, { element: pick.select.value }); };
       const picked = choice(
@@ -521,7 +530,7 @@ const CHAPTERS = [
     how: "The tool rates fixed factors from the fields of the record. An approved automation is then held to a control sheet: before each action, the tool decides whether that action is allowed now.",
     body(out) {
       const result = el("div");
-      const pick = picker("Which step?", one => one.type === "process-activity");
+      const pick = picker("Which step?", one => one.type === "process-activity", null, CAPTURE && CAPTURE.picks[state.set].assess);
       const assess = () => show(result, async () => {
         const done = await run("assess", { activity: pick.select.value });
         const answer = parsed(done);
@@ -567,7 +576,7 @@ function markdown(text) {
 
 async function draw(canvas, xml) {
   if (!window.BpmnJS) {
-    await new Promise((resolve, reject) => { const script = el("script", { src: "/viewer.js" }); script.onload = resolve; script.onerror = reject; document.head.append(script); });
+    await new Promise((resolve, reject) => { const script = el("script", { src: CAPTURE ? "viewer.js" : "/viewer.js" }); script.onload = resolve; script.onerror = reject; document.head.append(script); });
   }
   const viewer = new window.BpmnJS({ container: canvas });
   try { await viewer.importXML(xml); viewer.get("canvas").zoom("fit-viewport"); } catch (error) { canvas.replaceChildren(el("div", { class: "problem" }, String(error.message || error))); }
@@ -599,7 +608,9 @@ async function choose(set) {
 }
 
 async function start() {
-  const { sets, viewer } = await (await fetch("/api/sets")).json();
+  const { sets, viewer } = CAPTURE || await (await fetch("/api/sets")).json();
+  if (CAPTURE) document.getElementById("mode").textContent = `Captured ${CAPTURE.day}`;
+  if (CAPTURE) document.getElementById("foot").textContent = `A capture of ${CAPTURE.day}. Every result on this page came from the business-process command on that day. Nothing runs when you press a button, and the lists offer a selection of the records.`;
   Object.assign(state, { sets, viewer });
   document.getElementById("sets").replaceChildren(...Object.entries(sets).map(([key, one]) => el("button", { "data-set": key, onclick: () => choose(key) }, one.title, el("small", {}, one.kind))));
   document.getElementById("chapters").replaceChildren(...CHAPTERS.map((chapter, at) => el("li", {}, el("button", { onclick: () => go(at) }, chapter.name))));
