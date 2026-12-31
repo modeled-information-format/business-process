@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Audit-gated attested release"
 summary: "An org repo goes from feature-complete to a published, attested release"
-namespace: "_procedural/processes"
+namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

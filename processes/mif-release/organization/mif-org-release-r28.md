@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Workplan is the single source of truth"
 summary: "The release tracking epic shall be the single source of truth for the cutover."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

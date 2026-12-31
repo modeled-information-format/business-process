@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Changelog called generated from commits and maintained by hand"
 summary: "Changelog called generated from commits and maintained by hand. A draft taken from the sources."
-namespace: "_procedural/processes"
+namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Semantic versioning"
 summary: "A breaking API change in any published crate shall bump MAJOR, a backward-compatible new feature MINOR, and a backward-compatible bug fix PATCH."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

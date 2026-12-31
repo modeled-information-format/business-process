@@ -6,7 +6,7 @@ modified: '2026-12-29T12:00:00Z'
 title: No field trial of the whole chain was found
 summary: No study was found that goes from captured process, to structured record, to automation in use,
   with results.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

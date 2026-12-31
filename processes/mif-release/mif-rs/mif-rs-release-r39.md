@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Access of the Homebrew tap token"
 summary: "The optional `HOMEBREW_TAP_TOKEN` shall be a fine-grained PAT with write access to `{owner}/homebrew-tap`."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

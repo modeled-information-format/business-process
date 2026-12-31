@@ -7,7 +7,7 @@ title: Exact tools, thresholds, and edge cases help agents more than stronger wo
 summary: Rewriting procedures raised task success for one model from 61 to 83 percent. Words such as MUST
   and SHOULD made a negligible difference alone. Exact tool mappings, decision thresholds, and edge cases
   did the work.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Does a mechanical, cross-cutting cleanup run un-ticketed?"
 summary: "Does a mechanical, cross-cutting cleanup run un-ticketed? A draft taken from the sources."
-namespace: "_procedural/processes"
+namespace: "procedural/processes"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

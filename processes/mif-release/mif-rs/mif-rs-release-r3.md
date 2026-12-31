@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "No way past a failure"
 summary: "Every phase shall end with a verification, and nobody shall proceed past a failure: it shall be fixed, or the release stopped and reported."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

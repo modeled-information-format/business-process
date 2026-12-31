@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Not stated in the sources"
 summary: "The sources do not say who this is. A person has to name it."
-namespace: "_semantic/entities"
+namespace: "semantic/entities"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

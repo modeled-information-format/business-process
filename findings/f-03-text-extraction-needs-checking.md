@@ -6,7 +6,7 @@ modified: '2026-12-29T12:00:00Z'
 title: Extraction from text is useful for a draft but needs checking
 summary: With three examples, GPT-4o found process elements on a set of short texts with recall of 0.77
   and precision of 0.68.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

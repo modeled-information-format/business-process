@@ -6,7 +6,7 @@ modified: '2026-12-29T12:00:00Z'
 title: Language models replace unusual processes with the usual one
 summary: Ten models were given process texts with a changed order. They drifted back to the standard process
   in 27 clear cases, and in 13 when told strictly to follow the source.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

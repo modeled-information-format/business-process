@@ -6,7 +6,7 @@ modified: '2026-12-29T12:00:00Z'
 title: OCEL 2.0 is the practical log format, but it does not link events to documented steps
 summary: An OCEL 2.0 event can refer to several objects, such as an order and an invoice. The format has
   no field for evidence, agreement to take part, or a link to a documented step.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

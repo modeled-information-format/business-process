@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "PR's CI"
 summary: "PR's CI. A draft taken from the sources."
-namespace: "_semantic/entities"
+namespace: "semantic/entities"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

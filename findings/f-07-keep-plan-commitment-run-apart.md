@@ -6,7 +6,7 @@ modified: '2026-12-29T12:00:00Z'
 title: A definition, planned work, and an observed run are three different things
 summary: PROV-O records what happened and leaves the content of plans to others. P-Plan adds planned steps.
   Work on foundational ontologies treats a scheduled action as a commitment, not as an action.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding

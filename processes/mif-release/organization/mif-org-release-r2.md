@@ -5,7 +5,7 @@ created: "2026-12-30T00:00:00Z"
 modified: "2026-12-30T00:00:00Z"
 title: "Maintainer sign-off on outward-facing steps"
 summary: "Outward-facing steps (deploy, tag, publish) shall have the sign-off of the maintainer."
-namespace: "_semantic/process-rules"
+namespace: "semantic/process-rules"
 ontology:
   '@type': "OntologyReference"
   id: "business-process"

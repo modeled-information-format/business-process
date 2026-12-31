@@ -7,7 +7,7 @@ title: Use a small core and map it to outside vocabularies
 summary: Of 65 process meta-models, only 11 elements appear in at least a quarter. The closest outside
   model is the Procedural Knowledge Ontology 2.0.0, which lacks organization structure, named gateway
   types, goals, and log import.
-namespace: _semantic/research
+namespace: semantic/research
 tags:
 - business-process
 - research-finding
