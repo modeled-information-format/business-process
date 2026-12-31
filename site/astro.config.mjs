@@ -11,7 +11,8 @@ import remarkRepoLinks from "./src/plugins/remark-repo-links.mjs";
 // Deployed to project Pages at /business-process. The pages are the repository's
 // own docs/ tree, symlinked under src/content/docs (see src/content.config.ts).
 // The demonstration under /demonstration/ is a static capture that
-// `just site` writes into public/ before the build.
+// `just site` writes into public/ before the build, and the pages under
+// /records/ are written by demo/record_pages.py, one for each record.
 const siteDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(siteDir, "..");
 const base = "/business-process";
@@ -58,6 +59,16 @@ export default defineConfig({
       social: [{ icon: "github", label: "GitHub", href: githubRepo }],
       sidebar: [
         { label: "The demonstration", link: "/demonstration/", attrs: { target: "_blank" } },
+        {
+          label: "The records",
+          items: [
+            { label: "All four processes", link: "/records/" },
+            { label: "Pay a supplier invoice", link: "/records/invoice/" },
+            { label: "Release Tidepool", link: "/records/tidepool/" },
+            { label: "Release mif-rs", link: "/records/release/" },
+            { label: "Release in the organization", link: "/records/organization/" },
+          ],
+        },
         { label: "How-to guides", items: [{ autogenerate: { directory: "how-to" } }] },
         { label: "Reference", items: [{ autogenerate: { directory: "reference" } }] },
         {

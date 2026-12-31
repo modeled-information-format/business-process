@@ -104,6 +104,35 @@ class Demo(unittest.TestCase):
             self.assertEqual(capture.main([]), 2)
         self.assertIn("already there", said.getvalue())
 
+    def test_a_record_page_shows_what_it_depends_on_and_what_depends_on_it(self):
+        import record_pages
+        step = {"path": "examples/supplier-invoice/pay-a1.md", "data": {
+            "id": "1", "title": "Match | it", "summary": "s", "type": "procedural", "namespace": "n",
+            "ontology": {"id": "business-process", "version": "0.5.0"},
+            "entity": {"name": "Match", "entity_type": "process-activity", "entity_id": "PAY-A1", "evidence_level": "extracted",
+                       "outcomes": [{"label": "a_b", "test": {"input": "x"}}, "plain"], "empty": []},
+            "relationships": [{"type": "evidenced-by", "target": "urn:mif:2"}, {"type": "followed-by", "target": "urn:mif:gone"}]}}
+        proof = {"path": "examples/supplier-invoice/EV-01.md", "data": {"id": "2", "entity": {
+            "name": "Proof", "entity_type": "evidence-item", "exact_quote": "said <so>", "source_kind": "interview", "locator": "00:01"}}}
+        pages = record_pages.set_pages("invoice", server.SETS["invoice"], [step, proof], ROOT)
+        self.assertEqual(set(pages), {"index.md", "pay-a1.md", "ev-01.md"})
+        page = pages["pay-a1.md"]
+        self.assertTrue(page.startswith('---\ntitle: "Match | it"\n'))
+        self.assertIn("| evidenced-by | [Proof](../ev-01/) | evidence-item |", page)
+        self.assertIn("urn:mif:gone (not in this set)", page)
+        self.assertIn("No record of this set links to this one.", page)
+        self.assertIn("- **outcomes:**\n  - **label:** a\\_b\n    - **test:**\n      - **input:** x\n  - plain", page)
+        self.assertIn("## The text of the record", page)
+        self.assertIn("> said \\<so\\>", pages["ev-01.md"])
+        self.assertIn("| [Match \\| it](../pay-a1/) | process-activity | evidenced-by |", pages["ev-01.md"])
+        self.assertIn("| [Match \\| it](pay-a1/) | PAY-A1 | extracted | 2 | 0 |", pages["index.md"])
+        with self.assertRaises(ValueError):
+            record_pages.set_pages("invoice", server.SETS["invoice"], [step, {**proof, "path": "x/PAY-A1.md"}], ROOT)
+        self.assertIn("| [Release Tidepool](tidepool/) |", record_pages.overview({"tidepool": 49}))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(record_pages.main([]), 2)
+            self.assertEqual(record_pages.main([str(ROOT / "demo")]), 3)
+
 
 if __name__ == "__main__":
     unittest.main()
