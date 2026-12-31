@@ -31,6 +31,8 @@ Field names in this page, such as `merged_at`, are those of GitHub's REST API. E
 
 An object can be there without an event, for example a run that has not finished. `import-log` then names it, and does not count it as a case.
 
+An object has no attributes. A pull request has one link to another object in one case: its release was looked for at the pull request into whose branch it was merged. See [a pull request that was merged into the branch of another one](#a-pull-request-that-was-merged-into-the-branch-of-another-one).
+
 ## The events
 
 | Activity | One for each | Its time | Its attributes, besides `repository` and `source` |
@@ -80,11 +82,11 @@ So the command believes the list only if the run last changed at most one hour a
 
 ## Which objects an event belongs to
 
-An event of a pull request, also of a review, belongs to the pull request and to its release. An event of a release belongs to that release only. Each attempt of a run belongs to the run and to what the run is linked to. Only objects in the log are linked. The `qualifier` of each link is the type of its object, such as `pull request`.
+An event of a pull request, also of a review, belongs to the pull request and to its release. An event of a release belongs to that release only. Each attempt of a run belongs to the run and to what the run is linked to. Only objects in the log are linked. The `qualifier` of each link is the type of its object, such as `pull request`. One kind of link says more: a release that was found through another pull request has a qualifier such as `release by way of OWNER/NAME#244`.
 
 ### The release of a pull request
 
-A merged pull request belongs to the first published release that holds its merge commit (`merge_commit_sha`). If that release was published before the first day, it is not in the log, and the pull request has no release there. A pull request that was not merged has none.
+A merged pull request belongs to the first published release that holds its merge commit (`merge_commit_sha`). If that release was published before the first day, it is not in the log, and the pull request has no release there. A pull request that was not merged has none. If no release holds the merge commit, the pull request can still get a release [through the one into whose branch it was merged](#a-pull-request-that-was-merged-into-the-branch-of-another-one).
 
 Which release is the first is found so:
 
@@ -99,6 +101,34 @@ The commits of a release are not known in two cases. Then it holds none in step 
 
 `export-github` names each such release in the log. One from before the first day is not in the log. It is named only if it may change a link, because a pull request belongs to a release in the log, but was merged before the older release was published, or at the same moment.
 
+### A pull request that was merged into the branch of another one
+
+If a pull request is merged into the branch of another one, and that one is squashed into the main branch, no release holds its merge commit, although its work was released. So this rule follows the rule above:
+
+1. It applies only to a merged pull request whose merge commit no release holds, also none from before the first day.
+2. **The outer pull request** is the one in the log
+   - whose branch (`head.ref`) is the branch that the inner one was merged into (`base.ref`),
+   - whose branch is in this repository and not in a fork (`head.repo.full_name`), and
+   - that was merged at the same moment as the inner one, or later.
+
+   If there are several, it is the one that was merged first, and of those of one moment, the one with the lowest number.
+3. The inner pull request belongs to the release that holds the merge commit of the outer one. If no release holds that commit, the search goes on from the outer one in the same way, over any number of steps. It ends without a release if a pull request has no outer one, or if a step leads back to a pull request that it has passed.
+
+A pull request that was closed without a merge, or is still open, is never the outer one. So a pull request has no release if the only one from that branch was not merged.
+
+**The log says how the release was found:**
+
+- Each event of the inner pull request has the link to the release with the qualifier `release by way of`, and then the id of the pull request whose merge commit the release holds, such as `release by way of OWNER/NAME#244`. This is the last pull request of the search, not always the one that the inner one was merged into. A link to a release that holds the merge commit itself has the qualifier `release`.
+- The object of each pull request from which a step was taken has one link, to the pull request that the step led to, with the qualifier `merged into the branch of`. So the whole way can be read from the objects. The step is also there if the search ended without a release in the log.
+
+For example, `OWNER/NAME#246` was merged into the branch of `#245`, `#245` into the branch of `#244`, and `#244` was squashed into the main branch and is in `v0.9.0`. Then the events of `#246` and of `#245` belong to `OWNER/NAME@v0.9.0` with the qualifier `release by way of OWNER/NAME#244`. The object `#246` is linked to `#245`, and `#245` to `#244`.
+
+This rule can be wrong or give nothing in these cases:
+
+- **The outer pull request is not in the log**, because it last changed before the first day. Then the inner one has no release.
+- **A branch name was used again.** The rule goes by the name of the branch and the time. If the branch was deleted after the inner pull request was merged, and a new branch with the same name was merged later, the inner one gets the release of that later pull request, although its work was not in it.
+- **The branch reached the main branch without a pull request of its own.** Then there is no outer one. If the branch was merged with a merge commit, the release holds the merge commit of the inner one, and the rule above finds it.
+
 ### What a workflow run is linked to
 
 1. **Pull requests:** each one in the log that has the commit of the run (`head_sha`)
@@ -108,7 +138,7 @@ The commits of a release are not known in two cases. Then it holds none in step 
 2. **The release of its tag:** the release in the log whose tag is the `head_branch` of the run, if
    - the publication of the release started the run (`event` is `release`), or
    - a push started it (`event` is `push`), and the commit of the run is the one that the tag has now.
-3. **The releases of the pull requests** in 1, but only if 2 gives no release.
+3. **The releases of the pull requests** in 1, but only if 2 gives no release. If a pull request has its release [through another pull request](#a-pull-request-that-was-merged-into-the-branch-of-another-one), the link of the run has the same qualifier, `release by way of …`. If the run also belongs to a pull request whose merge commit that release holds, the qualifier is `release`.
 
 So a check that failed on an early commit of a pull request, and passed on a later one, is there twice. Rule 1 has two effects:
 

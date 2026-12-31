@@ -10,7 +10,7 @@ use serde_json::Value;
 
 pub use error::GitHubError;
 pub use log::GitHubLog;
-use log::{Kind, NewEvent};
+use log::{Kind, Links, NewEvent};
 
 /// The most items that GitHub gives on one page.
 const PAGE: usize = 100;
@@ -146,7 +146,27 @@ impl Releases {
 }
 
 /// What a workflow run belongs to by its commit: pull requests, and the releases that hold them.
-type Pulls = BTreeMap<String, BTreeSet<String>>;
+type Pulls = BTreeMap<String, Links>;
+
+/// Adds a link to an object. One that was found without another pull request stays so. Of two
+/// pull requests through which it was found, the first by its name stays.
+fn link(links: &mut Links, object: &str, through: Option<&String>) {
+    let both = |found: &mut Option<String>| {
+        let pulls = found.take().zip(through.cloned());
+        *found = pulls.map(|(one, other)| one.min(other));
+    };
+    let new = links.entry(object.to_owned()).and_modify(both);
+    new.or_insert_with(|| through.cloned());
+}
+
+fn link_all<'a>(
+    links: &mut Links,
+    all: impl IntoIterator<Item = (&'a String, &'a Option<String>)>,
+) {
+    for (object, through) in all {
+        link(links, object, through.as_ref());
+    }
+}
 
 impl Reader<'_> {
     /// Every item of a list, up to the first one that `is_old` says is too old. GitHub gives the
@@ -270,7 +290,7 @@ impl Reader<'_> {
                     ("repository", self.repository.to_owned()),
                     ("prerelease", release["prerelease"].to_string()),
                 ],
-                objects: &[object.clone()].into(),
+                objects: &Links::from([(object.clone(), None)]),
             });
             found.by_tag.insert(tag.to_owned(), (commit, object));
         }
@@ -336,38 +356,91 @@ impl Reader<'_> {
         let mut found = Pulls::new();
         let mut in_doubt = BTreeSet::new();
         let path = "pulls?state=all&sort=updated&direction=desc";
-        for pull in self.list(path, |p| self.is_before(p, "updated_at"))? {
-            let object = format!("{}#{}", self.repository, pull["number"]);
+        let all = self.list(path, |p| self.is_before(p, "updated_at"))?;
+        for pull in &all {
+            let object = self.object_of(pull);
             log.object(&object, Kind::PullRequest);
             let is_merged = !pull["merged_at"].is_null();
-            let merged = is_merged.then(|| text(&pull, "merge_commit_sha"));
+            let merged = is_merged.then(|| text(pull, "merge_commit_sha"));
             let of_merge = merged.and_then(|commit| releases.by_commit.get(commit));
-            let mut objects = BTreeSet::from([object.clone()]);
+            // If no release holds the merge, the pull request may have been merged into the branch
+            // of another one
+            let through = (is_merged && of_merge.is_none())
+                .then(|| self.release_through(pull, &all, releases, log));
+            let (of_merge, through) = match through.flatten() {
+                Some((release, outer)) => (Some(release), Some(outer)),
+                None => (of_merge, None),
+            };
+            let mut objects = Links::from([(object.clone(), None)]);
             // A release from before the first day is not in the log
             let is_in_log =
                 |release: &&String| (releases.by_tag.values()).any(|(_, r)| r == *release);
             let of_merge = of_merge.filter(is_in_log);
-            if of_merge.is_some() {
+            if of_merge.is_some() && through.is_none() {
                 // An older release may have been the first to hold it
                 let merged = time(&pull["merged_at"]);
                 let older = (releases.gaps.iter()).filter(|(published, _)| merged <= *published);
                 in_doubt.extend(older.map(|(_, note)| note));
             }
-            objects.extend(of_merge.cloned());
-            let own = self.commits(&pull, &object, log)?;
+            objects.extend(of_merge.map(|release| (release.clone(), through)));
+            let own = self.commits(pull, &object, log)?;
             let own = own.iter().map(|commit| text(commit, "sha"));
             let ends = merged.into_iter().chain([text(&pull["head"], "sha")]);
             for commit in ends.chain(own).filter(|commit| !commit.is_empty()) {
-                let pulls = found.entry(commit.to_owned()).or_default();
-                pulls.extend(objects.iter().cloned());
+                link_all(found.entry(commit.to_owned()).or_default(), &objects);
             }
-            self.pull_request(&pull, &object, &objects, log);
-            self.reviews(&pull, &object, &objects, log)?;
+            self.pull_request(pull, &object, &objects, log);
+            self.reviews(pull, &object, &objects, log)?;
         }
         for note in in_doubt {
             log.note(note.clone());
         }
         Ok(found)
+    }
+
+    fn object_of(&self, pull: &Value) -> String {
+        format!("{}#{}", self.repository, pull["number"])
+    }
+
+    /// The release of a merged pull request whose merge no release holds: that of the pull request
+    /// into whose branch it was merged, also over several steps, and the pull request whose merge
+    /// the release holds. Each step is written to the log.
+    fn release_through<'a>(
+        &self,
+        pull: &Value,
+        all: &[Value],
+        releases: &'a Releases,
+        log: &mut GitHubLog,
+    ) -> Option<(&'a String, String)> {
+        let mut seen = BTreeSet::new();
+        let mut inner = pull;
+        // Two branches can be merged into each other in one second
+        while seen.insert(inner["number"].as_u64()) {
+            let outer = self.outer_of(inner, all)?;
+            log.step(self.object_of(inner), self.object_of(outer));
+            let release = releases.by_commit.get(text(outer, "merge_commit_sha"));
+            if let Some(release) = release {
+                return Some((release, self.object_of(outer)));
+            }
+            inner = outer;
+        }
+        None
+    }
+
+    /// The pull request into whose branch this one was merged: the first one from that branch, in
+    /// this repository, that was merged at the same time or later.
+    fn outer_of<'a>(&self, inner: &Value, all: &'a [Value]) -> Option<&'a Value> {
+        let branch = text(&inner["base"], "ref");
+        let merged = time(&inner["merged_at"])?;
+        let is_outer = |pull: &&Value| {
+            pull["number"] != inner["number"]
+                && !branch.is_empty()
+                && text(&pull["head"], "ref") == branch
+                && text(&pull["head"]["repo"], "full_name") == self.repository
+                && time(&pull["merged_at"]).is_some_and(|at| at >= merged)
+        };
+        let all = all.iter().filter(is_outer);
+        all.min_by_key(|pull| (time(&pull["merged_at"]), pull["number"].as_u64()))
     }
 
     /// The commits of a pull request, also those before the last one: a check that failed first and
@@ -388,13 +461,7 @@ impl Reader<'_> {
         Ok(all)
     }
 
-    fn pull_request(
-        &self,
-        pull: &Value,
-        object: &str,
-        objects: &BTreeSet<String>,
-        log: &mut GitHubLog,
-    ) {
+    fn pull_request(&self, pull: &Value, object: &str, objects: &Links, log: &mut GitHubLog) {
         let end = if !pull["merged_at"].is_null() {
             Some(("merged", "Merge the pull request", "merged_at"))
         } else if text(pull, "state") == "closed" {
@@ -425,7 +492,7 @@ impl Reader<'_> {
         &self,
         pull: &Value,
         object: &str,
-        objects: &BTreeSet<String>,
+        objects: &Links,
         log: &mut GitHubLog,
     ) -> Result<(), GitHubError> {
         let path = format!("pulls/{}/reviews", pull["number"]);
@@ -492,14 +559,17 @@ impl Reader<'_> {
             log.object(&object, Kind::WorkflowRun);
             let of_commit = pulls.get(text(&run, "head_sha"));
             let of_tag = releases.of_run(&run, log);
-            let mut objects = BTreeSet::from([object.clone()]);
+            let mut objects = Links::from([(object.clone(), None)]);
             // Two releases can have one commit. Then the tag says which of them the run is for
             let is_other = |object: &&String| {
                 of_tag.is_some()
                     && (releases.by_tag.values()).any(|(_, release)| release == *object)
             };
             let of_commit = of_commit.into_iter().flatten();
-            objects.extend(of_commit.filter(|o| !is_other(o)).chain(of_tag).cloned());
+            link_all(&mut objects, of_commit.filter(|(o, _)| !is_other(o)));
+            if let Some(release) = of_tag {
+                link(&mut objects, release, None);
+            }
             let last = run["run_attempt"].as_u64().unwrap_or(1);
             for number in 1..last {
                 let attempt = self.attempt_of(&object, number)?;
@@ -539,7 +609,7 @@ impl Reader<'_> {
         activity: &str,
         run: &Value,
         (number, attempt): (u64, &Value),
-        objects: &BTreeSet<String>,
+        objects: &Links,
         log: &mut GitHubLog,
     ) {
         if attempt.is_null() {
