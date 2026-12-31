@@ -1,0 +1,51 @@
+---
+title: business-process
+description: "Business processes as MIF records: collected from documents, interviews and logs, checked, questioned, compared with what happened, and opened in other tools."
+template: splash
+hero:
+  tagline: Business processes kept as MIF records that people and programs can both read. A real use of the MIF ontology and tools.
+  actions:
+    - text: Open the demonstration
+      link: /business-process/demonstration/
+      icon: right-arrow
+      variant: primary
+    - text: GitHub
+      link: https://github.com/modeled-information-format/business-process
+      icon: external
+      variant: minimal
+    - text: MIF home
+      link: https://modeled-information-format.github.io/
+      icon: external
+      variant: minimal
+    - text: Specification
+      link: https://mif-spec.dev/introduction/
+      icon: external
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+`business-process` keeps a process as [Modeled Information Format (MIF)](https://mif-spec.dev)
+records: one small text file for each step, decision, role, rule and piece of
+evidence. A command checks the records, answers questions from them, compares
+them with the logs of a system, and writes them as BPMN and DMN.
+
+## Start here
+
+<CardGrid>
+  <LinkCard
+    title="The demonstration"
+    description="Nine chapters on four processes, two invented and two real. A capture: every result came from the command on the day shown."
+    href="/business-process/demonstration/"
+  />
+  <LinkCard
+    title="Give the demonstration yourself"
+    description="Run the same page on your computer, where each button runs the command."
+    href="/business-process/how-to/give-the-demonstration/"
+  />
+  <LinkCard
+    title="Reference"
+    description="What each command reads, refuses and writes."
+    href="/business-process/reference/ask/"
+  />
+</CardGrid>
