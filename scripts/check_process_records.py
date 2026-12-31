@@ -61,7 +61,12 @@ CORE_LINKS = {"relates-to", "derived-from", "supersedes", "conflicts-with", "par
               "mentioned-in"}
 SYMMETRIC_CORE = {"relates-to", "conflicts-with"}
 # What nobody can tell of a record while an ontology that its own one extends is not there
-UNKNOWN = {"unknown-type", "undeclared-attribute", "undeclared-namespace", "undeclared-relationship"}
+UNKNOWN = {"unknown-type", "undeclared-attribute", "undeclared-metadata", "undeclared-namespace", "undeclared-relationship"}
+# A phrase of these words alone says no relationship (SPECIFICATION.md 10.8.8)
+SMALL_WORDS = frozenset(["a", "an", "the", "am", "are", "be", "been", "being", "is", "was", "were", "did", "do", "does", "doing",
+                         "done", "had", "has", "have", "having"])
+# The metadata that every relationship takes; the schema of MIF has their form (SPECIFICATION.md 8.5)
+WINDOW = {"validFrom", "validUntil"}
 # The types whose content the rules for a process read. A record in .mif/entities has none of it.
 NEEDS_RECORD = ELEMENTS | {"process-definition", "process-rule", "process-run", "process-measure", "work-commitment", "evidence-item",
                            "source-disagreement", "automation-assessment", "automation-specification"}
@@ -106,7 +111,8 @@ ONTOLOGY = {
         "ontology": {"type": "object", "required": ["id", "version"], "properties": {"id": TEXT, "version": TEXT, "extends": TEXTS}},
         "entity_types": rows_of(["name", "base"], name=TEXT, base=TEXT, traits=TEXTS, subtype_of=TEXTS,
                                 schema={**PART, "properties": {"required": TEXTS, "properties": PART}}),
-        "relationships": named(**{"from": TEXTS, "to": TEXTS, "symmetric": {"type": ["boolean", "null"]}}),
+        "relationships": named(**{"from": TEXTS, "to": TEXTS, "symmetric": {"type": ["boolean", "null"]}, "metadata": PART,
+                                  "phrases": {**PART, "additionalProperties": TEXTS}}),
         "traits": named(requires=TEXTS, extends=TEXTS, fields=PART),
         "namespaces": {"$ref": "#/$defs/spaces"}}}
 CONFIG = {**PART, "properties": {"relationship_types": rows_of(["name"], name=TEXT, namespace=SOME_TEXT, inverse=SOME_TEXT)}}
@@ -351,6 +357,18 @@ def same(one, other):
     return isinstance(one, bool) == isinstance(other, bool) and one == other
 
 
+def read_part(definition):
+    """What a check reads of an attribute: not its matches to outside terms (SPECIFICATION.md 10.8.9)."""
+    return {key: value for key, value in definition.items() if key != "mappings"} if isinstance(definition, dict) else definition
+
+
+def as_compared(key, value):
+    """A statement in the form in which two are compared. For phrases, the order, capitals and spaces mean nothing."""
+    if key[0] == "relationship" and key[2] == "phrases":
+        return {way: sorted({" ".join(text.lower().split()) for text in texts or []}) for way, texts in value.items()}
+    return value
+
+
 def with_extended(traits, names):
     """The traits with these names, and all that they extend."""
     found, todo = [], list(names or [])
@@ -370,7 +388,7 @@ def attributes(chain, kind):
     for field in sorted({field for trait in having for field in traits[trait].get("fields") or {}} - set(own)):
         near = nearest([t for t in having if field in (traits[t].get("fields") or {})], lambda t: with_extended(traits, [t]))
         stated = [traits[trait]["fields"][field] for trait in near]
-        if not all(same(one, stated[0]) for one in stated):
+        if not all(same(read_part(one), read_part(stated[0])) for one in stated):
             conflicts[field] = sorted(near)
         found[field] = stated[0] if stated and field not in conflicts else {}
     return found, conflicts
@@ -425,7 +443,7 @@ class Ontologies:
             for field, value in rel.items():
                 if field in ("from", "to"):  # the order means nothing, and an empty list is a statement too
                     yield ("relationship", name, field), sorted(set(value or []))
-                elif field != "description" and value is not None:  # a description is for people
+                elif field not in ("description", "mappings") and value is not None:  # they change nothing for a record
                     yield ("relationship", name, field), value
         for path, node in self.spaces[oid].items():
             if node.get("type_hint") is not None:
@@ -443,7 +461,7 @@ class Ontologies:
         for key in sorted({key for member in members for key in self.stated[member]}):
             near = nearest([m for m in members if key in self.stated[m]], self.members)
             values = [self.stated[one][key] for one in near]
-            if not all(same(value, values[0]) for value in values):
+            if not all(same(as_compared(key, value), as_compared(key, values[0])) for value in values):
                 merged["conflicts"][key] = sorted(near)
             elif values and key[0] == "relationship":
                 merged["rels"][key[1]][key[2]] = values[0]
@@ -488,9 +506,33 @@ def check_conflicts(onts, oid):
             out.append(("trait-conflict", f"entity_types.{name}.{field}",
                         f"type {name}: the traits {between} define {field} differently; define it in the type"))
         else:
-            path = f"_{name}" if kind == "namespace" and f"_{name.partition('/')[0]}" in ROOTS else name
-            out.append((f"{kind}-conflict", f"{kind}s.{path}.{field}",
-                        f"{kind} {path}: {field} differs between {between}; state it here"))
+            out.append((f"{kind}-conflict", f"{kind}s.{name}.{field}",
+                        f"{kind} {name}: {field} differs between {between}; state it here"))
+    return out
+
+
+def unused_phrases(onts, oid, name):
+    """The phrases of a relationship that a tool does not use, by their place in `phrases`, with the reason."""
+    rel = onts.chain(oid)["rels"].get(name) or {}
+    symmetric = name in SYMMETRIC_CORE or (name not in CORE_LINKS and rel.get("symmetric") is True)
+    unused = {}
+    for way, texts in (rel.get("phrases") or {}).items():
+        if way == "backward" and symmetric:
+            unused[way] = "a symmetric relationship has only 'forward'"
+            continue
+        for at, text in enumerate(texts or []):
+            if SMALL_WORDS.issuperset(re.findall(r"[^\W_]+", text.lower())):
+                unused[f"{way}[{at}]"] = f"the phrase '{text}' has no word that says a relationship"
+    return unused
+
+
+def check_phrases(onts, oid):
+    """The phrases that no tool uses. One that a parent states is reported there, unless this ontology states its own."""
+    out, parents = [], [parent for parent in onts.parents(oid) if parent in onts.files]
+    for name, own in onts.files[oid]["relationships"].items():
+        for place, reason in unused_phrases(onts, oid, name).items():
+            if "phrases" in own or not any(place in unused_phrases(onts, parent, name) for parent in parents):
+                out.append(("unusable-phrase", f"relationships.{name}.phrases.{place}", f"relationship {name}: {reason}"))
     return out
 
 
@@ -529,7 +571,7 @@ def check_ontology(onts, oid):
             for end in rel.get(side) or []:
                 if whole and end not in types:
                     out.append((None, "", f"relationship {name}: {side} names {end}, which is not defined"))
-    return out + check_circles(onts, oid) + check_conflicts(onts, oid)
+    return out + check_circles(onts, oid) + check_phrases(onts, oid) + check_conflicts(onts, oid)
 
 
 def tidy(doc, targets, ends):
@@ -655,6 +697,24 @@ def check_values(entity, chain, kind):
     return list(dict.fromkeys(out))  # each missing one is an error of its own, and names them all
 
 
+def check_metadata(metadata, taken, name, place):
+    """The metadata of a link against what the ontology says that its relationship takes. If it says nothing, all is allowed."""
+    out = []
+    if taken is None or not isinstance(metadata, dict):
+        return out
+    for key, value in metadata.items():
+        if key in WINDOW:
+            continue
+        if key not in taken:
+            out.append(("undeclared-metadata", f"{place}.metadata.{key}", f"{name}: the relationship does not take the metadata {key}"))
+            continue
+        errors, reason = value_errors(taken[key] or {}, value)
+        if errors is None:
+            out.append((None, "", f"the schema of the metadata {key} of {name} cannot be used, so its value is not checked: {reason}"))
+        out += [("wrong-value", f"{place}.metadata.{key}", f"{name}: metadata {key}: {error.message}") for error in errors or []]
+    return list(dict.fromkeys(out))
+
+
 def check_document(doc, onts, declared=frozenset()):
     """(code, place, message) for each problem, as in check_ontology."""
     out = []
@@ -690,6 +750,7 @@ def check_document(doc, onts, declared=frozenset()):
         # A target that is not in the set is not judged here; check_processes names it.
         ends = end_of(doc), end_of(link["_end"])
         out += [(f"forbidden-{end}", place, f"{name}: {line}") for end, line in wrong_ends(onts, oid, name, rel or {}, ends)]
+        out += check_metadata(link.get("metadata"), (rel or {}).get("metadata"), name, place)
     return [problem for problem in out if chain["whole"] or problem[0] not in UNKNOWN]
 
 
